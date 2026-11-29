@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Hirsel — Your whole backend in one native binary</title>
-  <meta name="description" content="Hirsel compiles your backend, database, queues, realtime and auth into one native binary, with explicit capabilities, byte and step budgets, and deterministic replay. Beyond local disk it needs only S3.">
+  <meta name="description" content="Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside explicit capabilities, memory and step budgets, and deterministic replay. Beyond local disk, you need only S3.">
   <meta name="theme-color" content="#FBF6EC">
   <meta name="color-scheme" content="light">
   <link rel="icon" href="/favicon.ico" sizes="any">
@@ -16,7 +16,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Hirsel">
   <meta property="og:title" content="Hirsel — Good fences make fast systems.">
-  <meta property="og:description" content="Hirsel compiles your backend, database, queues, realtime and auth into one native binary, with explicit capabilities, byte and step budgets, and deterministic replay. Beyond local disk it needs only S3.">
+  <meta property="og:description" content="Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside explicit capabilities, memory and step budgets, and deterministic replay. Beyond local disk, you need only S3.">
   <meta property="og:url" content="https://hirsel.ai/">
   <meta property="og:image" content="https://hirsel.ai/og-image.png">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Hirsel ram mark, wordmark, and Hirsel code snippet showing explicit capabilities and byte budgets on warm cream.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Hirsel — Good fences make fast systems.">
-  <meta name="twitter:description" content="Hirsel compiles your backend, database, queues, realtime and auth into one native binary, with explicit capabilities, byte and step budgets, and deterministic replay. Beyond local disk it needs only S3.">
+  <meta name="twitter:description" content="Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside explicit capabilities, memory and step budgets, and deterministic replay. Beyond local disk, you need only S3.">
   <meta name="twitter:image" content="https://hirsel.ai/og-image.png">
   <meta name="twitter:image:alt" content="Hirsel ram mark, wordmark, and Hirsel code snippet showing explicit capabilities and byte budgets on warm cream.">
   <script type="application/ld+json">
@@ -36,7 +36,7 @@
         "@id": "https://hirsel.ai/#website",
         "name": "Hirsel",
         "url": "https://hirsel.ai/",
-        "description": "Hirsel compiles your backend, database, queues, realtime and auth into one native binary, with explicit capabilities, byte and step budgets, and deterministic replay. Beyond local disk it needs only S3.",
+        "description": "Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside explicit capabilities, memory and step budgets, and deterministic replay. Beyond local disk, you need only S3.",
         "inLanguage": "en"
       },
       {
@@ -378,7 +378,7 @@ html,body{height:auto;overflow:auto}
   <section class="land" id="land">
     <h1 class="wmfont">hirsel</h1>
     <p class="head">Good fences make fast systems.</p>
-    <p class="tag">Your backend, database, queues, realtime and auth compile into one native binary. Explicit capabilities, byte and step budgets, deterministic replay. Beyond local disk, it needs only S3.</p>
+    <p class="tag">Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside explicit capabilities, memory and step budgets, and deterministic replay. Beyond local disk, you need only S3.</p>
     <div class="actions">
       <button class="in" id="walkIn" data-t="stack">Walk the stack <span aria-hidden="true">&rarr;</span></button>
       <button class="in alt" id="walkLang" data-t="language">Walk the language <span aria-hidden="true">&rarr;</span></button>
@@ -398,23 +398,23 @@ html,body{height:auto;overflow:auto}
 <section class="ns-trails" aria-label="The two trails">
   <h2>Walk the stack</h2>
   <ol>
-    <li><b>Places.</b> One fold holds the whole flock: a Hirsel program’s transactions, queries and Store built into one native binary.</li>
-    <li><b>Store.</b> The cairn remembers every stone: typed tables and indexes declared in code, and every commit moves the head on by one.</li>
-    <li><b>Reactive.</b> A stone dropped in the fold reaches the ridge: a query is a subscription, and subscribers get each new answer.</li>
-    <li><b>Durable.</b> The flock comes home after the storm: a reply leaves only once its commit is durable, on local disk or S3.</li>
-    <li><b>Simulation.</b> Every storm can be walked again: std.sim schedules crashes, torn writes and cut links from one seed.</li>
-    <li><b>Packages.</b> Every gate carries its maker’s seal: signed packages, sha256 pins, and authority ceilings refused at check.</li>
+    <li><b>Places.</b> One fold holds the whole flock. A Place compiles your transactions, queries, queues and durable Store into one native binary, with no separate database or broker to run. You register each entry point by name under its own byte and step budget. hirsel dev rebuilds on save while keeping live data intact.</li>
+    <li><b>Store.</b> The cairn remembers every stone. You declare tables, indexes and sequences in Hirsel code, typed by their codecs and stored in-process with zero network hops. Every transaction commits whole or not at all, advancing the head by one. Run hirsel store inspect to read the head and every table.</li>
+    <li><b>Reactive.</b> A stone dropped in the fold reaches the ridge. A query is a subscription. The Place tracks the rows each query reads; when a transaction changes them, affected subscribers receive the new answer over WebSocket or SSE. hirsel sdk ts generates typed TypeScript under call and subscribe.</li>
+    <li><b>Durable.</b> The flock comes home after the storm. A reply leaves only once its commit is durable, so a crash never takes back a confirmed answer. On restart, the Place reopens at that exact head, from local disk or S3. hirsel store backup copies live data without stopping traffic.</li>
+    <li><b>Simulation.</b> Every storm can be walked again. Because the Store and runtime are Hirsel code too, std.sim replaces the clock, network, disk and S3 in one process. One seed drives the crashes, torn writes and cut links: hirsel test --sim --seeds sweeps a range, and --seed replays a failure step for step.</li>
+    <li><b>Packages.</b> Every gate carries its maker’s seal. Packages from pkg.hirsel.ai arrive signed, and hirsel.lock pins each one by sha256. A dependency gets only the capabilities you grant it in hirsel.hcfg; anything that asks for more fails hirsel check. Run hirsel audit to see every capability a package touches.</li>
   </ol>
   <h2>Walk the language</h2>
   <ol>
-    <li><b>Safe.</b> No undefined behaviour, data races, use after free or leaked resources.</li>
-    <li><b>Parallel.</b> Tasks share nothing; values move through spawns, channels and joins.</li>
-    <li><b>Memory.</b> One owner, regions freed at once, and declared layouts.</li>
-    <li><b>Bounded.</b> bound bytes and bound steps; running out is Capacity or OutOfTime.</li>
-    <li><b>Deterministic.</b> One build, the same inputs, the same run, recorded or simulated.</li>
-    <li><b>Explicit authority.</b> Files, network, clocks and secrets arrive only as parameters.</li>
-    <li><b>Local.</b> Checking a definition reads only its body and the signatures it names.</li>
-    <li><b>Fast.</b> Native code through Cranelift and LLVM, with no garbage collector.</li>
+    <li><b>Safe.</b> Nothing is left lying on the hill. An accepted program has no undefined behaviour, no data races, no use after free and no leaked resources. Values are freed deterministically without a garbage collector; native C libraries behind Foreign are trusted.</li>
+    <li><b>Parallel.</b> Every task keeps to its own ground. Tasks share nothing. A value crosses tasks only by moving through a spawn, a channel or a join. Immutable Arc payloads are the only shared memory, and spawn_unit isolates budgets across units.</li>
+    <li><b>Memory.</b> The type decides who frees. An ordinary type has one owner, freed when it leaves scope. Data that dies together lives in a region and is freed at once; Columns[T], Inline[T, N] and Simd[T, N] declare exact layout. Sharing is opt-in and counted, and a move never copies owned data.</li>
+    <li><b>Bounded.</b> A full patch refuses the next mouthful. Every allocation counts against bound bytes, and loops can enforce bound steps. Running out raises Capacity or OutOfTime — ordinary failures your code can catch and recover from.</li>
+    <li><b>Deterministic.</b> One run, every time. Given the same inputs, recorded events and limits, every run of one build behaves identically — down to steps and OOM. Excludes Foreign code and external stops. Capture a run with hirsel run --record, then reproduce it offline with hirsel tape replay at zero host grants. Swap live capabilities for std.sim — virtual clock, network, disk and S3 — and sweep crash and power-cut schedules across the whole stack with hirsel test --sim.</li>
+    <li><b>Explicit authority.</b> Only a sheep handed the key goes through the gate. Files, network, clocks, randomness, env, tasks, secrets and Foreign arrive only as parameters. Linux Dir uses openat2(RESOLVE_BENEATH), Net enforces explicit allowlists, Secret is unreadable, and a missing grant exits 103 naming everything omitted. Dependencies from pkg.hirsel.ai stay inside the ceiling you grant them.</li>
+    <li><b>Local.</b> Each sheep needs only its own ground. Checking a definition reads only its own body and the signatures it names, backed by a per-definition Merkle cache and hash-addressed code. Signed packages from pkg.hirsel.ai pin by sha256 in hirsel.lock, so every build resolves to the exact audited tree.</li>
+    <li><b>Fast.</b> A straight line across the hill. Compiles straight to native code through Cranelift in dev and LLVM under --release, with no garbage collector and predictable speed. Per-definition caching checks each body once; edit one function and only that function rechecks. Explicit layouts — regions, Columns[T] and Simd[T, N] — keep hot loops tight even with bounds, overflow and step checks on.</li>
   </ol>
 </section>
 </noscript>
@@ -489,17 +489,17 @@ function viewOfHash(h) {
 const COPY = {
   hill: ['The hill', '', ''],
   places: ['Places', 'One fold holds the whole flock.',
-    'A Place is one Hirsel program: its transactions, its queries and its Store, built into one native binary. Each entry point is registered by name with its own byte and step budget. hirsel dev rebuilds a Place as its sources change and keeps its store across sessions.'],
+    'A Place compiles your transactions, queries, queues and durable Store into one native binary, with no separate database or broker to run. You register each entry point by name under its own byte and step budget. hirsel dev rebuilds on save while keeping live data intact.'],
   store: ['Store', 'The cairn remembers every stone.',
-    'Tables and indexes are declared in code and typed by their codecs. A transaction commits whole or not at all, and each commit moves the store’s head on by one. hirsel store inspect shows the head and every table.'],
+    'You declare tables, indexes and sequences in Hirsel code, typed by their codecs and stored in-process with zero network hops. Every transaction commits whole or not at all, advancing the head by one. Run hirsel store inspect to read the head and every table.'],
   reactive: ['Reactive', 'A stone dropped in the fold reaches the ridge.',
-    'A query is a subscription. The Place keeps track of what each one read, and when a transaction changes those rows, every subscriber gets the new answer. hirsel sdk ts writes typed TypeScript for each transaction under call and each query under subscribe.'],
+    'A query is a subscription. The Place tracks the rows each query reads; when a transaction changes them, affected subscribers receive the new answer over WebSocket or SSE. hirsel sdk ts generates typed TypeScript under call and subscribe.'],
   durable: ['Durable', 'The flock comes home after the storm.',
-    'A reply leaves only once its commit is durable, so a crash never takes back an answer: the Store reopens at what it acknowledged, on local disk or on S3. hirsel store backup copies a store while it serves.'],
+    'A reply leaves only once its commit is durable, so a crash never takes back a confirmed answer. On restart, the Place reopens at that exact head, from local disk or S3. hirsel store backup copies live data without stopping traffic.'],
   simulation: ['Simulation', 'Every storm can be walked again.',
-    'std.sim stands in for the clock, the network, the disk and S3. One seed schedules the crashes, torn writes and cut links; hirsel test --sim --seeds sweeps many seeds, and --seed walks one again, step for step.'],
+    'Because the Store and runtime are Hirsel code too, std.sim replaces the clock, network, disk and S3 in one process. One seed drives the crashes, torn writes and cut links: hirsel test --sim --seeds sweeps a range, and --seed replays a failure step for step.'],
   packages: ['Packages', 'Every gate carries its maker’s seal.',
-    'Packages from pkg.hirsel.ai arrive signed, and hirsel.lock pins each one by sha256. A dependency gets only the authority its entry grants; one that reaches further is refused at check. hirsel audit lists what each package reaches.'],
+    'Packages from pkg.hirsel.ai arrive signed, and hirsel.lock pins each one by sha256. A dependency gets only the capabilities you grant it in hirsel.hcfg; anything that asks for more fails hirsel check. Run hirsel audit to see every capability a package touches.'],
   safe: ['Safe', 'Nothing is left lying on the hill.',
     'An accepted program has no undefined behaviour, no data races, no use after free and no leaked resources. Values are freed deterministically without a garbage collector; native C libraries behind Foreign are trusted.'],
   parallel: ['Parallel', 'Every task keeps to its own ground.',
@@ -507,19 +507,19 @@ const COPY = {
   memory: ['Memory', 'The type decides who frees.',
     'An ordinary type has one owner, freed when it leaves scope. Data that dies together lives in a region and is freed at once; Columns[T], Inline[T, N] and Simd[T, N] declare exact layout. Sharing is opt-in and counted, and a move never copies owned data.'],
   bounded: ['Bounded', 'A full patch refuses the next mouthful.',
-    'Every allocation counts against a byte limit (bound bytes), and a loop can be capped by steps (bound steps). Running out is Capacity or OutOfTime, an ordinary failure the program catches and recovers from.'],
+    'Every allocation counts against bound bytes, and loops can enforce bound steps. Running out raises Capacity or OutOfTime — ordinary failures your code can catch and recover from.'],
   deterministic: ['Deterministic', 'One run, every time.',
-    ['Given the same outside inputs, replay values and limits, every run of one build behaves identically — down to steps and OOM. Excludes Foreign code and external stops.',
-      ['replay', 'Record with hirsel run --record and replay with hirsel tape replay at zero host grants.'],
-      ['simulate', 'Swap real capabilities for std.sim (virtual clock, network, disk, S3) and sweep seeds with hirsel test --sim. std.sim.world plans crashes and power cuts across the whole stack from one seed.']]],
+    ['Given the same inputs, recorded events and limits, every run of one build behaves identically — down to steps and OOM. Excludes Foreign code and external stops.',
+      ['replay', 'Capture a run with hirsel run --record, then reproduce it offline with hirsel tape replay at zero host grants.'],
+      ['simulate', 'Swap live capabilities for std.sim — virtual clock, network, disk and S3 — and sweep crash and power-cut schedules across the whole stack with hirsel test --sim.']]],
   authority: ['Explicit authority', 'Only a sheep handed the key goes through the gate.',
-    'Files, network, clocks, randomness, env, tasks, secrets and Foreign arrive only as parameters. Linux Dir uses openat2(RESOLVE_BENEATH), Net uses explicit allowlists, Secret is unreadable, and missing grants exit 103 listing every missing grant. A package from pkg.hirsel.ai gets no more than the authority its dependency entry grants.'],
+    'Files, network, clocks, randomness, env, tasks, secrets and Foreign arrive only as parameters. Linux Dir uses openat2(RESOLVE_BENEATH), Net enforces explicit allowlists, Secret is unreadable, and a missing grant exits 103 naming everything omitted. Dependencies from pkg.hirsel.ai stay inside the ceiling you grant them.'],
   local: ['Local', 'Each sheep needs only its own ground.',
-    'Checking a definition reads only its own body and the signatures it names, backed by a per-definition Merkle cache and hash-addressed code. hirsel.lock pins sha256 roots. Packages from pkg.hirsel.ai arrive signed, and hirsel audit shows the authority each one reaches.'],
+    'Checking a definition reads only its own body and the signatures it names, backed by a per-definition Merkle cache and hash-addressed code. Signed packages from pkg.hirsel.ai pin by sha256 in hirsel.lock, so every build resolves to the exact audited tree.'],
   fast: ['Fast', 'A straight line across the hill.',
-    ['Compiles to native code through Cranelift (dev) and LLVM (--release), with no garbage collector and predictable speed.',
-      ['build', 'Per-definition caching checks each definition once, so a body edit rechecks only that definition.'],
-      ['run', 'Declared layouts, regions, Columns[T] and Simd[T, N] keep hot loops tight with bounds, overflow and step checks on.']]],
+    ['Compiles straight to native code through Cranelift in dev and LLVM under --release, with no garbage collector and predictable speed.',
+      ['build', 'Per-definition caching checks each body once; edit one function and only that function rechecks.'],
+      ['run', 'Explicit layouts — regions, Columns[T] and Simd[T, N] — keep hot loops tight even with bounds, overflow and step checks on.']]],
 };
 /* In code: each stop as real Hirsel, opened on request. Every program here is checked by
    `hirsel check` as shown (refusals explain why the checker rejects the line); the shell lines
@@ -1161,7 +1161,7 @@ SC.hill = (g) => {
     const ends = MOB ? { stack: W * .3, language: W * .9 } : { stack: F[0] + (W - F[0]) * .3, language: F[0] + (W - F[0]) * .86 };
     for (const t of ['stack', 'language']) {
       const X = ends[t], P3 = [X, rY(X, g.pTo, g.rTo) + 6], dy = F[1] - P3[1];
-      const c1 = [F[0] + (P3[0] - F[0]) * (MOB ? .1 : .45), F[1] - dy * (MOB ? .35 : .08)], c2 = [P3[0] - (P3[0] - F[0]) * .12, P3[1] + dy * .45];
+      const c1 = [F[0] + (P3[0] - F[0]) * (MOB ? .1 : t === 'stack' ? .7 : .45), F[1] - dy * (MOB ? .35 : t === 'stack' ? -.06 : .08)], c2 = [P3[0] - (P3[0] - F[0]) * .12, P3[1] + dy * .45];
       const dots = []; let len = 0, prev = F, next = 0; const gap = MOB ? 7 : 8, sd = t === 'stack' ? 3 : 9;
       for (let k = 1; k <= 400; k++) {
         const u = k / 400, v = 1 - u, p = [v * v * v * F[0] + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u * u * u * P3[0], v * v * v * F[1] + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u * u * u * P3[1]];
@@ -1169,6 +1169,8 @@ SC.hill = (g) => {
         if (len >= next) { const nx = -(p[1] - prev[1]) / (dl || 1), ny = dx / (dl || 1), w = Math.sin(len * .045 + sd) * 1.6 + Math.sin(len * .13 + sd * 2) * .7; dots.push([p[0] + nx * w, p[1] + ny * w, len, .7 + hh(dots.length + sd * 100, 71) * .3]); next += gap; }
         prev = p;
       }
+      /* a trail runs between the patches, never across one: dots fade out over each fold */
+      for (const q of dots) { let m = 1; for (const l of slots) { const e = Math.hypot((q[0] - l.cx) / (cw * .6), (q[1] - l.cy) / (ch * .62)); m = Math.min(m, sm((e - .7) / .35)); } q[3] *= m; }
       trails[t] = { dots, len };
     }
   }
@@ -1185,7 +1187,7 @@ SC.hill = (g) => {
         const T = trails[t], hi = trailHi[t];
         for (const [x, y, d, k] of T.dots) {
           const f = sm(d / 40) * (1 - sm((d - T.len + 70) / 70)); if (f <= .01) continue;
-          ctx.globalAlpha = a * f * k * (.24 + hi * .46); ctx.beginPath(); ctx.arc(x, y, (MOB ? 1 : 1.15) + hi * .45, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = a * f * k * ((MOB ? .36 : .26) + hi * .46); ctx.beginPath(); ctx.arc(x, y, (MOB ? 1 : 1.15) + hi * .45, 0, Math.PI * 2); ctx.fill();
         }
       }
       ctx.restore();
