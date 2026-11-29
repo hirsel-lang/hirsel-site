@@ -15,8 +15,8 @@ GITHUB_REPO = "https://github.com/hirsel-lang/hirsel"
 
 AGENT_COMMENT = (
     "<!-- For coding agents: https://hirsel.ai/llms.txt | /llms-full.txt | "
-    "/primer.md | /cookbook.md | /api-index.md — or run `hirsel primer` "
-    "from your installed binary -->"
+    "/primer.md | /cookbook.md | /api-index.md | packages: https://pkg.hirsel.ai — "
+    "or run `hirsel explain primer` from your installed binary -->"
 )
 
 RAM_MARK_SVG = (
@@ -150,14 +150,6 @@ header.top .nav a:hover::after,header.top .nav a:focus-visible::after{transform:
 header.top .nav a[aria-current="page"]{color:var(--ink)}
 header.top .nav a[aria-current="page"]::after{transform:scaleX(1);opacity:1;background:var(--red)}
 header.top .right{margin-left:auto;display:flex;align-items:center;gap:10px;flex:none}
-header.top .hill-link{
-  display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;
-  color:var(--mute);text-decoration:none;padding:6px 10px;border-radius:999px;
-  transition:color var(--t-state) var(--ease),background-color var(--t-state) var(--ease);
-  white-space:nowrap;
-}
-header.top .hill-link .dot{width:8px;height:8px;background:var(--red);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);flex:none}
-header.top .hill-link:hover,header.top .hill-link:focus-visible{color:var(--ink);background:rgba(17,17,15,.045)}
 .pill-copy{
   position:relative;display:inline-flex;align-items:center;gap:6px;
   font-size:13px;font-weight:500;line-height:1;color:var(--mute);
@@ -336,7 +328,7 @@ main.doc li .code-block{margin:10px 0 14px;max-width:none}
   color:var(--body);font-size:15px;
 }
 :where(main.doc) blockquote p:last-child{margin-bottom:0}
-code.w{white-space:normal}
+code.w{white-space:normal;overflow-wrap:anywhere}
 :where(main.doc) :not(pre)>code{
   font-family:var(--mono);font-size:.86em;white-space:nowrap;-webkit-box-decoration-break:clone;box-decoration-break:clone;
   background:rgba(17,17,15,.065);border:1px solid rgba(17,17,15,.09);
@@ -482,14 +474,14 @@ td code{white-space:nowrap}
 @media (max-width:960px){
   header.top{padding:0 16px;gap:12px}
   header.top .menu-btn{display:inline-flex}
-  header.top .hill-link,header.top .nav{display:none}
+  header.top .nav{display:none}
   aside.sidebar{
     position:fixed;top:0;left:0;bottom:0;z-index:40;width:min(304px,86vw);max-height:none;
     background:var(--cream);padding:16px 16px 32px;
-    border-right:1px solid var(--rule);box-shadow:12px 0 36px rgba(17,17,15,.14);
-    transform:translateX(-104%);transition:transform 240ms var(--ease);
+    border-right:1px solid var(--rule);
+    transform:translateX(-104%);visibility:hidden;transition:transform 240ms var(--ease),visibility 0s linear 240ms;
   }
-  aside.sidebar.open{transform:translateX(0)}
+  aside.sidebar.open{transform:translateX(0);visibility:visible;box-shadow:12px 0 36px rgba(17,17,15,.14);transition:transform 240ms var(--ease)}
   aside.sidebar .drawer-head{display:flex}
   .backdrop.open{display:block}
   main.doc{padding:28px 20px 72px}
@@ -512,13 +504,14 @@ td code{white-space:nowrap}
 DOCS_JS = """
 const AGENT_TXT = [
   'Hirsel docs and install for coding agents:',
-  'Authority rule: Always run `hirsel primer` from your installed binary as the exact authority for your installed version.',
+  'Authority rule: Always run `hirsel explain primer` from your installed binary as the exact authority for your installed version.',
   '- Index: https://hirsel.ai/llms.txt',
   '- Full single-file bundle: https://hirsel.ai/llms-full.txt',
   '- Primer (whole language in one page): https://hirsel.ai/primer.md',
   '- Cookbook (tested recipes): https://hirsel.ai/cookbook.md',
   '- Standard library index: https://hirsel.ai/api-index.md',
   '- Specification reference: https://hirsel.ai/docs/spec/',
+  '- Package registry: https://pkg.hirsel.ai',
   '- Gallery: https://hirsel.ai/gallery/',
   '- Agent skill: https://github.com/hirsel-lang/hirsel/blob/main/skills/hirsel/SKILL.md',
   '- Install (Linux x86_64 with glibc 2.28+, or macOS 26+ on Apple Silicon): curl -fsSL https://hirsel.ai/install.sh | sh',
@@ -693,6 +686,7 @@ def render_sidebar(
 
     spec_cur = ' aria-current="page"' if (active_page == "spec" and active_spec is None) else ""
     spec_entry = f'<li><a class="side-page" href="/docs/spec/"{spec_cur}><span>Spec reference</span><span class="tag">spec</span></a></li>'
+    packages_entry = '<li><a class="side-page" href="https://pkg.hirsel.ai"><span>Packages</span><span class="tag">pkg</span></a></li>'
     gallery_entry = '<li><a class="side-page" href="/gallery/"><span>Gallery</span><span class="tag">built</span></a></li>'
 
     spec_group = ""
@@ -719,9 +713,9 @@ def render_sidebar(
         f'<div class="drawer-head"><span class="wm wmfont">hirsel docs</span>'
         f'<button class="drawer-close" id="drawerClose" type="button" aria-label="Close navigation">{CLOSE_ICON}</button></div>'
         f"{parts}"
-        f'<div class="side-group"><p class="side-label">Reference</p><ul class="side-list">{std_entry}{spec_entry}{gallery_entry}</ul></div>'
+        f'<div class="side-group"><p class="side-label">Reference</p><ul class="side-list">{std_entry}{spec_entry}{packages_entry}{gallery_entry}</ul></div>'
         f"{spec_group}"
-        f'<div class="side-foot"><a href="/"><span>&larr; Take a walk</span><span class="sub">Home</span></a></div>'
+        f'<div class="side-foot"><a href="/"><span>&larr; Home</span><span class="sub">hirsel.ai</span></a></div>'
         f"</aside>"
     )
 
@@ -783,6 +777,7 @@ def render_page(
             ("cookbook", "/docs/#cookbook", "Cookbook"),
             ("std", "/docs/std/", "Std"),
             ("spec", "/docs/spec/", "Spec"),
+            ("packages", "https://pkg.hirsel.ai", "Packages"),
             ("gallery", "/gallery/", "Gallery"),
         )
     )
@@ -808,8 +803,8 @@ def render_page(
     ref_note = f"Aligned with {ref}" if ref != "main" else "Tracking main"
     footer_html = (
         f'<footer class="doc-footer">'
-        f'<span>Hirsel &middot; {html.escape(ref_note)} &middot; Run <code>hirsel primer</code> from your binary for exact local authority.</span>'
-        f'<span><a href="/">Home</a> &middot; <a href="/gallery/">Gallery</a> &middot; <a href="{GITHUB_REPO}">GitHub</a></span>'
+        f'<span>Hirsel &middot; {html.escape(ref_note)} &middot; Run <code>hirsel explain primer</code> from your binary for exact local authority.</span>'
+        f'<span><a href="/docs/">Docs</a> &middot; <a href="https://pkg.hirsel.ai">Packages</a> &middot; <a href="/gallery/">Gallery</a> &middot; <a href="/docs/spec/">Spec</a> &middot; <a href="{GITHUB_REPO}">GitHub</a></span>'
         f'</footer>'
     )
 
@@ -827,6 +822,7 @@ def render_page(
             f"  <title>{html.escape(title)}</title>",
             f'  <meta name="description" content="{escaped_desc}">',
             '  <meta name="theme-color" content="#FBF6EC">',
+            '  <meta name="color-scheme" content="light">',
             '  <link rel="icon" href="/favicon.ico" sizes="any">',
             '  <link rel="icon" href="/favicon.svg" type="image/svg+xml">',
             '  <link rel="apple-touch-icon" href="/apple-touch-icon.png">',
@@ -859,7 +855,6 @@ def render_page(
             f'  <a class="brand" href="/" aria-label="Hirsel home">{RAM_MARK_SVG}<span class="wm wmfont">hirsel</span></a>',
             f'  <nav class="nav" aria-label="Documentation">{top_nav_html}</nav>',
             '  <div class="right">',
-            '    <a class="hill-link" href="/"><span class="dot" aria-hidden="true"></span>Take a walk</a>',
             f'    <button class="pill-copy" id="copyAgent" type="button" title="Copy Hirsel docs and install links for coding agents" aria-live="polite">{COPY_ICON}{OK_ICON}<span class="lbl"><span class="idle">Copy for agents</span><span class="done" aria-hidden="true">Copied</span></span></button>',
             f'    <a class="gh" href="{GITHUB_REPO}" aria-label="Source on GitHub" title="Source on GitHub">{GITHUB_ICON}</a>',
             "  </div>",

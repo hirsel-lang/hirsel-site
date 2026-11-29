@@ -4,8 +4,9 @@
 Writes the left-sidebar documentation pages into a built site directory, reading the
 primer.md, cookbook.md, api-index.md and install.sh already in it. tools/build_site.py runs
 this on every build, so the pages are never committed and never go stale:
-  - docs/index.html      One page: install (with the install.sh source), the language
-                         (docs/PRIMER.md) and the cookbook (docs/COOKBOOK.md)
+  - docs/index.html      One page: architecture, install (with the install.sh source), the
+                         language (docs/PRIMER.md), the cookbook (docs/COOKBOOK.md), tooling,
+                         and packages and the registry
   - docs/std/index.html  Filterable standard library index (core/std/API-INDEX.md)
 
 Usage: tools/site_docs.py --out-dir DIR [--release-tag TAG]
@@ -534,8 +535,15 @@ def render_markdown(
     return lead_html, "\n".join(out), toc, release_banner_html
 
 
-PART_IDS = ("install", "language", "cookbook", "tooling")
+PART_IDS = ("architecture", "install", "language", "cookbook", "tooling", "packages")
+ARCHITECTURE_TOC = [
+    ("collapsed-backend-and-store", "Collapsed backend and store"),
+    ("checked-capabilities", "Checked capabilities"),
+    ("deterministic-simulation-and-replay", "Deterministic simulation and replay"),
+    ("fast-output-and-hard-caps", "Fast output and hard caps"),
+]
 INSTALL_TOC = [
+    ("first-place", "Your first Place"),
     ("first-project", "Your first project"),
     ("options", "Pin a version or uninstall"),
     ("source", "Read the installer"),
@@ -546,6 +554,140 @@ TOOLING_TOC = [
     ("record-and-replay", "Record &amp; replay"),
     ("aarch64-cross-compiling", "AArch64 cross-compiling"),
 ]
+PACKAGES_TOC = [
+    ("browsing-and-adding", "Browsing and adding packages"),
+    ("preview-trust", "Preview trust configuration"),
+    ("auditing-authority", "Auditing package authority"),
+    ("enrolling-and-publishing", "Enrolling a scope and publishing"),
+]
+
+PLACE_STARTER = [
+    "hirsel new app --place",
+    "cd app",
+    "hirsel test",
+    "hirsel sdk ts . --output .bindings",
+    "hirsel dev",
+]
+
+
+def prose(md: str, ref: str) -> str:
+    """One paragraph of hand-written copy in inline Markdown (code spans and links)."""
+    return render_inline(md, ref, lambda url, _ref: url)
+
+
+def architecture_part_html(ref: str) -> str:
+    p = lambda md: f"<p>{prose(md, ref)}</p>"
+    return "\n".join(
+        [
+            part_open(
+                1,
+                "architecture",
+                "Architecture",
+                "Hirsel collapses your HTTP server, database, live subscriptions, and scheduled jobs into one executable. "
+                "Four design choices hold the stack together.",
+            ),
+            heading("h2", "collapsed-backend-and-store", "Collapsed backend and store"),
+            p(
+                "A Runner Place compiles your schema and endpoints alongside live queries and periodic jobs using `store@1`, "
+                "a copy-on-write B+tree engine written in Hirsel. Reads run on snapshots while a single fenced writer orders "
+                "mutations through a checksummed journal. Durability beyond local disk relies on S3-compatible object storage "
+                "alone, giving you point-in-time recovery without running a database cluster on the side."
+            ),
+            heading("h2", "checked-capabilities", "Checked capabilities"),
+            p(
+                "Every host resource enters as an explicit parameter: `Dir`, `Net`, `Clock`, `Random`, `Secret`, `Env`, "
+                "`Tasks`, and `Foreign`. Functions without a capability parameter cannot reach that host surface, and "
+                "`hirsel.hcfg` lists the exact grants a program receives at launch."
+            ),
+            heading("h2", "deterministic-simulation-and-replay", "Deterministic simulation and replay"),
+            p(
+                "One build produces the same execution trace for the same inputs, including step counts and `Capacity` errors. "
+                "Swap real host capabilities for `std.sim` with `hirsel test --sim --seeds 100` to exercise crashes, network "
+                "splits, and S3 recovery in milliseconds. Capture production runs with `hirsel run --record` and reproduce them "
+                "offline with `hirsel replay` at zero host grants."
+            ),
+            heading("h2", "fast-output-and-hard-caps", "Fast output and hard caps"),
+            p(
+                "Dev builds use Cranelift, release output uses LLVM, and neither needs a garbage collector or lifetime "
+                "annotations. Wrap untrusted work in `bound bytes` and `bound steps` so runaway inputs return catchable "
+                "errors instead of killing the host."
+            ),
+            "</section>",
+        ]
+    )
+
+
+def packages_part_html(ref: str, parser, query) -> str:
+    card = lambda lines, label: render_code_card(lines, "sh", parser, query, label)
+    p = lambda md: f"<p>{prose(md, ref)}</p>"
+    return "\n".join(
+        [
+            part_open(
+                6,
+                "packages",
+                "Packages and registry",
+                prose(
+                    "The public registry at [`https://pkg.hirsel.ai`](https://pkg.hirsel.ai) serves signed, content-addressed "
+                    "libraries with verified public interfaces and capability audits. Every published release carries a SHA-256 "
+                    "content root, an entry in the append-only release log, and an authority card listing every capability kind "
+                    "the code can reach.",
+                    ref,
+                ),
+            ),
+            heading("h2", "browsing-and-adding", "Browsing and adding packages"),
+            p(
+                "Inspect any library in the browser at `https://pkg.hirsel.ai/p/<name>@<major>`, or search by name, function, "
+                "type, or pure status at [`https://pkg.hirsel.ai/search`](https://pkg.hirsel.ai/search)."
+            ),
+            card(["hirsel add hirsel.ai/archive@1", "hirsel update"], "packages-add"),
+            p(
+                "`hirsel add` verifies the release log, replays the status log for retirements and OSV advisories, checks the "
+                "content root, updates `hirsel.hcfg` and `hirsel.lock`, and records the `authority` ceiling. Unqualified adds "
+                "and updates wait 72 hours after publication; pin an exact version such as `hirsel.ai/archive@1.2.0` to bypass "
+                "the wait."
+            ),
+            heading("h2", "preview-trust", "Preview trust configuration"),
+            p(
+                "While `https://pkg.hirsel.ai` runs as a single-operator preview with quorum 0, named adds require an explicit "
+                "`Preview` entry with pinned keys in `~/.config/hirsel/config.hcfg`. Each package page on "
+                "[`https://pkg.hirsel.ai`](https://pkg.hirsel.ai) prints the active block rendered from the live registry keys."
+            ),
+            heading("h2", "auditing-authority", "Auditing package authority"),
+            p(
+                "Every package row in `hirsel.hcfg` declares an `authority` list. Pure libraries work with `authority: []`. "
+                "Run `hirsel audit` to check the entire closure against its declared ceilings and both signed logs."
+            ),
+            card(["hirsel audit", "hirsel audit --json"], "packages-audit"),
+            p(
+                "`hirsel audit` exits with status `2` when any library reaches a capability outside its declared ceiling, and "
+                "flags retired releases or active OSV advisories."
+            ),
+            heading("h2", "enrolling-and-publishing", "Enrolling a scope and publishing"),
+            p(
+                "Published libraries use scoped names such as `github.com/acme/json@1` or `acme.dev/json@1`. Before your first "
+                "release, enroll the scope so the service knows which subjects may sign uploads:"
+            ),
+            "<ul>"
+            + "".join(
+                f"<li>{p(md)}</li>"
+                for md in (
+                    "GitHub organizations publish the canonical `hirsel-enroll-v1=<digest>` line in the organization "
+                    "description and authorize exact GitHub OIDC workflow selectors.",
+                    "Custom domains serve `https://<host>/.well-known/hirsel-registry.json` over HTTPS with no redirects, "
+                    "naming the origin and scope alongside authorized OIDC or Ed25519 subjects.",
+                )
+            )
+            + "</ul>",
+            p("Once enrolled, publish a single member or a full workspace in dependency order:"),
+            card(["hirsel registry publish", "hirsel registry publish --workspace"], "packages-publish"),
+            p(
+                "The server compiles the package in an isolated admission worker, computes its authority card and public API "
+                "facts, and commits the release to the signed log. Read the [registry specification](/docs/spec/registry/) and "
+                "[packages specification](/docs/spec/packages/) for the full wire and trust contracts."
+            ),
+            "</section>",
+        ]
+    )
 
 
 def tooling_part_html(ref: str, parser, query) -> str:
@@ -596,7 +738,7 @@ def tooling_part_html(ref: str, parser, query) -> str:
     return "\n".join(
         [
             part_open(
-                4,
+                5,
                 "tooling",
                 "Tooling",
                 "Built-in CLI tools for inspecting rules, sampling CPU and replay memory, recording and replaying runs, and cross-compiling for AArch64 Linux and Apple Silicon macOS.",
@@ -685,12 +827,15 @@ def install_part_html(install_sh: str, ref: str, parser, query) -> str:
     return "\n".join(
         [
             part_open(
-                1,
+                2,
                 "install",
                 "Install",
-                "One self-contained native toolchain with Cranelift, LLVM, the simulation libraries, the profiler "
-                "and recorded replay. The installer checks the release bundle against <code>SHA256SUMS</code> "
-                "and links <code>hirsel</code> into <code>~/.hirsel/bin</code> without touching system packages.",
+                prose(
+                    "One toolchain bundles Cranelift, LLVM, the standard library, the simulation runtime, the profiler, and a "
+                    "link kit alongside `store@1` and `runner@1`. The installer verifies the archive against `SHA256SUMS` and "
+                    "links `hirsel` into `~/.hirsel/bin` without altering system packages.",
+                    ref,
+                ),
             ),
             one_liner,
             '<div class="info-grid">'
@@ -700,6 +845,16 @@ def install_part_html(install_sh: str, ref: str, parser, query) -> str:
             "The toolchain is ad-hoc signed, not notarized; installing with <code>curl | sh</code> needs no extra step. "
             "<code>hirsel prof</code> sampling is Linux-only for now.</p></div>"
             "</div>",
+            heading("h2", "first-place", "Your first Place"),
+            "<p>"
+            + prose(
+                "Run `hirsel new app --place` to create a stateful backend with a durable table, a live browser view, local "
+                "JWT auth, simulated S3 storage, and tests. Use `hirsel new hello` when you want a small standalone binary "
+                "without Runner.",
+                ref,
+            )
+            + "</p>",
+            card(PLACE_STARTER, "sh", "install-first-place"),
             heading("h2", "first-project", "Your first project"),
             "<p><code>hirsel new</code> scaffolds a package with <code>hirsel.hcfg</code>, "
             "<code>main.hirsel</code> and <code>tests.hirsel</code>:</p>",
@@ -855,7 +1010,9 @@ def build_docs_pages(
 ) -> dict[str, str]:
     spec_set = set(list_spec_files(ref))
     human_href = lambda url, r: rewrite_human_href(url, r, spec_set)
-    used_ids = set(PART_IDS) | {hid for hid, _ in INSTALL_TOC} | {hid for hid, _ in TOOLING_TOC}
+    used_ids = set(PART_IDS) | {
+        hid for toc in (ARCHITECTURE_TOC, INSTALL_TOC, TOOLING_TOC, PACKAGES_TOC) for hid, _ in toc
+    }
     primer_lead, primer_body, primer_toc, primer_banner = render_markdown(
         primer_md,
         parser=parser,
@@ -875,35 +1032,42 @@ def build_docs_pages(
         href_rewriter=human_href,
     )
     groups = [
+        ("Architecture", "architecture", ARCHITECTURE_TOC),
         ("Install", "install", INSTALL_TOC),
         ("Language", "language", primer_toc),
         ("Cookbook", "cookbook", cook_toc),
         ("Tooling", "tooling", TOOLING_TOC),
+        ("Packages", "packages", PACKAGES_TOC),
     ]
     body = "\n".join(
         [
+            architecture_part_html(ref),
             install_part_html(install_sh, ref, parser, query),
-            part_open(2, "language", "Language", primer_lead, primer_banner),
+            part_open(3, "language", "Language", primer_lead, primer_banner),
             primer_body,
             "</section>",
-            part_open(3, "cookbook", "Cookbook", cook_lead, cook_banner),
+            part_open(4, "cookbook", "Cookbook", cook_lead, cook_banner),
             cook_body,
             "</section>",
             tooling_part_html(ref, parser, query),
+            packages_part_html(ref, parser, query),
         ]
     )
     docs_page = render_page(
         slug="/docs/",
-        title="Hirsel docs: install, language, cookbook and tooling",
+        title="Hirsel docs: architecture, install, language, cookbook, tooling, and packages",
         description=(
-            "Install Hirsel, learn the language section by section, build from "
-            f"{len(cook_toc)} compiler-checked recipes, and use explain, prof, replay and AArch64 cross-compilation."
+            "Install the toolchain, see how one compiled binary unifies your backend and database, work through checked "
+            "cookbook recipes, and audit signed packages from https://pkg.hirsel.ai. Continuous integration checks every "
+            "code block on this page."
         ),
         eyebrow=f"Docs · {ref}" if ref != "main" else "Docs",
         heading="Hirsel docs",
-        lead=(
-            f"Install the toolchain, read the language in {len(primer_toc)} short sections, build from "
-            f"{len(cook_toc)} compiler-checked recipes, and explore built-in tooling. Every <code>hirsel</code> block here is checked by CI."
+        lead=prose(
+            "Install the toolchain, see how one compiled binary unifies your backend and database, work through checked "
+            "cookbook recipes, and audit signed packages from [`https://pkg.hirsel.ai`](https://pkg.hirsel.ai). Continuous "
+            "integration checks every code block on this page.",
+            ref,
         ),
         body_html=body,
         nav_key="docs",

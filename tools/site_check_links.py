@@ -6,7 +6,7 @@ Checks:
    `llms.txt` and `llms-full.txt` exists in git at `<ref>`.
 2. Every internal `href` in every `.html` file under `--site-dir` resolves to an
    existing file (or `<dir>/index.html`) inside `--site-dir`, and any `#fragment`
-   exists on the target page (except interactive walk views on `/`).
+   exists on the target page.
 
 Usage:
   python3 tools/site_check_links.py --site-dir _site [--release-tag TAG]
@@ -28,21 +28,6 @@ ROOT = HIRSEL
 GH_LINK_RE = re.compile(
     r"https://github\.com/hirsel-lang/hirsel/(blob|tree)/([^/\s)\"'>]+)/([^\s)\"'>#]+)"
 )
-# Interactive JS walk view hashes on site/index.html that are handled by script.
-INDEX_WALK_HASHES = {
-    "hill",
-    "safe",
-    "parallel",
-    "memory",
-    "bounded",
-    "deterministic",
-    "authority",
-    "local",
-    "fast",
-    "meaning",
-}
-
-
 class HtmlLinkCollector(html.parser.HTMLParser):
     def __init__(self) -> None:
         super().__init__()
@@ -147,8 +132,6 @@ def check_internal_html_links(site_dir: Path) -> tuple[int, list[str]]:
             if has_frag and frag and target in parsed:
                 target_rel = target.relative_to(site_dir).as_posix()
                 if frag not in parsed[target].ids:
-                    if target_rel == "index.html" and frag in INDEX_WALK_HASHES:
-                        continue
                     errors.append(
                         f"{rel.as_posix()}: missing anchor #{frag} in {target_rel} (from {href!r})"
                     )

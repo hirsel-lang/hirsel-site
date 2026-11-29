@@ -48,18 +48,21 @@ def llms_header(ref: str) -> str:
     )
     return f"""# Hirsel
 
-> Hirsel is a zero-GC native systems programming language with explicit capabilities, bounded memory and steps, deterministic runtime execution, and recorded replay.
+> Hirsel compiles your whole backend into one native binary.
 
-**Authority rule:** Always run `hirsel primer` from your installed binary as the exact authority for your installed version. Use `hirsel explain RULE` for any diagnostic rule ID and `hirsel inspect --core --interface` / `hirsel inspect --std --interface` for exact function signatures. {tag_note}
+Collapse your backend and database into one compiled program. Write durable tables, typed endpoints, live queries, scheduled jobs, and authority checks together, test the full stack deterministically in milliseconds, and back durability beyond local disk with S3 alone.
+
+**Authority rule:** Always run `hirsel explain primer` from your installed binary as the exact authority for your installed version. Use `hirsel explain RULE` for any diagnostic rule ID and `hirsel inspect --core --interface` / `hirsel inspect --std --interface` for exact function signatures. {tag_note}
 
 ## Quick start
 
 ```sh
 curl -fsSL https://hirsel.ai/install.sh | sh   # Linux x86_64 (glibc 2.28+) or macOS 26+ on Apple Silicon
-hirsel new app && cd app
-hirsel check
+hirsel new app --place
+cd app
 hirsel test
-hirsel run
+hirsel sdk ts . --output .bindings
+hirsel dev
 ```
 
 ## Docs
@@ -68,7 +71,8 @@ hirsel run
 - [Cookbook](https://hirsel.ai/cookbook.md): tested task-shaped recipes (CLI, files, HTTP router, Store, tasks/units, `sim` testing & laws, `Inline`/`Simd`)
 - [Standard library index](https://hirsel.ai/api-index.md): every `std` module and its operations
 - [Specification reference](https://hirsel.ai/docs/spec/): normative chapters for syntax, ownership, memory, budgets, capabilities, CLI, packages, and protocols
-- [Gallery](https://hirsel.ai/gallery/): systems built in Hirsel (Serve durable server platform, pure-Hirsel real-time media and WebRTC stack, and hirsel.ai)
+- [Package registry](https://pkg.hirsel.ai): signed, capability-audited Hirsel libraries
+- [Gallery](https://hirsel.ai/gallery/): systems built in Hirsel (Runner and Store, the pkg.hirsel.ai package registry, pure-Hirsel real-time media and WebRTC stack, and hirsel.ai)
 - [Full agent bundle (llms-full.txt)](https://hirsel.ai/llms-full.txt): single-file bundle containing intro, primer, cookbook, std API index, and agent skill
 - [Agent skill (SKILL.md)]({GITHUB}blob/{ref}/skills/hirsel/SKILL.md): iterative check/explain/inspect workflow for coding agents
 - [Install script](https://hirsel.ai/install.sh): release installer for Linux x86_64 and macOS on Apple Silicon
@@ -131,9 +135,10 @@ def rewrite_index_links(index: bytes, ref: str) -> bytes:
 
 
 def readme_catalog(readme_text: str, ref: str) -> str:
-    marker = "\n## Toolchain packages\n"
+    """The README's package catalog, from its packages heading to its License section."""
+    marker = "\n## Core and toolchain packages\n"
     if marker not in readme_text:
-        return ""
+        raise ValueError(f"README.md at {ref!r} has no {marker.strip()!r} section")
     start = readme_text.index(marker)
     end = readme_text.index("\n## License\n", start)
     return rewrite_github_links(readme_text[start:end], ref)
@@ -191,7 +196,7 @@ def build_site_docs(ref: str, lastmod: str) -> dict[str, bytes]:
             raise ValueError(f"git ref {ref!r} has no core/std/API-INDEX.md")
         primer_raw = stamp_release_banner(
             primer_raw,
-            f"> Documentation for Hirsel `{ref}`. Always run `hirsel primer` from your installed binary as the exact authority for your installed version.",
+            f"> Documentation for Hirsel `{ref}`. Always run `hirsel explain primer` from your installed binary as the exact authority for your installed version.",
         )
         cookbook_at_ref = git_read(ref, "docs/COOKBOOK.md")
         if cookbook_at_ref is not None:
@@ -200,7 +205,7 @@ def build_site_docs(ref: str, lastmod: str) -> dict[str, bytes]:
         else:
             cookbook_raw = stamp_release_banner(
                 COOKBOOK.read_bytes(),
-                f"> Note: this cookbook tracks `main`. Always run `hirsel primer` and `hirsel inspect --std --interface` from your installed `{ref}` binary for exact signatures.",
+                f"> Note: this cookbook tracks `main`. Always run `hirsel explain primer` and `hirsel inspect --std --interface` from your installed `{ref}` binary for exact signatures.",
             )
             cookbook_ref = "main"
         skill_raw = git_read(ref, "skills/hirsel/SKILL.md")

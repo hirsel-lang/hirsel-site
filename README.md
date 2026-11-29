@@ -44,7 +44,7 @@ arms differ from the platforms the site's copy names (`SUPPORTED_TARGETS` in
 
 `--release-tag TAG` picks another tag, and `--release-tag main` uses the checkout's working
 tree. `HIRSEL_REPO` can stand in for `--hirsel-repo`. A source check runs in the image build
-too: `tools/site_highlight.py --check` (the landing page's highlighted snippets against the grammar).
+too: `tools/site_highlight.py --check` (the landing page's highlighted Hirsel proof against the grammar).
 Run it without `--check` to regenerate.
 
 ## The server
