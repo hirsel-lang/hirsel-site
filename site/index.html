@@ -109,8 +109,13 @@ header .ov-nav a{position:relative;color:var(--mute);text-decoration:none;paddin
 header .ov-nav a::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1.5px;background:currentColor;transform:scaleX(0);transform-origin:left;opacity:.35;transition:transform var(--t-state) var(--ease),opacity var(--t-state) var(--ease)}
 header .ov-nav a:hover,header .ov-nav a:focus-visible{color:var(--ink)}
 header .ov-nav a:hover::after,header .ov-nav a:focus-visible::after{transform:scaleX(1)}
-header .idx{flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
+header .idx{flex:1;min-width:0;display:flex;align-items:center;gap:20px;overflow-x:auto;scrollbar-width:none}
 header .idx::-webkit-scrollbar{display:none}
+/* the two trails: which one you walk, a quiet pair of words; the one underfoot sits on a patch of shade */
+.trails{display:inline-flex;flex:none;gap:2px;padding:2px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--rule)}
+.trails button{padding:3px 10px 4px;border-radius:999px;font-size:13px;font-weight:500;line-height:1.3;color:var(--mute);white-space:nowrap;transition:color var(--t-state) var(--ease),background-color var(--t-state) var(--ease)}
+.trails button:hover,.trails button:focus-visible{color:var(--ink)}
+.trails button[aria-pressed="true"]{color:var(--ink);background:rgba(17,17,15,.07);cursor:default}
 header .strip{position:relative;display:flex;gap:18px;font-size:14px;font-weight:500;white-space:nowrap}
 header .strip button{position:relative;color:var(--mute);padding:4px 0 5.5px;transition:color var(--t-state) var(--ease);flex:none}
 header .strip button::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1.5px;background:currentColor;transform:scaleX(0);transform-origin:left;opacity:.35;transition:transform var(--t-state) var(--ease),opacity var(--t-state) var(--ease)}
@@ -124,15 +129,17 @@ header .strip button.on::after{transform:scaleX(1);opacity:1}
 .land h1{margin:0;font-size:clamp(72px,10.5vw,148px);line-height:.82}
 .land .head{margin:18px 0 0 4px;font-size:24px;line-height:1.2;font-weight:600;letter-spacing:-.02em;color:var(--ink);text-wrap:balance}
 .land .tag{margin:10px 0 0 5px;max-width:42ch;font-size:16px;line-height:1.5;font-weight:400;color:#3d3b35;text-wrap:pretty}
-.land .actions{margin:22px 0 0 4px;display:flex;align-items:baseline;gap:26px}
-.land .in,.land .sublink{margin:0;font-size:15.5px;font-weight:500;line-height:1.4;padding-bottom:3px;border-bottom:1.5px solid var(--ink);border-radius:1px}
+.land .actions{margin:22px 0 0 4px;display:flex;flex-wrap:wrap;align-items:baseline;gap:12px 26px}
+.land .in{margin:0;font-size:15.5px;font-weight:500;line-height:1.4;padding-bottom:3px;border-bottom:1.5px solid var(--ink);border-radius:1px}
 .land .in{display:inline-flex;gap:10px;align-items:center;transition:border-color var(--t-state) var(--ease)}
-.land .in:focus-visible,.land .sublink:focus-visible{outline-offset:6px}
+.land .in:focus-visible{outline-offset:6px}
+.land .in{white-space:nowrap}
 .land .in span{transition:transform var(--t-state) var(--ease)}
 .land .in:hover span,.land .in:focus-visible span{transform:translateX(6px)}
 .land .in:active span{transform:translateX(10px);transition-duration:var(--t-press)}
-.land .sublink{color:var(--mute);text-decoration:none;border-bottom-color:rgba(17,17,15,.3);transition:color var(--t-state) var(--ease),border-color var(--t-state) var(--ease)}
-.land .sublink:hover,.land .sublink:focus-visible{color:var(--ink);border-bottom-color:var(--ink)}
+/* the second trail: the same words a step quieter, inked when it is the one you point at */
+.land .in.alt{color:var(--mute);border-bottom-color:rgba(17,17,15,.3);transition:color var(--t-state) var(--ease),border-color var(--t-state) var(--ease)}
+.land .in.alt:hover,.land .in.alt:focus-visible{color:var(--ink);border-bottom-color:var(--ink)}
 
 /* Quiet bottom-left install command — no proof strip, no divider across the grass */
 .foot-strip{position:fixed;left:max(48px,var(--sal));bottom:calc(20px + var(--sab));z-index:2;max-width:calc(100% - 96px)}
@@ -205,12 +212,15 @@ header .strip button.on::after{transform:scaleX(1);opacity:1}
 #nextBtn:hover .ar,#nextBtn:focus-visible .ar{transform:translateX(4px)}
 /* the walk's last stop: quiet handoff out to Docs, Packages and Gallery */
 .walk a{text-decoration:none;color:var(--mute);transition:color var(--t-state) var(--ease)} .walk a:hover,.walk a:focus-visible{color:var(--ink)}
+.walk{flex-wrap:wrap;row-gap:10px}
 .walk .nx{margin-left:auto}
-.walk .end-links{margin-left:auto;display:inline-flex;align-items:baseline;gap:14px}
+/* a trail's last stop: on to the other trail, in ink; under it, out to Docs, Packages and Gallery */
+.walk .nx.over{color:var(--ink)}
+.walk .end-links{flex-basis:100%;display:flex;justify-content:flex-end;align-items:baseline;gap:14px;font-size:13px}
 .walk .end-links a{border-bottom:1px solid rgba(17,17,15,.22);padding-bottom:1px}
 .walk .end-links a:hover,.walk .end-links a:focus-visible{border-bottom-color:var(--ink)}
 .handoff{display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--rule);flex-wrap:wrap;align-items:baseline;gap:6px 14px;font-size:12.5px;color:var(--mute)}
-.handoff span{font-size:12px;opacity:.8}
+.handoff button{font-size:13.5px;font-weight:600;color:var(--ink);margin-right:4px}
 .handoff a{text-decoration:none;border-bottom:1px solid rgba(17,17,15,.26);padding-bottom:1px}
 :focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 
@@ -244,9 +254,9 @@ header .strip button.on::after{transform:scaleX(1);opacity:1}
   .land h1{font-size:64px}
   .land .head{font-size:20px;margin-top:12px;margin-left:2px}
   .land .tag{font-size:14.5px;margin-top:8px;margin-left:2px}
-  .land .actions{margin-top:14px;margin-left:2px;gap:22px}
-  .land .in,.land .sublink{position:relative;font-size:14.5px}
-  .land .in::after,.land .sublink::after{content:"";position:absolute;inset:-8px -8px -6px}
+  .land .actions{margin-top:14px;margin-left:2px;gap:10px 22px}
+  .land .in{position:relative;font-size:14.5px}
+  .land .in::after{content:"";position:absolute;inset:-8px -8px -6px}
   .foot-strip{left:max(18px,var(--sal));bottom:calc(18px + var(--sab));max-width:calc(100% - 36px)}
   .install-btn{font-size:11px;padding:5px 9px}
   .install-btn code{overflow:hidden;text-overflow:ellipsis}
@@ -271,11 +281,9 @@ header .strip button.on::after{transform:scaleX(1);opacity:1}
 .bar .step{width:48px;height:48px;display:inline-flex;align-items:center;font-size:18px;color:var(--mute);transition:color var(--t-state) var(--ease)}
 .bar .step .ar{display:inline-block;font-style:normal;transition:transform var(--t-press) var(--ease)}
 #bPrev{justify-content:flex-start}
-#bNext,#bEnd{justify-content:flex-end}
-/* the last stop's forward slot: out to the source, drawn as the header's mark */
-#bEnd{color:var(--mute)}
-#bEnd svg{width:18px;height:18px;display:block}
-#bEnd:active{color:var(--ink)}
+#bNext{justify-content:flex-end}
+/* a trail's last stop: the forward step crosses to the other trail, so it is inked */
+#bNext.over{color:var(--ink)}
 .bar .step:not(:disabled):active{color:var(--ink)}
 #bPrev:not(:disabled):active .ar{transform:translateX(-4px)}
 #bNext:not(:disabled):active .ar{transform:translateX(4px)}
@@ -283,7 +291,7 @@ header .strip button.on::after{transform:scaleX(1);opacity:1}
 .bar .now:active{background:rgba(17,17,15,.05)}
 .bar .name{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;line-height:1;white-space:nowrap}
 .bar .name svg{width:10px;height:10px;flex:none;color:var(--mute)}
-/* eight small patches, one per property: the one you stand on is inked */
+/* small patches, one per stop on this trail: the one you stand on is inked */
 .ticks{display:flex;gap:4px}
 .ticks i{width:12px;height:6px;background:#D3C6A9;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);transition:background-color var(--t-state) var(--ease)}
 .ticks i.on{background:var(--ink)}
@@ -305,6 +313,8 @@ header .menu:active{background:rgba(17,17,15,.06)}
 .list .x{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:var(--mute)}
 .list .x svg{width:16px;height:16px}
 .list .x:active{background:rgba(17,17,15,.06)}
+.list .trails{display:flex;margin:2px 12px 10px}
+.list .trails button{flex:1;min-height:40px;font-size:15px}
 .list ol{list-style:none;margin:0;padding:0}
 .list li+li{border-top:1px solid var(--rule)}
 .list li:first-child{margin-bottom:6px;border-bottom:1px solid var(--rule)}
@@ -339,7 +349,11 @@ header .menu:active{background:rgba(17,17,15,.06)}
 <!-- without scripts: keep the cover readable, hide only the interactive canvas and walk buttons -->
 <noscript><style>
 html,body{height:auto;overflow:auto}
-#c,#walkIn,.panel,.bar,.list{display:none!important}
+#c,#walkIn,#walkLang,.panel,.bar,.list{display:none!important}
+.ns-trails{max-width:42rem;margin:0 max(48px,var(--sal)) 64px;padding-top:8px;border-top:1px solid var(--rule)}
+.ns-trails h2{margin:28px 0 10px;font-size:20px;font-weight:600;letter-spacing:-.01em}
+.ns-trails ol{margin:0;padding-left:1.4em;font-size:15px;line-height:1.55;color:#3d3b35}
+.ns-trails li+li{margin-top:6px}
 .hero-stage{position:static;height:auto;padding:96px max(48px,var(--sar)) 48px max(48px,var(--sal))}
 .land,.foot-strip{position:static;max-width:42rem;margin-top:28px}
 </style></noscript>
@@ -347,17 +361,9 @@ html,body{height:auto;overflow:auto}
 <body>
 <header>
   <button class="wm wmfont" id="wm" aria-label="Hirsel home" hidden>hirsel</button>
-  <nav class="idx" id="idx" aria-label="Properties" hidden>
-    <div class="strip" id="strip">
-      <button data-v="safe">Safe</button>
-      <button data-v="parallel">Parallel</button>
-      <button data-v="memory">Memory</button>
-      <button data-v="bounded">Bounded</button>
-      <button data-v="deterministic">Deterministic</button>
-      <button data-v="authority">Explicit authority</button>
-      <button data-v="local">Local</button>
-      <button data-v="fast">Fast</button>
-    </div>
+  <nav class="idx" id="idx" aria-label="Stops" hidden>
+    <div class="trails" id="trailSw" role="group" aria-label="Trail"><button data-t="stack" aria-pressed="false">Stack</button><button data-t="language" aria-pressed="false">Language</button></div>
+    <div class="strip" id="strip"></div>
   </nav>
   <nav class="ov-nav" id="ovNav" aria-label="Site">
     <a href="/docs/">Docs</a>
@@ -374,8 +380,8 @@ html,body{height:auto;overflow:auto}
     <p class="head">Good fences make fast systems.</p>
     <p class="tag">Your backend, database, queues, realtime and auth compile into one native binary. Explicit capabilities, byte and step budgets, deterministic replay. Beyond local disk, it needs only S3.</p>
     <div class="actions">
-      <button class="in" id="walkIn">Take a walk <span aria-hidden="true">&rarr;</span></button>
-      <a class="sublink" href="/docs/">Docs</a>
+      <button class="in" id="walkIn" data-t="stack">Walk the stack <span aria-hidden="true">&rarr;</span></button>
+      <button class="in alt" id="walkLang" data-t="language">Walk the language <span aria-hidden="true">&rarr;</span></button>
     </div>
   </section>
   <div class="foot-strip" id="footStrip">
@@ -387,6 +393,31 @@ html,body{height:auto;overflow:auto}
     </button>
   </div>
 </div>
+
+<noscript>
+<section class="ns-trails" aria-label="The two trails">
+  <h2>Walk the stack</h2>
+  <ol>
+    <li><b>Places.</b> One fold holds the whole flock: a Hirsel program’s transactions, queries and Store built into one native binary.</li>
+    <li><b>Store.</b> The cairn remembers every stone: typed tables and indexes declared in code, and every commit moves the head on by one.</li>
+    <li><b>Reactive.</b> A stone dropped in the fold reaches the ridge: a query is a subscription, and subscribers get each new answer.</li>
+    <li><b>Durable.</b> The flock comes home after the storm: a reply leaves only once its commit is durable, on local disk or S3.</li>
+    <li><b>Simulation.</b> Every storm can be walked again: std.sim schedules crashes, torn writes and cut links from one seed.</li>
+    <li><b>Packages.</b> Every gate carries its maker’s seal: signed packages, sha256 pins, and authority ceilings refused at check.</li>
+  </ol>
+  <h2>Walk the language</h2>
+  <ol>
+    <li><b>Safe.</b> No undefined behaviour, data races, use after free or leaked resources.</li>
+    <li><b>Parallel.</b> Tasks share nothing; values move through spawns, channels and joins.</li>
+    <li><b>Memory.</b> One owner, regions freed at once, and declared layouts.</li>
+    <li><b>Bounded.</b> bound bytes and bound steps; running out is Capacity or OutOfTime.</li>
+    <li><b>Deterministic.</b> One build, the same inputs, the same run, recorded or simulated.</li>
+    <li><b>Explicit authority.</b> Files, network, clocks and secrets arrive only as parameters.</li>
+    <li><b>Local.</b> Checking a definition reads only its body and the signatures it names.</li>
+    <li><b>Fast.</b> Native code through Cranelift and LLVM, with no garbage collector.</li>
+  </ol>
+</section>
+</noscript>
 
 <section class="panel" id="panel" aria-live="polite" hidden>
   <h2 id="pTitle"></h2>
@@ -410,49 +441,65 @@ fn fill() -&gt; Result[List[u64], Capacity] {
     <span class="end-links" id="endLinks" hidden><a href="/docs/">Docs</a><a href="https://pkg.hirsel.ai">Packages</a><a href="/gallery/">Gallery</a></span>
   </div>
   <div class="handoff" id="handoff" hidden>
-    <span>Next:</span>
+    <button id="handBtn"></button>
     <a href="/docs/">Docs</a>
     <a href="https://pkg.hirsel.ai">Packages</a>
     <a href="/gallery/">Gallery</a>
   </div>
 </section>
 
-<nav class="bar" id="bar" aria-label="Walk the hill" hidden>
+<nav class="bar" id="bar" aria-label="Walk the trail" hidden>
   <button class="step" id="bPrev"><i class="ar" aria-hidden="true">&larr;</i></button>
   <button class="now" id="bNow" aria-haspopup="dialog" aria-controls="list" aria-expanded="false">
     <span class="name"><span id="bName"></span><svg viewBox="0 0 10 10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.5 5 3.5l3 3"/></svg></span>
-    <span class="ticks" id="ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+    <span class="ticks" id="ticks" aria-hidden="true"></span>
   </button>
   <button class="step" id="bNext"><i class="ar" aria-hidden="true">&rarr;</i></button>
-  <a class="step" id="bEnd" href="/gallery/" aria-label="Gallery" hidden><i class="ar" aria-hidden="true">&rarr;</i></a>
 </nav>
 
-<dialog class="list" id="list" aria-label="All views">
+<dialog class="list" id="list" aria-label="All stops">
   <div class="top">
     <span class="wmfont" aria-hidden="true">hirsel</span>
     <button class="x" id="listX" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
   </div>
-  <ol id="listItems">
-    <li><button data-v="hill"><i aria-hidden="true"></i>The hill</button></li>
-    <li><button data-v="safe"><i aria-hidden="true"></i>Safe</button></li>
-    <li><button data-v="parallel"><i aria-hidden="true"></i>Parallel</button></li>
-    <li><button data-v="memory"><i aria-hidden="true"></i>Memory</button></li>
-    <li><button data-v="bounded"><i aria-hidden="true"></i>Bounded</button></li>
-    <li><button data-v="deterministic"><i aria-hidden="true"></i>Deterministic</button></li>
-    <li><button data-v="authority"><i aria-hidden="true"></i>Explicit authority</button></li>
-    <li><button data-v="local"><i aria-hidden="true"></i>Local</button></li>
-    <li><button data-v="fast"><i aria-hidden="true"></i>Fast</button></li>
-  </ol>
+  <div class="trails" id="listTrails" role="group" aria-label="Trail"><button data-t="stack" aria-pressed="false">Stack</button><button data-t="language" aria-pressed="false">Language</button></div>
+  <ol id="listItems"></ol>
 </dialog>
 
 <script>
 /* ---------- content ---------- */
-const VIEWS = ['hill', 'safe', 'parallel', 'memory', 'bounded', 'deterministic', 'authority', 'local', 'fast'];
-/* One meaning folded into Deterministic; old links land there */
+const TRAILS = {
+  stack: ['places', 'store', 'reactive', 'durable', 'simulation', 'packages'],
+  language: ['safe', 'parallel', 'memory', 'bounded', 'deterministic', 'authority', 'local', 'fast'],
+};
+const TNAME = { stack: 'Stack', language: 'Language' };
+const VIEWS = ['hill', ...TRAILS.stack, ...TRAILS.language];
+const trailOf = v => TRAILS.stack.includes(v) ? 'stack' : TRAILS.language.includes(v) ? 'language' : null;
+const otherTrail = t => t === 'stack' ? 'language' : 'stack';
+/* where a view stands on the hill: the language walks east of the cover, the stack walks west */
+const PAN = v => { const t = trailOf(v); return !t ? 0 : t === 'language' ? TRAILS.language.indexOf(v) + 1 : -(TRAILS.stack.indexOf(v) + 1); };
+/* One meaning folded into Deterministic; old links land there. A bare stop name is that stop. */
 const ALIAS = { meaning: 'deterministic' };
-const viewOf = h => ALIAS[h] || h;
+function viewOfHash(h) {
+  const m = /^(stack|language)\/([a-z]+)$/.exec(h);
+  if (m) return TRAILS[m[1]].includes(m[2]) ? m[2] : null;
+  const v = ALIAS[h] || h;
+  return trailOf(v) ? v : null;
+}
 const COPY = {
   hill: ['The hill', '', ''],
+  places: ['Places', 'One fold holds the whole flock.',
+    'A Place is one Hirsel program: its transactions, its queries and its Store, built into one native binary. Each entry point is registered by name with its own byte and step budget. hirsel dev rebuilds a Place as its sources change and keeps its store across sessions.'],
+  store: ['Store', 'The cairn remembers every stone.',
+    'Tables and indexes are declared in code and typed by their codecs. A transaction commits whole or not at all, and each commit moves the store’s head on by one. hirsel store inspect shows the head and every table.'],
+  reactive: ['Reactive', 'A stone dropped in the fold reaches the ridge.',
+    'A query is a subscription. The Place keeps track of what each one read, and when a transaction changes those rows, every subscriber gets the new answer. hirsel sdk ts writes typed TypeScript for each transaction under call and each query under subscribe.'],
+  durable: ['Durable', 'The flock comes home after the storm.',
+    'A reply leaves only once its commit is durable, so a crash never takes back an answer: the Store reopens at what it acknowledged, on local disk or on S3. hirsel store backup copies a store while it serves.'],
+  simulation: ['Simulation', 'Every storm can be walked again.',
+    'std.sim stands in for the clock, the network, the disk and S3. One seed schedules the crashes, torn writes and cut links; hirsel test --sim --seeds sweeps many seeds, and --seed walks one again, step for step.'],
+  packages: ['Packages', 'Every gate carries its maker’s seal.',
+    'Packages from pkg.hirsel.ai arrive signed, and hirsel.lock pins each one by sha256. A dependency gets only the authority its entry grants; one that reaches further is refused at check. hirsel audit lists what each package reaches.'],
   safe: ['Safe', 'Nothing is left lying on the hill.',
     'An accepted program has no undefined behaviour, no data races, no use after free and no leaked resources. Values are freed deterministically without a garbage collector; native C libraries behind Foreign are trusted.'],
   parallel: ['Parallel', 'Every task keeps to its own ground.',
@@ -460,13 +507,13 @@ const COPY = {
   memory: ['Memory', 'The type decides who frees.',
     'An ordinary type has one owner, freed when it leaves scope. Data that dies together lives in a region and is freed at once; Columns[T], Inline[T, N] and Simd[T, N] declare exact layout. Sharing is opt-in and counted, and a move never copies owned data.'],
   bounded: ['Bounded', 'A full patch refuses the next mouthful.',
-    'Every allocation counts against a byte limit (bound bytes) and loops can be capped by steps (bound steps). Running out raises Capacity or OutOfTime, ordinary failures the program can catch and recover from.'],
+    'Every allocation counts against a byte limit (bound bytes), and a loop can be capped by steps (bound steps). Running out is Capacity or OutOfTime, an ordinary failure the program catches and recovers from.'],
   deterministic: ['Deterministic', 'One run, every time.',
     ['Given the same outside inputs, replay values and limits, every run of one build behaves identically — down to steps and OOM. Excludes Foreign code and external stops.',
       ['replay', 'Record with hirsel run --record and replay with hirsel tape replay at zero host grants.'],
-      ['simulate', 'Swap real capabilities for std.sim (virtual clock, network, S3) and sweep seeds with hirsel test --sim.']]],
+      ['simulate', 'Swap real capabilities for std.sim (virtual clock, network, disk, S3) and sweep seeds with hirsel test --sim. std.sim.world plans crashes and power cuts across the whole stack from one seed.']]],
   authority: ['Explicit authority', 'Only a sheep handed the key goes through the gate.',
-    'Files, network, clocks, randomness, env, tasks, secrets and Foreign arrive only as parameters. Linux Dir uses openat2(RESOLVE_BENEATH), Net uses explicit allowlists, Secret is unreadable, and missing grants exit 103 listing every missing grant.'],
+    'Files, network, clocks, randomness, env, tasks, secrets and Foreign arrive only as parameters. Linux Dir uses openat2(RESOLVE_BENEATH), Net uses explicit allowlists, Secret is unreadable, and missing grants exit 103 listing every missing grant. A package from pkg.hirsel.ai gets no more than the authority its dependency entry grants.'],
   local: ['Local', 'Each sheep needs only its own ground.',
     'Checking a definition reads only its own body and the signatures it names, backed by a per-definition Merkle cache and hash-addressed code. hirsel.lock pins sha256 roots. Packages from pkg.hirsel.ai arrive signed, and hirsel audit shows the authority each one reaches.'],
   fast: ['Fast', 'A straight line across the hill.',
@@ -474,10 +521,90 @@ const COPY = {
       ['build', 'Per-definition caching checks each definition once, so a body edit rechecks only that definition.'],
       ['run', 'Declared layouts, regions, Columns[T] and Simd[T, N] keep hot loops tight with bounds, overflow and step checks on.']]],
 };
-/* In code: each property as real Hirsel, opened on request. Every program here is checked by
+/* In code: each stop as real Hirsel, opened on request. Every program here is checked by
    `hirsel check` as shown (refusals explain why the checker rejects the line); the shell lines
    are transcripts. no: the line numbers (from 0) of the one refusal or failure, set in red. */
 const CODE = {
+  places: { no: [], src: [
+    'fn place(mut r: Registry)',
+    '    -> Result[(), runner.RegisterError] {',
+    '  runner.transact(mut r, code.describe(pen),',
+    '    65536u64, runner.DEFAULT_STEPS)?',
+    '  runner.query(mut r, code.describe(flock),',
+    '    flock_slots()?, 1048576u64,',
+    '    runner.DEFAULT_STEPS)',
+    '}',
+    '$ hirsel dev --listen 127.0.0.1:7701',
+    'accepted: 395 files, 7402 checked definitions',
+    'hirsel dev: serving generation 1, activation 1, store /tmp/flock/.hirsel-dev/stores/1 (local directory), allowance 16777216',
+    'hirsel dev listening on 127.0.0.1:7701'] },
+  store: { no: [], src: [
+    'fn schema(mut d: store.Declare)',
+    '    -> Result[Handles, store.Error] {',
+    '  let rows: std.codec.Codec[Sheep] =',
+    '    std.codec.of()',
+    '  let mut t = store.declare_table(mut d,',
+    '    "sheep", std.codec.key_u64(), rows)?',
+    '  let by_fold = store.index(mut d, mut t,',
+    '    "by_fold", Many, code.describe(folds),',
+    '    std.codec.key_u64())?',
+    '  let sheep = store.finish(mut d, take t)?',
+    '  Ok(Handles(sheep: sheep, by_fold: by_fold))',
+    '}',
+    '$ hirsel store inspect .hirsel-dev/stores/1 \\',
+    '    2>&1 | grep -v index',
+    'store bbca6cc1ce100a843103b49e43c4a7b4 head 1',
+    'table hirsel.runner.activation: 1 rows',
+    'table hirsel.runner.releases: 1 rows',
+    'table sheep: 0 rows',
+    'hirsel store inspect needs 52363056 bytes'] },
+  reactive: { no: [], src: [
+    'fn flock(tx: store.Tx, h: Handles,',
+    '    take _arg: ())',
+    '    -> Result[runner.Answer[()], Capacity] {',
+    '  runner.table_answer("sheep", h.sheep,',
+    '    Unbounded, Unbounded)',
+    '}',
+    '$ hirsel sdk ts . -o gen',
+    '$ grep -o \'\\w*: { "main": { "\\w*"\' \\',
+    '    gen/entries.d.ts',
+    'call: { "main": { "pen"',
+    'subscribe: { "main": { "flock"',
+    'subscribeDecoded: { "main": { "flock"'] },
+  durable: { no: [], src: [
+    'fn pen(mut tx: store.Tx, h: Handles,',
+    '    who: runner.Caller, take s: Sheep)',
+    '    -> Result[(), Never] {',
+    '  result.unwrap(',
+    '    store.put(mut tx, h.sheep, s.id, s))',
+    '  Ok(())',
+    '}  // replies once the commit is durable',
+    '$ hirsel store backup .hirsel-dev/stores/1 \\',
+    '    /tmp/bk',
+    'hirsel store backup needs 56122854 bytes',
+    'hirsel store backup repeats need 0 bytes',
+    'backup bbca6cc1ce100a843103b49e43c4a7b4 head 1'] },
+  simulation: { no: [], src: [
+    '$ hirsel test --sim --seeds 3 \\',
+    '    --filter round_trip',
+    'pass executed local/flock@1/tests/round_trip (seed 0) (2.534 ms)',
+    'pass executed local/flock@1/tests/round_trip (seed 1) (2.464 ms)',
+    'pass executed local/flock@1/tests/round_trip (seed 2) (2.402 ms)',
+    '$ hirsel test --sim --seed 1 \\',
+    '    --filter round_trip',
+    'pass executed local/flock@1/tests/round_trip (seed 1) (2.462 ms)'] },
+  packages: { no: [9, 10], src: [
+    '// app/hirsel.hcfg grants csv authority: []',
+    '// csv/lib.hirsel:',
+    'pub fn phone(n: Net) -> u64 waits {',
+    '  match host.connect(n, HOME, Never) {',
+    '    Ok(_) => 1,',
+    '    Error(_) => 0,',
+    '  }',
+    '}',
+    '$ hirsel check',
+    'hirsel: ../app/hirsel.hcfg: dependencies.csv: hirsel.ai/csv@1 reaches Net, which authority = [] does not grant',
+    '  Net: hirsel.ai/csv@1/csv/phone -> Connect'] },
   safe: { no: [2], src: [
     'fn keep(take name: String) -> String {',
     '  let kept = name',
@@ -500,16 +627,19 @@ const CODE = {
     '    text.len(t)',
     '  }                    // r freed at once',
     '}'] },
-  bounded: { no: [6], src: [
+  bounded: { no: [3, 11], src: [
     'fn fill() -> Result[List[u64], Capacity] {',
     '  bound bytes 64 { list.with_capacity(100) }',
     '}',
-    'fn fits() -> bool {',
-    '  match isolate(fill) {',
-    '    Ok(Ok(Ok(_))) => true,',
-    '    _ => false,  // ran out: Capacity, caught',
+    '// isolate(fill) is Capacity, caught',
+    'fn walk(n: u64) -> Result[u64, OutOfTime] {',
+    '  bound steps 1000 {',
+    '    let mut i: u64 = 0',
+    '    while i < n { i += 1 }',
+    '    i',
     '  }',
-    '}'] },
+    '}',
+    '// walk(5000) is Error(OutOfTime)'] },
   deterministic: { no: [], src: [
     '$ hirsel run app --record run.tape \\',
     '    --grant Stdout --grant Clock',
@@ -541,6 +671,57 @@ const CODE = {
 };
 /* CODE_HL: generated by tools/site_highlight.py from editors/tree-sitter-hirsel; do not edit */
 const CODE_HL = {
+  places: [
+    [[0,2,'k'],[3,5,'d'],[8,1,'o'],[9,3,'k'],[14,1,'o'],[16,8,'t'],[24,1,'o']],
+    [[4,2,'o'],[7,6,'t'],[13,1,'o'],[14,1,'o'],[15,1,'o'],[16,1,'o'],[18,6,'t'],[24,1,'o'],[25,13,'t'],[38,1,'o'],[40,1,'o']],
+    [[8,1,'o'],[17,1,'o'],[18,3,'k'],[23,1,'o'],[29,1,'o'],[38,1,'o'],[42,1,'o'],[43,1,'o']],
+    [[4,8,'v'],[12,1,'o'],[20,1,'o'],[34,1,'o'],[35,1,'o']],
+    [[8,1,'o'],[14,1,'o'],[15,3,'k'],[20,1,'o'],[26,1,'o'],[35,1,'o'],[41,1,'o'],[42,1,'o']],
+    [[15,1,'o'],[16,1,'o'],[17,1,'o'],[18,1,'o'],[20,10,'v'],[30,1,'o']],
+    [[10,1,'o'],[24,1,'o']],
+    [[0,1,'o']],
+  ],
+  store: [
+    [[0,2,'k'],[3,6,'d'],[9,1,'o'],[10,3,'k'],[15,1,'o'],[17,5,'t'],[22,1,'o'],[23,7,'t'],[30,1,'o']],
+    [[4,2,'o'],[7,6,'t'],[13,1,'o'],[14,7,'t'],[21,1,'o'],[23,5,'t'],[28,1,'o'],[29,5,'t'],[34,1,'o'],[36,1,'o']],
+    [[2,3,'k'],[10,1,'o'],[12,3,'t'],[15,1,'o'],[16,5,'t'],[21,1,'o'],[22,5,'t'],[27,1,'o'],[28,5,'t'],[33,1,'o'],[35,1,'o']],
+    [[7,1,'o'],[13,1,'o'],[16,1,'o'],[17,1,'o']],
+    [[2,3,'k'],[6,3,'k'],[12,1,'o'],[19,1,'o'],[33,1,'o'],[34,3,'k'],[39,1,'o']],
+    [[4,7,'v'],[11,1,'o'],[16,1,'o'],[22,1,'o'],[30,1,'o'],[31,1,'o'],[32,1,'o'],[38,1,'o'],[39,1,'o']],
+    [[2,3,'k'],[14,1,'o'],[21,1,'o'],[27,1,'o'],[28,3,'k'],[33,1,'o'],[35,3,'k'],[40,1,'o']],
+    [[4,9,'v'],[13,1,'o'],[19,1,'o'],[25,1,'o'],[34,1,'o'],[40,1,'o'],[41,1,'o']],
+    [[7,1,'o'],[13,1,'o'],[21,1,'o'],[22,1,'o'],[23,1,'o'],[24,1,'o']],
+    [[2,3,'k'],[12,1,'o'],[19,1,'o'],[26,1,'o'],[27,3,'k'],[32,1,'o'],[34,4,'k'],[40,1,'o'],[41,1,'o']],
+    [[4,1,'o'],[12,1,'o'],[18,1,'o'],[25,1,'o'],[34,1,'o'],[43,1,'o'],[44,1,'o']],
+    [[0,1,'o']],
+  ],
+  reactive: [
+    [[0,2,'k'],[3,5,'d'],[8,1,'o'],[11,1,'o'],[13,5,'t'],[18,1,'o'],[19,2,'t'],[21,1,'o'],[24,1,'o'],[26,7,'t'],[33,1,'o']],
+    [[4,4,'k'],[13,1,'o'],[15,1,'o'],[16,1,'o'],[17,1,'o']],
+    [[4,2,'o'],[7,6,'t'],[13,1,'o'],[14,6,'t'],[20,1,'o'],[21,6,'t'],[27,1,'o'],[28,1,'o'],[29,1,'o'],[30,1,'o'],[31,1,'o'],[33,8,'t'],[41,1,'o'],[43,1,'o']],
+    [[8,1,'o'],[21,1,'o'],[22,7,'v'],[29,1,'o'],[32,1,'o'],[38,1,'o']],
+    [[13,1,'o'],[24,1,'o']],
+    [[0,1,'o']],
+  ],
+  durable: [
+    [[0,2,'k'],[3,3,'d'],[6,1,'o'],[7,3,'k'],[13,1,'o'],[15,5,'t'],[20,1,'o'],[21,2,'t'],[23,1,'o'],[26,1,'o'],[28,7,'t'],[35,1,'o']],
+    [[7,1,'o'],[9,6,'t'],[15,1,'o'],[16,6,'t'],[22,1,'o'],[24,4,'k'],[30,1,'o'],[32,5,'t'],[37,1,'o']],
+    [[4,2,'o'],[7,6,'t'],[13,1,'o'],[14,1,'o'],[15,1,'o'],[16,1,'o'],[18,5,'t'],[23,1,'o'],[25,1,'o']],
+    [[8,1,'o'],[15,1,'o']],
+    [[9,1,'o'],[13,1,'o'],[14,3,'k'],[20,1,'o'],[23,1,'o'],[29,1,'o'],[32,1,'o'],[35,1,'o'],[38,1,'o'],[39,1,'o']],
+    [[4,1,'o'],[5,1,'o'],[6,1,'o'],[7,1,'o']],
+    [[0,1,'o'],[3,37,'c']],
+  ],
+  packages: [
+    [[0,43,'c']],
+    [[0,18,'c']],
+    [[0,3,'k'],[4,2,'k'],[7,5,'d'],[12,1,'o'],[14,1,'o'],[16,3,'t'],[19,1,'o'],[21,2,'o'],[24,3,'t'],[28,5,'k'],[34,1,'o']],
+    [[2,5,'k'],[12,1,'o'],[20,1,'o'],[22,1,'o'],[28,1,'o'],[35,1,'o'],[37,1,'o']],
+    [[4,2,'t'],[6,1,'o'],[8,1,'o'],[10,2,'o'],[13,1,'v'],[14,1,'o']],
+    [[4,5,'t'],[9,1,'o'],[11,1,'o'],[13,2,'o'],[16,1,'v'],[17,1,'o']],
+    [[2,1,'o']],
+    [[0,1,'o']],
+  ],
   safe: [
     [[0,2,'k'],[3,4,'d'],[7,1,'o'],[8,4,'k'],[17,1,'o'],[19,6,'t'],[25,1,'o'],[27,2,'o'],[30,6,'t'],[37,1,'o']],
     [[2,3,'k'],[11,1,'o']],
@@ -570,12 +751,15 @@ const CODE_HL = {
     [[0,2,'k'],[3,4,'d'],[7,1,'o'],[8,1,'o'],[10,2,'o'],[13,6,'t'],[19,1,'o'],[20,4,'t'],[24,1,'o'],[25,3,'t'],[28,1,'o'],[29,1,'o'],[31,8,'t'],[39,1,'o'],[41,1,'o']],
     [[2,5,'k'],[8,5,'k'],[14,2,'v'],[17,1,'o'],[23,1,'o'],[37,1,'o'],[38,3,'v'],[41,1,'o'],[43,1,'o']],
     [[0,1,'o']],
-    [[0,2,'k'],[3,4,'d'],[7,1,'o'],[8,1,'o'],[10,2,'o'],[13,4,'t'],[18,1,'o']],
-    [[2,5,'k'],[15,1,'o'],[20,1,'o'],[22,1,'o']],
-    [[4,2,'t'],[6,1,'o'],[7,2,'t'],[9,1,'o'],[10,2,'t'],[12,1,'o'],[14,1,'o'],[15,1,'o'],[16,1,'o'],[18,2,'o'],[21,4,'v'],[25,1,'o']],
-    [[6,2,'o'],[9,5,'v'],[14,1,'o'],[17,28,'c']],
+    [[0,36,'c']],
+    [[0,2,'k'],[3,4,'d'],[7,1,'o'],[9,1,'o'],[11,3,'t'],[14,1,'o'],[16,2,'o'],[19,6,'t'],[25,1,'o'],[26,3,'t'],[29,1,'o'],[31,9,'t'],[40,1,'o'],[42,1,'o']],
+    [[2,5,'k'],[8,5,'k'],[14,4,'v'],[19,1,'o']],
+    [[4,3,'k'],[8,3,'k'],[13,1,'o'],[15,3,'t'],[19,1,'o'],[21,1,'v']],
+    [[4,5,'k'],[12,1,'o'],[16,1,'o'],[20,2,'o'],[23,1,'v'],[25,1,'o']],
+    [],
     [[2,1,'o']],
     [[0,1,'o']],
+    [[0,33,'c']],
   ],
   authority: [
     [[0,2,'k'],[3,5,'d'],[8,1,'o'],[10,1,'o'],[12,5,'t'],[17,1,'o'],[19,2,'o'],[22,3,'t'],[26,1,'o']],
@@ -813,7 +997,7 @@ function hillLayer() {
 const RIDGE_B = () => MOB ? 36 : 48;
 function geom(view, pe) {
   const g = { vi: VIEWS.indexOf(view) };
-  g.pTo = g.vi * W * .55;
+  g.pTo = PAN(view) * W * .55;
   /* a phone's hill rises to the same height as every other view's, so the sky stays a strip */
   if (view === 'hill') { g.rTo = MOB ? Math.round(Math.max(88, H * .11, document.querySelector('header').getBoundingClientRect().bottom + 36)) : H * .23; return g; }
   const hd = document.querySelector('header').getBoundingClientRect();
@@ -968,6 +1152,26 @@ SC.hill = (g) => {
       }
     }
   });
+  /* the two trails: chalk dots from the walk buttons up to the ridge, the stack's west of the
+     language's. Fixed by the layout, so they are laid out once and only their ink changes. */
+  const trails = {};
+  {
+    const rS = document.getElementById('walkIn').getBoundingClientRect(), rL = document.getElementById('walkLang').getBoundingClientRect();
+    const F = MOB ? [W * .8, ex.t - 8] : [Math.max(rS.right, rL.right) - st.left + 24, (rL.top + rL.bottom) / 2 - st.top];
+    const ends = MOB ? { stack: W * .3, language: W * .9 } : { stack: F[0] + (W - F[0]) * .3, language: F[0] + (W - F[0]) * .86 };
+    for (const t of ['stack', 'language']) {
+      const X = ends[t], P3 = [X, rY(X, g.pTo, g.rTo) + 6], dy = F[1] - P3[1];
+      const c1 = [F[0] + (P3[0] - F[0]) * (MOB ? .1 : .45), F[1] - dy * (MOB ? .35 : .08)], c2 = [P3[0] - (P3[0] - F[0]) * .12, P3[1] + dy * .45];
+      const dots = []; let len = 0, prev = F, next = 0; const gap = MOB ? 7 : 8, sd = t === 'stack' ? 3 : 9;
+      for (let k = 1; k <= 400; k++) {
+        const u = k / 400, v = 1 - u, p = [v * v * v * F[0] + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u * u * u * P3[0], v * v * v * F[1] + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u * u * u * P3[1]];
+        const dx = p[0] - prev[0], dl = Math.hypot(dx, p[1] - prev[1]); len += dl;
+        if (len >= next) { const nx = -(p[1] - prev[1]) / (dl || 1), ny = dx / (dl || 1), w = Math.sin(len * .045 + sd) * 1.6 + Math.sin(len * .13 + sd * 2) * .7; dots.push([p[0] + nx * w, p[1] + ny * w, len, .7 + hh(dots.length + sd * 100, 71) * .3]); next += gap; }
+        prev = p;
+      }
+      trails[t] = { dots, len };
+    }
+  }
   const rp = MOB ? [W * .66, g.rTo + (ex.t - g.rTo) * .45] : [W * .36, g.rTo + (H - g.rTo) * .22];
   let redSlot = 0; slots.forEach((l, j) => { if (Math.hypot(l.cx - rp[0], l.cy - rp[1]) < Math.hypot(slots[redSlot].cx - rp[0], slots[redSlot].cy - rp[1])) redSlot = j; });
   return {
@@ -976,6 +1180,15 @@ SC.hill = (g) => {
       for (const w of segs) drawWall(w.A, w.B, w.st, a * .19 * w.fa, w.k);
       for (const p of posts) { const k = (MOB ? .5 : .6) + .3 * cl01((p[1] - g.rTo) / (H - g.rTo)); post(p[0], p[1], a * .3 * sm((p[1] - top) / 220), k); }
       for (const l of slots) patch(l.cx, l.cy, cw * .43, ch * .43, a * .85);
+      ctx.save(); ctx.fillStyle = INK;
+      for (const t in trails) {
+        const T = trails[t], hi = trailHi[t];
+        for (const [x, y, d, k] of T.dots) {
+          const f = sm(d / 40) * (1 - sm((d - T.len + 70) / 70)); if (f <= .01) continue;
+          ctx.globalAlpha = a * f * k * (.24 + hi * .46); ctx.beginPath(); ctx.arc(x, y, (MOB ? 1 : 1.15) + hi * .45, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
     },
   };
 };
@@ -1150,10 +1363,9 @@ SC.bounded = (g) => {
 /* Deterministic: one patch, five sheep. The first run leaves faint footprints; then the run is
    wound back and played again, and every sheep steps into its own prints, every time. The whole
    scene is pure in the scene clock: the walk is fixed by a seed, and where each sheep stands at
-   any tick is read straight off it. */
-const DET = (() => {
-  const C = 6, R = 4, start = [[1, 1], [3, 0], [4, 2], [0, 3], [2, 3]], order = [1, 0, 3, 2, 4, 0, 1, 3];
-  const r = mb(21), pos = start.map(p => p.slice()), worn = new Set(start.map(p => p + '')), steps = [];
+   any tick is read straight off it. Simulation walks the same engine, one sheep to a seed. */
+function walkRun(seed, C, R, start, order) {
+  const r = mb(seed), pos = start.map(p => p.slice()), worn = new Set(start.map(p => p + '')), steps = [];
   const optsOf = k => {
     const [u, v] = pos[k], opts = [];
     for (const [du, dv] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]]) {
@@ -1194,7 +1406,13 @@ const DET = (() => {
   return { C, R, start, steps, NS, STEP, MOVE, RUN_END, P1, RWS, P2, at, rewindFrom,
     /* first load and the still frame both sit in a replay, a few steps in */
     replayAt: (k, f) => RUN_END + P1 + NS * RWS + P2 + k * STEP + f };
-})();
+}
+const DET = walkRun(21, 6, 4, [[1, 1], [3, 0], [4, 2], [0, 3], [2, 3]], [1, 0, 3, 2, 4, 0, 1, 3]);
+/* Simulation: three seeds, one sheep each, on one clock. Each seed is the first from its base whose
+   walk takes all six steps, so the three runs end together; each seed also schedules one fault. */
+const SIMS = [3, 40, 77].map(base => {
+  for (let sd = base; ; sd++) { const w = walkRun(sd, 4, 3, [[1, 1]], [0, 0, 0, 0, 0, 0]); if (w.NS === 6) { w.seed = sd; w.fault = 1 + Math.floor(hh(sd, 5) * 5); return w; } }
+});
 SC.deterministic = (g) => {
   const b = g.box, ids = [], { C, R, start, steps, NS, STEP, MOVE } = DET;
   const ts = Math.min(b.w * .86 / ((C + R) / 2), b.h * .7 / ((C + R) / 4), MOB ? 62 : 124 * VS);
@@ -1626,6 +1844,332 @@ SC.memory = (g) => {
   };
 };
 
+/* ---------- the stack trail ---------- */
+/* an iso field of C by R tiles of width ts, centred on (cx, cy): K(U, V) is a point on it */
+const isoMap = (cx, cy, C, R, ts) => (U, V) => [cx + (U - V - (C - R) / 2) * ts / 2, cy + (U + V - (C + R) / 2) * ts / 4];
+/* flat ground in four corners, with the hair of shade every field has under its front edges */
+function quad(Q, a, col, shade) {
+  if (a <= .01) return;
+  const path = dy => { ctx.beginPath(); Q.forEach((p, j) => j ? ctx.lineTo(p[0], p[1] + dy) : ctx.moveTo(p[0], p[1] + dy)); ctx.closePath(); };
+  ctx.save();
+  if (shade) { ctx.globalAlpha = a * .07; ctx.fillStyle = INK; path(2); ctx.fill(); }
+  ctx.globalAlpha = a; ctx.fillStyle = col; path(0); ctx.fill(); ctx.restore();
+}
+/* a walled fold over [U0, U1] x [V0, V1]. gate: [edge, f0, f1] leaves a gap between two posts on
+   one edge (0 the V0 side, 1 the U1 side, 2 the V1 side, 3 the U0 side) */
+function fold(K, U0, V0, U1, V1, a, k, sd, gate) {
+  [[U0, V0, U1, V0], [U1, V0, U1, V1], [U1, V1, U0, V1], [U0, V1, U0, V0]].forEach((e, j) => {
+    const A = K(e[0], e[1]), B = K(e[2], e[3]);
+    if (!gate || gate[0] !== j) { wall(A, B, a, k, sd + j * 97); return; }
+    const P = f => [lerp(A[0], B[0], f), lerp(A[1], B[1], f)], G0 = P(gate[1]), G1 = P(gate[2]);
+    wall(A, G0, a, k, sd + j * 97); wall(G1, B, a, k, sd + j * 97 + 50);
+    post(G0[0], G0[1] + 1, a, k * 1.3); post(G1[0], G1[1] + 1, a, k * 1.3);
+  });
+}
+/* a cairn: courses of flat stones, each narrower than the one under it, on a hair of shade.
+   n courses on a base w wide. Returns the top of its top stone. */
+function cairn(x, y, w, n, a, seed) {
+  const sh = w * .17; let yy = y;
+  if (a <= .01) { for (let j = 0; j < n; j++) yy -= sh * (.8 + hh(seed + j, 41) * .35); return yy; }
+  ctx.save(); ctx.globalAlpha = a * .09; ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(x, y + 1, w * .66, w * .15, 0, 0, Math.PI * 2); ctx.fill();
+  for (let j = 0; j < n; j++) {
+    const cw = w * (1 - j * .6 / Math.max(1, n - 1)), m = cw > w * .62 ? 3 : cw > w * .34 ? 2 : 1, h = sh * (.8 + hh(seed + j, 41) * .35);
+    const x0 = x - cw / 2 + (hh(seed + j, 42) - .5) * w * .07;
+    for (let q = 0; q < m; q++) {
+      ctx.globalAlpha = a * (.5 + hh(seed + j * 7 + q, 43) * .3); ctx.fillStyle = INK;
+      ctx.beginPath(); ctx.roundRect(x0 + q * cw / m + .6, yy - h + .8, cw / m - 1.2, h - .8, Math.min(2.4, h * .32)); ctx.fill();
+    }
+    yy -= h;
+  }
+  ctx.restore(); return yy;
+}
+/* a ring spreading on the ground, flattened as the hill flattens every round thing */
+function ripple(x, y, r, a, col, dash) {
+  if (a <= .01 || r <= 0) return;
+  ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = col || INK; ctx.lineWidth = 1.2; if (dash) ctx.setLineDash(dash); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.ellipse(x, y, r, r * .5, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+}
+/* a stone carried through the air: a small flat block */
+function stone(x, y, w, a) { if (a <= .01) return; ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = INK; ctx.beginPath(); ctx.roundRect(x - w / 2, y - w * .3, w, w * .6, w * .18); ctx.fill(); ctx.restore(); }
+const along = (A, B, u) => [lerp(A[0], B[0], u), lerp(A[1], B[1], u)];
+/* a leg-by-leg route [t0, t1, from, to]: where it is at u, and which way it faces */
+function route(R, u) {
+  for (const [t0, t1, A, B] of R) if (u >= t0 && u < t1) { const e = sm((u - t0) / (t1 - t0)); return { p: along(A, B, e), face: B[0] === A[0] ? 0 : B[0] > A[0] ? 1 : -1, moving: A !== B }; }
+  const L = R[R.length - 1]; return { p: L[3], face: 0, moving: false };
+}
+
+/* Places: one walled fold and the whole flock in it. A call comes in at the gate, reaches the
+   one sheep it names, and its answer walks back out the same way. */
+SC.places = (g) => {
+  const b = g.box, ids = [], C = 5, R = 3;
+  const ts = Math.min(b.w * .84 / ((C + R) / 2), (b.h - 30) / ((C + R) / 4 + .6), MOB ? 74 : 124 * VS);
+  const K = isoMap(b.x + b.w * .5, b.y + b.h * .48, C, R, ts), s = Math.min(42 * VS, ts * .4);
+  const T = [[1, 0], [3, 0], [0, 1], [2, 1], [4, 1], [1, 2], [3, 2]], RS = 3;
+  const slots = T.map(([u, v], k) => { const p = K(u + .5, v + .5); return { x: p[0], y: p[1], s, a: 1, rx: k === RS ? 0 : ts * .12, ry: k === RS ? 0 : ts * .04, slot: k }; });
+  const OUT = K(2.5, R + 1.3), GATE = K(2.5, R), AT = K(2.5, 2.02), top = K(0, 0);
+  const P = 320, legs = [[0, 70, OUT, GATE], [70, 116, GATE, AT], [116, 150, AT, AT], [150, 196, AT, GATE], [196, 262, GATE, OUT]];
+  return {
+    slots, redSlot: RS, ids, key: 96, start: 20,
+    calm(i, l, t) { return l.slot === RS ? away(t, 40, 190, P, 20) : 1; },
+    ext: [Math.min(top[1] - 34, ...slots.map(l => l.y - s * 1.12)), Math.max(K(C, R)[1] + 6, OUT[1] + 14)],
+    ground(t, a) {
+      quad([K(0, 0), K(C, 0), K(C, R), K(0, R)], a, MOSS, true);
+      T.forEach(([u, v]) => { const p = K(u + .5, v + .5); fillDia(p[0], p[1], ts * .4, ts * .2, GROUND, a * .55); });
+      dashed([OUT, GATE], a * .3);
+      fold(K, 0, 0, C, R, a * .85, MOB ? 1 : 1.3, 300, [2, .4, .6]);
+    },
+    over(t, a) {
+      const u = t % P, rt = route(legs, u), back = u >= 150;
+      const ta = a * sm(u / 12) * (1 - sm((u - 248) / 16));
+      token(rt.p[0], rt.p[1] - s * .35, ta);
+      note(back ? 'reply' : 'call', OUT[0] - 18, OUT[1], a * .8, { align: 'right' });
+      note('one place', top[0], top[1] - 22, a, { to: [top[0], top[1] - 3] });
+    },
+  };
+};
+
+/* Store: a cairn by the track. Every sheep that files past adds its stone, and the head moves on one. */
+SC.store = (g) => {
+  const b = g.box, ids = [], C = 6, R = 3;
+  const ts = Math.min(b.w * .9 / ((C + R) / 2), (b.h - 50) / ((C + R) / 4 + .5), MOB ? 64 : 112 * VS);
+  const K = isoMap(b.x + b.w * .5, b.y + b.h * .6, C, R, ts), s = Math.min(40 * VS, ts * .42);
+  const L = MOB ? 3 : 4, GAP = 130, P = L * GAP, A = K(-.4, 2.2), B = K(C + .4, 2.2);
+  const cb = K(3.5, .55), cw = ts * .95, NC = 6, top = cairn(cb[0], cb[1], cw, NC, 0, 61);
+  const uc = cl01((cb[0] - A[0]) / (B[0] - A[0])), tc = uc * P, FLY = 40;
+  const pos = (k, t) => { const u = ((t + k * GAP) % P + P) % P / P; return { u, p: along(A, B, u) }; };
+  const t1 = ((tc + FLY) % GAP + GAP) % GAP, head = t => 1 + (t >= t1 ? Math.floor((t - t1) / GAP) + 1 : 0);
+  const slots = []; for (let k = 0; k < L; k++) { const q = pos(k, 0).p; slots.push({ x: q[0], y: q[1], s, a: 1, rx: 0, ry: 0, slot: k }); }
+  return {
+    slots, redSlot: -1, ids, key: Math.round(tc + FLY * .55), start: Math.round(tc - 50 + GAP),
+    ext: [Math.min(top - 46, A[1] - s * 1.15), B[1] + ts * .2 + 6],
+    pose(i, l, t) {
+      const { u, p } = pos(l.slot, t), w = u * P;
+      return { x: p[0], y: p[1] - Math.abs(Math.sin(w / 11)) * s * .06, face: 1, a: sm(u / .07) * (1 - sm((u - .93) / .07)) };
+    },
+    ground(t, a) {
+      quad([K(-.4, 1.85), K(C + .4, 1.85), K(C + .4, 2.55), K(-.4, 2.55)], a * .9, OAT, true);
+      patch(cb[0], cb[1], cw * .78, cw * .39, a);
+      cairn(cb[0], cb[1], cw, NC, a, 61);
+      /* the stone that has just landed rings on the top */
+      for (let k = 0; k < L; k++) {
+        const f = (((t + k * GAP) % P + P) % P - tc - FLY) / 26;
+        if (f > 0 && f < 1) ripple(cb[0], top + 1, cw * (.22 + f * .3), a * .5 * (1 - f));
+      }
+    },
+    over(t, a) {
+      for (let k = 0; k < L; k++) {
+        const w = ((t + k * GAP) % P + P) % P - tc; if (w < 0 || w >= FLY) continue;
+        const f = ease(w / FLY), o = pos(k, t - w).p, x = lerp(o[0], cb[0], f), y = lerp(o[1] - s * .7, top - cw * .05, f) - Math.sin(f * Math.PI) * cw * .5;
+        stone(x, y, cw * .26, a);
+      }
+      note('head ' + head(t), cb[0], top - 32, a, { sub: 'one stone a commit' });
+    },
+  };
+};
+
+/* Reactive: a stone dropped in the fold sends rings over the hill; each sheep on the far ridge
+   lifts as the ring that carries the change reaches it. */
+SC.reactive = (g) => {
+  const b = g.box, ids = [];
+  const tf = Math.min(b.w * .17, b.h * .34, MOB ? 66 : 104 * VS), s = Math.min(40 * VS, tf * .42), ss = Math.min(34 * VS, tf * .36);
+  const K = isoMap(b.x + b.w * (MOB ? .22 : .2), b.y + b.h * .74, 2, 2, tf);
+  const RP = K(.6, 1.3), W2 = [RP[0] + s * .45, RP[1] + tf * .06];
+  const SN = 5, ridge = x => b.y + b.h * .3 + (x - b.x - b.w * .5) / (b.w * .5) * b.h * .12 + Math.sin(x * .02) * 3;
+  const sub = []; for (let j = 0; j < SN; j++) { const x = b.x + b.w * (.52 + j * (MOB ? .1 : .105)); sub.push([x, ridge(x) + 3]); }
+  const dist = sub.map(p => Math.hypot(p[0] - W2[0], (p[1] - W2[1]) * 2)), RM = Math.max(...dist) * 1.06;
+  const P = 320, T0 = 40, D = 170, reach = dist.map(d => T0 + D * d / RM);
+  const drop0 = [W2[0], K(0, 0)[1] - tf * .55];
+  const slots = [{ x: RP[0], y: RP[1], s, a: 1, rx: 0, ry: 0, slot: 0 }, (() => { const p = K(1.5, .65); return { x: p[0], y: p[1], s, a: 1, rx: tf * .1, ry: tf * .04, slot: 1 }; })()]
+    .concat(sub.map((p, j) => ({ x: p[0], y: p[1], s: ss, a: 1, rx: tf * .08, ry: tf * .02, slot: 2 + j })));
+  const yTop = Math.min(...sub.map(p => p[1])) - ss * 1.4 - 22, EXT = [Math.min(yTop - 8, drop0[1] - 10), K(2, 2)[1] + 6];
+  return {
+    slots, redSlot: 0, ids, key: Math.round(T0 + D * .55), start: 0,
+    calm(i, l, t) { return l.slot >= 2 ? away(t, reach[l.slot - 2] - 20, reach[l.slot - 2] + 30, P, 16) : l.slot === 0 ? away(t, 0, T0 + 20, P, 16) : 1; },
+    ext: EXT,
+    pose(i, l, t) {
+      if (l.slot < 2) return null;
+      const g2 = graze(i * 7 + 3, gT), u = t % P, f = (u - reach[l.slot - 2]) / 22;
+      return { x: l.x + g2[0] * l.rx, y: l.y + g2[1] * l.ry - g2[3] - (f > 0 && f < 1 ? Math.sin(f * Math.PI) * ss * .32 : 0), face: g2[2], hd: g2[4] };
+    },
+    ground(t, a) {
+      /* the far ridge: one hairline, the subscribers along it */
+      ctx.save(); ctx.globalAlpha = a * .22; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath();
+      for (let x = b.x + b.w * .44; x <= b.x + b.w; x += 6) { const y = ridge(x) + 6; x > b.x + b.w * .44 ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); ctx.restore();
+      quad([K(0, 0), K(2, 0), K(2, 2), K(0, 2)], a, MOSS, true);
+      fold(K, 0, 0, 2, 2, a * .85, MOB ? 1 : 1.2, 520);
+      const u = t % P;
+      ctx.save(); ctx.beginPath(); ctx.rect(b.x - 8, EXT[0], b.w + 16, EXT[1] - EXT[0]); ctx.clip();
+      for (const lag of [0, 26]) { const f = (u - T0 - lag) / D; if (f > 0 && f < 1) ripple(W2[0], W2[1], RM * f, a * (lag ? .22 : .42) * (1 - f * .7), INK, [2, 6]); }
+      ctx.restore();
+    },
+    over(t, a) {
+      const u = t % P;
+      if (u < T0 + 8) { const f = ease(cl01(u / T0)); token(drop0[0], lerp(drop0[1], W2[1] - 4, f), a * sm(u / 8) * (1 - sm((u - T0) / 8))); }
+      note('write', drop0[0] + 16, drop0[1] + 2, a * .85, { align: 'left' });
+      sub.forEach((p, j) => { const f = (u - reach[j]) / 46; if (f > 0 && f < 1) fillDia(p[0] + ss * .1, p[1] - ss * 1.25, 3.2, 3.2, INK, a * .8 * (1 - f)); });
+      note('subscribers', (sub[0][0] + sub[SN - 1][0]) / 2, yTop, a);
+    },
+  };
+};
+
+/* Durable: the fold sends its stones over the ridge to a far cairn while the flock grazes on.
+   A storm takes the fold; when it clears, the flock is back as it stood. */
+SC.durable = (g) => {
+  const b = g.box, ids = [], C = 3, R = 2;
+  const tf = Math.min(b.w * .42 / ((C + R) / 2), b.h * .5 / ((C + R) / 4), MOB ? 62 : 108 * VS), s = Math.min(40 * VS, tf * .42);
+  const K = isoMap(b.x + b.w * (MOB ? .27 : .25), b.y + b.h * .7, C, R, tf);
+  const cp = [b.x + b.w * (MOB ? .84 : .86), b.y + b.h * .3], cw = tf * .46, ctop = cairn(cp[0], cp[1], cw, 4, 0, 83);
+  const S0 = K(C + .2, .5), E0 = [cp[0] - cw * .5, cp[1] + 2], Q = [lerp(S0[0], E0[0], .5), Math.min(S0[1], E0[1]) - b.h * .2];
+  const P = 560, UP = [24, 90], CR = 300, BACK = 364;
+  const T = [[.5, .5], [1.6, 1.4], [2.5, .6]];
+  const slots = T.map(([u, v], k) => { const p = K(u, v); return { x: p[0], y: p[1], s, a: 1, rx: tf * .1, ry: tf * .035, slot: k }; });
+  const gone = u => (u < CR ? 0 : sm((u - CR) / 18)) * (1 - sm((u - BACK) / 32));
+  const foldTop = K(0, 0)[1];
+  return {
+    slots, redSlot: -1, ids, key: CR + 40, start: 0,
+    ext: [Math.min(ctop - 30, Q[1] + b.h * .1 - 6, foldTop - s * 1.1 - 34, ...slots.map(l => l.y - s * 1.12)), K(C, R)[1] + 6],
+    pose(i, l, t) {
+      const g2 = graze(i * 7 + 3, gT);
+      return { x: l.x + g2[0] * l.rx, y: l.y + g2[1] * l.ry - g2[3], face: g2[2], hd: g2[4], a: 1 - gone(t % P) };
+    },
+    ground(t, a) {
+      const u = t % P;
+      /* the rise the track goes over */
+      const m0 = lerp(S0[0], E0[0], .12), m1 = lerp(S0[0], E0[0], .9), mb0 = Math.max(S0[1], E0[1]) + 8, mt = qpt(S0, Q, E0, .5)[1] + 8;
+      ctx.save(); ctx.globalAlpha = a * .55; ctx.fillStyle = GROUND; ctx.beginPath(); ctx.moveTo(m0, mb0); ctx.bezierCurveTo(m0 + (m1 - m0) * .3, mt - 10, m0 + (m1 - m0) * .6, mt - 14, m1, mb0); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = a * .14; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(m0, mb0); ctx.bezierCurveTo(m0 + (m1 - m0) * .3, mt - 10, m0 + (m1 - m0) * .6, mt - 14, m1, mb0); ctx.stroke(); ctx.restore();
+      dashed([S0, Q, E0], a * .4, true);
+      quad([K(0, 0), K(C, 0), K(C, R), K(0, R)], a, MOSS, true);
+      fold(K, 0, 0, C, R, a * .85, MOB ? 1 : 1.2, 710);
+      patch(cp[0], cp[1], cw * .85, cw * .42, a * .8);
+      cairn(cp[0], cp[1], cw, 4, a, 83);
+      for (let k = 0; k < 3; k++) { const f = (u - UP[0] - k * 50 - UP[1]) / 30; if (f > 0 && f < 1) ripple(cp[0], ctop, cw * (.3 + f * .5), a * .5 * (1 - f)); }
+    },
+    over(t, a) {
+      const u = t % P;
+      for (let k = 0; k < 3; k++) { const f = (u - UP[0] - k * 50) / UP[1]; if (f > 0 && f < 1) { const q = qpt(S0, Q, E0, ease(f)); stone(q[0], q[1] - 5, MOB ? 8 : 10, a * sm(f / .1) * (1 - sm((f - .9) / .1))); } }
+      note('backup', cp[0], ctop - 18, a * .9);
+      const ca = sm((u - CR + 4) / 12) * (1 - sm((u - P + 70) / 30));
+      note('crash', K(1.5, 1)[0], foldTop - s * .9 - 16, a * ca, { col: RED, sub: 'back as it was acknowledged', subA: sm((u - BACK - 10) / 20) });
+    },
+  };
+};
+
+/* Simulation: three seeds, three fields, one clock. Each walk is fixed by its seed and leaves its
+   prints; each seed has one fault in it, marked where it falls. The whole run winds back and plays
+   again, and every walk lands in its own prints, fault and all. */
+SC.simulation = (g) => {
+  const b = g.box, ids = [], n = MOB ? 2 : 3, C = 4, R = 3, S0 = SIMS[0];
+  const ts = Math.min(b.w * .96 / (n * (C + R) / 2 + (n - 1) * .55), (b.h - 60) / ((C + R) / 4 + .5), MOB ? 46 : 86 * VS), s = Math.min(34 * VS, ts * .48);
+  const Ks = []; for (let f = 0; f < n; f++) Ks.push(isoMap(b.x + b.w / 2 + (f - (n - 1) / 2) * ((C + R) / 2 + .55) * ts, b.y + b.h * .42, C, R, ts));
+  const cell = (f, p) => Ks[f](p[0] + .5, p[1] + .5);
+  const slots = Ks.map((K, f) => { const c = cell(f, SIMS[f].start[0]); return { x: c[0], y: c[1], s, a: 1, rx: 0, ry: 0, slot: f }; });
+  function placeOne(f, prog) {
+    const W = SIMS[f], c0 = cell(f, W.start[0]), q = { x: c0[0], y: c0[1], face: -1 };
+    for (let j = 0; j < W.NS; j++) {
+      const e = cl01(prog - j); if (e <= 0) break;
+      const A = cell(f, W.steps[j].from), B = cell(f, W.steps[j].to);
+      q.x = lerp(A[0], B[0], e); q.y = lerp(A[1], B[1], e) - Math.sin(e * Math.PI) * s * .14;
+      if (Math.abs(B[0] - A[0]) > 1) q.face = B[0] > A[0] ? 1 : -1;
+    }
+    return q;
+  }
+  function print(p, a) {
+    if (a <= .01) return;
+    ctx.save(); ctx.globalAlpha = a * .16; ctx.fillStyle = PEAT; ctx.beginPath(); ctx.ellipse(p[0], p[1], ts * .2, ts * .085, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = a * .38; ctx.fillStyle = PEAT_D;
+    for (const [dx, dy] of [[-.11, -.025], [.11, -.025], [-.05, .035], [.06, .035]]) { ctx.beginPath(); ctx.ellipse(p[0] + dx * ts, p[1] + dy * ts, 1.6, 1, 0, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
+  const bot = Ks[0](C, R)[1], ly = bot + (MOB ? 18 : 22);
+  return {
+    slots, redSlot: 0, ids, key: S0.replayAt(4, S0.MOVE + 14), start: S0.replayAt(0, 30),
+    ext: [Math.min(Ks[0](0, 0)[1] - 3, Ks[0](1.5, 1.5)[1] - s * 1.2), ly + (MOB ? 22 : 26) + 8],
+    pose(i, l, t) { const q = placeOne(l.slot, S0.at(t).prog); return { x: q.x, y: q.y, face: q.face }; },
+    ground(t, a) {
+      const st = S0.at(t), first = t < S0.RUN_END;
+      Ks.forEach((K, f) => {
+        const W = SIMS[f];
+        quad([K(0, 0), K(C, 0), K(C, R), K(0, R)], a, OAT, true);
+        print(cell(f, W.start[0]), a);
+        W.steps.forEach((x, j) => {
+          const p = cell(f, x.to), pa = a * (first ? sm((st.prog - j - .55) / .45) : 1);
+          print(p, pa);
+          /* the fault this seed scheduled: a red cross by the print it fell on */
+          if (j + 1 === W.fault && pa > .01) { ctx.save(); ctx.globalAlpha = pa * .85; ctx.strokeStyle = RED; ctx.lineWidth = 1.5; ctx.lineCap = 'round'; const x0 = p[0] + ts * .3, y0 = p[1] - ts * .08, r = MOB ? 3 : 3.6; ctx.beginPath(); ctx.moveTo(x0 - r, y0 - r); ctx.lineTo(x0 + r, y0 + r); ctx.moveTo(x0 + r, y0 - r); ctx.lineTo(x0 - r, y0 + r); ctx.stroke(); ctx.restore(); }
+        });
+        if (st.ph === 'replay' && st.u >= 0) {
+          const j = Math.floor(st.u / S0.STEP), e = (st.u - j * S0.STEP - S0.MOVE) / 22;
+          if (j < W.NS && e > 0 && e < 1) { const p = cell(f, W.steps[j].to); ctx.save(); ctx.globalAlpha = a * .45 * (1 - e); ctx.strokeStyle = j + 1 === W.fault ? RED : INK; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(p[0], p[1], ts * (.2 + e * .08), ts * (.085 + e * .04), 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
+        }
+      });
+    },
+    over(t, a) {
+      const st = S0.at(t);
+      Ks.forEach((K, f) => note('seed ' + f, K(C, R)[0], ly, a * .85));
+      note(st.ph === 'rewind' ? 'rewind' : t < S0.RUN_END ? 'first run' : 'replay', b.x + b.w / 2, ly + (MOB ? 22 : 26), a * .7, { size: MOB ? 11 : 12 });
+    },
+  };
+};
+
+/* Packages: a stone gate with its maker's tag. A sheep the dependency lets through walks in; the
+   red ram reaches for ground it was never granted and is turned back at the gate. */
+SC.packages = (g) => {
+  const b = g.box, ids = [];
+  const xd = b.x + b.w * (MOB ? .56 : .55), sl = b.h * .07;
+  const top = [xd + sl, b.y], bot = [xd - sl, b.y + b.h], gy0 = .42, gy1 = .6;
+  const onL = f => [lerp(top[0], bot[0], f), lerp(top[1], bot[1], f)];
+  const G = onL((gy0 + gy1) / 2);
+  const cw = Math.min(b.w / 4.4, b.h / 2.4), ch = cw * .5, s = Math.min(cw * .36, 40 * VS);
+  const P = [[b.x + b.w * .13, b.y + b.h * .2], [b.x + b.w * .15, b.y + b.h * .84], [b.x + b.w * (MOB ? .84 : .82), b.y + b.h * .18], [b.x + b.w * (MOB ? .86 : .88), b.y + b.h * .86]];
+  const D = [b.x + b.w * (MOB ? .82 : .8), b.y + b.h * .52];
+  const gin = [G[0] - cw * .5, G[1] + 4], gout = [G[0] + cw * .45, G[1] + 4], stop = [G[0] - cw * .62, G[1] + ch * .2];
+  const slots = P.map((p, k) => ({ x: p[0], y: p[1], s, a: 1, rx: cw * .14, ry: ch * .14, slot: k }));
+  const CY = 760, R0 = [[0, 90, P[0], gin], [90, 150, gin, gout], [150, 230, gout, D], [230, 470, D, D], [470, 550, D, gout], [550, 610, gout, gin], [610, 700, gin, P[0]], [700, CY, P[0], P[0]]];
+  const R1 = [[0, 250, P[1], P[1]], [250, 330, P[1], stop], [330, 410, stop, stop], [410, 490, stop, P[1]], [490, CY, P[1], P[1]]];
+  const barA = u => sm((u - 322) / 10) * (1 - sm((u - 410) / 20));
+  const pk = (MOB ? 11 : 15) * VS, pil = [onL(gy0), onL(gy1)], pTop = cairn(pil[0][0], pil[0][1] + 4, pk, 5, 0, 91);
+  const tag = [pil[0][0] + pk * .9, pTop + 8];
+  return {
+    slots, redSlot: 1, ids, key: 350, start: 220,
+    calm(i, l) { return l.slot < 2 ? 0 : 1; },
+    ext: [Math.min(b.y - 8, pTop - 26, ...P.map(p => p[1] - s * 1.12), stop[1] - s * 1.12 - 40), Math.max(b.y + b.h + 6, ...P.map(p => p[1] + ch * .4 + 3))],
+    pose(i, l, t) {
+      if (l.slot > 1) return null;
+      const u = t % CY, r = route(l.slot ? R1 : R0, u), g2 = graze(i * 7 + 3, gT);
+      const w = r.moving ? 0 : 1;
+      return { x: r.p[0] + g2[0] * cw * .12 * w, y: r.p[1] + (g2[1] * ch * .12 - g2[3]) * w, face: r.face || (l.slot && u >= 330 && u < 410 ? 1 : g2[2]) };
+    },
+    ground(t, a) {
+      P.forEach((p, k) => patch(p[0], p[1], cw * .4, ch * .4, a * (k < 2 ? .8 : 1)));
+      patch(D[0], D[1], cw * .4, ch * .4, a);
+      /* inside the wall the ground is the dependency's: what its grants reach */
+      const wk = MOB ? 2.2 : 2.9;
+      ctx.save(); ctx.globalAlpha = a * .5; ctx.strokeStyle = PEAT_D; ctx.lineWidth = 2.2 * wk; ctx.lineCap = 'round'; ctx.beginPath();
+      for (const [f0, f1] of [[0, gy0 - .03], [gy1 + .03, 1]]) { const A = onL(f0), B = onL(f1); ctx.moveTo(A[0], A[1] - 2); ctx.lineTo(B[0], B[1] - 2); }
+      ctx.stroke(); ctx.restore();
+      const course = (A, B, sd) => drawWall(A, B, wallStones(A, B, wk, sd).map((q, j) => { const w = q[2] * (.75 + hh(sd + j, 34) * .7); return [q[0] + q[2] / 2 - w / 2 + (hh(sd + j, 35) - .5) * 2.4, q[1], w, q[3], q[4]]; }), a * .9, wk);
+      course(onL(0), onL(gy0 - .03), 730); course(onL(gy1 + .03), onL(1), 830);
+      cairn(pil[1][0], pil[1][1] + 4, pk, 5, a, 92);
+    },
+    over(t, a) {
+      const u = t % CY;
+      /* the near pillar stands in front of the sheep, with the tag on its cord and the seal on the tag */
+      const pt = cairn(pil[0][0], pil[0][1] + 4, pk, 5, a, 91);
+      ctx.save(); ctx.globalAlpha = a * .7; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(pil[0][0] + pk * .2, pt + 2); ctx.lineTo(tag[0], tag[1] - 5); ctx.stroke();
+      ctx.globalAlpha = a; ctx.fillStyle = OAT; ctx.strokeStyle = INK; ctx.beginPath(); ctx.roundRect(tag[0] - 7, tag[1] - 5, 14, 10, 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(tag[0] + 2, tag[1], 2.4, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      note('signed', tag[0] + 14, tag[1] - 14, a * .9, { align: 'left', to: [tag[0] + 6, tag[1] - 5] });
+      const ba = a * barA(u);
+      if (ba > .01) {
+        const A = onL(gy0 + .02), B = onL(gy1 - .02);
+        ctx.save(); ctx.globalAlpha = ba; ctx.strokeStyle = RED; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(A[0], A[1] - 6); ctx.lineTo(B[0], B[1] - 6); ctx.stroke(); ctx.restore();
+        note('reaches Net', stop[0] - s * .1, stop[1] - s * 1.12 - 30, ba, { col: RED, sub: 'not granted', align: 'center' });
+      }
+    },
+  };
+};
+
 /* ---------- who goes where ----------
    The flock sets off together and arrives together, each sheep on a straight line. Places are
    matched to sheep so that the summed distance is least (Hungarian method): two crossing paths
@@ -1672,6 +2216,8 @@ let gT = 0, sT = 0, tr = 1, arr = -1, refit = false;
 const TR = 104;
 const rend = Array.from({ length: N }, () => ({ x: 0, y: 0, s: 0, a: 0, face: 1, hd: 0 }));
 let snap = null, hop = new Float32Array(N);
+/* the cover's two trails: how strongly each is inked, easing toward what the pointer or focus asks */
+const trailHi = { stack: 0, language: 0 }, trailWant = { stack: 0, language: 0 };
 
 function resize() {
   const stage = document.getElementById('heroStage');
@@ -1750,7 +2296,8 @@ function setView(v, first) {
     if (!nowHill) window.scrollTo(0, 0);
   }
   const instant = first || reduced;
-  try { history.replaceState(null, '', v === 'hill' ? location.pathname : '#' + v); } catch (e) {}
+  if (trailOf(v)) lastStop[trailOf(v)] = v;
+  try { history.replaceState(null, '', v === 'hill' ? location.pathname : '#' + trailOf(v) + '/' + v); } catch (e) {}
   if (instant) fading = [];
   else {
     const e0 = ease(Math.min(1, tr)), og = 1 - sm(e0 * 1.6), oo = 1 - sm(e0 * 1.5);
@@ -1820,6 +2367,7 @@ function draw() {
   scene.over && scene.over(sT, sm((e - .5) / .5) * (arr >= 0 ? sm((arr - 40) / 40) : 1));
 }
 function tick() {
+  for (const t in trailHi) trailHi[t] += (trailWant[t] - trailHi[t]) * .14;
   gT++; sT++; if (tr < 1) { tr = Math.min(1, tr + 1 / TR); if (tr >= 1 && refit) { refit = false; rebuild(); } }
   if (arr >= 0 && ++arr > ARR_END) arr = -1;
   if (txt) txt.t++;
@@ -1842,7 +2390,9 @@ document.addEventListener('visibilitychange', () => { last = null; acc = 0; });
 const $ = id => document.getElementById(id);
 /* In words or in code: words on every load, then the reader's choice holds from view to view */
 let codeOpen = false;
-const strip = $('strip'), idxBtns = [...strip.querySelectorAll('button')], list = $('list'), listBtns = [...list.querySelectorAll('ol button')], ticks = [...$('ticks').children];
+const strip = $('strip'), list = $('list'), listBtns = () => [...list.querySelectorAll('ol button')];
+/* the stops whose run can be wound back and walked again */
+const REPLAYS = { deterministic: DET, simulation: SIMS[0] };
 /* words arrive as the flock settles, on the flock's own tick clock: the old text goes at once and
    the new rises in behind the walk. Only opacity and transform are written, never read back. */
 const EASE = 'cubic-bezier(.16,1,.3,1)';
@@ -1863,7 +2413,7 @@ function paintText() {
 }
 /* a view's words into a panel: the live one, or the hidden stand-in that measures them */
 function fillPanel(root, v) {
-  const i = VIEWS.indexOf(v), c = COPY[v], q = sel => root.querySelector(sel);
+  const c = COPY[v], q = sel => root.querySelector(sel);
   q('h2').textContent = c[1];
   /* a body is one paragraph, or a lead and labelled halves */
   const pb = q('.body'); pb.replaceChildren();
@@ -1872,12 +2422,13 @@ function fillPanel(root, v) {
     const d = document.createElement('div'), b = document.createElement('b'), p = document.createElement('p');
     d.className = 'half'; b.textContent = part[0]; p.textContent = part[1]; d.append(b, p); pb.append(d);
   }
-  const pv = i > 0 ? VIEWS[i - 1] : null, nx = i < VIEWS.length - 1 ? VIEWS[i + 1] : null, wb = q('.walk').children;
+  /* a trail's last stop hands over to the other trail, and points out to the docs, packages and gallery */
+  const pv = prevOf(v), nx = nextOf(v), over = trailOf(nx) !== trailOf(v), wb = q('.walk').children, label = over ? 'Walk the ' + TNAME[trailOf(nx)].toLowerCase() : COPY[nx][0];
   wb[0].hidden = !pv; wb[0].querySelector('span').textContent = pv ? COPY[pv][0] : '';
-  wb[1].hidden = !nx; wb[1].querySelector('span').textContent = nx ? COPY[nx][0] : '';
-  wb[2].hidden = !!nx;
-  const ho = q('.handoff'); if (ho) ho.hidden = !!nx;
-  q('.det').hidden = v !== 'deterministic' || reduced;
+  wb[1].querySelector('span').textContent = label; wb[1].classList.toggle('over', over);
+  wb[2].hidden = !over;
+  const ho = q('.handoff'); if (ho) { ho.hidden = !over; ho.querySelector('button').textContent = label + ' →'; }
+  q('.det').hidden = !REPLAYS[v] || reduced;
   /* the snippet: one line per span, its tokens set as text; both readings are always laid out */
   const k = CODE[v], pre = q('pre');
   const hl = CODE_HL[v] || [];
@@ -1942,33 +2493,50 @@ function fitCode(root) {
 }
 function fadeMore(el) { el.classList.toggle('more', el.scrollTop + el.clientHeight < el.scrollHeight - 1); }
 function renderDom(v, quiet) {
-  const hill = v === 'hill', i = VIEWS.indexOf(v), c = COPY[v], wasHill = $('panel').hidden;
+  const hill = v === 'hill', t = trailOf(v), c = COPY[v], wasHill = $('panel').hidden;
   document.documentElement.classList.toggle('walk-mode', !hill);
   document.body.classList.toggle('in-walk', !hill);
   $('wm').hidden = hill; $('idx').hidden = hill; $('land').hidden = !hill; $('footStrip').hidden = !hill;
   $('panel').hidden = hill; $('bar').hidden = hill;
-  [...idxBtns, ...listBtns].forEach(b => { const on = b.dataset.v === v; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  if (!hill) layTrail(t);
+  [...strip.querySelectorAll('button'), ...listBtns()].forEach(b => { const on = b.dataset.v === v; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (!hill) {
     fillPanel($('panel'), v);
-    const pv = VIEWS[i - 1], nx = VIEWS[i + 1];
-    $('bName').textContent = c[0]; ticks.forEach((t, k) => t.classList.toggle('on', k === i - 1));
-    $('bNow').setAttribute('aria-label', c[0] + ', ' + i + ' of ' + (VIEWS.length - 1) + '. All views');
+    const pv = prevOf(v), nx = nextOf(v), over = trailOf(nx) !== t, L = TRAILS[t], i = L.indexOf(v);
+    $('bName').textContent = c[0]; [...$('ticks').children].forEach((x, k) => x.classList.toggle('on', k === i));
+    $('bNow').setAttribute('aria-label', c[0] + ', ' + (i + 1) + ' of ' + L.length + ' on the ' + TNAME[t] + ' trail. All stops');
     $('bPrev').disabled = !pv; $('bPrev').setAttribute('aria-label', pv ? 'Back to ' + COPY[pv][0] : 'Back');
-    $('bNext').disabled = !nx; $('bNext').setAttribute('aria-label', nx ? 'On to ' + COPY[nx][0] : 'On');
-    $('bNext').hidden = !nx; $('bEnd').hidden = !!nx;
+    $('bNext').classList.toggle('over', over); $('bNext').setAttribute('aria-label', over ? 'On to the ' + TNAME[trailOf(nx)] + ' trail' : 'On to ' + COPY[nx][0]);
+    /* a strip wider than its room keeps the stop you stand on in view */
+    const ix = $('idx'), on = strip.querySelector('.on'); if (on && ix.scrollWidth > ix.clientWidth + 1) ix.scrollLeft = Math.max(0, strip.offsetLeft + on.offsetLeft - (ix.clientWidth - on.offsetWidth) / 2);
   }
-  $('det').hidden = v !== 'deterministic' || reduced;
+  $('det').hidden = !REPLAYS[v] || reduced;
   if (quiet) return;
   if (hill) textIn([...$('land').children, $('footStrip')], 26, 5);
   else textIn([...(wasHill ? [$('wm'), $('idx')] : []), $('pTitle'), $('slot'), $('det'), $('deep'), $('panel').querySelector('.walk'), $('handoff'), ...(wasHill ? [$('bar')] : [])], view === null || arr >= 0 ? 20 : 30, 5);
 }
-function go(d) { setView(VIEWS[Math.max(0, Math.min(VIEWS.length - 1, VIEWS.indexOf(view) + d))]); }
+/* walking: on along the trail, back to the hill from its first stop, and over to the other trail past its last */
+function nextOf(v) { const t = trailOf(v); if (!t) return TRAILS.stack[0]; const L = TRAILS[t], i = L.indexOf(v); return i < L.length - 1 ? L[i + 1] : TRAILS[otherTrail(t)][0]; }
+function prevOf(v) { const t = trailOf(v); if (!t) return null; const L = TRAILS[t], i = L.indexOf(v); return i > 0 ? L[i - 1] : 'hill'; }
+function go(d) { const n = d > 0 ? nextOf(view) : prevOf(view); if (n) setView(n); }
+/* each trail remembers where you stood on it; switching trails goes back there */
+const lastStop = { stack: null, language: null };
+function walkTrail(t) { if (list.open) list.close(); setView(lastStop[t] || TRAILS[t][0]); }
+/* the header strip, the drawer and the ticks carry the trail you are on */
+let laid = '';
+function layTrail(t) {
+  if (laid === t) return; laid = t;
+  const mk = (v, inner) => { const b = document.createElement('button'); b.dataset.v = v; b.append(...inner); return b; };
+  strip.replaceChildren(...TRAILS[t].map(v => mk(v, [COPY[v][0]])));
+  $('listItems').replaceChildren(...['hill', ...TRAILS[t]].map(v => { const li = document.createElement('li'), i = document.createElement('i'); i.setAttribute('aria-hidden', 'true'); li.append(mk(v, [i, COPY[v][0]])); return li; }));
+  $('ticks').replaceChildren(...TRAILS[t].map(() => document.createElement('i')));
+  document.querySelectorAll('.trails button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t ? 'true' : 'false'));
+}
 
 resize();
-const h0 = location.hash.slice(1);
-const WALK_VIEWS = VIEWS.filter(v => v !== 'hill');
+const h0 = location.hash.slice(1), v0 = viewOfHash(h0);
 setView('hill', true);
-if (WALK_VIEWS.includes(viewOf(h0)) && !document.getElementById(h0)) setView(viewOf(h0), true);
+if (v0 && !document.getElementById(h0)) setView(v0, true);
 if (!reduced) requestAnimationFrame(frame); else still();
 const rebuild = () => {
   resize(); if (!MOB && list.open) list.close();
@@ -1986,17 +2554,25 @@ addEventListener('resize', rebuild);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { SKY = null; if (tr >= 1) rebuild(); else refit = true; });
 
 $('wm').addEventListener('click', () => setView('hill'));
-$('walkIn').addEventListener('click', () => go(1));
+/* the cover's two ways in: each opens its trail at the first stop, and inks its trail on the hill while pointed at */
+for (const id of ['walkIn', 'walkLang']) {
+  const b = $(id), t = b.dataset.t, hi = on => { trailWant[t] = on ? 1 : 0; if (reduced) { trailHi[t] = trailWant[t]; if (view === 'hill') draw(); } };
+  b.addEventListener('click', () => { hi(false); setView(TRAILS[t][0]); });
+  b.addEventListener('pointerenter', () => hi(true)); b.addEventListener('pointerleave', () => hi(false));
+  b.addEventListener('focus', () => hi(true)); b.addEventListener('blur', () => hi(false));
+}
+document.querySelectorAll('.trails').forEach(el => el.addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b && b.dataset.t !== trailOf(view)) walkTrail(b.dataset.t); }));
+strip.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) setView(b.dataset.v); });
+$('handBtn').addEventListener('click', () => go(1));
 $('prevBtn').addEventListener('click', () => go(-1));
 $('nextBtn').addEventListener('click', () => go(1));
-idxBtns.forEach(b => b.addEventListener('click', () => setView(b.dataset.v)));
 $('bPrev').addEventListener('click', () => go(-1));
 $('bNext').addEventListener('click', () => go(1));
 /* the whole list: opened from where you are, closed by Escape, the cross, a tap outside or a choice */
 let opener = null;
 function openList(from) {
   opener = from; from.setAttribute('aria-expanded', 'true'); list.showModal();
-  (list.querySelector('ol button[aria-current]') || listBtns[0]).focus();
+  (list.querySelector('ol button[aria-current]') || listBtns()[0]).focus();
 }
 list.addEventListener('close', () => {
   if (!opener) return; opener.setAttribute('aria-expanded', 'false');
@@ -2007,11 +2583,11 @@ list.addEventListener('close', () => {
 $('bNow').addEventListener('click', e => openList(e.currentTarget));
 $('listX').addEventListener('click', () => list.close());
 list.addEventListener('click', e => { const r = list.getBoundingClientRect(); if (e.target === list && (e.clientY < r.top || e.clientX < r.left || e.clientX > r.right)) list.close(); });
-listBtns.forEach(b => b.addEventListener('click', () => { const v = b.dataset.v; list.close(); setView(v); }));
+$('listItems').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; list.close(); setView(b.dataset.v); });
 /* replay: wind the run back and play it again over the prints already on the ground */
 $('replayBtn').addEventListener('click', () => {
-  if (view !== 'deterministic' || tr < 1) return;
-  sT = DET.rewindFrom(sT);
+  const run = REPLAYS[view]; if (!run || tr < 1) return;
+  sT = run.rewindFrom(sT);
   /* the mark turns back once, as the run does */
   const ic = $('replayBtn').querySelector('svg'); if (ic && ic.animate) ic.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-360deg)' }], { duration: 700, easing: EASE });
 });
@@ -2027,13 +2603,13 @@ let ptrFocus = null;
 $('panel').addEventListener('pointerdown', e => { ptrFocus = e.target.closest('button,a'); });
 $('panel').addEventListener('keydown', e => { if (e.key === 'Tab') ptrFocus = null; });
 [$('pBody'), $('code')].forEach(el => el.addEventListener('scroll', () => fadeMore(el), { passive: true }));
-addEventListener('hashchange', () => { const h = viewOf(location.hash.slice(1)); if (list.open) list.close(); if (VIEWS.includes(h)) setView(h); });
+addEventListener('hashchange', () => { const h = viewOfHash(location.hash.slice(1)); if (list.open) list.close(); if (h) setView(h); });
 addEventListener('keydown', e => {
   swiped = false;
   if (list.open) {
     /* up and down walk the list; everything else is the dialog's own (Tab, Escape) */
-    const k = listBtns.indexOf(document.activeElement), d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-    if (d) { e.preventDefault(); listBtns[(k + d + listBtns.length) % listBtns.length].focus(); }
+    const B = listBtns(), k = B.indexOf(document.activeElement), d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+    if (d) { e.preventDefault(); B[(k + d + B.length) % B.length].focus(); }
     return;
   }
   if (e.target.closest && e.target.closest('input,textarea')) return;
