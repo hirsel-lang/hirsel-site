@@ -1,8 +1,8 @@
 """Shared HTML shell, editorial CSS, SVG icons, and client script for Hirsel's docs pages.
 
-Visual tokens match site/index.html (warm parchment cream, oat surfaces, deep charcoal ink,
-one signature crimson, earth-toned Tree-sitter syntax highlighting, Archivo Black + Inter)
-arranged in a crisp left-sidebar developer-docs shell.
+Colour tokens come from tools/site_theme.py, shared with site/index.html: warm parchment cream
+in the light theme and warm sumi in the dark one, one signature vermilion, earth-toned Tree-sitter
+syntax highlighting, Archivo Black + Inter, arranged in a crisp left-sidebar developer-docs shell.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ import html
 import json
 
 from site_checks import CHECK_CSS, CHECK_JS, DOCS_CHECK_CSS, DOCS_CHECK_JS
+from site_theme import THEME_BOOT_JS, THEME_COLOR, THEME_CSS, THEME_TOGGLE_HTML, THEME_TOGGLE_JS
 
 ORIGIN = "https://hirsel.ai"
 GITHUB_REPO = "https://github.com/hirsel-lang/hirsel"
@@ -106,21 +107,17 @@ TOPO_ACCENT_SVG = (
     '</svg>'
 )
 
-DOCS_CSS = """
+DOCS_CSS = THEME_CSS + """
 @font-face{font-family:'Archivo Black';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/archivo-black-latin.woff2) format('woff2')}
 @font-face{font-family:'Inter';font-style:normal;font-weight:400 600;font-display:swap;src:url(/fonts/inter-latin.woff2) format('woff2')}
 :root{
-  --ink:#11110F;--body:#2B2A26;--cream:#FBF6EC;--paper:#F4EDE0;--ground:#ECE3CF;--code-bg:#F2EBD9;
-  --red:#CB271F;--red-soft:rgba(203,39,31,.08);--mute:#5E5A50;
-  --rule:rgba(17,17,15,.14);--rule-strong:rgba(17,17,15,.26);
-  --umber:#80552A;--moss:#4F6A2E;--faint:rgba(17,17,15,.48);
   --ease:cubic-bezier(.16,1,.3,1);--t-press:110ms;--t-state:220ms;
   --top:58px;--side:272px;--measure:68ch;
   --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono","Liberation Mono",monospace;
   --display:"Archivo Black","Arial Black",Inter,system-ui,sans-serif;
   --sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
 }
-::selection{background:rgba(203,39,31,.16);color:var(--ink)}
+::selection{background:rgb(var(--red-rgb) / .2);color:var(--ink)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{scroll-behavior:smooth;background:var(--cream);color:var(--ink);-webkit-text-size-adjust:100%}
@@ -135,7 +132,7 @@ header.top{
   position:sticky;top:0;z-index:30;height:var(--top);
   display:flex;align-items:center;gap:20px;
   padding:0 24px;
-  background:rgba(251,246,236,.92);
+  background:rgb(var(--cream-rgb) / .92);
   -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
   border-bottom:1px solid var(--rule);
 }
@@ -143,7 +140,7 @@ header.top .menu-btn{
   display:none;align-items:center;justify-content:center;
   width:38px;height:38px;margin-left:-8px;border-radius:8px;color:var(--ink);flex:none;
 }
-header.top .menu-btn:hover{background:rgba(17,17,15,.06)}
+header.top .menu-btn:hover{background:rgb(var(--ink-rgb) / .06)}
 header.top .menu-btn svg{width:20px;height:20px;display:block}
 header.top .brand{
   display:inline-flex;align-items:center;gap:9px;text-decoration:none;color:var(--ink);flex:none;
@@ -171,7 +168,7 @@ header.top .right{margin-left:auto;display:flex;align-items:center;gap:10px;flex
   padding:6px 11px;border:1px solid var(--rule);border-radius:999px;white-space:nowrap;
   transition:color var(--t-state) var(--ease),border-color var(--t-state) var(--ease),background-color var(--t-state) var(--ease),transform var(--t-press) var(--ease);
 }
-.pill-copy:hover,.pill-copy:focus-visible{color:var(--ink);border-color:var(--rule-strong);background:rgba(17,17,15,.035)}
+.pill-copy:hover,.pill-copy:focus-visible{color:var(--ink);border-color:var(--rule-strong);background:rgb(var(--ink-rgb) / .035)}
 .pill-copy:active{transform:scale(.97)}
 .pill-copy.ok{color:var(--ink);border-color:var(--ink)}
 .pill-copy svg{width:13px;height:13px;flex:none}
@@ -183,12 +180,13 @@ header.top .right{margin-left:auto;display:flex;align-items:center;gap:10px;flex
 .pill-copy.ok .lbl .done{opacity:1}
 header.top .gh{
   display:inline-flex;align-items:center;justify-content:center;
-  width:34px;height:34px;margin-right:-6px;border-radius:50%;color:var(--ink);opacity:.82;
+  width:34px;height:34px;border-radius:50%;color:var(--ink);opacity:.82;
   transition:opacity var(--t-state) var(--ease),background-color var(--t-state) var(--ease);
 }
-header.top .gh:hover,header.top .gh:focus-visible{opacity:1;background:rgba(17,17,15,.06)}
+header.top .gh:hover,header.top .gh:focus-visible{opacity:1;background:rgb(var(--ink-rgb) / .06)}
 header.top .gh svg{width:19px;height:19px;display:block}
 header.top .gh.x{margin-right:-2px}
+header.top .theme-tg{margin:0 -6px 0 -2px}
 header.top .gh.x svg{width:15px;height:15px}
 
 /* Two-column docs shell */
@@ -204,7 +202,7 @@ aside.sidebar{
 aside.sidebar .drawer-head{display:none;align-items:center;justify-content:space-between;padding:0 0 12px;margin-bottom:14px;border-bottom:1px solid var(--rule)}
 aside.sidebar .drawer-head .wm{font-size:18px;color:var(--ink)}
 aside.sidebar .drawer-close{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;color:var(--mute)}
-aside.sidebar .drawer-close:hover{background:rgba(17,17,15,.06);color:var(--ink)}
+aside.sidebar .drawer-close:hover{background:rgb(var(--ink-rgb) / .06);color:var(--ink)}
 aside.sidebar .drawer-close svg{width:16px;height:16px}
 .side-group{margin-bottom:22px}
 .side-label{
@@ -219,7 +217,7 @@ aside.sidebar .drawer-close svg{width:16px;height:16px}
   font-size:14px;font-weight:500;color:var(--mute);text-decoration:none;
   transition:color var(--t-state) var(--ease),background-color var(--t-state) var(--ease);
 }
-.side-page:hover,.side-page:focus-visible{color:var(--ink);background:rgba(17,17,15,.04)}
+.side-page:hover,.side-page:focus-visible{color:var(--ink);background:rgb(var(--ink-rgb) / .04)}
 .side-page[aria-current="page"]{color:var(--ink);font-weight:600;background:var(--paper)}
 .side-page .tag{font:500 11px/1 var(--mono);color:var(--mute)}
 .toc-sub{
@@ -248,7 +246,7 @@ a.side-label.active{color:var(--red)}
 }
 .side-foot a:hover,.side-foot a:focus-visible{color:var(--ink);background:var(--paper)}
 .side-foot .sub{font-size:11.5px;color:var(--mute)}
-.backdrop{display:none;position:fixed;inset:0;z-index:35;background:rgba(17,17,15,.26)}
+.backdrop{display:none;position:fixed;inset:0;z-index:35;background:rgb(var(--shade-rgb) / .26)}
 
 /* Main editorial reading column */
 main.doc{
@@ -261,7 +259,7 @@ main.doc{
 }
 .hero-doc .topo{
   position:absolute;right:-16px;top:-12px;width:280px;height:auto;
-  color:rgba(17,17,15,.08);pointer-events:none;
+  color:rgb(var(--ink-rgb) / .08);pointer-events:none;
 }
 .eyebrow{
   display:inline-flex;align-items:center;gap:8px;margin:0 0 12px;
@@ -333,7 +331,7 @@ main.doc .part-lead{font-size:16.5px;line-height:1.6;color:var(--body);margin-bo
 main.doc li .code-block{margin:10px 0 14px;max-width:none}
 :where(main.doc) strong{font-weight:600;color:var(--ink)}
 :where(main.doc) a:where(:not(.anchor,.nav-card,.pill-btn,.mod-link)){
-  color:var(--ink);text-decoration:underline;text-decoration-color:rgba(203,39,31,.42);
+  color:var(--ink);text-decoration:underline;text-decoration-color:rgb(var(--red-rgb) / .42);
   text-underline-offset:3px;text-decoration-thickness:1.5px;
   transition:color var(--t-state) var(--ease),text-decoration-color var(--t-state) var(--ease);
 }
@@ -348,20 +346,20 @@ main.doc li .code-block{margin:10px 0 14px;max-width:none}
 code.w{white-space:normal;overflow-wrap:anywhere}
 :where(main.doc) :not(pre)>code{
   font-family:var(--mono);font-size:.86em;white-space:nowrap;-webkit-box-decoration-break:clone;box-decoration-break:clone;
-  background:rgba(17,17,15,.065);border:1px solid rgba(17,17,15,.09);
+  background:rgb(var(--ink-rgb) / .065);border:1px solid rgb(var(--ink-rgb) / .09);
   padding:.1em .38em;border-radius:5px;color:var(--ink);
 }
 
 /* Code blocks with Tree-sitter highlighting */
 .code-block{
   margin:16px 0 20px;border-radius:10px;overflow:hidden;
-  background:var(--code-bg);border:1px solid rgba(17,17,15,.13);
+  background:var(--code-bg);border:1px solid rgb(var(--ink-rgb) / .13);
 }
-.code-block.is-output{background:var(--paper);border-style:dashed;border-color:rgba(17,17,15,.22)}
+.code-block.is-output{background:var(--paper);border-style:dashed;border-color:rgb(var(--ink-rgb) / .22)}
 .code-bar{
   display:flex;align-items:center;justify-content:space-between;gap:12px;
   min-height:34px;padding:4px 12px 4px 14px;
-  background:rgba(17,17,15,.038);border-bottom:1px solid rgba(17,17,15,.08);
+  background:rgb(var(--ink-rgb) / .038);border-bottom:1px solid rgb(var(--ink-rgb) / .08);
 }
 .code-meta{display:inline-flex;align-items:center;gap:8px;min-width:0}
 .code-lang{font:500 11.5px/1 var(--mono);letter-spacing:.03em;color:var(--mute)}
@@ -375,7 +373,7 @@ code.w{white-space:normal;overflow-wrap:anywhere}
   padding:4px 8px;border-radius:6px;
   transition:color var(--t-state) var(--ease),background-color var(--t-state) var(--ease);
 }
-.code-copy:hover,.code-copy:focus-visible{color:var(--ink);background:rgba(17,17,15,.06)}
+.code-copy:hover,.code-copy:focus-visible{color:var(--ink);background:rgb(var(--ink-rgb) / .06)}
 .code-copy.ok{color:var(--ink)}
 .code-copy svg{width:12.5px;height:12.5px;flex:none}
 .code-copy .ic-ok,.code-copy.ok .ic-copy{display:none}
@@ -391,7 +389,7 @@ code.w{white-space:normal;overflow-wrap:anywhere}
 .code-block pre code{display:inline-block;box-sizing:border-box;min-width:100%;background:none;border:0;padding:0 16px;font-size:inherit}
 .code-block .ln.no{
   display:inline-block;box-sizing:border-box;width:calc(100% + 32px);margin:0 -16px;padding:0 16px 0 13px;
-  background:rgba(203,39,31,.075);border-left:3px solid var(--red);
+  background:rgb(var(--red-rgb) / .075);border-left:3px solid var(--red);
 }
 .code-block .k{font-weight:600;color:var(--ink)}
 .code-block .d{font-weight:600;color:var(--umber)}
@@ -416,7 +414,7 @@ thead th{
 }
 tbody td{padding:10px 14px;border-top:1px solid var(--rule);vertical-align:top;color:var(--body)}
 tbody tr:first-child td{border-top:0}
-tbody tr:hover{background:rgba(236,227,207,.35)}
+tbody tr:hover{background:color-mix(in srgb,var(--ground) 35%,transparent)}
 td code{white-space:nowrap}
 
 /* Std library filter & badges */
@@ -439,7 +437,7 @@ td code{white-space:nowrap}
 .pill-btn:hover{color:var(--ink);border-color:var(--rule-strong)}
 .pill-btn[aria-pressed="true"]{color:var(--ink);background:var(--ground);border-color:var(--ink)}
 .std-count{font:500 12.5px/1 var(--mono);color:var(--mute);margin:0 0 12px}
-.mod-link{font:600 13.5px/1.4 var(--mono);color:var(--ink);text-decoration:none;border-bottom:1px solid rgba(203,39,31,.4)}
+.mod-link{font:600 13.5px/1.4 var(--mono);color:var(--ink);text-decoration:none;border-bottom:1px solid rgb(var(--red-rgb) / .4)}
 .mod-link:hover{color:var(--red);border-bottom-color:var(--red)}
 .ext-badge{
   display:inline-block;padding:2px 7px;border-radius:999px;
@@ -498,7 +496,7 @@ td code{white-space:nowrap}
     border-right:1px solid var(--rule);
     transform:translateX(-104%);visibility:hidden;transition:transform 240ms var(--ease),visibility 0s linear 240ms;
   }
-  aside.sidebar.open{transform:translateX(0);visibility:visible;box-shadow:12px 0 36px rgba(17,17,15,.14);transition:transform 240ms var(--ease)}
+  aside.sidebar.open{transform:translateX(0);visibility:visible;box-shadow:12px 0 36px rgb(var(--shade-rgb) / .14);transition:transform 240ms var(--ease)}
   aside.sidebar .drawer-head{display:flex}
   .backdrop.open{display:block}
   main.doc{padding:28px 20px 72px}
@@ -518,7 +516,7 @@ td code{white-space:nowrap}
 }
 """ + CHECK_CSS + DOCS_CHECK_CSS
 
-DOCS_JS = """
+DOCS_JS = THEME_TOGGLE_JS + """
 const AGENT_TXT = [
   'Hirsel docs and install for coding agents:',
   'Authority rule: Always run `hirsel explain primer` from your installed binary as the exact authority for your installed version.',
@@ -677,9 +675,10 @@ if (stdInput) {
 CONTENT_CSS = """
 .plate{margin:22px 0 24px}
 .plate .mat{background:var(--paper);border:1px solid var(--rule);border-radius:10px;padding:8px}
-.plate img{display:block;width:100%;height:auto;border-radius:6px;outline:1px solid rgba(17,17,15,.08);outline-offset:-1px}
+.plate img{display:block;width:100%;height:auto;border-radius:6px;outline:1px solid rgb(var(--ink-rgb) / .08);outline-offset:-1px}
 .plate.diagram .mat{padding:18px 16px;color:var(--ink);overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
 .plate.diagram svg{display:block;width:100%;height:auto;min-width:540px;margin:0 auto}
+.plate.diagram svg [fill="#FBF6EC"]{fill:var(--cream)}
 .plate figcaption{margin:10px 2px 0;font-size:13.5px;line-height:1.5;color:var(--mute);text-wrap:pretty}
 .fig-no{margin-right:8px;font:600 11.5px/1 var(--mono);letter-spacing:.06em;color:var(--red);white-space:nowrap}
 .fig-src{font:400 12px/1.5 var(--mono);color:var(--mute)}
@@ -1052,8 +1051,8 @@ def render_page(
             '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
             f"  <title>{html.escape(title)}</title>",
             f'  <meta name="description" content="{escaped_desc}">',
-            '  <meta name="theme-color" content="#FBF6EC">',
-            '  <meta name="color-scheme" content="light">',
+            f'  <meta name="theme-color" content="{THEME_COLOR["light"]}">',
+            '  <meta name="color-scheme" content="light dark">',
             '  <link rel="icon" href="/favicon.ico" sizes="any">',
             '  <link rel="icon" href="/favicon.svg" type="image/svg+xml">',
             '  <link rel="apple-touch-icon" href="/apple-touch-icon.png">',
@@ -1079,6 +1078,7 @@ def render_page(
             "  </script>",
             '  <link rel="preload" href="/fonts/archivo-black-latin.woff2" as="font" type="font/woff2" crossorigin>',
             '  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>',
+            f"<script>{THEME_BOOT_JS}</script>",
             "<style>",
             DOCS_CSS.strip(),
             extra_css.strip(),
@@ -1097,6 +1097,7 @@ def render_page(
             f'    <button class="pill-copy" id="copyAgent" type="button" title="Copy Hirsel docs and install links for coding agents" aria-live="polite">{COPY_ICON}{OK_ICON}<span class="lbl"><span class="idle">Copy for agents</span><span class="done" aria-hidden="true">Copied</span></span></button>',
             f'    <a class="gh x" href="{X_URL}" aria-label="Hirsel on X" title="Hirsel on X">{X_ICON}</a>',
             f'    <a class="gh" href="{GITHUB_REPO}" aria-label="Source on GitHub" title="Source on GitHub">{GITHUB_ICON}</a>',
+            f"    {THEME_TOGGLE_HTML}",
             "  </div>",
             "</header>",
             *(

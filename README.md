@@ -61,6 +61,22 @@ stale, or if a question breaks a law: 3 or 4 options, at most 25 words in a ques
 option and 30 in a reason, and no more than half of a trail's or page's answers in one position.
 Answers are kept in the browser only, under `localStorage["hirsel.checks"]`.
 
+## Light and dark
+
+Every colour on the site is a token, and `tools/site_theme.py` holds them all: each one with its
+light (archival paper) and dark (warm sumi) value, the sun/moon switch in the header, and the
+boot script. The docs shell (`tools/site_docs_theme.py`) imports it. The homepage is hand-written,
+so the tool writes four marked regions into `site/index.html`: the boot script, the palette, the
+switch button and its script. Run `tools/site_theme.py` after changing a colour.
+`tools/build_site.py` runs `tools/site_theme.py --check`.
+
+The boot script runs in `<head>` before any style, so no page paints in the wrong theme. It reads
+the `hirsel_theme` cookie first (`dark` or `light`, set on `.hirsel.ai` so pkg.hirsel.ai shares
+it), then `localStorage["hirsel-theme"]`, then the system preference, and sets
+`<html data-theme>`. The switch writes both and fires a `hirsel:theme` event; the homepage hill
+and the payment ledger repaint their canvases on it. Without script the site stays light and the
+switch is hidden.
+
 ## The server
 
 The server uses only Hirsel's standard library: `std.http` and `std.router` for HTTP/1.1, and

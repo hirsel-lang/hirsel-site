@@ -374,9 +374,15 @@
 
   // Print inks, read from the stylesheet so the canvas and the legend agree.
   const ink = name => getComputedStyle(el.topo).getPropertyValue(name).trim();
-  const COLORS = {ink: ink('--ink'), ok: ink('--pl-ok'), replay: ink('--pl-replay'), red: ink('--red'),
-    move: ink('--pl-move'), nvme: ink('--pl-nvme'), remote: ink('--pl-remote')};
-  const PAPER = ink('--cream');
+  let COLORS, PAPER;
+  function readInks() {
+    COLORS = {ink: ink('--ink'), ok: ink('--pl-ok'), replay: ink('--pl-replay'), red: ink('--red'),
+      move: ink('--pl-move'), nvme: ink('--pl-nvme'), remote: ink('--pl-remote')};
+    PAPER = ink('--cream');
+  }
+  readInks();
+  // The theme switch changes the inks; packets already in flight take the new ones on their next frame.
+  addEventListener('hirsel:theme', readInks);
 
   function box(node) {
     const a = node.getBoundingClientRect(), b = el.topo.getBoundingClientRect();

@@ -1133,7 +1133,7 @@ DOCS_CHECK_CSS = r"""
 .check-foot{display:flex;align-items:center;justify-content:space-between;margin-top:14px}
 .pats{display:flex;gap:2px;margin-left:-6px}
 .pat{width:24px;height:24px;display:grid;place-items:center}
-.pat::before{content:"";width:12px;height:6px;background:#D3C6A9;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.pat::before{content:"";width:12px;height:6px;background:var(--tick);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
 .pat.done::before{background:var(--moss)}
 .pat[aria-current]::before{background:var(--ink)}
 .check .next{font-size:14px;font-weight:500;color:var(--ink);padding:3px 0 4px;border-bottom:1.5px solid var(--ink)}
