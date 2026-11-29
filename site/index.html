@@ -224,6 +224,40 @@ header .strip button.on::after{transform:scaleX(1);opacity:1}
 .handoff a{text-decoration:none;border-bottom:1px solid rgba(17,17,15,.26);padding-bottom:1px}
 :focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 
+/* a stop read two ways: both readings share each cell, only the open one shows */
+.panel h2,.panel .body,.panel .code{display:grid}
+.panel h2>.vt,.panel .body>.bv,.panel .code>.cv{grid-area:1/1;min-width:0}
+.panel .vt:not(.on),.panel .bv:not(.on),.panel .cv:not(.on){visibility:hidden}
+.views{display:inline-flex;gap:2px;padding:2px;margin-top:14px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--rule)}
+.views button{padding:4px 12px 5px;border-radius:999px;font-size:13.5px;font-weight:500;line-height:1.3;color:var(--mute);white-space:nowrap;transition:color var(--t-state) var(--ease),background-color var(--t-state) var(--ease)}
+.views button:hover,.views button:focus-visible{color:var(--ink)}
+.views button[aria-pressed="true"]{color:var(--ink);background:rgba(17,17,15,.08);cursor:default}
+.views+.slot{margin-top:16px}
+/* the scene's controls: quiet outlined buttons; a switch that is on is inked */
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.acts button{display:inline-flex;align-items:center;gap:7px;padding:5px 13px 6px;border-radius:999px;font-size:13.5px;font-weight:500;line-height:1.3;color:var(--ink);box-shadow:inset 0 0 0 1px var(--rule-strong);transition:background-color var(--t-state) var(--ease),color var(--t-state) var(--ease),box-shadow var(--t-state) var(--ease),transform var(--t-press) var(--ease)}
+.acts button:hover{box-shadow:inset 0 0 0 1px var(--ink)}
+.acts button:active{transform:scale(.97)}
+.acts button[aria-pressed]::before{content:"";width:7px;height:7px;border-radius:50%;box-shadow:inset 0 0 0 1.3px currentColor;flex:none}
+.acts button[aria-pressed="true"]{background:var(--ink);color:var(--cream);box-shadow:inset 0 0 0 1px var(--ink)}
+.acts button[aria-pressed="true"]::before{background:currentColor}
+.code .ccap{margin:0 0 8px;font-size:12.5px;line-height:1.4;font-weight:600;color:var(--mute)}
+.code .src{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0 2px;font-size:12.5px;line-height:1.4}
+.code .src a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--rule-strong);padding-bottom:1px;transition:color var(--t-state) var(--ease),border-color var(--t-state) var(--ease)}
+.code .src a::after{content:" \2197";font-size:.9em}
+.code .src a:hover,.code .src a:focus-visible{color:var(--ink);border-bottom-color:var(--ink)}
+/* the scene's caption: one line of small type under the drawing */
+.cap{position:absolute;left:50%;top:0;margin:0;transform:translateX(-50%);max-width:calc(100% - 32px);font-size:13px;line-height:1.35;font-weight:500;color:var(--mute);text-align:center;text-wrap:balance;pointer-events:none;z-index:1}
+.cap{width:max-content}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+@media (max-width:700px){
+  .views{margin-top:10px}
+  .views button{padding:7px 12px 8px}
+  .views+.slot{margin-top:10px}
+  .acts{margin-top:10px}
+  .acts button{padding:8px 13px 9px}
+  .cap{font-size:12px}
+}
 @media (max-width:1120px){
   body.in-walk header .ov-nav{display:none}
 }
@@ -375,6 +409,8 @@ html,body{height:auto;overflow:auto}
 
 <div class="hero-stage" id="heroStage">
   <canvas id="c" aria-hidden="true"></canvas>
+  <p class="cap" id="cap" aria-hidden="true" hidden></p>
+  <p class="sr" id="status" role="status" aria-live="polite"></p>
   <section class="land" id="land">
     <h1 class="wmfont">hirsel</h1>
     <p class="head">Good fences make fast systems.</p>
@@ -398,36 +434,38 @@ html,body{height:auto;overflow:auto}
 <section class="ns-trails" aria-label="The two trails">
   <h2>Walk the stack</h2>
   <ol>
-    <li><b>Places.</b> One fold holds the whole flock. A Place compiles your transactions, queries, queues and durable Store into one native binary, with no separate database or broker to run. You register each entry point by name under its own byte and step budget. hirsel dev rebuilds on save while keeping live data intact.</li>
-    <li><b>Store.</b> The cairn remembers every stone. You declare tables, indexes and sequences in Hirsel code, typed by their codecs and stored in-process with zero network hops. Every transaction commits whole or not at all, advancing the head by one. Run hirsel store inspect to read the head and every table.</li>
-    <li><b>Reactive.</b> A stone dropped in the fold reaches the ridge. A query is a subscription. The Place tracks the rows each query reads; when a transaction changes them, affected subscribers receive the new answer over WebSocket or SSE. hirsel sdk ts generates typed TypeScript under call and subscribe.</li>
-    <li><b>Durable.</b> The flock comes home after the storm. A reply leaves only once its commit is durable, so a crash never takes back a confirmed answer. On restart, the Place reopens at that exact head, from local disk or S3. hirsel store backup copies live data without stopping traffic.</li>
-    <li><b>Simulation.</b> Every storm can be walked again. Because the Store and runtime are Hirsel code too, std.sim replaces the clock, network, disk and S3 in one process. One seed drives the crashes, torn writes and cut links: hirsel test --sim --seeds sweeps a range, and --seed replays a failure step for step.</li>
-    <li><b>Packages.</b> Every gate carries its maker’s seal. Packages from pkg.hirsel.ai arrive signed, and hirsel.lock pins each one by sha256. A dependency gets only the capabilities you grant it in hirsel.hcfg; anything that asks for more fails hirsel check. Run hirsel audit to see every capability a package touches.</li>
+    <li><b>Handler.</b> One call carries one value. This function takes an unsigned integer and returns it. It has no Store handle or host capability. The next stop registers this same function as a compute entry.</li>
+    <li><b>Place.</b> Give the call a gate. A Place runs an application against its own Store. Runner registers a typed entry and sets the maximum bytes and steps for a call. Here the two numeric arguments are those bounds. Other entry kinds can read, transact or subscribe.</li>
+    <li><b>Store.</b> The rows stay in the fold. A Place declares tables in code. Here both the key and the stored value are unsigned integers. Handles let a transaction use that schema. A collection using Tiered residency can keep sealed pages in packs and bring pages into a bounded cache as needed.</li>
+    <li><b>Reactive.</b> Follow the rows you asked for. A subscription can name the part of a table it wants. This Directory query selects all rows in its leases slot. Runner tracks covered ranges and query reads. A cover-only hit can send changed rows; a read-set hit can rerun the query at a durable snapshot.</li>
+    <li><b>Durable.</b> The reply waits for the commit. For a successful transaction on persistent backing, Runner holds the reply until the covering Store ticket is durable. A reopened Store retains at least the acknowledged prefix. A later commit whose reply never arrived can also survive. Store upgrades stage schema and activation before cutover.</li>
+    <li><b>Packing.</b> Several Places can share one process. Runner serves each Place. An in-process host can run several first-party Places on helper units with room for them. A pack host can also load admitted native code and share an installed image among matching synchronous Places. Each Place keeps its own bindings and execution. A shared pool has one owner. Packed code: one installed image serves matching synchronous Places, each with its own bindings.</li>
+    <li><b>Fleet.</b> The route follows the holder. Enrolled hosts can move a Directory partition between them. The source seals, the destination stages, and the controller commits the new head before the destination serves. Each host checks its tenure. A stale route cannot authorize a second holder. For ephemeral workloads, a Directory Place issues term-bounded leases.</li>
+    <li><b>Simulation.</b> Walk the same failure twice. Hirsel tests can supply virtual capabilities and a seed. The Store crash simulator checks recovered states against recorded history and an acknowledgement floor. The filesystem can keep a subset of sectors from an interrupted write. The Fleet simulator separately exercises its move kernel across simulated hosts.</li>
+    <li><b>Packages.</b> Check the bytes before they travel. A published library has a root over its canonical contents. Fetch verifies the expected contents and bindings. The lock records the resolved root. Dependency declarations also set capability ceilings. A library that reaches beyond its ceiling fails checking, even when its bytes match.</li>
   </ol>
   <h2>Walk the language</h2>
   <ol>
-    <li><b>Safe.</b> Nothing is left lying on the hill. An accepted program has no undefined behaviour, no data races, no use after free and no leaked resources. Values are freed deterministically without a garbage collector; native C libraries behind Foreign are trusted.</li>
+    <li><b>Safe.</b> Nothing is left lying on the hill. An accepted program has no undefined behaviour, no data races, no use after free and no leaked resources. Values are freed deterministically without a garbage collector; native C libraries behind Foreign are trusted. Lean proof: snapshot in the standard library’s ordered map is an ordinary Hirsel definition, and a Lean theorem checks that any finite sequence of snapshots preserves the projected map and its root metadata. Reference counts, capacity failures and update operations are outside the theorem.</li>
     <li><b>Parallel.</b> Every task keeps to its own ground. Tasks share nothing. A value crosses tasks only by moving through a spawn, a channel or a join. Immutable Arc payloads are the only shared memory, and spawn_unit isolates budgets across units.</li>
     <li><b>Memory.</b> The type decides who frees. An ordinary type has one owner, freed when it leaves scope. Data that dies together lives in a region and is freed at once; Columns[T], Inline[T, N] and Simd[T, N] declare exact layout. Sharing is opt-in and counted, and a move never copies owned data.</li>
     <li><b>Bounded.</b> A full patch refuses the next mouthful. Every allocation counts against bound bytes, and loops can enforce bound steps. Running out raises Capacity or OutOfTime — ordinary failures your code can catch and recover from.</li>
     <li><b>Deterministic.</b> One run, every time. Given the same inputs, recorded events and limits, every run of one build behaves identically — down to steps and OOM. Excludes Foreign code and external stops. Capture a run with hirsel run --record, then reproduce it offline with hirsel tape replay at zero host grants. Swap live capabilities for std.sim — virtual clock, network, disk and S3 — and sweep crash and power-cut schedules across the whole stack with hirsel test --sim.</li>
     <li><b>Explicit authority.</b> Only a sheep handed the key goes through the gate. Files, network, clocks, randomness, env, tasks, secrets and Foreign arrive only as parameters. Linux Dir uses openat2(RESOLVE_BENEATH), Net enforces explicit allowlists, Secret is unreadable, and a missing grant exits 103 naming everything omitted. Dependencies from pkg.hirsel.ai stay inside the ceiling you grant them.</li>
-    <li><b>Local.</b> Each sheep needs only its own ground. Checking a definition reads only its own body and the signatures it names, backed by a per-definition Merkle cache and hash-addressed code. Signed packages from pkg.hirsel.ai pin by sha256 in hirsel.lock, so every build resolves to the exact audited tree.</li>
-    <li><b>Fast.</b> A straight line across the hill. Compiles straight to native code through Cranelift in dev and LLVM under --release, with no garbage collector and predictable speed. Per-definition caching checks each body once; edit one function and only that function rechecks. Explicit layouts — regions, Columns[T] and Simd[T, N] — keep hot loops tight even with bounds, overflow and step checks on.</li>
+    <li><b>Content-addressed code.</b> A name can stay. The code can change. Hirsel can reuse a local body check when its recorded inputs match. A function revision covers the checked code it can reach. An edit to a called body can change the caller’s revision while its public name and signature stay fixed. This Store helper reads the revision of a versioned descriptor.</li>
+    <li><b>Fast.</b> A straight line across the hill. Development builds use Cranelift and release builds use LLVM. A standard-library byte search compares a block of byte lanes and turns the matches into a bit mask. Hirsel can reuse a body check when its recorded inputs match. In the edit shown in code, changing the body of twice rechecked one definition.</li>
   </ol>
 </section>
 </noscript>
 
 <section class="panel" id="panel" aria-live="polite" hidden>
   <h2 id="pTitle"></h2>
+  <div class="views" id="views" role="group" aria-label="Read this stop as" hidden></div>
   <div class="slot" id="slot">
     <div class="body" id="pBody"></div>
-    <div class="code" id="code" role="region" aria-label="In code"><pre id="codeTxt">fn stamp(c: Clock) -&gt; u64 { host.mono_ns(c) }
-fn fill() -&gt; Result[List[u64], Capacity] {
-  bound bytes 64 { list.with_capacity(100) }
-}</pre></div>
+    <div class="code" id="code" role="region" aria-label="In code"></div>
   </div>
+  <div class="acts" id="acts" role="group" aria-label="Try the scene" hidden></div>
   <div class="det" id="det" hidden>
     <button id="replayBtn"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.75 8a5.25 5.25 0 1 0 1.6-3.78"/><path d="M2.6 1.9v2.9h2.9"/></svg>Replay the run</button>
   </div>
@@ -469,7 +507,7 @@ fn fill() -&gt; Result[List[u64], Capacity] {
 <script>
 /* ---------- content ---------- */
 const TRAILS = {
-  stack: ['places', 'store', 'reactive', 'durable', 'simulation', 'packages'],
+  stack: ['handler', 'places', 'store', 'reactive', 'durable', 'packing', 'fleet', 'simulation', 'packages'],
   language: ['safe', 'parallel', 'memory', 'bounded', 'deterministic', 'authority', 'local', 'fast'],
 };
 const TNAME = { stack: 'Stack', language: 'Language' };
@@ -486,20 +524,27 @@ function viewOfHash(h) {
   const v = ALIAS[h] || h;
   return trailOf(v) ? v : null;
 }
+/* each stop: [its name, its line, its words]. Words are one paragraph, or a lead and labelled halves. */
 const COPY = {
   hill: ['The hill', '', ''],
-  places: ['Places', 'One fold holds the whole flock.',
-    'A Place compiles your transactions, queries, queues and durable Store into one native binary, with no separate database or broker to run. You register each entry point by name under its own byte and step budget. hirsel dev rebuilds on save while keeping live data intact.'],
-  store: ['Store', 'The cairn remembers every stone.',
-    'You declare tables, indexes and sequences in Hirsel code, typed by their codecs and stored in-process with zero network hops. Every transaction commits whole or not at all, advancing the head by one. Run hirsel store inspect to read the head and every table.'],
-  reactive: ['Reactive', 'A stone dropped in the fold reaches the ridge.',
-    'A query is a subscription. The Place tracks the rows each query reads; when a transaction changes them, affected subscribers receive the new answer over WebSocket or SSE. hirsel sdk ts generates typed TypeScript under call and subscribe.'],
-  durable: ['Durable', 'The flock comes home after the storm.',
-    'A reply leaves only once its commit is durable, so a crash never takes back a confirmed answer. On restart, the Place reopens at that exact head, from local disk or S3. hirsel store backup copies live data without stopping traffic.'],
-  simulation: ['Simulation', 'Every storm can be walked again.',
-    'Because the Store and runtime are Hirsel code too, std.sim replaces the clock, network, disk and S3 in one process. One seed drives the crashes, torn writes and cut links: hirsel test --sim --seeds sweeps a range, and --seed replays a failure step for step.'],
-  packages: ['Packages', 'Every gate carries its maker’s seal.',
-    'Packages from pkg.hirsel.ai arrive signed, and hirsel.lock pins each one by sha256. A dependency gets only the capabilities you grant it in hirsel.hcfg; anything that asks for more fails hirsel check. Run hirsel audit to see every capability a package touches.'],
+  handler: ['Handler', 'One call carries one value.',
+    'This function takes an unsigned integer and returns it. It has no Store handle or host capability. The next stop registers this same function as a compute entry.'],
+  places: ['Place', 'Give the call a gate.',
+    'A Place runs an application against its own Store. Runner registers a typed entry and sets the maximum bytes and steps for a call. Here the two numeric arguments are those bounds. Other entry kinds can read, transact or subscribe.'],
+  store: ['Store', 'The rows stay in the fold.',
+    'A Place declares tables in code. Here both the key and the stored value are unsigned integers. Handles let a transaction use that schema. A collection using Tiered residency can keep sealed pages in packs and bring pages into a bounded cache as needed.'],
+  reactive: ['Reactive', 'Follow the rows you asked for.',
+    'A subscription can name the part of a table it wants. This Directory query selects all rows in its leases slot. Runner tracks covered ranges and query reads. A cover-only hit can send changed rows; a read-set hit can rerun the query at a durable snapshot.'],
+  durable: ['Durable', 'The reply waits for the commit.',
+    'For a successful transaction on persistent backing, Runner holds the reply until the covering Store ticket is durable. A reopened Store retains at least the acknowledged prefix. A later commit whose reply never arrived can also survive. Store upgrades stage schema and activation before cutover.'],
+  packing: ['Packing', 'Several Places can share one process.',
+    'Runner serves each Place. An in-process host can run several first-party Places on helper units with room for them. A pack host can also load admitted native code and share an installed image among matching synchronous Places. Each Place keeps its own bindings and execution. A shared pool has one owner.'],
+  fleet: ['Fleet', 'The route follows the holder.',
+    'Enrolled hosts can move a Directory partition between them. The source seals, the destination stages, and the controller commits the new head before the destination serves. Each host checks its tenure. A stale route cannot authorize a second holder. For ephemeral workloads, a Directory Place issues term-bounded leases.'],
+  simulation: ['Simulation', 'Walk the same failure twice.',
+    'Hirsel tests can supply virtual capabilities and a seed. The Store crash simulator checks recovered states against recorded history and an acknowledgement floor. The filesystem can keep a subset of sectors from an interrupted write. The Fleet simulator separately exercises its move kernel across simulated hosts.'],
+  packages: ['Packages', 'Check the bytes before they travel.',
+    'A published library has a root over its canonical contents. Fetch verifies the expected contents and bindings. The lock records the resolved root. Dependency declarations also set capability ceilings. A library that reaches beyond its ceiling fails checking, even when its bytes match.'],
   safe: ['Safe', 'Nothing is left lying on the hill.',
     'An accepted program has no undefined behaviour, no data races, no use after free and no leaked resources. Values are freed deterministically without a garbage collector; native C libraries behind Foreign are trusted.'],
   parallel: ['Parallel', 'Every task keeps to its own ground.',
@@ -514,101 +559,101 @@ const COPY = {
       ['simulate', 'Swap live capabilities for std.sim — virtual clock, network, disk and S3 — and sweep crash and power-cut schedules across the whole stack with hirsel test --sim.']]],
   authority: ['Explicit authority', 'Only a sheep handed the key goes through the gate.',
     'Files, network, clocks, randomness, env, tasks, secrets and Foreign arrive only as parameters. Linux Dir uses openat2(RESOLVE_BENEATH), Net enforces explicit allowlists, Secret is unreadable, and a missing grant exits 103 naming everything omitted. Dependencies from pkg.hirsel.ai stay inside the ceiling you grant them.'],
-  local: ['Local', 'Each sheep needs only its own ground.',
-    'Checking a definition reads only its own body and the signatures it names, backed by a per-definition Merkle cache and hash-addressed code. Signed packages from pkg.hirsel.ai pin by sha256 in hirsel.lock, so every build resolves to the exact audited tree.'],
+  local: ['Content-addressed code', 'A name can stay. The code can change.',
+    'Hirsel can reuse a local body check when its recorded inputs match. A function revision covers the checked code it can reach. An edit to a called body can change the caller’s revision while its public name and signature stay fixed. This Store helper reads the revision of a versioned descriptor.'],
   fast: ['Fast', 'A straight line across the hill.',
-    ['Compiles straight to native code through Cranelift in dev and LLVM under --release, with no garbage collector and predictable speed.',
-      ['build', 'Per-definition caching checks each body once; edit one function and only that function rechecks.'],
-      ['run', 'Explicit layouts — regions, Columns[T] and Simd[T, N] — keep hot loops tight even with bounds, overflow and step checks on.']]],
+    ['Development builds use Cranelift and release builds use LLVM.',
+      ['run', 'A standard-library byte search compares a block of byte lanes and turns the matches into a bit mask.'],
+      ['build', 'Hirsel can reuse a body check when its recorded inputs match. In the edit shown in code, changing the body of twice rechecked one definition.']]],
 };
-/* In code: each stop as real Hirsel, opened on request. Every program here is checked by
-   `hirsel check` as shown (refusals explain why the checker rejects the line); the shell lines
-   are transcripts. no: the line numbers (from 0) of the one refusal or failure, set in red. */
+/* a stop read two ways: the first reading is the stop's own; a second has its own code, and may
+   have its own line and words. Each entry: [the label on its switch, the key of its code]. */
+const SUB = {
+  packing: [['Helper choice', 'packing'], ['Packed code', 'packing_load']],
+  safe: [['Ownership', 'safe'], ['Lean proof', 'safe_lean']],
+  local: [['Check', 'local'], ['Revision', 'local_rev']],
+  fast: [['Run', 'fast_run'], ['Build', 'fast']],
+};
+const VCOPY = {
+  safe_lean: ['What survives a snapshot?',
+    'This is an ordinary Hirsel definition. Lean checks that any finite sequence of these snapshots preserves the projected map and its root metadata. Reference counts, capacity failures and update operations are outside the theorem.'],
+};
+/* In code: each stop as real Hirsel, opened on request. The library excerpts are quoted from the
+   Hirsel source exactly as printed there; the short examples are checked by `hirsel check` as shown
+   (refusals explain why the checker rejects the line); the shell lines are transcripts. no: the
+   line numbers (from 0) of the one refusal or failure, set in red. */
 const CODE = {
+  handler: { no: [], src: [
+    'fn compute(take x: u64) -> Result[u64, Capacity] {',
+    '    Ok(x)',
+    '}'] },
   places: { no: [], src: [
-    'fn place(mut r: Registry)',
-    '    -> Result[(), runner.RegisterError] {',
-    '  runner.transact(mut r, code.describe(pen),',
-    '    65536u64, runner.DEFAULT_STEPS)?',
-    '  runner.query(mut r, code.describe(flock),',
-    '    flock_slots()?, 1048576u64,',
-    '    runner.DEFAULT_STEPS)',
-    '}',
-    '$ hirsel dev --listen 127.0.0.1:7701',
-    'accepted: 395 files, 7402 checked definitions',
-    'hirsel dev: serving generation 1, activation 1, store /tmp/flock/.hirsel-dev/stores/1 (local directory), allowance 16777216',
-    'hirsel dev listening on 127.0.0.1:7701'] },
+    'fn generic_place[G: send](mut r: runner.Registry[G, ()]) -> Result[(), runner.RegisterError] {',
+    '    runner.compute(mut r, code.describe(compute), 65536u64, 1000u64)',
+    '}'] },
   store: { no: [], src: [
-    'fn schema(mut d: store.Declare)',
-    '    -> Result[Handles, store.Error] {',
-    '  let rows: std.codec.Codec[Sheep] =',
-    '    std.codec.of()',
-    '  let mut t = store.declare_table(mut d,',
-    '    "sheep", std.codec.key_u64(), rows)?',
-    '  let by_fold = store.index(mut d, mut t,',
-    '    "by_fold", Many, code.describe(folds),',
-    '    std.codec.key_u64())?',
-    '  let sheep = store.finish(mut d, take t)?',
-    '  Ok(Handles(sheep: sheep, by_fold: by_fold))',
-    '}',
-    '$ hirsel store inspect .hirsel-dev/stores/1 \\',
-    '    2>&1 | grep -v index',
-    'store bbca6cc1ce100a843103b49e43c4a7b4 head 1',
-    'table hirsel.runner.activation: 1 rows',
-    'table hirsel.runner.releases: 1 rows',
-    'table sheep: 0 rows',
-    'hirsel store inspect needs 52363056 bytes'] },
+    'fn schema(mut d: store.Declare) -> Result[Handles, store.Error] {',
+    '    let codec: std.codec.Codec[u64] = std.codec.of()',
+    '    let declaration = store.declare_table(mut d, "items", std.codec.key_u64(), codec)?',
+    '    Ok(Handles(table: store.finish(mut d, take declaration)?))',
+    '}'] },
   reactive: { no: [], src: [
-    'fn flock(tx: store.Tx, h: Handles,',
-    '    take _arg: ())',
-    '    -> Result[runner.Answer[()], Capacity] {',
-    '  runner.table_answer("sheep", h.sheep,',
-    '    Unbounded, Unbounded)',
-    '}',
-    '$ hirsel sdk ts . -o gen',
-    '$ grep -o \'\\w*: { "main": { "\\w*"\' \\',
-    '    gen/entries.d.ts',
-    'call: { "main": { "pen"',
-    'subscribe: { "main": { "flock"',
-    'subscribeDecoded: { "main": { "flock"'] },
+    'pub fn directory_u64_read(_tx: store.Tx, h: Handles, take _arg: ()) -> Result[runner.Answer[()],',
+    '    Capacity] {',
+    '    runner.table_answer("leases", h.leases, Unbounded, Unbounded)',
+    '}'] },
   durable: { no: [], src: [
-    'fn pen(mut tx: store.Tx, h: Handles,',
-    '    who: runner.Caller, take s: Sheep)',
-    '    -> Result[(), Never] {',
-    '  result.unwrap(',
-    '    store.put(mut tx, h.sheep, s.id, s))',
-    '  Ok(())',
-    '}  // replies once the commit is durable',
-    '$ hirsel store backup .hirsel-dev/stores/1 \\',
-    '    /tmp/bk',
-    'hirsel store backup needs 56122854 bytes',
-    'hirsel store backup repeats need 0 bytes',
-    'backup bbca6cc1ce100a843103b49e43c4a7b4 head 1'] },
+    'pub fn durable(mut db: Db, t: Ticket) -> Result[(), Error] waits {',
+    '    let _ = durable_groups(mut db, t)?',
+    '    Ok(())',
+    '}'] },
+  packing: { no: [], src: [
+    'fn most_room(shards: List[Shard]) -> u64 {',
+    '    let mut best = 0u64',
+    '    for i in 1u64 .. list.len(shards) {',
+    '        if shards[i].room > shards[best].room {',
+    '            best = i',
+    '        }',
+    '    }',
+    '    best',
+    '}'] },
+  packing_load: { no: [], src: [
+    'pub fn invoke(l: Loader, key: Inline[u8,32], id: Inline[u8,32]) -> u32 {',
+    '    let wide: Result[Code[fn(f64) -> f64], code.LoadError] = code.load(l, key, id)',
+    '    match wide { Error(NoEntry) => {}, _ => return 0 }',
+    '    let handle: Code[fn(f32) -> f32] = result.unwrap(code.load(l, key, id))',
+    '    float.to_bits32(handle(2.0f32))',
+    '}'] },
+  fleet: { no: [], src: [
+    'pub type Tenure: codec + key + send = Vacant | Staging(Stage) | Holding(move_kernel.HeadPair)',
+    '    | Sealed(SealedPlace)'] },
   simulation: { no: [], src: [
-    '$ hirsel test --sim --seeds 3 \\',
-    '    --filter round_trip',
-    'pass executed local/flock@1/tests/round_trip (seed 0) (2.534 ms)',
-    'pass executed local/flock@1/tests/round_trip (seed 1) (2.464 ms)',
-    'pass executed local/flock@1/tests/round_trip (seed 2) (2.402 ms)',
-    '$ hirsel test --sim --seed 1 \\',
-    '    --filter round_trip',
-    'pass executed local/flock@1/tests/round_trip (seed 1) (2.462 ms)'] },
-  packages: { no: [9, 10], src: [
-    '// app/hirsel.hcfg grants csv authority: []',
-    '// csv/lib.hirsel:',
-    'pub fn phone(n: Net) -> u64 waits {',
-    '  match host.connect(n, HOME, Never) {',
-    '    Ok(_) => 1,',
-    '    Error(_) => 0,',
-    '  }',
-    '}',
-    '$ hirsel check',
-    'hirsel: ../app/hirsel.hcfg: dependencies.csv: hirsel.ai/csv@1 reaches Net, which authority = [] does not grant',
-    '  Net: hirsel.ai/csv@1/csv/phone -> Connect'] },
+    'fn sim_torn_write_keeps_none(tasks: Tasks) -> u64 waits {',
+    '    let (c, _hand) = provide.clock(0, 0)',
+    '    torn_write(tasks, c, 0, (99, 99), false, blocks((0x11, 0x22, 0, 0), 2), runs(None, None))',
+    '}'] },
+  packages: { no: [], src: [
+    'pub fn library_root(expanded: Bytes) -> String {',
+    '    let domain = string.as_bytes("hirsel.library-root.v1")',
+    '    let mut h = std.sha256.start()',
+    '    let mut len_buf: Bytes = list.with_capacity(8)',
+    '    list.put_word_le(mut len_buf, list.len(domain))',
+    '    std.sha256.add(mut h, len_buf, 0, 8)',
+    '    std.sha256.add(mut h, domain, 0, list.len(domain))',
+    '    list.clear(mut len_buf)',
+    '    list.put_word_le(mut len_buf, list.len(expanded))',
+    '    std.sha256.add(mut h, len_buf, 0, 8)',
+    '    std.sha256.add(mut h, expanded, 0, list.len(expanded))',
+    '    hash_to_hex(std.sha256.finish(h))',
+    '}'] },
   safe: { no: [2], src: [
     'fn keep(take name: String) -> String {',
     '  let kept = name',
     '  name       // refused: name was moved',
+    '}'] },
+  safe_lean: { no: [], src: [
+    'pub fn snapshot[K: ordered + shareable + send, V: shareable + send](m: OMap[K, V]) -> OMap[K, V] {',
+    '    OMap(head: root(m))',
     '}'] },
   parallel: { no: [6, 7], src: [
     'fn count(ts: Tasks, take ws: List[String])',
@@ -661,6 +706,26 @@ const CODE = {
     '}',
     '$ hirsel check',
     'main.hirsel:3:9-10: LANG-11 expected `u64`, found `u32`'] },
+  local_rev: { no: [], src: [
+    'pub fn declaration_revision[F](versioned: bool, f: StaticFn[F]) -> Result[Bytes, types.Failure] {',
+    '    if versioned {',
+    '        let Some(hash) = code.revision(f) else {',
+    '            return Error(Missing("revision"))',
+    '        }',
+    '        return types.copied(hash)',
+    '    }',
+    '    Ok(list.new())',
+    '}'] },
+  fast_run: { no: [], src: [
+    'fn byte_mask32(block: Simd[u8, 32], v0: Simd[u8, 32], v1: Simd[u8, 32], v2: Simd[u8, 32], v3: Simd[',
+    '    u8, 32], multi: bool) -> u64 {',
+    '    let first_match = simd.eq(block, v0)',
+    '    if multi {',
+    '        simd.bitmask(first_match | other_byte_matches(block, v1, v2, v3))',
+    '    } else {',
+    '        simd.bitmask(first_match)',
+    '    }',
+    '}'] },
   fast: { no: [], src: [
     '$ # edit the body of twice; quad calls it',
     '$ hirsel check --json | jq .rechecked',
@@ -669,63 +734,134 @@ const CODE = {
     '$ hirsel check --json | jq .rechecked',
     '0'] },
 };
+/* a line over a snippet where it needs one, and where each library excerpt lives in the public source */
+const CCAP = {
+  packing: 'How the in-process host chooses a helper',
+  packing_load: 'Packed code: Hirsel source inside a native loader test',
+  safe_lean: 'The Hirsel function in the Lean proof of snapshot preservation',
+  fast: 'One measured edit, cached',
+};
+const SRC_AT = 'https://github.com/hirsel-lang/hirsel/blob/0b45392e4db0c2e9f97f91c2d76c6bdabf21f6b5/';
+const SRC = {
+  handler: [['Hirsel source', 'crates/hirsel-pack/tests/pack_export_abi/mixed_place/main.hirsel#L14']],
+  places: [['Hirsel source', 'crates/hirsel-pack/tests/pack_export_abi/mixed_place/main.hirsel#L98']],
+  store: [['Hirsel source', 'crates/hirsel-pack/tests/pack_export_abi/mixed_place/main.hirsel#L85']],
+  reactive: [['Hirsel source', 'core/programs/fleet/directory_place.hirsel#L48']],
+  durable: [['Hirsel source', 'core/programs/store/store.hirsel#L891']],
+  packing: [['Hirsel source', 'core/programs/platform/local-shards.hirsel#L148']],
+  packing_load: [['Native test with Hirsel source', 'crates/hirsel-pack/tests/pack_export_abi/slot_laws.rs#L590']],
+  fleet: [['Hirsel source', 'core/programs/fleet/live_move.hirsel#L40']],
+  simulation: [['Hirsel source', 'core/std/tests/served_dir.hirsel#L360']],
+  packages: [['Hirsel source', 'core/programs/registry/pending.hirsel#L105']],
+  safe_lean: [['Hirsel source', 'core/std/omap.hirsel#L76'], ['Lean theorem', 'tools/lean/OMapProofs.lean#L22']],
+  local_rev: [['Hirsel source', 'core/programs/store/store-declare.hirsel#L46']],
+  fast_run: [['Hirsel source', 'core/std/list.hirsel#L99']],
+};
+/* the stops whose scene answers a control: [its label, its action, a switch (stays pressed)] */
+const ACTS = {
+  handler: [['Call', 'call']],
+  store: [['Tiered', 'tiered', true]],
+  reactive: [['Change a row', 'change']],
+  durable: [['Cut power', 'cut']],
+  packing: [['Add a Place', 'add']],
+  fleet: [['Move Place A', 'move']],
+  simulation: [['Replay the cut', 'replay']],
+  packages: [['Edit a comment', 'comment', true], ['Exceed ceiling', 'ceiling', true]],
+  safe_lean: [['Take a snapshot', 'snap'], ['Read the theorem', 'theorem', true]],
+  local_rev: [['Edit callee', 'callee'], ['Edit comment', 'comment']],
+};
+/* which reading of a stop is open; and the key its words, code and controls are filed under */
+const SUBV = {};
+const variants = v => SUB[v] ? SUB[v].map(x => x[1]) : [v];
+const vkey = v => SUB[v] ? SUB[v][SUBV[v] || 0][1] : v;
+/* what each control has done, filed under the key of the reading it belongs to: ticks on the scene
+   clock at which it was pressed. Entering a stop starts it afresh. */
+const ST = {};
+const stOf = k => ST[k] || (ST[k] = {});
 /* CODE_HL: generated by tools/site_highlight.py from editors/tree-sitter-hirsel; do not edit */
 const CODE_HL = {
+  handler: [
+    [[0,2,'k'],[3,7,'d'],[10,1,'o'],[11,4,'k'],[17,1,'o'],[19,3,'t'],[22,1,'o'],[24,2,'o'],[27,6,'t'],[33,1,'o'],[34,3,'t'],[37,1,'o'],[39,8,'t'],[47,1,'o'],[49,1,'o']],
+    [[6,1,'o'],[8,1,'o']],
+    [[0,1,'o']],
+  ],
   places: [
-    [[0,2,'k'],[3,5,'d'],[8,1,'o'],[9,3,'k'],[14,1,'o'],[16,8,'t'],[24,1,'o']],
-    [[4,2,'o'],[7,6,'t'],[13,1,'o'],[14,1,'o'],[15,1,'o'],[16,1,'o'],[18,6,'t'],[24,1,'o'],[25,13,'t'],[38,1,'o'],[40,1,'o']],
-    [[8,1,'o'],[17,1,'o'],[18,3,'k'],[23,1,'o'],[29,1,'o'],[38,1,'o'],[42,1,'o'],[43,1,'o']],
-    [[4,8,'v'],[12,1,'o'],[20,1,'o'],[34,1,'o'],[35,1,'o']],
-    [[8,1,'o'],[14,1,'o'],[15,3,'k'],[20,1,'o'],[26,1,'o'],[35,1,'o'],[41,1,'o'],[42,1,'o']],
-    [[15,1,'o'],[16,1,'o'],[17,1,'o'],[18,1,'o'],[20,10,'v'],[30,1,'o']],
-    [[10,1,'o'],[24,1,'o']],
+    [[0,2,'k'],[3,13,'d'],[16,1,'o'],[18,1,'o'],[20,4,'t'],[24,1,'o'],[25,1,'o'],[26,3,'k'],[31,1,'o'],[33,6,'t'],[39,1,'o'],[40,8,'t'],[48,1,'o'],[49,1,'t'],[50,1,'o'],[52,1,'o'],[53,1,'o'],[54,1,'o'],[55,1,'o'],[57,2,'o'],[60,6,'t'],[66,1,'o'],[67,1,'o'],[68,1,'o'],[69,1,'o'],[71,6,'t'],[77,1,'o'],[78,13,'t'],[91,1,'o'],[93,1,'o']],
+    [[10,1,'o'],[18,1,'o'],[19,3,'k'],[24,1,'o'],[30,1,'o'],[39,1,'o'],[47,1,'o'],[48,1,'o'],[50,8,'v'],[58,1,'o'],[60,7,'v'],[67,1,'o']],
     [[0,1,'o']],
   ],
   store: [
-    [[0,2,'k'],[3,6,'d'],[9,1,'o'],[10,3,'k'],[15,1,'o'],[17,5,'t'],[22,1,'o'],[23,7,'t'],[30,1,'o']],
-    [[4,2,'o'],[7,6,'t'],[13,1,'o'],[14,7,'t'],[21,1,'o'],[23,5,'t'],[28,1,'o'],[29,5,'t'],[34,1,'o'],[36,1,'o']],
-    [[2,3,'k'],[10,1,'o'],[12,3,'t'],[15,1,'o'],[16,5,'t'],[21,1,'o'],[22,5,'t'],[27,1,'o'],[28,5,'t'],[33,1,'o'],[35,1,'o']],
-    [[7,1,'o'],[13,1,'o'],[16,1,'o'],[17,1,'o']],
-    [[2,3,'k'],[6,3,'k'],[12,1,'o'],[19,1,'o'],[33,1,'o'],[34,3,'k'],[39,1,'o']],
-    [[4,7,'v'],[11,1,'o'],[16,1,'o'],[22,1,'o'],[30,1,'o'],[31,1,'o'],[32,1,'o'],[38,1,'o'],[39,1,'o']],
-    [[2,3,'k'],[14,1,'o'],[21,1,'o'],[27,1,'o'],[28,3,'k'],[33,1,'o'],[35,3,'k'],[40,1,'o']],
-    [[4,9,'v'],[13,1,'o'],[19,1,'o'],[25,1,'o'],[34,1,'o'],[40,1,'o'],[41,1,'o']],
-    [[7,1,'o'],[13,1,'o'],[21,1,'o'],[22,1,'o'],[23,1,'o'],[24,1,'o']],
-    [[2,3,'k'],[12,1,'o'],[19,1,'o'],[26,1,'o'],[27,3,'k'],[32,1,'o'],[34,4,'k'],[40,1,'o'],[41,1,'o']],
-    [[4,1,'o'],[12,1,'o'],[18,1,'o'],[25,1,'o'],[34,1,'o'],[43,1,'o'],[44,1,'o']],
+    [[0,2,'k'],[3,6,'d'],[9,1,'o'],[10,3,'k'],[15,1,'o'],[17,5,'t'],[22,1,'o'],[23,7,'t'],[30,1,'o'],[32,2,'o'],[35,6,'t'],[41,1,'o'],[42,7,'t'],[49,1,'o'],[51,5,'t'],[56,1,'o'],[57,5,'t'],[62,1,'o'],[64,1,'o']],
+    [[4,3,'k'],[13,1,'o'],[15,3,'t'],[18,1,'o'],[19,5,'t'],[24,1,'o'],[25,5,'t'],[30,1,'o'],[31,3,'t'],[34,1,'o'],[36,1,'o'],[41,1,'o'],[47,1,'o'],[50,1,'o'],[51,1,'o']],
+    [[4,3,'k'],[20,1,'o'],[27,1,'o'],[41,1,'o'],[42,3,'k'],[47,1,'o'],[49,7,'v'],[56,1,'o'],[61,1,'o'],[67,1,'o'],[75,1,'o'],[76,1,'o'],[77,1,'o'],[84,1,'o'],[85,1,'o']],
+    [[6,1,'o'],[14,1,'o'],[20,1,'o'],[27,1,'o'],[34,1,'o'],[35,3,'k'],[40,1,'o'],[42,4,'k'],[58,1,'o'],[59,1,'o'],[60,1,'o'],[61,1,'o']],
     [[0,1,'o']],
   ],
   reactive: [
-    [[0,2,'k'],[3,5,'d'],[8,1,'o'],[11,1,'o'],[13,5,'t'],[18,1,'o'],[19,2,'t'],[21,1,'o'],[24,1,'o'],[26,7,'t'],[33,1,'o']],
-    [[4,4,'k'],[13,1,'o'],[15,1,'o'],[16,1,'o'],[17,1,'o']],
-    [[4,2,'o'],[7,6,'t'],[13,1,'o'],[14,6,'t'],[20,1,'o'],[21,6,'t'],[27,1,'o'],[28,1,'o'],[29,1,'o'],[30,1,'o'],[31,1,'o'],[33,8,'t'],[41,1,'o'],[43,1,'o']],
-    [[8,1,'o'],[21,1,'o'],[22,7,'v'],[29,1,'o'],[32,1,'o'],[38,1,'o']],
-    [[13,1,'o'],[24,1,'o']],
+    [[0,3,'k'],[4,2,'k'],[7,18,'d'],[25,1,'o'],[29,1,'o'],[31,5,'t'],[36,1,'o'],[37,2,'t'],[39,1,'o'],[42,1,'o'],[44,7,'t'],[51,1,'o'],[53,4,'k'],[62,1,'o'],[64,1,'o'],[65,1,'o'],[66,1,'o'],[68,2,'o'],[71,6,'t'],[77,1,'o'],[78,6,'t'],[84,1,'o'],[85,6,'t'],[91,1,'o'],[92,1,'o'],[93,1,'o'],[94,1,'o'],[95,1,'o']],
+    [[4,8,'t'],[12,1,'o'],[14,1,'o']],
+    [[10,1,'o'],[23,1,'o'],[24,8,'v'],[32,1,'o'],[35,1,'o'],[42,1,'o'],[53,1,'o'],[64,1,'o']],
     [[0,1,'o']],
   ],
   durable: [
-    [[0,2,'k'],[3,3,'d'],[6,1,'o'],[7,3,'k'],[13,1,'o'],[15,5,'t'],[20,1,'o'],[21,2,'t'],[23,1,'o'],[26,1,'o'],[28,7,'t'],[35,1,'o']],
-    [[7,1,'o'],[9,6,'t'],[15,1,'o'],[16,6,'t'],[22,1,'o'],[24,4,'k'],[30,1,'o'],[32,5,'t'],[37,1,'o']],
-    [[4,2,'o'],[7,6,'t'],[13,1,'o'],[14,1,'o'],[15,1,'o'],[16,1,'o'],[18,5,'t'],[23,1,'o'],[25,1,'o']],
-    [[8,1,'o'],[15,1,'o']],
-    [[9,1,'o'],[13,1,'o'],[14,3,'k'],[20,1,'o'],[23,1,'o'],[29,1,'o'],[32,1,'o'],[35,1,'o'],[38,1,'o'],[39,1,'o']],
-    [[4,1,'o'],[5,1,'o'],[6,1,'o'],[7,1,'o']],
-    [[0,1,'o'],[3,37,'c']],
+    [[0,3,'k'],[4,2,'k'],[7,7,'d'],[14,1,'o'],[15,3,'k'],[21,1,'o'],[23,2,'t'],[25,1,'o'],[28,1,'o'],[30,6,'t'],[36,1,'o'],[38,2,'o'],[41,6,'t'],[47,1,'o'],[48,1,'o'],[49,1,'o'],[50,1,'o'],[52,5,'t'],[57,1,'o'],[59,5,'k'],[65,1,'o']],
+    [[4,3,'k'],[10,1,'o'],[26,1,'o'],[27,3,'k'],[33,1,'o'],[36,1,'o'],[37,1,'o']],
+    [[6,1,'o'],[7,1,'o'],[8,1,'o'],[9,1,'o']],
+    [[0,1,'o']],
+  ],
+  packing: [
+    [[0,2,'k'],[3,9,'d'],[12,1,'o'],[19,1,'o'],[21,4,'t'],[25,1,'o'],[26,5,'t'],[31,1,'o'],[32,1,'o'],[34,2,'o'],[37,3,'t'],[41,1,'o']],
+    [[4,3,'k'],[8,3,'k'],[17,1,'o'],[19,4,'v']],
+    [[4,3,'k'],[10,2,'k'],[13,4,'v'],[18,2,'o'],[25,1,'o'],[29,1,'o'],[36,1,'o'],[38,1,'o']],
+    [[8,2,'k'],[17,1,'o'],[19,1,'o'],[20,1,'o'],[26,1,'o'],[34,1,'o'],[39,1,'o'],[40,1,'o'],[46,1,'o']],
+    [[17,1,'o']],
+    [[8,1,'o']],
+    [[4,1,'o']],
+    [],
+    [[0,1,'o']],
+  ],
+  packing_load: [
+    [[0,3,'k'],[4,2,'k'],[7,6,'d'],[13,1,'o'],[15,1,'o'],[17,6,'t'],[23,1,'o'],[28,1,'o'],[30,6,'t'],[36,1,'o'],[37,2,'t'],[39,1,'o'],[40,2,'v'],[42,1,'o'],[43,1,'o'],[47,1,'o'],[49,6,'t'],[55,1,'o'],[56,2,'t'],[58,1,'o'],[59,2,'v'],[61,1,'o'],[62,1,'o'],[64,2,'o'],[67,3,'t'],[71,1,'o']],
+    [[4,3,'k'],[12,1,'o'],[14,6,'t'],[20,1,'o'],[21,4,'t'],[25,1,'o'],[26,2,'k'],[28,1,'o'],[29,3,'t'],[32,1,'o'],[34,2,'o'],[37,3,'t'],[40,1,'o'],[41,1,'o'],[43,4,'t'],[47,1,'o'],[48,9,'t'],[57,1,'o'],[59,1,'o'],[65,1,'o'],[70,1,'o'],[72,1,'o'],[77,1,'o'],[81,1,'o']],
+    [[4,5,'k'],[15,1,'o'],[17,5,'t'],[22,1,'o'],[30,1,'o'],[32,2,'o'],[35,1,'o'],[36,1,'o'],[37,1,'o'],[41,2,'o'],[44,6,'k'],[51,1,'v'],[53,1,'o']],
+    [[4,3,'k'],[14,1,'o'],[16,4,'t'],[20,1,'o'],[21,2,'k'],[23,1,'o'],[24,3,'t'],[27,1,'o'],[29,2,'o'],[32,3,'t'],[35,1,'o'],[37,1,'o'],[45,1,'o'],[52,1,'o'],[57,1,'o'],[62,1,'o'],[64,1,'o'],[69,1,'o'],[73,1,'o'],[74,1,'o']],
+    [[9,1,'o'],[19,1,'o'],[26,1,'o'],[27,6,'v'],[33,1,'o'],[34,1,'o']],
+    [[0,1,'o']],
+  ],
+  fleet: [
+    [[0,3,'k'],[4,4,'k'],[9,6,'d'],[15,1,'o'],[17,5,'t'],[23,1,'o'],[25,3,'t'],[29,1,'o'],[31,4,'t'],[36,1,'o'],[38,6,'t'],[45,1,'o'],[47,7,'t'],[54,1,'o'],[55,5,'t'],[60,1,'o'],[62,1,'o'],[64,7,'t'],[71,1,'o'],[72,11,'t'],[83,1,'o'],[84,8,'t'],[92,1,'o']],
+    [[4,1,'o'],[6,6,'t'],[12,1,'o'],[13,11,'t'],[24,1,'o']],
+  ],
+  simulation: [
+    [[0,2,'k'],[3,25,'d'],[28,1,'o'],[34,1,'o'],[36,5,'t'],[41,1,'o'],[43,2,'o'],[46,3,'t'],[50,5,'k'],[56,1,'o']],
+    [[4,3,'k'],[8,1,'o'],[10,1,'o'],[17,1,'o'],[19,1,'o'],[28,1,'o'],[34,1,'o'],[35,1,'v'],[36,1,'o'],[38,1,'v'],[39,1,'o']],
+    [[14,1,'o'],[20,1,'o'],[23,1,'o'],[25,1,'v'],[26,1,'o'],[28,1,'o'],[29,2,'v'],[31,1,'o'],[33,2,'v'],[35,1,'o'],[36,1,'o'],[38,5,'v'],[43,1,'o'],[51,1,'o'],[52,1,'o'],[53,4,'v'],[57,1,'o'],[59,4,'v'],[63,1,'o'],[65,1,'v'],[66,1,'o'],[68,1,'v'],[69,1,'o'],[70,1,'o'],[72,1,'v'],[73,1,'o'],[74,1,'o'],[80,1,'o'],[85,1,'o'],[91,1,'o'],[92,1,'o']],
+    [[0,1,'o']],
   ],
   packages: [
-    [[0,43,'c']],
-    [[0,18,'c']],
-    [[0,3,'k'],[4,2,'k'],[7,5,'d'],[12,1,'o'],[14,1,'o'],[16,3,'t'],[19,1,'o'],[21,2,'o'],[24,3,'t'],[28,5,'k'],[34,1,'o']],
-    [[2,5,'k'],[12,1,'o'],[20,1,'o'],[22,1,'o'],[28,1,'o'],[35,1,'o'],[37,1,'o']],
-    [[4,2,'t'],[6,1,'o'],[8,1,'o'],[10,2,'o'],[13,1,'v'],[14,1,'o']],
-    [[4,5,'t'],[9,1,'o'],[11,1,'o'],[13,2,'o'],[16,1,'v'],[17,1,'o']],
-    [[2,1,'o']],
+    [[0,3,'k'],[4,2,'k'],[7,12,'d'],[19,1,'o'],[28,1,'o'],[30,5,'t'],[35,1,'o'],[37,2,'o'],[40,6,'t'],[47,1,'o']],
+    [[4,3,'k'],[15,1,'o'],[23,1,'o'],[32,1,'o'],[33,24,'v'],[57,1,'o']],
+    [[4,3,'k'],[8,3,'k'],[14,1,'o'],[19,1,'o'],[26,1,'o'],[32,1,'o'],[33,1,'o']],
+    [[4,3,'k'],[8,3,'k'],[19,1,'o'],[21,5,'t'],[27,1,'o'],[33,1,'o'],[47,1,'o'],[48,1,'v'],[49,1,'o']],
+    [[8,1,'o'],[20,1,'o'],[21,3,'k'],[32,1,'o'],[38,1,'o'],[42,1,'o'],[49,1,'o'],[50,1,'o']],
+    [[7,1,'o'],[14,1,'o'],[18,1,'o'],[19,3,'k'],[24,1,'o'],[33,1,'o'],[35,1,'v'],[36,1,'o'],[38,1,'v'],[39,1,'o']],
+    [[7,1,'o'],[14,1,'o'],[18,1,'o'],[19,3,'k'],[24,1,'o'],[32,1,'o'],[34,1,'v'],[35,1,'o'],[41,1,'o'],[45,1,'o'],[52,1,'o'],[53,1,'o']],
+    [[8,1,'o'],[14,1,'o'],[15,3,'k'],[26,1,'o']],
+    [[8,1,'o'],[20,1,'o'],[21,3,'k'],[32,1,'o'],[38,1,'o'],[42,1,'o'],[51,1,'o'],[52,1,'o']],
+    [[7,1,'o'],[14,1,'o'],[18,1,'o'],[19,3,'k'],[24,1,'o'],[33,1,'o'],[35,1,'v'],[36,1,'o'],[38,1,'v'],[39,1,'o']],
+    [[7,1,'o'],[14,1,'o'],[18,1,'o'],[19,3,'k'],[24,1,'o'],[34,1,'o'],[36,1,'v'],[37,1,'o'],[43,1,'o'],[47,1,'o'],[56,1,'o'],[57,1,'o']],
+    [[15,1,'o'],[19,1,'o'],[26,1,'o'],[33,1,'o'],[35,1,'o'],[36,1,'o']],
     [[0,1,'o']],
   ],
   safe: [
     [[0,2,'k'],[3,4,'d'],[7,1,'o'],[8,4,'k'],[17,1,'o'],[19,6,'t'],[25,1,'o'],[27,2,'o'],[30,6,'t'],[37,1,'o']],
     [[2,3,'k'],[11,1,'o']],
     [[13,26,'c']],
+    [[0,1,'o']],
+  ],
+  safe_lean: [
+    [[0,3,'k'],[4,2,'k'],[7,8,'d'],[15,1,'o'],[17,1,'o'],[19,7,'t'],[27,1,'o'],[29,9,'t'],[39,1,'o'],[41,4,'t'],[45,1,'o'],[48,1,'o'],[50,9,'t'],[60,1,'o'],[62,4,'t'],[66,1,'o'],[67,1,'o'],[69,1,'o'],[71,4,'t'],[75,1,'o'],[76,1,'t'],[77,1,'o'],[79,1,'t'],[80,1,'o'],[81,1,'o'],[83,2,'o'],[86,4,'t'],[90,1,'o'],[91,1,'t'],[92,1,'o'],[94,1,'t'],[95,1,'o'],[97,1,'o']],
+    [[8,1,'o'],[13,1,'o'],[19,1,'o'],[21,1,'o'],[22,1,'o']],
     [[0,1,'o']],
   ],
   parallel: [
@@ -773,6 +909,28 @@ const CODE_HL = {
     [[0,2,'k'],[3,5,'d'],[8,1,'o'],[10,1,'o'],[12,3,'t'],[15,1,'o'],[17,2,'o'],[20,3,'t'],[24,1,'o'],[28,1,'o'],[32,1,'o']],
     [[0,2,'k'],[3,4,'d'],[7,1,'o'],[9,1,'o'],[11,3,'t'],[14,1,'o'],[16,2,'o'],[19,3,'t'],[23,1,'o']],
     [[7,1,'o'],[9,1,'o'],[14,31,'c']],
+    [[0,1,'o']],
+  ],
+  local_rev: [
+    [[0,3,'k'],[4,2,'k'],[7,20,'d'],[27,1,'o'],[29,1,'o'],[30,1,'o'],[40,1,'o'],[42,4,'t'],[46,1,'o'],[49,1,'o'],[51,8,'t'],[59,1,'o'],[60,1,'t'],[61,1,'o'],[62,1,'o'],[64,2,'o'],[67,6,'t'],[73,1,'o'],[74,5,'t'],[79,1,'o'],[81,5,'t'],[86,1,'o'],[87,7,'t'],[94,1,'o'],[96,1,'o']],
+    [[4,2,'k'],[17,1,'o']],
+    [[8,3,'k'],[12,4,'t'],[16,1,'o'],[21,1,'o'],[23,1,'o'],[29,1,'o'],[38,1,'o'],[40,1,'o'],[42,4,'k'],[47,1,'o']],
+    [[12,6,'k'],[24,1,'o'],[32,1,'o'],[33,10,'v'],[43,1,'o'],[44,1,'o']],
+    [[8,1,'o']],
+    [[8,6,'k'],[20,1,'o'],[27,1,'o'],[32,1,'o']],
+    [[4,1,'o']],
+    [[6,1,'o'],[11,1,'o'],[15,1,'o'],[16,1,'o'],[17,1,'o']],
+    [[0,1,'o']],
+  ],
+  fast_run: [
+    [[0,2,'k'],[3,11,'d'],[14,1,'o'],[20,1,'o'],[22,4,'t'],[26,1,'o'],[27,2,'t'],[29,1,'o'],[31,2,'v'],[33,1,'o'],[34,1,'o'],[38,1,'o'],[40,4,'t'],[44,1,'o'],[45,2,'t'],[47,1,'o'],[49,2,'v'],[51,1,'o'],[52,1,'o'],[56,1,'o'],[58,4,'t'],[62,1,'o'],[63,2,'t'],[65,1,'o'],[67,2,'v'],[69,1,'o'],[70,1,'o'],[74,1,'o'],[76,4,'t'],[80,1,'o'],[81,2,'t'],[83,1,'o'],[85,2,'v'],[87,1,'o'],[88,1,'o'],[92,1,'o'],[94,4,'t'],[98,1,'o']],
+    [[4,2,'t'],[6,1,'o'],[8,2,'v'],[10,1,'o'],[11,1,'o'],[18,1,'o'],[20,4,'t'],[24,1,'o'],[26,2,'o'],[29,3,'t'],[33,1,'o']],
+    [[4,3,'k'],[20,1,'o'],[26,1,'o'],[29,1,'o'],[35,1,'o'],[39,1,'o']],
+    [[4,2,'k'],[13,1,'o']],
+    [[12,1,'o'],[20,1,'o'],[33,1,'o'],[53,1,'o'],[59,1,'o'],[63,1,'o'],[67,1,'o'],[71,1,'o'],[72,1,'o']],
+    [[4,1,'o'],[6,4,'k'],[11,1,'o']],
+    [[12,1,'o'],[20,1,'o'],[32,1,'o']],
+    [[4,1,'o']],
     [[0,1,'o']],
   ],
 };
@@ -1002,7 +1160,7 @@ function geom(view, pe) {
   if (view === 'hill') { g.rTo = MOB ? Math.round(Math.max(88, H * .11, document.querySelector('header').getBoundingClientRect().bottom + 36)) : H * .23; return g; }
   const hd = document.querySelector('header').getBoundingClientRect();
   g.hdB = hd.bottom; g.rTo = hd.bottom + (MOB ? 36 : 64);
-  pe = pe || $('panel'); const by = g.rTo + RIDGE_B() + 12;
+  pe = pe || $('panel'); const by = g.rTo + RIDGE_B() + 12; pe.dataset.by = by;
   pe.style.top = STACK ? '' : Math.round(H / 2) + 'px'; pe.style.maxHeight = '';
   const pn = pe.getBoundingClientRect(); g.pn = pn;
   /* the panel is one height in words or in code (its slot holds the taller of the two) */
@@ -1044,17 +1202,25 @@ function skyNow() {
   const B = BAND(); let sky = Infinity;
   for (const v of VIEWS) {
     if (v === 'hill') continue;
-    const g = geom(v, ghostOf(v)), sc = SC[v](g), bd = band(g, sc.ext[1] - sc.ext[0]);
-    const free = bd.bot - bd.top - bd.Hc, gap = Math.min(B.maxGap, Math.max(B.minGap, free / 3.1));
-    sky = Math.min(sky, free - 2 * gap);
+    const keep = SUBV[v], n = SUB[v] ? SUB[v].length : 1;
+    for (let j = 0; j < n; j++) {
+      if (SUB[v]) SUBV[v] = j;
+      const g = geom(v, ghostOf(v)), sc = SC[v](g), bd = band(g, sc.ext[1] - sc.ext[0]);
+      const free = bd.bot - bd.top - bd.Hc, gap = Math.min(B.maxGap, Math.max(B.minGap, free / 3.1));
+      sky = Math.min(sky, free - 2 * gap);
+    }
+    if (SUB[v]) SUBV[v] = keep;
   }
   ghost.hidden = true;
   return SKY = Math.max(B.minSky, Math.round(sky));
 }
-/* side by side: the panel stands on the scene's middle while it fits; pinned and scrolling once it does not */
+/* side by side: the panel stands on the scene's middle while it fits, rises toward the ridge when
+   it does not, and is pinned and scrolling only once it is taller than the room under the ridge */
 function placePanel(pe) {
-  const mid = +pe.dataset.mid, ph = +pe.dataset.ph, top = Math.max(16, mid - ph / 2);
-  if (top + ph <= H - 16) { pe.style.top = mid + 'px'; pe.style.transform = ''; pe.style.maxHeight = ''; }
+  const mid = +pe.dataset.mid, ph = +pe.dataset.ph, hb = +pe.dataset.by || 16;
+  const top = Math.max(hb, Math.min(mid - ph / 2, H - 16 - ph));
+  if (mid - ph / 2 >= hb && mid + ph / 2 <= H - 16) { pe.style.top = mid + 'px'; pe.style.transform = ''; pe.style.maxHeight = ''; }
+  else if (top + ph <= H - 16) { pe.style.top = top + 'px'; pe.style.transform = 'none'; pe.style.maxHeight = ''; }
   else { pe.style.top = top + 'px'; pe.style.transform = 'none'; pe.style.maxHeight = (H - top - 16) + 'px'; }
 }
 /* place a view under that ridge: the text column and the scene share one middle, set halfway down
@@ -1195,7 +1361,7 @@ SC.hill = (g) => {
   };
 };
 
-SC.safe = (g) => {
+const SC_OWN = (g) => {
   const b = g.box, ids = [];
   const cw = Math.min(b.w / (MOB ? 3.05 : 3.3), (b.h - 30) / 1.7, 240 * VS), ch = cw * .5, s = Math.min(cw * (MOB ? .27 : .34), 44 * VS);
   const P = isoGrid(b.x + b.w / 2, b.y + b.h * .56, 3, 3, cw);
@@ -1410,11 +1576,6 @@ function walkRun(seed, C, R, start, order) {
     replayAt: (k, f) => RUN_END + P1 + NS * RWS + P2 + k * STEP + f };
 }
 const DET = walkRun(21, 6, 4, [[1, 1], [3, 0], [4, 2], [0, 3], [2, 3]], [1, 0, 3, 2, 4, 0, 1, 3]);
-/* Simulation: three seeds, one sheep each, on one clock. Each seed is the first from its base whose
-   walk takes all six steps, so the three runs end together; each seed also schedules one fault. */
-const SIMS = [3, 40, 77].map(base => {
-  for (let sd = base; ; sd++) { const w = walkRun(sd, 4, 3, [[1, 1]], [0, 0, 0, 0, 0, 0]); if (w.NS === 6) { w.seed = sd; w.fault = 1 + Math.floor(hh(sd, 5) * 5); return w; } }
-});
 SC.deterministic = (g) => {
   const b = g.box, ids = [], { C, R, start, steps, NS, STEP, MOVE } = DET;
   const ts = Math.min(b.w * .86 / ((C + R) / 2), b.h * .7 / ((C + R) / 4), MOB ? 62 : 124 * VS);
@@ -1589,7 +1750,7 @@ function dog(x, y, s, face, a, o) {
 /* Local. Agents read the flock: each stands on one patch, sees that patch and the two it names, and
    nothing else on the hill. Their views never overlap; each moves on to a new patch in turn. */
 const LOCAL_ROTA = {};
-SC.local = (g) => {
+const SC_CHECK = (g) => {
   const b = g.box, ids = [], CO = 4, NP = 12;
   const cw = Math.min(b.w * (MOB ? .96 / 3.4 : .92 / 3.9), b.h * .8 / 2.3, 210 * VS), ch = cw * .5, s = Math.min(cw * .32, 40 * VS), ds = s * 1.15, ah = ds * .6;
   const P = isoGrid(b.x + b.w * .5, b.y + b.h * .56, CO, 3, cw);
@@ -1692,7 +1853,7 @@ SC.local = (g) => {
 /* Fast, in two halves. Build: a row of definitions; the checker visits each once and a kept
    stone marks its record. Then the red one changes: its stone lifts, and so does the stone of the
    one that names its signature; the checker visits just those two. Run: rams walk straight lanes. */
-SC.fast = (g) => {
+const SC_BUILD = (g) => {
   const b = g.box, ids = [], n = 5;
   /* one composition, sized in patch widths: the track runs under the row it serves, as long as the
      row plus a little either side, one steady gap below it; its labels share the track's left edge */
@@ -1847,8 +2008,6 @@ SC.memory = (g) => {
 };
 
 /* ---------- the stack trail ---------- */
-/* an iso field of C by R tiles of width ts, centred on (cx, cy): K(U, V) is a point on it */
-const isoMap = (cx, cy, C, R, ts) => (U, V) => [cx + (U - V - (C - R) / 2) * ts / 2, cy + (U + V - (C + R) / 2) * ts / 4];
 /* flat ground in four corners, with the hair of shade every field has under its front edges */
 function quad(Q, a, col, shade) {
   if (a <= .01) return;
@@ -1868,23 +2027,6 @@ function fold(K, U0, V0, U1, V1, a, k, sd, gate) {
     post(G0[0], G0[1] + 1, a, k * 1.3); post(G1[0], G1[1] + 1, a, k * 1.3);
   });
 }
-/* a cairn: courses of flat stones, each narrower than the one under it, on a hair of shade.
-   n courses on a base w wide. Returns the top of its top stone. */
-function cairn(x, y, w, n, a, seed) {
-  const sh = w * .17; let yy = y;
-  if (a <= .01) { for (let j = 0; j < n; j++) yy -= sh * (.8 + hh(seed + j, 41) * .35); return yy; }
-  ctx.save(); ctx.globalAlpha = a * .09; ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(x, y + 1, w * .66, w * .15, 0, 0, Math.PI * 2); ctx.fill();
-  for (let j = 0; j < n; j++) {
-    const cw = w * (1 - j * .6 / Math.max(1, n - 1)), m = cw > w * .62 ? 3 : cw > w * .34 ? 2 : 1, h = sh * (.8 + hh(seed + j, 41) * .35);
-    const x0 = x - cw / 2 + (hh(seed + j, 42) - .5) * w * .07;
-    for (let q = 0; q < m; q++) {
-      ctx.globalAlpha = a * (.5 + hh(seed + j * 7 + q, 43) * .3); ctx.fillStyle = INK;
-      ctx.beginPath(); ctx.roundRect(x0 + q * cw / m + .6, yy - h + .8, cw / m - 1.2, h - .8, Math.min(2.4, h * .32)); ctx.fill();
-    }
-    yy -= h;
-  }
-  ctx.restore(); return yy;
-}
 /* a ring spreading on the ground, flattened as the hill flattens every round thing */
 function ripple(x, y, r, a, col, dash) {
   if (a <= .01 || r <= 0) return;
@@ -1894,283 +2036,691 @@ function ripple(x, y, r, a, col, dash) {
 /* a stone carried through the air: a small flat block */
 function stone(x, y, w, a) { if (a <= .01) return; ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = INK; ctx.beginPath(); ctx.roundRect(x - w / 2, y - w * .3, w, w * .6, w * .18); ctx.fill(); ctx.restore(); }
 const along = (A, B, u) => [lerp(A[0], B[0], u), lerp(A[1], B[1], u)];
-/* a leg-by-leg route [t0, t1, from, to]: where it is at u, and which way it faces */
-function route(R, u) {
-  for (const [t0, t1, A, B] of R) if (u >= t0 && u < t1) { const e = sm((u - t0) / (t1 - t0)); return { p: along(A, B, e), face: B[0] === A[0] ? 0 : B[0] > A[0] ? 1 : -1, moving: A !== B }; }
-  const L = R[R.length - 1]; return { p: L[3], face: 0, moving: false };
+/* ---------- the stack trail: one drawing, walked ----------
+   The nine stops are one world, drawn in iso units and built up as the walk goes: a handler, the
+   Place around it, its Store, its subscribers, its commits, the process it shares, the hosts it
+   moves between, the failure it is tested against and the library it came from. A stop is a
+   camera on that world and a count of how much of it stands; walking from stop to stop eases the
+   camera and the count together, so nothing is redrawn, earlier layers only step back in ink. */
+const camK = c => (U, V) => [c.ox + (U - V) * c.ts / 2, c.oy + (U + V) * c.ts / 4];
+const lerpCam = (A, B, e) => ({ ox: lerp(A.ox, B.ox, e), oy: lerp(A.oy, B.oy, e), ts: lerp(A.ts, B.ts, e) });
+/* the call's road: level on screen, through Place A's gate at (1.5, 2) */
+const SPATH = d => [1.5 + d, 2 - d];
+const D_IN = .8, D_START = -1.7, D_FORK = -4.4;
+/* the world: Place A, the process and its two helpers, the two hosts, the controller */
+const PROC = [-.7, -3.5, 10.9, 2.7];
+const HELP = [[-.4, -.25, 10.6, 2.4], [-.4, -3.2, 10.6, -.55]];
+const SLOTS = [[[0, 0], [3.6, 0], [7.2, 0]], [[0, -2.8], [3.6, -2.8], [7.2, -2.8]]];
+const RESIDENT = [[0, 0, 'A'], [0, 1, 'B'], [1, 0, 'C']];
+const ADDS = [[1, 1, 'D'], [0, 2, 'E'], [1, 2, 'F']];
+const HOST_W = [-1.3, -4.1, 11.5, 3.3], EAST = [11.5, -11.5], HOST_E = [10.3, -12.8, 15.8, -8.3];
+const CTRL = [3.2, -14.4, 5.8, -12.4];
+const FORK = SPATH(D_FORK), GATE_E = [1.5 + EAST[0], 2 + EAST[1]], BEND = [17.3, 10.7];
+const STOP_ACT = ['handler', 'places', 'store', 'reactive', 'durable', 'packing', 'fleet', 'simulation', 'packages'];
+/* a block on the ground: its top and its two near faces, flat, with a hairline round the top */
+function slab(K, U0, V0, U1, V1, h, a, top, side, line) {
+  if (a <= .01) return;
+  const A = K(U0, V1), B = K(U1, V1), C = K(U1, V0), D = K(U0, V0), face = (P, Q, al) => { ctx.globalAlpha = al; ctx.beginPath(); ctx.moveTo(P[0], P[1]); ctx.lineTo(Q[0], Q[1]); ctx.lineTo(Q[0], Q[1] + h); ctx.lineTo(P[0], P[1] + h); ctx.closePath(); ctx.fill(); };
+  ctx.save(); ctx.fillStyle = side || GROUND2;
+  if (h > .2) { face(A, B, a); ctx.fillStyle = OAT; face(B, C, a); }
+  ctx.globalAlpha = a; ctx.fillStyle = top; ctx.beginPath(); [A, B, C, D].forEach((p, j) => j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fill();
+  ctx.globalAlpha = a * (line ?? .32); ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.stroke();
+  ctx.restore();
 }
-
-/* Places: one walled fold and the whole flock in it. A call comes in at the gate, reaches the
-   one sheep it names, and its answer walks back out the same way. */
-SC.places = (g) => {
-  const b = g.box, ids = [], C = 5, R = 3;
-  const ts = Math.min(b.w * .84 / ((C + R) / 2), (b.h - 30) / ((C + R) / 4 + .6), MOB ? 74 : 124 * VS);
-  const K = isoMap(b.x + b.w * .5, b.y + b.h * .48, C, R, ts), s = Math.min(42 * VS, ts * .4);
-  const T = [[1, 0], [3, 0], [0, 1], [2, 1], [4, 1], [1, 2], [3, 2]], RS = 3;
-  const slots = T.map(([u, v], k) => { const p = K(u + .5, v + .5); return { x: p[0], y: p[1], s, a: 1, rx: k === RS ? 0 : ts * .12, ry: k === RS ? 0 : ts * .04, slot: k }; });
-  const OUT = K(2.5, R + 1.3), GATE = K(2.5, R), AT = K(2.5, 2.02), top = K(0, 0);
-  const P = 320, legs = [[0, 70, OUT, GATE], [70, 116, GATE, AT], [116, 150, AT, AT], [150, 196, AT, GATE], [196, 262, GATE, OUT]];
-  return {
-    slots, redSlot: RS, ids, key: 96, start: 20,
-    calm(i, l, t) { return l.slot === RS ? away(t, 40, 190, P, 20) : 1; },
-    ext: [Math.min(top[1] - 34, ...slots.map(l => l.y - s * 1.12)), Math.max(K(C, R)[1] + 6, OUT[1] + 14)],
-    ground(t, a) {
-      quad([K(0, 0), K(C, 0), K(C, R), K(0, R)], a, MOSS, true);
-      T.forEach(([u, v]) => { const p = K(u + .5, v + .5); fillDia(p[0], p[1], ts * .4, ts * .2, GROUND, a * .55); });
-      dashed([OUT, GATE], a * .3);
-      fold(K, 0, 0, C, R, a * .85, MOB ? 1 : 1.3, 300, [2, .4, .6]);
-    },
-    over(t, a) {
-      const u = t % P, rt = route(legs, u), back = u >= 150;
-      const ta = a * sm(u / 12) * (1 - sm((u - 248) / 16));
-      token(rt.p[0], rt.p[1] - s * .35, ta);
-      note(back ? 'reply' : 'call', OUT[0] - 18, OUT[1], a * .8, { align: 'right' });
-      note('one place', top[0], top[1] - 22, a, { to: [top[0], top[1] - 3] });
-    },
-  };
-};
-
-/* Store: a cairn by the track. Every sheep that files past adds its stone, and the head moves on one. */
-SC.store = (g) => {
-  const b = g.box, ids = [], C = 6, R = 3;
-  const ts = Math.min(b.w * .9 / ((C + R) / 2), (b.h - 50) / ((C + R) / 4 + .5), MOB ? 64 : 112 * VS);
-  const K = isoMap(b.x + b.w * .5, b.y + b.h * .6, C, R, ts), s = Math.min(40 * VS, ts * .42);
-  const L = MOB ? 3 : 4, GAP = 130, P = L * GAP, A = K(-.4, 2.2), B = K(C + .4, 2.2);
-  const cb = K(3.5, .55), cw = ts * .95, NC = 6, top = cairn(cb[0], cb[1], cw, NC, 0, 61);
-  const uc = cl01((cb[0] - A[0]) / (B[0] - A[0])), tc = uc * P, FLY = 40;
-  const pos = (k, t) => { const u = ((t + k * GAP) % P + P) % P / P; return { u, p: along(A, B, u) }; };
-  const t1 = ((tc + FLY) % GAP + GAP) % GAP, head = t => 1 + (t >= t1 ? Math.floor((t - t1) / GAP) + 1 : 0);
-  const slots = []; for (let k = 0; k < L; k++) { const q = pos(k, 0).p; slots.push({ x: q[0], y: q[1], s, a: 1, rx: 0, ry: 0, slot: k }); }
-  return {
-    slots, redSlot: -1, ids, key: Math.round(tc + FLY * .55), start: Math.round(tc - 50 + GAP),
-    ext: [Math.min(top - 46, A[1] - s * 1.15), B[1] + ts * .2 + 6],
-    pose(i, l, t) {
-      const { u, p } = pos(l.slot, t), w = u * P;
-      return { x: p[0], y: p[1] - Math.abs(Math.sin(w / 11)) * s * .06, face: 1, a: sm(u / .07) * (1 - sm((u - .93) / .07)) };
-    },
-    ground(t, a) {
-      quad([K(-.4, 1.85), K(C + .4, 1.85), K(C + .4, 2.55), K(-.4, 2.55)], a * .9, OAT, true);
-      patch(cb[0], cb[1], cw * .78, cw * .39, a);
-      cairn(cb[0], cb[1], cw, NC, a, 61);
-      /* the stone that has just landed rings on the top */
-      for (let k = 0; k < L; k++) {
-        const f = (((t + k * GAP) % P + P) % P - tc - FLY) / 26;
-        if (f > 0 && f < 1) ripple(cb[0], top + 1, cw * (.22 + f * .3), a * .5 * (1 - f));
-      }
-    },
-    over(t, a) {
-      for (let k = 0; k < L; k++) {
-        const w = ((t + k * GAP) % P + P) % P - tc; if (w < 0 || w >= FLY) continue;
-        const f = ease(w / FLY), o = pos(k, t - w).p, x = lerp(o[0], cb[0], f), y = lerp(o[1] - s * .7, top - cw * .05, f) - Math.sin(f * Math.PI) * cw * .5;
-        stone(x, y, cw * .26, a);
-      }
-      note('head ' + head(t), cb[0], top - 32, a, { sub: 'one stone a commit' });
-    },
-  };
-};
-
-/* Reactive: a stone dropped in the fold sends rings over the hill; each sheep on the far ridge
-   lifts as the ring that carries the change reaches it. */
-SC.reactive = (g) => {
-  const b = g.box, ids = [];
-  const tf = Math.min(b.w * .17, b.h * .34, MOB ? 66 : 104 * VS), s = Math.min(40 * VS, tf * .42), ss = Math.min(34 * VS, tf * .36);
-  const K = isoMap(b.x + b.w * (MOB ? .22 : .2), b.y + b.h * .74, 2, 2, tf);
-  const RP = K(.6, 1.3), W2 = [RP[0] + s * .45, RP[1] + tf * .06];
-  const SN = 5, ridge = x => b.y + b.h * .3 + (x - b.x - b.w * .5) / (b.w * .5) * b.h * .12 + Math.sin(x * .02) * 3;
-  const sub = []; for (let j = 0; j < SN; j++) { const x = b.x + b.w * (.52 + j * (MOB ? .1 : .105)); sub.push([x, ridge(x) + 3]); }
-  const dist = sub.map(p => Math.hypot(p[0] - W2[0], (p[1] - W2[1]) * 2)), RM = Math.max(...dist) * 1.06;
-  const P = 320, T0 = 40, D = 170, reach = dist.map(d => T0 + D * d / RM);
-  const drop0 = [W2[0], K(0, 0)[1] - tf * .55];
-  const slots = [{ x: RP[0], y: RP[1], s, a: 1, rx: 0, ry: 0, slot: 0 }, (() => { const p = K(1.5, .65); return { x: p[0], y: p[1], s, a: 1, rx: tf * .1, ry: tf * .04, slot: 1 }; })()]
-    .concat(sub.map((p, j) => ({ x: p[0], y: p[1], s: ss, a: 1, rx: tf * .08, ry: tf * .02, slot: 2 + j })));
-  const yTop = Math.min(...sub.map(p => p[1])) - ss * 1.4 - 22, EXT = [Math.min(yTop - 8, drop0[1] - 10), K(2, 2)[1] + 6];
-  return {
-    slots, redSlot: 0, ids, key: Math.round(T0 + D * .55), start: 0,
-    calm(i, l, t) { return l.slot >= 2 ? away(t, reach[l.slot - 2] - 20, reach[l.slot - 2] + 30, P, 16) : l.slot === 0 ? away(t, 0, T0 + 20, P, 16) : 1; },
-    ext: EXT,
-    pose(i, l, t) {
-      if (l.slot < 2) return null;
-      const g2 = graze(i * 7 + 3, gT), u = t % P, f = (u - reach[l.slot - 2]) / 22;
-      return { x: l.x + g2[0] * l.rx, y: l.y + g2[1] * l.ry - g2[3] - (f > 0 && f < 1 ? Math.sin(f * Math.PI) * ss * .32 : 0), face: g2[2], hd: g2[4] };
-    },
-    ground(t, a) {
-      /* the far ridge: one hairline, the subscribers along it */
-      ctx.save(); ctx.globalAlpha = a * .22; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath();
-      for (let x = b.x + b.w * .44; x <= b.x + b.w; x += 6) { const y = ridge(x) + 6; x > b.x + b.w * .44 ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); ctx.restore();
-      quad([K(0, 0), K(2, 0), K(2, 2), K(0, 2)], a, MOSS, true);
-      fold(K, 0, 0, 2, 2, a * .85, MOB ? 1 : 1.2, 520);
-      const u = t % P;
-      ctx.save(); ctx.beginPath(); ctx.rect(b.x - 8, EXT[0], b.w + 16, EXT[1] - EXT[0]); ctx.clip();
-      for (const lag of [0, 26]) { const f = (u - T0 - lag) / D; if (f > 0 && f < 1) ripple(W2[0], W2[1], RM * f, a * (lag ? .22 : .42) * (1 - f * .7), INK, [2, 6]); }
-      ctx.restore();
-    },
-    over(t, a) {
-      const u = t % P;
-      if (u < T0 + 8) { const f = ease(cl01(u / T0)); token(drop0[0], lerp(drop0[1], W2[1] - 4, f), a * sm(u / 8) * (1 - sm((u - T0) / 8))); }
-      note('write', drop0[0] + 16, drop0[1] + 2, a * .85, { align: 'left' });
-      sub.forEach((p, j) => { const f = (u - reach[j]) / 46; if (f > 0 && f < 1) fillDia(p[0] + ss * .1, p[1] - ss * 1.25, 3.2, 3.2, INK, a * .8 * (1 - f)); });
-      note('subscribers', (sub[0][0] + sub[SN - 1][0]) / 2, yTop, a);
-    },
-  };
-};
-
-/* Durable: the fold sends its stones over the ridge to a far cairn while the flock grazes on.
-   A storm takes the fold; when it clears, the flock is back as it stood. */
-SC.durable = (g) => {
-  const b = g.box, ids = [], C = 3, R = 2;
-  const tf = Math.min(b.w * .42 / ((C + R) / 2), b.h * .5 / ((C + R) / 4), MOB ? 62 : 108 * VS), s = Math.min(40 * VS, tf * .42);
-  const K = isoMap(b.x + b.w * (MOB ? .27 : .25), b.y + b.h * .7, C, R, tf);
-  const cp = [b.x + b.w * (MOB ? .84 : .86), b.y + b.h * .3], cw = tf * .46, ctop = cairn(cp[0], cp[1], cw, 4, 0, 83);
-  const S0 = K(C + .2, .5), E0 = [cp[0] - cw * .5, cp[1] + 2], Q = [lerp(S0[0], E0[0], .5), Math.min(S0[1], E0[1]) - b.h * .2];
-  const P = 560, UP = [24, 90], CR = 300, BACK = 364;
-  const T = [[.5, .5], [1.6, 1.4], [2.5, .6]];
-  const slots = T.map(([u, v], k) => { const p = K(u, v); return { x: p[0], y: p[1], s, a: 1, rx: tf * .1, ry: tf * .035, slot: k }; });
-  const gone = u => (u < CR ? 0 : sm((u - CR) / 18)) * (1 - sm((u - BACK) / 32));
-  const foldTop = K(0, 0)[1];
-  return {
-    slots, redSlot: -1, ids, key: CR + 40, start: 0,
-    ext: [Math.min(ctop - 30, Q[1] + b.h * .1 - 6, foldTop - s * 1.1 - 34, ...slots.map(l => l.y - s * 1.12)), K(C, R)[1] + 6],
-    pose(i, l, t) {
-      const g2 = graze(i * 7 + 3, gT);
-      return { x: l.x + g2[0] * l.rx, y: l.y + g2[1] * l.ry - g2[3], face: g2[2], hd: g2[4], a: 1 - gone(t % P) };
-    },
-    ground(t, a) {
-      const u = t % P;
-      /* the rise the track goes over */
-      const m0 = lerp(S0[0], E0[0], .12), m1 = lerp(S0[0], E0[0], .9), mb0 = Math.max(S0[1], E0[1]) + 8, mt = qpt(S0, Q, E0, .5)[1] + 8;
-      ctx.save(); ctx.globalAlpha = a * .55; ctx.fillStyle = GROUND; ctx.beginPath(); ctx.moveTo(m0, mb0); ctx.bezierCurveTo(m0 + (m1 - m0) * .3, mt - 10, m0 + (m1 - m0) * .6, mt - 14, m1, mb0); ctx.closePath(); ctx.fill();
-      ctx.globalAlpha = a * .14; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(m0, mb0); ctx.bezierCurveTo(m0 + (m1 - m0) * .3, mt - 10, m0 + (m1 - m0) * .6, mt - 14, m1, mb0); ctx.stroke(); ctx.restore();
-      dashed([S0, Q, E0], a * .4, true);
-      quad([K(0, 0), K(C, 0), K(C, R), K(0, R)], a, MOSS, true);
-      fold(K, 0, 0, C, R, a * .85, MOB ? 1 : 1.2, 710);
-      patch(cp[0], cp[1], cw * .85, cw * .42, a * .8);
-      cairn(cp[0], cp[1], cw, 4, a, 83);
-      for (let k = 0; k < 3; k++) { const f = (u - UP[0] - k * 50 - UP[1]) / 30; if (f > 0 && f < 1) ripple(cp[0], ctop, cw * (.3 + f * .5), a * .5 * (1 - f)); }
-    },
-    over(t, a) {
-      const u = t % P;
-      for (let k = 0; k < 3; k++) { const f = (u - UP[0] - k * 50) / UP[1]; if (f > 0 && f < 1) { const q = qpt(S0, Q, E0, ease(f)); stone(q[0], q[1] - 5, MOB ? 8 : 10, a * sm(f / .1) * (1 - sm((f - .9) / .1))); } }
-      note('backup', cp[0], ctop - 18, a * .9);
-      const ca = sm((u - CR + 4) / 12) * (1 - sm((u - P + 70) / 30));
-      note('crash', K(1.5, 1)[0], foldTop - s * .9 - 16, a * ca, { col: RED, sub: 'back as it was acknowledged', subA: sm((u - BACK - 10) / 20) });
-    },
-  };
-};
-
-/* Simulation: three seeds, three fields, one clock. Each walk is fixed by its seed and leaves its
-   prints; each seed has one fault in it, marked where it falls. The whole run winds back and plays
-   again, and every walk lands in its own prints, fault and all. */
-SC.simulation = (g) => {
-  const b = g.box, ids = [], n = MOB ? 2 : 3, C = 4, R = 3, S0 = SIMS[0];
-  const ts = Math.min(b.w * .96 / (n * (C + R) / 2 + (n - 1) * .55), (b.h - 60) / ((C + R) / 4 + .5), MOB ? 46 : 86 * VS), s = Math.min(34 * VS, ts * .48);
-  const Ks = []; for (let f = 0; f < n; f++) Ks.push(isoMap(b.x + b.w / 2 + (f - (n - 1) / 2) * ((C + R) / 2 + .55) * ts, b.y + b.h * .42, C, R, ts));
-  const cell = (f, p) => Ks[f](p[0] + .5, p[1] + .5);
-  const slots = Ks.map((K, f) => { const c = cell(f, SIMS[f].start[0]); return { x: c[0], y: c[1], s, a: 1, rx: 0, ry: 0, slot: f }; });
-  function placeOne(f, prog) {
-    const W = SIMS[f], c0 = cell(f, W.start[0]), q = { x: c0[0], y: c0[1], face: -1 };
-    for (let j = 0; j < W.NS; j++) {
-      const e = cl01(prog - j); if (e <= 0) break;
-      const A = cell(f, W.steps[j].from), B = cell(f, W.steps[j].to);
-      q.x = lerp(A[0], B[0], e); q.y = lerp(A[1], B[1], e) - Math.sin(e * Math.PI) * s * .14;
-      if (Math.abs(B[0] - A[0]) > 1) q.face = B[0] > A[0] ? 1 : -1;
-    }
-    return q;
-  }
-  function print(p, a) {
-    if (a <= .01) return;
-    ctx.save(); ctx.globalAlpha = a * .16; ctx.fillStyle = PEAT; ctx.beginPath(); ctx.ellipse(p[0], p[1], ts * .2, ts * .085, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.globalAlpha = a * .38; ctx.fillStyle = PEAT_D;
-    for (const [dx, dy] of [[-.11, -.025], [.11, -.025], [-.05, .035], [.06, .035]]) { ctx.beginPath(); ctx.ellipse(p[0] + dx * ts, p[1] + dy * ts, 1.6, 1, 0, 0, Math.PI * 2); ctx.fill(); }
-    ctx.restore();
-  }
-  const bot = Ks[0](C, R)[1], ly = bot + (MOB ? 18 : 22);
-  return {
-    slots, redSlot: 0, ids, key: S0.replayAt(4, S0.MOVE + 14), start: S0.replayAt(0, 30),
-    ext: [Math.min(Ks[0](0, 0)[1] - 3, Ks[0](1.5, 1.5)[1] - s * 1.2), ly + (MOB ? 22 : 26) + 8],
-    pose(i, l, t) { const q = placeOne(l.slot, S0.at(t).prog); return { x: q.x, y: q.y, face: q.face }; },
-    ground(t, a) {
-      const st = S0.at(t), first = t < S0.RUN_END;
-      Ks.forEach((K, f) => {
-        const W = SIMS[f];
-        quad([K(0, 0), K(C, 0), K(C, R), K(0, R)], a, OAT, true);
-        print(cell(f, W.start[0]), a);
-        W.steps.forEach((x, j) => {
-          const p = cell(f, x.to), pa = a * (first ? sm((st.prog - j - .55) / .45) : 1);
-          print(p, pa);
-          /* the fault this seed scheduled: a red cross by the print it fell on */
-          if (j + 1 === W.fault && pa > .01) { ctx.save(); ctx.globalAlpha = pa * .85; ctx.strokeStyle = RED; ctx.lineWidth = 1.5; ctx.lineCap = 'round'; const x0 = p[0] + ts * .3, y0 = p[1] - ts * .08, r = MOB ? 3 : 3.6; ctx.beginPath(); ctx.moveTo(x0 - r, y0 - r); ctx.lineTo(x0 + r, y0 + r); ctx.moveTo(x0 + r, y0 - r); ctx.lineTo(x0 - r, y0 + r); ctx.stroke(); ctx.restore(); }
-        });
-        if (st.ph === 'replay' && st.u >= 0) {
-          const j = Math.floor(st.u / S0.STEP), e = (st.u - j * S0.STEP - S0.MOVE) / 22;
-          if (j < W.NS && e > 0 && e < 1) { const p = cell(f, W.steps[j].to); ctx.save(); ctx.globalAlpha = a * .45 * (1 - e); ctx.strokeStyle = j + 1 === W.fault ? RED : INK; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(p[0], p[1], ts * (.2 + e * .08), ts * (.085 + e * .04), 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
+/* an outline on the ground: a Place not yet there, or a slot with room */
+function outline(K, U0, V0, U1, V1, a, dash, col) {
+  if (a <= .01) return;
+  const Q = [K(U0, V0), K(U1, V0), K(U1, V1), K(U0, V1)];
+  ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = col || INK; ctx.lineWidth = 1; if (dash) ctx.setLineDash(dash); ctx.lineCap = 'round';
+  ctx.beginPath(); Q.forEach((p, j) => j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.stroke(); ctx.restore();
+}
+/* a route: live is a solid line ending in an arrow, a candidate is dashed, an unavailable one is
+   dotted grey and crossed. pts: a polyline, or [P, C, Q] with bez set */
+function routeLine(pts, a, kind, bez) {
+  if (a <= .01) return;
+  const at = u => bez ? qpt(pts[0], pts[1], pts[2], u) : (() => { const n = pts.length - 1, f = Math.min(n - 1e-6, u * n), k = Math.floor(f); return along(pts[k], pts[k + 1], f - k); })();
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = kind === 'off' ? '#9A927F' : INK; ctx.globalAlpha = a * (kind === 'live' ? .9 : kind === 'cand' ? .7 : .8);
+  ctx.lineWidth = kind === 'live' ? 1.8 : 1.3; ctx.setLineDash(kind === 'cand' ? [7, 5] : kind === 'off' ? [1.2, 4.5] : []);
+  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+  if (bez) ctx.quadraticCurveTo(pts[1][0], pts[1][1], pts[2][0], pts[2][1]); else for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.stroke(); ctx.setLineDash([]);
+  if (kind === 'live') { const P = at(.985), Q = at(.94), ang = Math.atan2(P[1] - Q[1], P[0] - Q[0]); ctx.fillStyle = INK; ctx.beginPath(); ctx.moveTo(P[0], P[1]); ctx.lineTo(P[0] - 9 * Math.cos(ang - .42), P[1] - 9 * Math.sin(ang - .42)); ctx.lineTo(P[0] - 9 * Math.cos(ang + .42), P[1] - 9 * Math.sin(ang + .42)); ctx.closePath(); ctx.fill(); }
+  if (kind === 'off') { const M = at(.5); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(M[0] - 4.5, M[1] - 4.5); ctx.lineTo(M[0] + 4.5, M[1] + 4.5); ctx.moveTo(M[0] + 4.5, M[1] - 4.5); ctx.lineTo(M[0] - 4.5, M[1] + 4.5); ctx.stroke(); }
+  ctx.restore();
+}
+/* a node in a trace: a rounded box of hairline on cream, a name, and under it a second line */
+function tnode(x, y, txt, a, o) {
+  if (a <= .01) return { w: 0, h: 0 };
+  o = o || {};
+  const size = MOB ? 11.5 : 12.5, col = o.col || INK;
+  ctx.save(); ctx.font = '600 ' + size + 'px Inter, system-ui, sans-serif';
+  let w = ctx.measureText(txt).width;
+  if (o.sub) { ctx.font = '500 ' + (size - 1.5) + 'px Inter, system-ui, sans-serif'; w = Math.max(w, ctx.measureText(o.sub).width); }
+  const pw = w + 22, ph = o.sub ? size * 2 + 16 : size + 16;
+  ctx.globalAlpha = a; ctx.fillStyle = o.fill || BG; ctx.strokeStyle = col; ctx.lineWidth = o.bold ? 1.6 : 1.1;
+  ctx.beginPath(); ctx.roundRect(x - pw / 2, y - ph / 2, pw, ph, 7); ctx.fill(); ctx.stroke();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = col;
+  ctx.font = '600 ' + size + 'px Inter, system-ui, sans-serif'; ctx.fillText(txt, x, o.sub ? y - size * .55 : y + .5);
+  if (o.sub) { ctx.globalAlpha = a * (o.subA ?? .72); ctx.font = '500 ' + (size - 1.5) + 'px Inter, system-ui, sans-serif'; ctx.fillStyle = o.subCol || INK; ctx.fillText(o.sub, x, y + size * .62); }
+  ctx.restore(); return { w: pw, h: ph };
+}
+/* a tick in a small circle: a check that passed */
+function okMark(x, y, a, col) {
+  if (a <= .01) return;
+  ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = BG; ctx.strokeStyle = col || INK; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(x, y, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(x - 3.2, y + .2); ctx.lineTo(x - .8, y + 2.6); ctx.lineTo(x + 3.4, y - 2.6); ctx.stroke(); ctx.restore();
+}
+function noMark(x, y, a) {
+  if (a <= .01) return;
+  ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = RED; ctx.beginPath(); ctx.arc(x, y, 7.5, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = BG; ctx.lineWidth = 1.7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - 2.8, y - 2.8); ctx.lineTo(x + 2.8, y + 2.8); ctx.moveTo(x + 2.8, y - 2.8); ctx.lineTo(x - 2.8, y + 2.8); ctx.stroke(); ctx.restore();
+}
+/* a thin gauge: a hairline track and a fill; the bound is the label, the fill only shows use */
+function gauge(x, y, w, f, a, label) {
+  if (a <= .01) return;
+  ctx.save(); ctx.globalAlpha = a * .3; ctx.fillStyle = INK; ctx.fillRect(x, y - .5, w, 1);
+  ctx.globalAlpha = a * .85; ctx.fillRect(x, y - 1.5, w * cl01(f), 3);
+  ctx.globalAlpha = a * .6; ctx.fillRect(x + w - .5, y - 4, 1, 8); ctx.restore();
+  note(label, x - 8, y, a * .85, { align: 'right', size: MOB ? 10.5 : 11.5 });
+}
+/* the window round a stop: the world points it frames, and room in pixels it keeps above and below */
+function stackFrame(S, packed) {
+  const close = [[-1.2, 0], [3, -.3], [5.2, .2], [4.8, 2.2], [0, 2.4], SPATH(D_START - .4)];
+  const proc = [[PROC[0], PROC[1]], [PROC[2], PROC[1]], [PROC[2], PROC[3]], [PROC[0], PROC[3]], SPATH(D_FORK - .3)];
+  const fleet = [[HOST_W[0], HOST_W[1]], [HOST_W[2], HOST_W[3]], [HOST_W[0], HOST_W[3]], [HOST_W[2], HOST_W[1]], [HOST_E[2], HOST_E[1]], [HOST_E[2], HOST_E[3]], [CTRL[0], CTRL[1] - 1.4], [CTRL[2], CTRL[1] - 1.4], SPATH(D_FORK - .3), qpt(FORK, BEND, GATE_E, .5)];
+  if (S <= 4) return { pts: close, top: 40, bot: 16, side: 34, max: MOB ? 84 : 176 * VS };
+  if (S === 5) return { pts: proc, top: packed ? 96 : 40, bot: 14, side: 30, max: MOB ? 30 : 58 * VS };
+  if (S === 6) return { pts: fleet, top: 34, bot: 10, side: 16, max: MOB ? 16 : 40 * VS };
+  if (S === 7) return { pts: fleet, top: 30, bot: MOB ? 168 : 196, side: 16, max: MOB ? 14 : 30 * VS };
+  return { pts: fleet, top: MOB ? 118 : 132, bot: 10, side: 16, max: MOB ? 14 : 32 * VS };
+}
+const CAPH = 34;
+let SBOX = null;
+function stackScene(S) {
+  return (g) => {
+    const b = g.box, packed = S === 5 && vkey('packing') === 'packing_load', fr = stackFrame(S, packed), st = stOf(packed ? 'packing_load' : STOP_ACT[S]);
+    const xs = fr.pts.map(p => (p[0] - p[1]) / 2), ys = fr.pts.map(p => (p[0] + p[1]) / 4);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const ts = Math.max(6, Math.min((b.w - 2 * fr.side) / (x1 - x0), (b.h - fr.top - fr.bot - CAPH) / (y1 - y0), fr.max));
+    const hgt = (y1 - y0) * ts + fr.top + fr.bot + CAPH, top = b.y + (b.h - hgt) / 2;
+    const cam = { ox: b.x + b.w / 2 - (x0 + x1) / 2 * ts, oy: top + fr.top - y0 * ts, ts };
+    const o = { from: null };
+    const camNow = () => o.from ? lerpCam(o.from.cam, cam, ease(Math.min(1, tr))) : cam;
+    const sNow = () => o.from ? lerp(o.from.s, S, ease(Math.min(1, tr))) : S;
+    const K = camK(cam), sz = c => Math.max(MOB ? 8 : 10, Math.min(40 * VS, c.ts * .42));
+    /* the slots: the caller always; the subscribers at their stops; a sheep in each Place once there are several */
+    const slots = [];
+    const home = S === 6 ? FORK : S >= 5 ? SPATH(D_FORK) : SPATH(D_START);
+    { const p = K(home[0], home[1]); slots.push({ x: p[0], y: p[1], s: sz(cam), a: 1, rx: 0, ry: 0, slot: 'call' }); }
+    if (S === 3 || S === 4) [[4.25, .45], [4.45, 1.7]].forEach((w, k) => { const p = K(w[0], w[1]); slots.push({ x: p[0], y: p[1], s: sz(cam), a: 1, rx: ts * .03, ry: ts * .015, slot: 'sub' + k }); });
+    if (S >= 5) RESIDENT.concat(S === 5 ? ADDS : []).forEach(([h, k, nm]) => {
+      const [U0, V0] = SLOTS[h][k], east = S >= 6 && nm === 'A' && fleetSide(stOf('fleet'), sT) === 1;
+      const p = east ? K(U0 + EAST[0] + .9, V0 + EAST[1] + .9) : K(U0 + .9, V0 + .9);
+      slots.push({ x: p[0], y: p[1], s: sz(cam) * .8, a: 1, rx: ts * .05, ry: ts * .02, slot: 'res' + nm });
+    });
+    return Object.assign(o, {
+      slots, redSlot: 0, ids: [], key: [95, 175, 175, 260, 175, 40, 300, 330, 220][S], start: 0, stack: S,
+      ext: [top, top + hgt],
+      view: () => ({ cam: camNow(), s: sNow() }),
+      cap: t => stackCap(S, st, t, packed),
+      pose(i, l, t) {
+        const c = camNow(), Kc = camK(c), sh = sz(c);
+        if (l.slot === 'call') { const q = callerAt(S, st, t); const p = Kc(q.w[0], q.w[1]); return { x: p[0], y: p[1] - q.hop * sh * .16, face: q.face, s: sh, hd: 0 }; }
+        if (l.slot.startsWith('sub')) {
+          const k = +l.slot[3], ch = reactAt(st, t), w = k ? [4.45, 1.7] : [4.25, .45], p = Kc(w[0], w[1]), g2 = graze(i * 7 + 3, gT);
+          const hop = ch.k === k ? Math.sin(cl01((ch.u - 112) / 22) * Math.PI) * sh * .22 : 0;
+          return { x: p[0] + g2[0] * 2, y: p[1] - hop, face: -1, s: sh, hd: ch.u > 40 && ch.u < 140 ? 0 : g2[4] };
         }
-      });
-    },
-    over(t, a) {
-      const st = S0.at(t);
-      Ks.forEach((K, f) => note('seed ' + f, K(C, R)[0], ly, a * .85));
-      note(st.ph === 'rewind' ? 'rewind' : t < S0.RUN_END ? 'first run' : 'replay', b.x + b.w / 2, ly + (MOB ? 22 : 26), a * .7, { size: MOB ? 11 : 12 });
-    },
+        const nm = l.slot.slice(3), R = RESIDENT.concat(ADDS).find(r => r[2] === nm), [U0, V0] = SLOTS[R[0]][R[1]];
+        const east = nm === 'A' && S >= 6 && fleetSide(stOf('fleet'), t) === 1, g2 = graze(i * 7 + 3, gT);
+        const p = east ? Kc(U0 + EAST[0] + .9, V0 + EAST[1] + .9) : Kc(U0 + .9, V0 + .9);
+        let al = 1; if (S === 5) { const j = ADDS.findIndex(r => r[2] === nm); if (j >= 0) al = addedAt(st, t, j); }
+        if (S >= 6 && nm === 'A') { const ph = fleetPhase(stOf('fleet'), t); if (ph.p > 0 && ph.p < 4) al = .35; }
+        return { x: p[0] + g2[0] * 2, y: p[1] + g2[1] - g2[3], face: g2[2], s: sh * .8, a: al, hd: g2[4] };
+      },
+      ground(t, a) { SBOX = b; stackDraw(camNow(), sNow(), S, st, t, a, 'ground', packed); },
+      over(t, a) { SBOX = b; stackDraw(camNow(), sNow(), S, st, t, a, 'over', packed); },
+    });
   };
-};
+}
+/* state read back from the controls, each as ticks since it was pressed */
+const CALLP = 420;
+function callU(st, t) {
+  if (reduced) return st.call !== undefined ? 175 : 95;
+  const u = t - (st.call ?? 24); return u < 0 ? -1 : u % CALLP;
+}
+/* one call: in along the road (0..70), at the handler, and back out; at Durable it waits for its commit */
+function callerAt(S, st, t) {
+  if (S >= 5 && S !== 6) { const w = SPATH(D_FORK); return { w, face: 1, hop: 0 }; }
+  if (S === 6) return fleetCaller(stOf('fleet'), t);
+  const u = callU(st, t), wait = S === 4 ? 100 : 40, cut = S === 4 ? cutAt(st, t) : null;
+  let d = D_START, face = 1, hop = 0;
+  if (cut && cut.u >= 0 && cut.u < 230) return { w: SPATH(D_START), face: 1, hop: 0 };
+  if (u >= 0) {
+    if (u < 70) { d = lerp(D_START, D_IN, sm(u / 70)); hop = Math.abs(Math.sin(u * .18)) * .5; }
+    else if (u < 70 + wait) { d = D_IN; face = 1; }
+    else if (u < 140 + wait) { d = lerp(D_IN, D_START, sm((u - 70 - wait) / 70)); face = -1; hop = Math.abs(Math.sin(u * .18)) * .5; }
+  }
+  return { w: SPATH(d), face, hop };
+}
+function callPhase(S, st, t) {
+  const u = callU(st, t), wait = S === 4 ? 100 : 40;
+  if (u < 0 || u >= 140 + wait) return { ph: 'idle', u };
+  return { ph: u < 70 ? 'in' : u < 70 + wait ? 'at' : 'out', u, wait };
+}
+function reactAt(st, t) {
+  if (reduced) return st.change !== undefined ? { u: 999, k: st.k || 0 } : { u: -1, k: -1 };
+  const c = st.change ?? 140; return { u: t - c, k: st.k || 0 };
+}
+function cutAt(st, t) { if (st.cut === undefined) return null; return { u: reduced ? 400 : t - st.cut }; }
+function addedAt(st, t, j) {
+  const n = st.n || 0; if (j >= n) return 0;
+  if (reduced || j < n - 1) return 1; return sm((t - st.add) / 40);
+}
+/* the move, as a phase 0..4: holding the source, sealed, staging the destination, head committed,
+   holding the destination. A press starts a move; pressed again once it has landed, it moves back. */
+const FLEET_T = [0, 80, 170, 250];
+function fleetPhase(fs, t) {
+  if (reduced) { const k = fs.k || 0; return { p: k, from: fs.side0 || 0, u: 999 }; }
+  if (fs.m === undefined) return { p: 0, from: fs.side0 || 0, u: -1 };
+  const u = t - fs.m; let p = 0; for (let j = 0; j < 4; j++) if (u >= FLEET_T[j]) p = j + 1;
+  return { p, from: fs.side0 || 0, u };
+}
+function fleetSide(fs, t) { const ph = fleetPhase(fs, t); return ph.p >= 4 ? 1 - ph.from : ph.from; }
+/* the caller at the fork: off along the live route, or waiting while neither side serves */
+function fleetCaller(fs, t) {
+  const ph = fleetPhase(fs, t), live = ph.p === 0 ? ph.from : ph.p >= 4 ? 1 - ph.from : -1;
+  if (live < 0 || reduced) return { w: FORK, face: 1, hop: 0 };
+  const u = (t + 400) % 360, east = live === 1;
+  const go = f => east ? (f < .85 ? qpt(FORK, BEND, GATE_E, f / .85) : along(GATE_E, [GATE_E[0] + .5, GATE_E[1] - .5], (f - .85) / .15)) : SPATH(lerp(D_FORK, D_IN - .2, f));
+  if (u < 130) return { w: go(sm(u / 130)), face: 1, hop: Math.abs(Math.sin(u * .18)) * .5 };
+  if (u < 170) return { w: go(1), face: 1, hop: 0 };
+  if (u < 300) { const f = 1 - sm((u - 170) / 130), w = go(f); return { w, face: -1, hop: Math.abs(Math.sin(u * .18)) * .5 }; }
+  return { w: FORK, face: 1, hop: 0 };
+}
+function stackCap(S, st, t, packed) {
+  switch (S) {
+    case 0: return 'One call · compute takes x and returns Ok(x)';
+    case 1: return 'Place A · one compute entry, bounded in bytes and steps';
+    case 2: return st.tiered ? 'Tiered · sealed pages in packs, a bounded cache above' : 'Place A · the items table in its Store';
+    case 3: return reactAt(st, t).u > 60 ? 'One row changed · only its subscriber hears, after the durable mark' : 'Two subscribers · each follows its own rows';
+    case 4: { const c = cutAt(st, t); return c && c.u >= 0 ? 'Power cut · acknowledged commits kept, one may also survive' : 'Reply sent after the commit is durable'; }
+    case 5: if (packed) return 'Packed code · one installed image, separate bindings for each Place';
+      return (st.n || 0) >= 3 && (reduced || t - st.add > 20) ? 'Full · neither helper has room' : st.n ? 'Added to the helper with most room' : 'One process · three Places on two helper units';
+    case 6: { const fs = stOf('fleet'), ph = fleetPhase(fs, t), side = ['west', 'east'], src = side[ph.from], dst = side[1 - ph.from];
+      return ['Two hosts · Place A serves on the ' + src + ' host', 'Sealed on the ' + src + ' host · neither side serves', 'Staging on the ' + dst + ' host · neither side serves', 'Controller commits the new head', 'Two hosts · Place A serves on the ' + dst + ' host'][ph.p]; }
+    case 7: return 'Illustration · one seed keeps the same sectors on both runs';
+    default: return st.ceiling ? 'Bytes match · checking refuses the reach beyond its ceiling' : st.comment ? 'Comment edited · library root changed, function revision same' : 'Library root → recipe → native image · each edge verified';
+  }
+}
+/* how present a layer is at count s: it comes in as the walk reaches its stop and steps back once
+   the walk goes on (vis), and its own words show only at its own stop (own) */
+const lvis = (s, L) => cl01(s - L + 1);
+const lback = (s, L, f) => 1 - (f ?? .55) * cl01(s - L);
+const lown = (s, L) => cl01(s - L + 1) * (1 - cl01(s - L));
+function stackDraw(c, s, S, st, t, a, layer, packed) {
+  const K = camK(c), ts = c.ts, wk = Math.max(.55, Math.min(1.35, ts / 92)), fs = stOf('fleet');
+  const near = cl01((ts - 44) / 30);              /* the Place's inner detail reads only when it is drawn large */
+  const side = s >= 5.5 ? fleetSide(fs, t) : 0, fph = s >= 5.5 ? fleetPhase(fs, t) : { p: 0, from: 0 };
+  const A0 = side === 1 && S >= 6 ? EAST : [0, 0];
+  if (layer === 'ground') {
+    /* the hosts (Fleet) */
+    const hv = lvis(s, 6) * a;
+    if (hv > .01) {
+      slab(K, HOST_W[0], HOST_W[1], HOST_W[2], HOST_W[3], ts * .22, hv * .95, HILL, GROUND2);
+      slab(K, HOST_E[0], HOST_E[1], HOST_E[2], HOST_E[3], ts * .22, hv * .95, HILL, GROUND2);
+      outline(K, CTRL[0], CTRL[1], CTRL[2], CTRL[3], hv * .5);
+      slab(K, CTRL[0], CTRL[1], CTRL[2], CTRL[3], ts * .12, hv, HILL, GROUND2);
+    }
+    /* the process and its two helper units (Packing) */
+    const pv = lvis(s, 5) * a;
+    if (pv > .01) {
+      slab(K, PROC[0], PROC[1], PROC[2], PROC[3], ts * .14, pv * lback(s, 5, .2), GROUND, GROUND2, .4);
+      HELP.forEach(H => { quad([K(H[0], H[1]), K(H[2], H[1]), K(H[2], H[3]), K(H[0], H[3])], pv * .9, MOSS, true); outline(K, H[0], H[1], H[2], H[3], pv * .35); });
+      /* the slots: a Place where one lives, an outline where there is room */
+      const full = new Set(RESIDENT.map(r => r[0] + ':' + r[1])); const nA = st.n || 0;
+      SLOTS.forEach((row, h) => row.forEach(([U0, V0], k) => {
+        const id = h + ':' + k, j = S === 5 ? ADDS.findIndex(r => r[0] === h && r[1] === k) : -1, ad = j >= 0 ? addedAt(st, t, j) : 0;
+        if (h === 0 && k === 0) return;
+        if (full.has(id) || ad > 0) { const f = full.has(id) ? 1 : ad; outline(K, U0, V0, U0 + 3, V0 + 2, pv * .5 * (1 - f), [3, 4]); quad([K(U0, V0), K(U0 + 3, V0), K(U0 + 3, V0 + 2), K(U0, V0 + 2)], pv * f, HILL, true); fold(K, U0, V0, U0 + 3, V0 + 2, pv * f * .85, wk, 900 + h * 40 + k * 7, [2, .4, .6]); }
+        else outline(K, U0 + .15, V0 + .15, U0 + 2.85, V0 + 1.85, pv * .45, [3, 4]);
+      }));
+    }
+    /* Place A: on the west host until a move lands it on the east */
+    const fv = lvis(s, 1) * a;
+    const moving = S >= 6 && fph.p > 0 && fph.p < 4;
+    const drawA = (O, al, ghost) => {
+      if (al <= .01) return;
+      const U0 = O[0], V0 = O[1];
+      if (ghost) { outline(K, U0, V0, U0 + 3, V0 + 2, al * .6, [4, 4]); return; }
+      quad([K(U0, V0), K(U0 + 3, V0), K(U0 + 3, V0 + 2), K(U0, V0 + 2)], al, HILL, true);
+      fold(K, U0, V0, U0 + 3, V0 + 2, al * .9, wk * (s < 4.5 ? 1.25 : 1), 300, [2, .4, .6]);
+    };
+    if (S >= 6) {
+      const west = [0, 0], east = EAST, src = fph.from ? east : west, dst = fph.from ? west : east;
+      if (fph.p === 0) drawA(src, fv, false);
+      else if (fph.p < 4) { drawA(src, fv * .4, false); drawA(dst, fv * (fph.p >= 2 ? .8 : 0), true); }
+      else { drawA(dst, fv, false); drawA(src, fv * .5, true); }
+    } else drawA([0, 0], fv, false);
+    /* inside Place A: the handler, the Store's table, the commit row */
+    const inA = (U, V) => K(A0[0] + U, A0[1] + V), ia = a * (S >= 6 && moving ? .35 : 1);
+    /* the handler: a small plinth between two posts */
+    { const hv2 = lvis(s, 0) * ia * lback(s, 0, .35) * (s > 4.5 ? .6 + .4 * near : 1);
+      if (hv2 > .01) { slab(inA, 2.3, .55, 2.85, 1.05, ts * .1, hv2, OAT, GROUND2, .5); const p0 = inA(2.3, .55), p1 = inA(2.85, .55); post(p0[0], p0[1], hv2, wk * 1.2); post(p1[0], p1[1], hv2, wk * 1.2); } }
+    /* the Store: the items table as a short block, its rows on its face */
+    { const sv = lvis(s, 2) * ia * lback(s, 2, .3);
+      if (sv > .01) {
+        const H2 = ts * .34, tier = S === 2 && st.tiered ? sm(reduced ? 1 : (t - st.tiered) / 30) : 0;
+        slab(inA, .35, .3, 1.5, .95, H2, sv, BG, GROUND2, .45);
+        if (near > .05) {
+          const A = inA(.35, .95), B = inA(1.5, .95), rows = 4, hit = S >= 3 && S <= 4 ? reactAt(stOf('reactive'), t) : null;
+          for (let r = 0; r < rows; r++) {
+            const f = (r + .7) / (rows + .4), y0 = lerp(0, H2, f);
+            const pulse = S === 3 && hit && hit.u >= 0 && hit.u < 60 && r === (hit.k ? 3 : 1) ? .5 + .5 * Math.sin(hit.u * .3) : 0;
+            ctx.save(); ctx.globalAlpha = sv * near * (.32 + pulse * .6); ctx.strokeStyle = pulse ? RED : INK; ctx.lineWidth = pulse ? 2 : 1;
+            ctx.beginPath(); ctx.moveTo(A[0] + 4, A[1] + y0 + 2); ctx.lineTo(B[0] - 4, B[1] + y0 + 2); ctx.stroke(); ctx.restore();
+          }
+        }
+        if (tier > .01) {
+          /* Tiered: sealed pages in packs behind the fold, a bounded cache on the table, a page coming up */
+          slab(K, -.1, -1.75, 2.6, -.9, ts * .12, sv * tier, OAT, GROUND2, .45);
+          for (let k = 0; k < 6; k++) { const U = .1 + k * .42; slab(K, U, -1.6, U + .3, -1.05, ts * .16, sv * tier * .9, BG, GROUND2, .6); }
+          slab(inA, .55, .4, 1.05, .8, ts * .2, sv * tier, OAT, GROUND2, .6);
+        }
+      } }
+    /* Durable: the commit row along the front of the table */
+    { const dv = lvis(s, 4) * ia * lback(s, 4, .4);
+      if (dv > .01) {
+        const cut = S === 4 ? cutAt(st, t) : null, ph = S === 4 ? callPhase(4, st, t) : { ph: 'idle' }, cu = cut ? cut.u : -1;
+        for (let k = 0; k < 6; k++) {
+          const p = inA(.4 + k * .2, 1.35); let al = 1, hatch = false;
+          if (k === 4) { al = cu >= 0 ? 1 : ph.ph === 'at' ? sm((ph.u - 90) / 10) : ph.ph === 'out' ? 1 : 0; hatch = cu >= 0; }
+          if (k === 5) al = cu >= 0 ? 1 - sm(cu / 30) : 0;
+          if (al <= .01) continue;
+          const w = Math.max(5, ts * .13);
+          if (hatch) { ctx.save(); ctx.globalAlpha = dv; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.roundRect(p[0] - w / 2, p[1] - w * .3, w, w * .6, w * .18); ctx.stroke(); ctx.restore(); }
+          else stone(p[0], p[1], w, dv * al * (k === 5 ? .4 : .8));
+        }
+      } }
+    /* the road: the call's way in to Place A's gate */
+    { const rv = a * lvis(s, 0) * (s > 5.5 ? 1 - cl01(s - 5.5) : 1);
+      if (rv > .01) dashed([K(...SPATH(S >= 5 || s > 4.5 ? D_FORK : D_START - .2)), K(...SPATH(.1))], rv * .32); }
+    /* Reactive: each subscriber's line of sight to its own row */
+    { const rv = lown(s, 3) * a + (S === 4 ? .5 * lvis(s, 3) * a * (1 - cl01(s - 4)) : 0);
+      if (rv > .01 && near > .05) {
+        [[4.25, .45, 1], [4.45, 1.7, 3]].forEach(([U, V, r], k) => {
+          const A = inA(.35, .95), B = inA(1.5, .95), y0 = ts * .34 * (r + .7) / 4.4, R0 = [B[0] - 6, B[1] + y0 + 2], P = K(U, V);
+          dashed([[P[0] - 6, P[1] - ts * .14], R0], rv * .4);
+        });
+      } }
+    return;
+  }
+  /* ---------- over the flock: tokens, gauges, routes, words ---------- */
+  const lab = L => lown(s, L) * a;
+  const inA = (U, V) => K(A0[0] + U, A0[1] + V), r = rend[REDI];
+  /* the call: what it carries, and the bounds it runs under */
+  if (S <= 4 && s < 5) {
+    const ph = callPhase(S, st, t), cut = S === 4 ? cutAt(st, t) : null, cutting = cut && cut.u >= 0 && cut.u < 230;
+    if (!cutting && r.a > .1) {
+      const ret = ph.ph === 'out' || (ph.ph === 'at' && ph.u > 70 + ph.wait - 10), show = ph.ph !== 'idle';
+      const bx = r.x + (r.face > 0 ? r.s * .55 : -r.s * .55), by = r.y - r.s * .95;
+      ctx.save(); ctx.globalAlpha = a * (show ? 1 : .55); ctx.fillStyle = BG; ctx.strokeStyle = INK; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.roundRect(bx - 6, by - 6, 12, 12, 2.5); ctx.fill(); ctx.stroke(); if (ret) { ctx.fillStyle = INK; ctx.fillRect(bx - 3, by - 3, 6, 6); } ctx.restore();
+      note(ret ? 'Ok(x)' : 'x', bx, by - 17, a * (show || ph.ph === 'idle' ? .95 : 0), { size: MOB ? 11 : 12 });
+    }
+  }
+  /* Handler */
+  { const p = inA(2.85, .8); note('compute', p[0] + ts * .5, p[1] - ts * .36, a * (lvis(s, 0) * (s < 4 ? 1 : 1 - cl01(s - 4))) * (s > 1 ? .7 : 1), { align: 'left', to: [p[0] + 2, p[1] - ts * .06] }); }
+  /* Place: its name over the back corner, its bounds by the gate */
+  { const la = lvis(s, 1) * a * (S >= 6 ? 1 : 1);
+    if (S <= 5 || s < 6) { const p = K(0, .7); note('Place A', p[0] - ts * .3, p[1] - ts * .3, la * (MOB ? 1 - cl01(s - 4) : s < 5 ? 1 : 1 - cl01(s - 5)), { align: 'right' }); }
+    const gl = lab(1);
+    if (gl > .01) {
+      const G = K(...SPATH(-.9)), ph = callPhase(1, st, t), inside = ph.ph === 'at' ? sm((ph.u - 70) / 14) : ph.ph === 'in' ? sm((ph.u - 55) / 15) : ph.ph === 'out' ? 1 - sm((ph.u - 110) / 20) : 0;
+      const w = Math.min(84, ts * .9), x = G[0] - ts * .1, y = G[1] - ts * .62 - 26;
+      gauge(x, y, w, inside * .38, gl, 'bytes 65536'); gauge(x, y + 16, w, inside * (ph.ph === 'at' ? .2 + .3 * sm((ph.u - 70) / 30) : .5 * inside), gl, 'steps 1000');
+    }
+  }
+  /* Store */
+  { const la = lab(2), p = inA(.9, .3);
+    if (la > .01) {
+      const tier = st.tiered ? sm(reduced ? 1 : (t - st.tiered) / 30) : 0;
+      note('items', p[0] - ts * .55, p[1] - ts * .78 - 6, la * (1 - tier * .2), { align: 'right', sub: 'key u64 · value u64', to: [p[0] - ts * .15, p[1] - ts * .2] });
+      if (tier > .01) {
+        const q = K(1.25, -1.75); note('packs', q[0] + ts * .55, q[1] - ts * .3, la * tier, { align: 'left', sub: 'sealed pages' });
+        const cch = inA(.8, .4); note('cache', cch[0] + ts * .5, cch[1] - ts * .5, la * tier, { align: 'left', to: [cch[0] + 4, cch[1] - ts * .22] });
+        if (!reduced) { const u = ((t - st.tiered) % 150) / 70; if (u < 1) { const A = K(.85, -1.35), B = inA(.8, .6), e = sm(u); stone(lerp(A[0], B[0], e), lerp(A[1], B[1], e) - Math.sin(e * Math.PI) * ts * .5 - ts * .25, Math.max(6, ts * .14), la * tier * Math.sin(e * Math.PI)); } }
+      }
+    }
+  }
+  /* Reactive: a changed row, the durable mark, then word to the one subscriber */
+  { const la = lab(3);
+    if (la > .01) {
+      const ch = reactAt(st, t), k = ch.k, tag = inA(1.6, 1.05);
+      if (ch.u >= 30) { note('durable', tag[0] + ts * .35, tag[1] + ts * .1, la * sm((ch.u - 30) / 12) * (reduced ? 1 : 1 - sm((ch.u - 200) / 40)), { align: 'left' }); okMark(tag[0] + ts * .2, tag[1] + ts * .1, la * sm((ch.u - 30) / 12) * (reduced ? 1 : 1 - sm((ch.u - 200) / 40))); }
+      if (ch.u >= 60 && ch.u < 115 && !reduced) { const B = inA(1.5, .95), y0 = ts * .34 * ((k ? 3 : 1) + .7) / 4.4, P = K(...(k ? [4.45, 1.7] : [4.25, .45])), f = sm((ch.u - 60) / 50); const x = lerp(B[0] - 6, P[0] - 6, f), y = lerp(B[1] + y0, P[1] - ts * .14, f); ctx.save(); ctx.globalAlpha = la; ctx.fillStyle = RED; ctx.beginPath(); ctx.arc(x, y, 3.4, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+      const P0 = K(4.25, .45), P1 = K(4.45, 1.7);
+      note('subscriber', P0[0] + ts * .26, P0[1] - ts * .14, la * .9, { align: 'left' });
+      note('subscriber', P1[0] + ts * .26, P1[1] - ts * .14, la * .9, { align: 'left' });
+    }
+  }
+  /* Durable: the commit marks, a cut and the reopened Store */
+  { const la = lab(4);
+    if (la > .01) {
+      const ph = callPhase(4, st, t), cut = cutAt(st, t), cu = cut ? cut.u : -1, p = inA(1.4, 1.35);
+      if (cu < 0 || cu >= 230) {
+        const dur = ph.ph === 'at' ? sm((ph.u - 120) / 10) : ph.ph === 'out' ? 1 : 0, sent = ph.ph === 'out' ? 1 : ph.ph === 'at' ? sm((ph.u - 160) / 10) : 0;
+        const q = inA(1.6, 1.35); okMark(q[0] + 4, q[1] - 2, la * dur); note('durable', q[0] + 16, q[1] - 2, la * dur, { align: 'left' });
+        note('reply sent', q[0] + 16, q[1] + 16, la * sent, { align: 'left' });
+        note('commits', inA(.3, 1.35)[0] - 12, inA(.3, 1.35)[1], la * .85, { align: 'right' });
+      } else {
+        const q = inA(1.25, 1.35);
+        note('may survive', q[0] + ts * .3, q[1] + ts * .32, la * sm(cu / 20), { align: 'left', to: [q[0] - 2, q[1] + 3] });
+        note(cu < 110 ? 'power cut' : 'reopened', inA(1.5, -.1)[0], inA(1.5, -.1)[1] - ts * .3, la * (cu < 110 ? sm(cu / 8) : sm((cu - 110) / 15)) * (1 - sm((cu - 200) / 30)), { col: cu < 110 ? RED : INK });
+      }
+    }
+  }
+  /* Packing: the helper units and their room */
+  { const la = lab(5) * (packed ? .6 : 1);
+    if (la > .01) {
+      const p1 = K(HELP[0][0], HELP[0][3]), p2 = K(HELP[1][0], HELP[1][1]);
+      note('helper 1', p1[0] - 8, p1[1] - 4, la, { align: 'right' });
+      note('helper 2', p2[0] - 8, p2[1] - 4, la, { align: 'right' });
+      /* the process is named at its right corner, or under its front corner where the screen ends first */
+      const pr = K(PROC[2], PROC[1]);
+      if (MOB || pr[0] + 8 + 80 > W - 12) { const pf = [[PROC[0], PROC[1]], [PROC[2], PROC[1]], [PROC[2], PROC[3]], [PROC[0], PROC[3]]].map(q => K(q[0], q[1])).reduce((m, q) => q[1] > m[1] ? q : m); note('one process', pf[0], pf[1] + 14, la * .9); }
+      else note('one process', pr[0] + 8, pr[1] - 10, la * .9, { align: 'left' });
+      RESIDENT.concat(ADDS).forEach(([h, k, nm], j) => {
+        const [U0, V0] = SLOTS[h][k], add = j >= 3 ? addedAt(st, t, j - 3) : 1; const q = K(U0 + 1.5, V0 - .05);
+        note(nm, q[0], q[1] - ts * .1 - 9, la * add);
+      });
+      if (!packed && st.n && !reduced) { const j = Math.min(2, st.n - 1), u = t - st.add; if (u < 60 && st.n <= 3) { const [h, k] = ADDS[j]; const q = K(SLOTS[h][k][0] + 1.5, SLOTS[h][k][1] + 1); ripple(q[0], q[1], ts * (.4 + u / 40), la * (1 - u / 60)); } }
+    }
+    if (packed) {
+      const li = lab(5); const img = K(2.2, -5.6), X = img[0], Y = img[1] - 30;
+      [[0, 0], [3.6, 0], [0, -2.8]].forEach(([U0, V0], j) => {
+        const g2 = K(U0 + 1.5, V0 + .3); ctx.save(); ctx.globalAlpha = li * .6; ctx.strokeStyle = INK; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(X, Y + 14); ctx.quadraticCurveTo(g2[0], Y + 40, g2[0], g2[1] - ts * .3); ctx.stroke(); ctx.restore();
+        note('bindings', g2[0], g2[1] - ts * .3 - 9, li * .9, { size: MOB ? 10.5 : 11.5 });
+      });
+      tnode(X, Y, 'installed image', li, { bold: true, sub: 'native code, shared' });
+    }
+  }
+  /* Fleet: the controller, the routes, tenure on each side */
+  { const fv = lvis(s, 6) * a, la = lab(6);
+    if (fv > .01) {
+      const west = HOST_W, east = HOST_E, pW = K(west[0], west[3]), pE = K(east[0], east[3]);
+      note('west host', pW[0] - 8, pW[1] + ts * .1, fv * .9, { align: 'right' });
+      note('east host', pE[0] - 8, pE[1] + ts * .1, fv * .9, { align: 'right' });
+      const cp = K((CTRL[0] + CTRL[2]) / 2, CTRL[1]), headE = fph.p >= 3 ? 1 - fph.from : fph.from;
+      note('controller', cp[0], cp[1] - ts * .2 - 30, fv, { sub: 'fleet.places' });
+      note('A · head → ' + (headE ? 'east' : 'west'), cp[0], cp[1] - ts * .2 + 2, fv * (fph.p === 3 && !reduced ? .55 + .45 * Math.sin((t - fs.m) * .3) : 1), { size: MOB ? 10.5 : 11.5, col: INK });
+      /* routes: from the fork to each host's gate for Place A */
+      const F = K(...FORK), GW = K(1.5, 2), GE = K(...GATE_E), BZ = K(...BEND);
+      const live = fph.p === 0 ? fph.from : fph.p >= 4 ? 1 - fph.from : -1;
+      const kindOf = sd => live === sd ? 'live' : (fph.p >= 2 && fph.p < 4 && sd === 1 - fph.from) ? 'cand' : (fph.p >= 1 && fph.p < 4 && sd === fph.from) || (live >= 0) ? 'off' : 'off';
+      const ra = fv * (S >= 7 ? .5 : 1);
+      routeLine([F, GW], ra, kindOf(0)); routeLine([F, BZ, GE], ra, kindOf(1), true);
+      /* tenure: what each host says about Place A */
+      const ten = sd => { const src = fph.from === sd; if (fph.p === 0) return src ? 'Holding' : 'Vacant'; if (fph.p === 1) return src ? 'Sealed' : 'Vacant'; if (fph.p < 4) return src ? 'Sealed' : 'Staging'; return src ? 'Vacant' : 'Holding'; };
+      const tW = K(3.1, -.2), tE = K(EAST[0] + 3.1, EAST[1] - .2);
+      note(ten(0), tW[0] + 6, tW[1] - 6, la, { align: 'left', size: MOB ? 10.5 : 11.5, sub: 'tenure' });
+      note(ten(1), Math.min(tE[0] + 6, W - 58), tE[1] - 6, la, { align: 'left', size: MOB ? 10.5 : 11.5, sub: 'tenure' });
+      note('A', K(A0[0] + 1.5, A0[1] - .05)[0], K(A0[0] + 1.5, A0[1] - .05)[1] - ts * .1 - 9, fv * (S >= 6 ? 1 : 0));
+      if (la > .01 && !MOB) {
+        /* the legend: line and shape, so the routes read without colour (phone-wide the caption names the route) */
+        const lx = K(HOST_E[0], HOST_E[3])[0] + 10, ly = K(HOST_E[2], HOST_E[3])[1] + ts * .22 + 22;
+        [['live', 'live route'], ['cand', 'candidate'], ['off', 'unavailable']].forEach(([k, txt], j) => { const y = ly + j * 17; routeLine([[lx, y], [lx + 26, y]], la * .9, k); note(txt, lx + 34, y, la * .85, { align: 'left', size: MOB ? 10.5 : 11.5 }); });
+      }
+    }
+  }
+  /* Simulation: the virtual clock, the torn write's sectors, and the same seed run twice */
+  { const la = lab(7);
+    if (la > .01) {
+      const bot = Math.max(...[[HOST_W[2], HOST_W[3]], qpt(FORK, BEND, GATE_E, .5)].map(p => K(p[0], p[1])[1])) + 30;
+      const cxm = (K(HOST_W[0], HOST_W[3])[0] + K(HOST_E[2], HOST_E[1])[0]) / 2;
+      const Wd = Math.min(MOB ? W - 40 : 560, W - 40), x0 = cxm - Wd / 2, lw = MOB ? 44 : 52, sx = x0 + lw, sw = Wd - lw;
+      const u = reduced ? 999 : t - (st.replay ?? 10), RUN = 150;
+      /* the clock: write, cut, reopen */
+      const ty = bot + 6, mk = [[.12, 'write'], [.52, 'cut'], [.82, 'reopen']];
+      ctx.save(); ctx.globalAlpha = la * .5; ctx.fillStyle = INK; ctx.fillRect(sx, ty - .5, sw, 1); ctx.restore();
+      mk.forEach(([f, txt]) => { const x = sx + sw * f; ctx.save(); ctx.globalAlpha = la * .8; ctx.fillStyle = txt === 'cut' ? RED : INK; ctx.fillRect(x - .75, ty - 5, 1.5, 10); ctx.restore(); note(txt, x, ty - 14, la, { size: MOB ? 10.5 : 11.5, col: txt === 'cut' ? RED : INK }); });
+      note('virtual clock', x0 + lw - 10, ty, la * .7, { align: 'right', size: MOB ? 10 : 11 });
+      /* the sectors: four blocks of eight; block 1 is not rewritten */
+      const gap = 6, cw = (sw - 3 * gap) / 32, chh = MOB ? 12 : 14;
+      const kept = j => hh(9, j) < .45, rowY = [ty + 40, ty + 40 + chh + 26];
+      for (let run = 0; run < 2; run++) {
+        const ru = u - run * RUN, f = cl01(ru / 110), ry = rowY[run];
+        const clk = sx + sw * Math.min(.9, f * .9);
+        if (ru >= 0 && ru < 120 && !reduced) { ctx.save(); ctx.globalAlpha = la; ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(clk, ty, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+        note('run ' + (run + 1), x0 + lw - 10, ry + chh / 2, la * (ru >= 0 || reduced ? .85 : .35), { align: 'right', size: MOB ? 10.5 : 11.5 });
+        for (let blk = 0; blk < 4; blk++) for (let q = 0; q < 8; q++) {
+          const j = blk * 8 + q, x = sx + blk * (8 * cw + gap) + q * cw;
+          const order = blk === 0 ? q : blk >= 2 ? 8 + (blk - 2) * 8 + q : -1, wt = .12 + order / 24 * .4, wrote = order >= 0 && f > wt / .9, cutd = f >= .52 / .9;
+          let fill = null, al = 1;
+          if (blk === 1) fill = 'same';
+          else if (!wrote && !(reduced || ru > 110)) fill = blk === 0 ? 'old' : 'none';
+          else if (!cutd && !(reduced || ru > 110)) fill = 'flight';
+          else fill = kept(j) ? 'new' : blk === 0 ? 'old' : 'none';
+          if (ru < 0 && !reduced) { fill = blk === 1 ? 'same' : blk === 0 ? 'old' : 'none'; al = .5; }
+          ctx.save(); ctx.globalAlpha = la * al;
+          if (fill === 'new') { ctx.fillStyle = INK; ctx.fillRect(x + .5, ry, cw - 1, chh); }
+          else if (fill === 'flight') { ctx.fillStyle = INK; ctx.globalAlpha = la * .25; ctx.fillRect(x + .5, ry, cw - 1, chh); }
+          else if (fill === 'old' || fill === 'same') { ctx.fillStyle = GROUND2; ctx.fillRect(x + .5, ry, cw - 1, chh); }
+          else { ctx.strokeStyle = INK; ctx.globalAlpha = la * al * .3; ctx.lineWidth = 1; ctx.strokeRect(x + 1, ry + .5, cw - 2, chh - 1); }
+          ctx.restore();
+        }
+      }
+      /* the blocks: old contents and new */
+      const lbl = MOB ? [['0x11→0x33'], ['0x22 · same'], ['0x44'], ['0x55']] : [['0x11 → 0x33'], ['0x22 · unchanged'], ['0x44'], ['0x55']];
+      for (let blk = 0; blk < 4; blk++) { const x = sx + blk * (8 * cw + gap) + 4 * cw; note(lbl[blk][0], x, rowY[0] - 12, la * .85, { size: MOB ? 10 : 11 }); }
+      const same = reduced || u > RUN + 115;
+      if (same) { const x = sx + sw + 8, y = (rowY[0] + rowY[1] + chh) / 2; okMark(Math.min(W - 14, x + 4), y, la); }
+      const ly = rowY[1] + chh + 18;
+      [['new', 'sector kept'], ['old', 'old contents'], ['none', 'not on disk']].forEach(([k, txt], j) => {
+        const x = sx + j * (MOB ? sw / 3 : 130); ctx.save(); ctx.globalAlpha = la;
+        if (k === 'new') { ctx.fillStyle = INK; ctx.fillRect(x, ly - 5, 8, 10); } else if (k === 'old') { ctx.fillStyle = GROUND2; ctx.fillRect(x, ly - 5, 8, 10); } else { ctx.strokeStyle = INK; ctx.globalAlpha = la * .3; ctx.strokeRect(x + .5, ly - 4.5, 7, 9); }
+        ctx.restore(); note(txt, x + 13, ly, la * .8, { align: 'left', size: MOB ? 10 : 11 });
+      });
+    }
+  }
+  /* Packages: library root, recipe, native image, each edge checked; and the two edits */
+  { const la = lab(8);
+    if (la > .01) {
+      const topY = Math.min(...[[HOST_W[0], HOST_W[1]], [HOST_E[2], HOST_E[1]], [CTRL[0], CTRL[1] - 1.4]].map(p => K(p[0], p[1])[1]));
+      const ny = topY - (MOB ? 104 : 84), hx = K(4, -4.1);
+      const bx = MOB || !SBOX ? { x: 16, w: W - 32 } : SBOX, span = Math.min(460, bx.w - (MOB ? 112 : 130)), x2 = Math.min(bx.x + bx.w - (MOB ? 56 : 66), Math.max(hx[0] + 40, bx.x + (MOB ? 56 : 66) + span)), xs = [x2 - span, x2 - span / 2, x2];
+      const u = reduced ? 999 : t - (st.trace ?? 10), cyc = 200, uu = reduced ? 999 : u % (cyc + 140);
+      /* a node centred under the root, slid right until it clears the edge of the screen */
+      const inBox = (x, txt) => { ctx.save(); ctx.font = '600 ' + (MOB ? 11.5 : 12.5) + 'px Inter, system-ui, sans-serif'; const w = ctx.measureText(txt).width + 22; ctx.restore(); return Math.max(x, bx.x + w / 2 + (MOB ? 0 : 8)); };
+      const edgeOk = e => reduced || uu > 30 + e * 60 + 50 || u > cyc + 140;
+      /* edges: root → recipe → image, a dot checking back from the image */
+      for (let e = 0; e < 2; e++) {
+        const A = xs[e] + (MOB ? (e ? 36 : 52) : e ? 40 : 52), B = xs[e + 1] - (MOB ? (e ? 54 : 36) : e ? 52 : 40);
+        ctx.save(); ctx.globalAlpha = la * .8; ctx.strokeStyle = INK; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(A, ny); ctx.lineTo(B, ny); ctx.stroke();
+        ctx.fillStyle = INK; ctx.beginPath(); ctx.moveTo(B, ny); ctx.lineTo(B - 7, ny - 4); ctx.lineTo(B - 7, ny + 4); ctx.closePath(); ctx.fill(); ctx.restore();
+        okMark((A + B) / 2, ny - 18, la * (edgeOk(1 - e) ? 1 : 0));
+        if (e === 0 && st.ceiling) note('bytes match', (A + B) / 2, ny + 18, la, { size: MOB ? 10.5 : 11.5 });
+      }
+      if (!reduced && u <= cyc + 140) for (let e = 1; e >= 0; e--) { const k = 1 - e, f = cl01((uu - 30 - k * 60) / 50); if (f > 0 && f < 1) { const A = xs[e + 1] - 50, B = xs[e] + 50, x = lerp(A, B, sm(f)); ctx.save(); ctx.globalAlpha = la; ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, ny, 3.4, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } }
+      /* phone-wide the three nodes keep their names and drop the second lines, which the words carry */
+      tnode(xs[0], ny, 'library root', la, { bold: !!st.comment, sub: st.comment ? 'changed' : MOB ? '' : 'canonical contents' });
+      tnode(xs[1], ny, 'recipe', la, { sub: MOB ? '' : 'lock records root' });
+      tnode(xs[2], ny, 'native image', la, { sub: MOB ? '' : 'runs on a host' });
+      /* the image goes down to the host it runs on */
+      ctx.save(); ctx.globalAlpha = la * .5; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(xs[2], ny + 22); ctx.lineTo(xs[2], ny + 46); ctx.lineTo(hx[0], hx[1] - 10); ctx.stroke(); ctx.restore();
+      if (st.comment) { const y = ny + (MOB ? 44 : 50); tnode(inBox(xs[0], 'function revision · same'), y, 'function revision · same', la * sm(reduced ? 1 : (t - st.comment) / 20), { fill: HILL }); }
+      if (st.ceiling) {
+        const y = ny + (MOB ? 46 : 54), x = inBox(xs[0] + 8, 'check · reaches beyond its ceiling') - 8, ca = la * sm(reduced ? 1 : (t - st.ceiling) / 20);
+        ctx.save(); ctx.globalAlpha = ca * .8; ctx.strokeStyle = RED; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(x, ny + 22); ctx.lineTo(x, y - 18); ctx.stroke(); ctx.restore();
+        const n = tnode(x + 8, y, 'check · reaches beyond its ceiling', ca, { col: RED });
+        noMark(x + 8 - n.w / 2, y - n.h / 2, ca);
+      }
+    }
+  }
+}
+['handler', 'places', 'store', 'reactive', 'durable', 'packing', 'fleet', 'simulation', 'packages'].forEach((v, S) => { SC[v] = stackScene(S); });
 
-/* Packages: a stone gate with its maker's tag. A sheep the dependency lets through walks in; the
-   red ram reaches for ground it was never granted and is turned back at the gate. */
-SC.packages = (g) => {
-  const b = g.box, ids = [];
-  const xd = b.x + b.w * (MOB ? .56 : .55), sl = b.h * .07;
-  const top = [xd + sl, b.y], bot = [xd - sl, b.y + b.h], gy0 = .42, gy1 = .6;
-  const onL = f => [lerp(top[0], bot[0], f), lerp(top[1], bot[1], f)];
-  const G = onL((gy0 + gy1) / 2);
-  const cw = Math.min(b.w / 4.4, b.h / 2.4), ch = cw * .5, s = Math.min(cw * .36, 40 * VS);
-  const P = [[b.x + b.w * .13, b.y + b.h * .2], [b.x + b.w * .15, b.y + b.h * .84], [b.x + b.w * (MOB ? .84 : .82), b.y + b.h * .18], [b.x + b.w * (MOB ? .86 : .88), b.y + b.h * .86]];
-  const D = [b.x + b.w * (MOB ? .82 : .8), b.y + b.h * .52];
-  const gin = [G[0] - cw * .5, G[1] + 4], gout = [G[0] + cw * .45, G[1] + 4], stop = [G[0] - cw * .62, G[1] + ch * .2];
-  const slots = P.map((p, k) => ({ x: p[0], y: p[1], s, a: 1, rx: cw * .14, ry: ch * .14, slot: k }));
-  const CY = 760, R0 = [[0, 90, P[0], gin], [90, 150, gin, gout], [150, 230, gout, D], [230, 470, D, D], [470, 550, D, gout], [550, 610, gout, gin], [610, 700, gin, P[0]], [700, CY, P[0], P[0]]];
-  const R1 = [[0, 250, P[1], P[1]], [250, 330, P[1], stop], [330, 410, stop, stop], [410, 490, stop, P[1]], [490, CY, P[1], P[1]]];
-  const barA = u => sm((u - 322) / 10) * (1 - sm((u - 410) / 20));
-  const pk = (MOB ? 11 : 15) * VS, pil = [onL(gy0), onL(gy1)], pTop = cairn(pil[0][0], pil[0][1] + 4, pk, 5, 0, 91);
-  const tag = [pil[0][0] + pk * .9, pTop + 8];
+/* ---------- second readings of three language stops ---------- */
+/* Safe, the Lean proof: the same nine patches; one root post in front holds the map, and every
+   snapshot is one more tag staked to that same root. The theorem says the map read through any of
+   them is the map: any number of snapshots, the same bindings and root metadata. */
+const SC_LEAN = (g) => {
+  const b = g.box, ids = [], st = stOf('safe_lean');
+  /* phone-wide the theorem card lies over the map instead of under the tags, so the map has the room */
+  const cw = Math.min(b.w / (MOB ? 3.3 : 4.2), MOB ? (b.h - 130) / 1.77 : (b.h - 150) / 1.6, 200 * VS), ch = cw * .5, s = Math.min(cw * (MOB ? .27 : .32), 40 * VS);
+  const gx = b.x + b.w * (MOB ? .5 : .4), P = isoGrid(gx, b.y + 18 + s + ch * 1.5, 3, 3, cw);
+  const slots = P.map((p, k) => ({ x: p[0], y: p[1] + ch * .1, s, a: 1, rx: cw * .14, ry: ch * .14, slot: k }));
+  const gb = Math.max(...P.map(p => p[1] + ch * .5)), root = [gx, gb + 30];
+  const tagY = root[1] + 52, cardH = MOB ? 112 : 100;
+  const nOf = () => st.n || 0, tagsOf = n => n <= 3 ? ['m', ...Array.from({ length: n }, (x, j) => 'snapshot ' + (j + 1))] : ['m', '…', 'snapshot ' + (n - 1), 'snapshot ' + n];
   return {
-    slots, redSlot: 1, ids, key: 350, start: 220,
-    calm(i, l) { return l.slot < 2 ? 0 : 1; },
-    ext: [Math.min(b.y - 8, pTop - 26, ...P.map(p => p[1] - s * 1.12), stop[1] - s * 1.12 - 40), Math.max(b.y + b.h + 6, ...P.map(p => p[1] + ch * .4 + 3))],
-    pose(i, l, t) {
-      if (l.slot > 1) return null;
-      const u = t % CY, r = route(l.slot ? R1 : R0, u), g2 = graze(i * 7 + 3, gT);
-      const w = r.moving ? 0 : 1;
-      return { x: r.p[0] + g2[0] * cw * .12 * w, y: r.p[1] + (g2[1] * ch * .12 - g2[3]) * w, face: r.face || (l.slot && u >= 330 && u < 410 ? 1 : g2[2]) };
-    },
+    slots, redSlot: 4, ids, key: 60, start: 0,
+    ext: [Math.min(...slots.map(l => l.y - s * 1.15)) - 6, MOB ? tagY + 22 + CAPH : tagY - 18 + cardH + 14 + CAPH],
+    cap: () => 'Lean checks the theorem for any number of snapshots',
     ground(t, a) {
-      P.forEach((p, k) => patch(p[0], p[1], cw * .4, ch * .4, a * (k < 2 ? .8 : 1)));
-      patch(D[0], D[1], cw * .4, ch * .4, a);
-      /* inside the wall the ground is the dependency's: what its grants reach */
-      const wk = MOB ? 2.2 : 2.9;
-      ctx.save(); ctx.globalAlpha = a * .5; ctx.strokeStyle = PEAT_D; ctx.lineWidth = 2.2 * wk; ctx.lineCap = 'round'; ctx.beginPath();
-      for (const [f0, f1] of [[0, gy0 - .03], [gy1 + .03, 1]]) { const A = onL(f0), B = onL(f1); ctx.moveTo(A[0], A[1] - 2); ctx.lineTo(B[0], B[1] - 2); }
-      ctx.stroke(); ctx.restore();
-      const course = (A, B, sd) => drawWall(A, B, wallStones(A, B, wk, sd).map((q, j) => { const w = q[2] * (.75 + hh(sd + j, 34) * .7); return [q[0] + q[2] / 2 - w / 2 + (hh(sd + j, 35) - .5) * 2.4, q[1], w, q[3], q[4]]; }), a * .9, wk);
-      course(onL(0), onL(gy0 - .03), 730); course(onL(gy1 + .03), onL(1), 830);
-      cairn(pil[1][0], pil[1][1] + 4, pk, 5, a, 92);
+      const u = reduced ? 999 : t - (st.snap ?? -999), pulse = u >= 0 && u < 60 ? Math.sin(u / 60 * Math.PI) : 0;
+      P.forEach(p => patch(p[0], p[1], cw * .44, ch * .44, a));
+      if (pulse > .01) { const O = [P[0], P[2], P[8], P[6]]; ctx.save(); ctx.globalAlpha = a * pulse * .6; ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(O[0][0], O[0][1] - ch * .5); ctx.lineTo(O[1][0] + cw * .5, O[1][1]); ctx.lineTo(O[2][0], O[2][1] + ch * .5); ctx.lineTo(O[3][0] - cw * .5, O[3][1]); ctx.closePath(); ctx.stroke(); ctx.restore(); }
+      /* the root: one post, and a line up into the map */
+      dashed([[root[0], root[1] - 14], [root[0], gb - ch * .3]], a * .35);
     },
     over(t, a) {
-      const u = t % CY;
-      /* the near pillar stands in front of the sheep, with the tag on its cord and the seal on the tag */
-      const pt = cairn(pil[0][0], pil[0][1] + 4, pk, 5, a, 91);
-      ctx.save(); ctx.globalAlpha = a * .7; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(pil[0][0] + pk * .2, pt + 2); ctx.lineTo(tag[0], tag[1] - 5); ctx.stroke();
-      ctx.globalAlpha = a; ctx.fillStyle = OAT; ctx.strokeStyle = INK; ctx.beginPath(); ctx.roundRect(tag[0] - 7, tag[1] - 5, 14, 10, 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(tag[0] + 2, tag[1], 2.4, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-      note('signed', tag[0] + 14, tag[1] - 14, a * .9, { align: 'left', to: [tag[0] + 6, tag[1] - 5] });
-      const ba = a * barA(u);
-      if (ba > .01) {
-        const A = onL(gy0 + .02), B = onL(gy1 - .02);
-        ctx.save(); ctx.globalAlpha = ba; ctx.strokeStyle = RED; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(A[0], A[1] - 6); ctx.lineTo(B[0], B[1] - 6); ctx.stroke(); ctx.restore();
-        note('reaches Net', stop[0] - s * .1, stop[1] - s * 1.12 - 30, ba, { col: RED, sub: 'not granted', align: 'center' });
+      const th = st.theorem ? sm(reduced ? 1 : (t - st.theorem) / 18) : 0;
+      post(root[0], root[1], a, MOB ? 2.2 : 2.8);
+      note('root', root[0] + 12, root[1] - 8, a, { align: 'left', sub: 'bindings and metadata' });
+      const n = nOf(), tags = tagsOf(n), sp = Math.min(MOB ? 78 : 104, (b.w - 40) / tags.length), x0 = gx - (tags.length - 1) * sp / 2;
+      const u = reduced ? 999 : t - (st.snap ?? -999);
+      tags.forEach((tg, j) => {
+        const x = Math.max(b.x + 30, Math.min(b.x + b.w - 30, x0 + j * sp)), fresh = j === tags.length - 1 && n > 0 ? sm(u / 24) : 1, al = a * fresh * (1 - (MOB ? 0 : th * .75));
+        if (tg !== '…') {
+          ctx.save(); ctx.globalAlpha = al * .55; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(x, tagY - 12); ctx.lineTo(root[0], root[1] + 2); ctx.stroke(); ctx.restore();
+          post(x, tagY - 8, al, MOB ? 1.4 : 1.7);
+        }
+        note(tg, x, tagY + 6, al, { size: MOB ? 11 : 12 });
+      });
+      if (th > .01) {
+        const cw2 = Math.min(b.w - 8, MOB ? 340 : 470), cx = Math.max(b.x + cw2 / 2, Math.min(b.x + b.w - cw2 / 2, gx));
+        const fz = MOB ? 10.5 : 12, lh = fz + 4, mono = n2 => n2 + 'px ' + getComputedStyle(document.body).getPropertyValue('--mono');
+        const sans = '500 ' + (fz - .5) + 'px Inter, system-ui, sans-serif', line = 'history.foldl (fun version _ => snapshot version) m = m';
+        ctx.save(); ctx.font = '400 ' + mono(fz - (MOB ? 1.5 : 1));
+        const code = ctx.measureText(line).width > cw2 - 28 ? ['history.foldl (fun version _ =>', '  snapshot version) m = m'] : [line];
+        ctx.font = sans; const words = 'Any number of successive snapshots preserves the original bindings and root metadata.'.split(' '), prose = []; let ln = '';
+        for (const w2 of words) { const tt = ln ? ln + ' ' + w2 : w2; if (ctx.measureText(tt).width > cw2 - 28) { prose.push(ln); ln = w2; } else ln = tt; } prose.push(ln);
+        const hgt = 12 + lh + 4 + code.length * lh + 10 + prose.length * lh + 10;
+        const y = MOB ? Math.max(b.y + 4, (P[0][1] + gb) / 2 - hgt / 2) : tagY - 18;
+        ctx.globalAlpha = a * th; ctx.fillStyle = BG; ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.roundRect(cx - cw2 / 2, y, cw2, hgt, 8); ctx.fill(); ctx.stroke();
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = INK; const lx = cx - cw2 / 2 + 14;
+        ctx.font = '600 ' + mono(fz); ctx.fillText('theorem snapshot_history', lx, y + 12);
+        ctx.font = '400 ' + mono(fz - (MOB ? 1.5 : 1)); code.forEach((l2, k) => ctx.fillText(l2, lx, y + 12 + lh + 4 + k * lh));
+        ctx.font = sans; ctx.globalAlpha = a * th * .75; prose.forEach((l2, k) => ctx.fillText(l2, lx, y + 12 + lh + 4 + code.length * lh + 10 + k * lh));
+        ctx.restore();
       }
     },
   };
 };
+/* Content-addressed, revisions: two definitions, each on its patch under a fixed nameplate, each
+   with a revision tag. Editing the callee's body gives it a new revision, and so its caller too;
+   editing a comment leaves both where they were. */
+const SC_REV = (g) => {
+  const b = g.box, ids = [], st = stOf('local_rev');
+  const cw = Math.min(b.w / (MOB ? 2.6 : 3.4), (b.h - (MOB ? 106 : 120)) / 1.1, 220 * VS), ch = cw * .5, s = Math.min(cw * .32, 42 * VS);
+  const gap = MOB ? (W - 32) * .5 : Math.min(b.w * .46, cw * 1.6), cx = b.x + b.w / 2, y = b.y + (MOB ? 78 : 92) + s;
+  const P = [[cx - gap / 2, y], [cx + gap / 2, y + ch * .2]], NAMES = ['quad', 'twice'];
+  const slots = P.map((p, k) => ({ x: p[0], y: p[1], s, a: 1, rx: cw * .1, ry: ch * .1, slot: k }));
+  /* each press: which edit, when; a definition's revision is a count of the edits that reached it */
+  const revs = t => { const r = [0, 0]; for (const e of st.log || []) { const u = reduced ? 999 : t - e[1]; if (e[0] === 'callee') { if (u >= 34) r[1]++; if (u >= 96) r[0]++; } } return r; };
+  const last = t => { const L = st.log || []; return L.length ? { k: L[L.length - 1][0], u: reduced ? 999 : t - L[L.length - 1][1] } : null; };
+  /* the revision, drawn: a small seeded grid of cells, so a change reads without any digest */
+  const glyph = (x, y, r, k, a, mark) => {
+    const n = 4, c = MOB ? 4 : 5;
+    ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = BG; ctx.strokeStyle = INK; ctx.lineWidth = mark ? 1.6 : 1; ctx.beginPath(); ctx.roundRect(x - n * c / 2 - 5, y - n * c / 2 - 5, n * c + 10, n * c + 10, 4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = INK; for (let q = 0; q < n * n; q++) if (hh(k * 977 + r * 131 + 7, q) > .5) ctx.fillRect(x - n * c / 2 + (q % n) * c + .5, y - n * c / 2 + Math.floor(q / n) * c + .5, c - 1, c - 1);
+    ctx.restore();
+  };
+  return {
+    slots, redSlot: 0, ids, key: 130, start: 0,
+    ext: [b.y + 8, P[1][1] + ch * .45 + 64 + CAPH],
+    cap: t => { const L = last(t); return !L ? 'Two definitions · each name has a revision' : L.k === 'callee' ? 'Edit callee · both revisions change, names stay' : 'Edit comment · both revisions stay'; },
+    pose(i, l, t) {
+      const L = last(t), g2 = graze(i * 7 + 3, gT);
+      const hop = L && l.slot === 1 && L.u >= 0 && L.u < 26 ? Math.sin(L.u / 26 * Math.PI) * s * .2 : 0;
+      return { x: l.x + g2[0] * l.rx, y: l.y + g2[1] * l.ry - g2[3] - hop, face: l.slot ? -1 : 1, hd: g2[4] };
+    },
+    ground(t, a) {
+      P.forEach(p => patch(p[0], p[1], cw * .44, ch * .44, a));
+      /* quad names twice: the call runs from the caller to the callee */
+      const A = [P[0][0] + cw * .3, P[0][1] - s * .5], B = [P[1][0] - cw * .3, P[1][1] - s * .5];
+      ctx.save(); ctx.globalAlpha = a * .7; ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke();
+      const ang = Math.atan2(B[1] - A[1], B[0] - A[0]); ctx.fillStyle = INK; ctx.beginPath(); ctx.moveTo(B[0], B[1]); ctx.lineTo(B[0] - 8 * Math.cos(ang - .4), B[1] - 8 * Math.sin(ang - .4)); ctx.lineTo(B[0] - 8 * Math.cos(ang + .4), B[1] - 8 * Math.sin(ang + .4)); ctx.closePath(); ctx.fill(); ctx.restore();
+      note('calls', (A[0] + B[0]) / 2, (A[1] + B[1]) / 2 - 12, a * .8, { size: MOB ? 10.5 : 11.5 });
+    },
+    over(t, a) {
+      const r = revs(t), L = last(t);
+      P.forEach((p, k) => {
+        const plate = [p[0], p[1] - s * 1.25 - 40];
+        tnode(plate[0], plate[1], NAMES[k], a, { sub: 'name and signature fixed', subA: .6 });
+        ctx.save(); ctx.globalAlpha = a * .5; ctx.fillStyle = INK; ctx.fillRect(plate[0] - .75, plate[1] + 20, 1.5, s * .5); ctx.restore();
+        const gx = p[0], gy = p[1] + ch * .45 + 24, changed = L && L.k === 'callee' && ((k === 1 && L.u >= 34) || (k === 0 && L.u >= 96));
+        const flip = L && L.k === 'callee' ? (k === 1 ? L.u - 34 : L.u - 96) : 999;
+        glyph(gx - 30, gy, r[k], k, a * (flip >= 0 && flip < 10 ? flip / 10 : 1), changed);
+        const word = !L ? 'revision' : changed ? 'changed' : L.k === 'callee' && !changed ? 'revision' : 'same';
+        note(word, gx - 30 + 22, gy, a * .9, { align: 'left', size: MOB ? 11 : 12 });
+      });
+      if (L && !reduced) {
+        if (L.u >= 0 && L.u < 70) note(L.k === 'callee' ? 'body edited' : 'comment edited', P[1][0] + cw * .32, P[1][1] - s * .2, a * sm(L.u / 10) * (1 - sm((L.u - 50) / 20)), { align: 'left' });
+        if (L.k === 'callee' && L.u >= 40 && L.u < 96) { const f = sm((L.u - 40) / 50), A = [P[1][0] - cw * .3, P[1][1] - s * .5], B = [P[0][0] + cw * .3, P[0][1] - s * .5]; ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(lerp(A[0], B[0], f), lerp(A[1], B[1], f), 3.4, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+      }
+    },
+  };
+};
+/* Fast, the run: a block of 32 byte lanes comes up against the byte it looks for; each lane that
+   matches sets its bit in the mask. Under it, the run track from Build, rams in file. */
+const SC_RUN = (g) => {
+  const b = g.box, ids = [], L = 3, RUNP = 300;
+  const s = Math.min(38 * VS, b.w / 12, MOB ? 26 : 38);
+  const Wd = Math.min(b.w - 20, MOB ? 340 : 520), x0 = b.x + b.w / 2 - Wd / 2, cw = Wd / 32, chh = Math.max(12, Math.min(20, cw * 1.25));
+  const y0 = b.y + 30, yc = y0 + chh + 30, ym = yc + 30;
+  const bytes = Array.from({ length: 32 }, (x, j) => hh(3, j) < .2), slope = .1, TW = Wd, D = ym + chh + 56 + s;
+  const tA = [x0, D - slope * TW / 2], tB = [x0 + TW, D + slope * TW / 2];
+  const runAt = (k, t) => { const d = ((t / RUNP + k / L) % 1 + 1) % 1; return [lerp(tA[0], tB[0], d), lerp(tA[1], tB[1], d), d]; };
+  const slots = []; for (let k = 0; k < L; k++) { const q = runAt(k, 0); slots.push({ x: q[0], y: q[1], s, a: 1, rx: 0, ry: 0, slot: k }); }
+  const CYC = 220;
+  return {
+    slots, redSlot: 0, ids, key: 150, start: 0,
+    ext: [y0 - 22, tB[1] + 14 + CAPH],
+    cap: () => 'One block of 32 byte lanes · matches become a bit mask',
+    pose(i, l, t) { const p = runAt(l.slot, t), edge = sm(p[2] / .05) * sm((1 - p[2]) / .05); return { x: p[0], y: p[1] - Math.abs(Math.sin(t * .2 + l.slot)) * 1.6, face: 1, a: edge }; },
+    ground(t, a) {
+      const hw = MOB ? 6 : 8;
+      ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = OAT; ctx.beginPath(); ctx.moveTo(tA[0], tA[1] - hw); ctx.lineTo(tB[0], tB[1] - hw); ctx.lineTo(tB[0], tB[1] + hw); ctx.lineTo(tA[0], tA[1] + hw); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = a * .22; ctx.strokeStyle = PEAT_D; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(tA[0], tA[1] - hw); ctx.lineTo(tB[0], tB[1] - hw); ctx.moveTo(tA[0], tA[1] + hw); ctx.lineTo(tB[0], tB[1] + hw); ctx.stroke(); ctx.restore();
+      post(tA[0], tA[1] + 1, a * .85, MOB ? 1.5 : 1.9); post(tB[0], tB[1] + 1, a * .85, MOB ? 1.5 : 1.9);
+    },
+    over(t, a) {
+      const u = reduced ? 999 : t % CYC, slide = reduced ? 1 : sm(u / 50), cmp = reduced ? 1 : sm((u - 60) / 30), bit = j => reduced ? 1 : sm((u - 95 - j * 1.6) / 10), fade = reduced ? 1 : 1 - sm((u - 200) / 18);
+      const off = (1 - slide) * -40;
+      note('block', x0 - 10, y0 + chh / 2, a * .8, { align: 'right', size: MOB ? 10.5 : 11.5 });
+      note('compare', x0 - 10, yc, a * .8, { align: 'right', size: MOB ? 10.5 : 11.5 });
+      note('mask', x0 - 10, ym + chh / 2, a * .8, { align: 'right', size: MOB ? 10.5 : 11.5 });
+      for (let j = 0; j < 32; j++) {
+        const x = x0 + j * cw + off, m = bytes[j];
+        ctx.save(); ctx.globalAlpha = a * slide * fade; ctx.fillStyle = m && cmp > .5 ? INK : GROUND2; ctx.fillRect(x + .5, y0, cw - 1, chh); ctx.restore();
+        const bx = x0 + j * cw, bv = m ? bit(j) * fade : 0;
+        ctx.save(); ctx.globalAlpha = a * .3; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.strokeRect(bx + 1, ym + .5, cw - 2, chh - 1); ctx.restore();
+        if (bv > .01) { ctx.save(); ctx.globalAlpha = a * bv; ctx.fillStyle = INK; ctx.fillRect(bx + 1, ym + .5, cw - 2, chh - 1); ctx.restore(); }
+      }
+      /* the compare bar: one line the block passes over */
+      ctx.save(); ctx.globalAlpha = a * (.35 + .5 * cmp * fade); ctx.fillStyle = INK; ctx.fillRect(x0, yc - 1, Wd, 2); ctx.restore();
+      note('lanes equal to the byte sought', x0 + Wd / 2, yc + 12 - 24, a * cmp * fade * .0, {});
+      note('run', tA[0], tA[1] - s * 1.6, a * .85, { align: 'left' });
+    },
+  };
+};
+SC.safe = g => (vkey('safe') === 'safe_lean' ? SC_LEAN : SC_OWN)(g);
+SC.local = g => (vkey('local') === 'local_rev' ? SC_REV : SC_CHECK)(g);
+SC.fast = g => (vkey('fast') === 'fast' ? SC_BUILD : SC_RUN)(g);
 
 /* ---------- who goes where ----------
    The flock sets off together and arrives together, each sheep on a straight line. Places are
@@ -2264,7 +2814,7 @@ function plan() {
     const v = Math.min(m, 1.1) - (w[1] - w[0] < 1 ? .04 : 0);
     if (v > best + 1e-6) { best = v; bw = w; }
   }
-  rw = bw;
+  rw = scene.from ? RW[0] : bw;
   /* then any pair that would still brush each bows gently away from the other */
   const rel = []; for (let i = 0; i < N; i++) { const o = snap[i], q = scene.L[i]; if (Math.max(o.s, q.s) >= 15 && Math.max(o.a, q.a) > .2) rel.push(i); }
   for (let pass = 0; pass < 24; pass++) {
@@ -2287,12 +2837,15 @@ function plan() {
     if (!any) break;
   }
 }
-function setView(v, first) {
-  if (v === view) return;
+function setView(v, first, again) {
+  if (v === view && !again) return;
   const wasHill = view === null || view === 'hill';
   const nowHill = v === 'hill';
+  /* a walk along the stack keeps its one drawing: the camera and the count ease, nothing fades */
+  const along = !first && !reduced && scene && scene.view && trailOf(v) === 'stack' ? scene.view() : null;
   view = v;
-  renderDom(v);
+  if (!again) for (const k of variants(v)) ST[k] = {};
+  renderDom(v, again);
   if (wasHill !== nowHill) {
     resize();
     if (!nowHill) window.scrollTo(0, 0);
@@ -2301,6 +2854,7 @@ function setView(v, first) {
   if (trailOf(v)) lastStop[trailOf(v)] = v;
   try { history.replaceState(null, '', v === 'hill' ? location.pathname : '#' + trailOf(v) + '/' + v); } catch (e) {}
   if (instant) fading = [];
+  else if (along) fading = [];
   else {
     const e0 = ease(Math.min(1, tr)), og = 1 - sm(e0 * 1.6), oo = 1 - sm(e0 * 1.5);
     fading = fading.map(f => ({ ...f, g: f.g * og, o: f.o * oo })).filter(f => f.g > .01 || f.o > .01);
@@ -2308,6 +2862,7 @@ function setView(v, first) {
   }
   snap = rend.map(r => ({ ...r }));
   scene = build(v);
+  scene.from = along;
   bindScene(scene, assign(scene, first ? null : snap));
   panA = pan; rbA = rb; panB = scene.g.pTo; rbB = scene.g.rTo;
   sT = first ? (scene.start || 0) : 0; tr = instant ? 1 : 0;
@@ -2362,11 +2917,23 @@ function draw() {
   hillLayer();
   const ga = arr >= 0 ? sm(arr / 54) : 1;
   if (tr < 1) for (const f of fading) f.sc.ground && f.sc.ground(f.t, f.g * (1 - sm(e * 1.6)));
-  scene.ground && scene.ground(sT, sm((e - .35) / .65) * ga);
+  scene.ground && scene.ground(sT, (scene.from ? 1 : sm((e - .35) / .65)) * ga);
   const order = rend.map((r, i) => i).sort((p, q) => rend[p].y - rend[q].y);
   for (const i of order) { const r = rend[i]; sheep(r.x, r.y, r.s, r.face, i === REDI, r.a, r.hd); }
   if (tr < 1) for (const f of fading) f.sc.over && f.sc.over(f.t, f.o * (1 - sm(e * 1.5)));
-  scene.over && scene.over(sT, sm((e - .5) / .5) * (arr >= 0 ? sm((arr - 40) / 40) : 1));
+  const oa = (scene.from ? 1 : sm((e - .5) / .5)) * (arr >= 0 ? sm((arr - 40) / 40) : 1);
+  scene.over && scene.over(sT, oa);
+  caption(oa);
+}
+/* the scene's caption: one line under the drawing, saying what it shows now */
+let capTxt = null, capAt = '';
+function caption(a) {
+  const el = $('cap'), txt = scene.cap ? scene.cap(sT) : '';
+  if (txt !== capTxt) { capTxt = txt; el.textContent = txt; el.hidden = !txt; }
+  if (!txt) return;
+  const b = scene.g.box, at = Math.round(b.x + b.w / 2) + ',' + Math.round(scene.ext[1] - CAPH + 10) + ',' + a.toFixed(2);
+  if (at === capAt) return; capAt = at;
+  el.style.left = Math.round(b.x + b.w / 2) + 'px'; el.style.top = Math.round(scene.ext[1] - CAPH + 10) + 'px'; el.style.opacity = a >= .99 ? '' : a.toFixed(2);
 }
 function tick() {
   for (const t in trailHi) trailHi[t] += (trailWant[t] - trailHi[t]) * .14;
@@ -2394,7 +2961,7 @@ const $ = id => document.getElementById(id);
 let codeOpen = false;
 const strip = $('strip'), list = $('list'), listBtns = () => [...list.querySelectorAll('ol button')];
 /* the stops whose run can be wound back and walked again */
-const REPLAYS = { deterministic: DET, simulation: SIMS[0] };
+const REPLAYS = { deterministic: DET };
 /* words arrive as the flock settles, on the flock's own tick clock: the old text goes at once and
    the new rises in behind the walk. Only opacity and transform are written, never read back. */
 const EASE = 'cubic-bezier(.16,1,.3,1)';
@@ -2413,17 +2980,26 @@ function paintText() {
   }
   if (done) txt = null;
 }
-/* a view's words into a panel: the live one, or the hidden stand-in that measures them */
-function fillPanel(root, v) {
-  const c = COPY[v], q = sel => root.querySelector(sel);
-  q('h2').textContent = c[1];
-  /* a body is one paragraph, or a lead and labelled halves */
-  const pb = q('.body'); pb.replaceChildren();
-  for (const part of [].concat(Array.isArray(c[2]) ? c[2] : [c[2]])) {
-    if (typeof part === 'string') { const p = document.createElement('p'); p.textContent = part; pb.append(p); continue; }
-    const d = document.createElement('div'), b = document.createElement('b'), p = document.createElement('p');
-    d.className = 'half'; b.textContent = part[0]; p.textContent = part[1]; d.append(b, p); pb.append(d);
+/* a view's words into a panel: the live one, or the hidden stand-in that measures them. A stop read
+   two ways lays out both readings in the same cells (its heading, its words, its code), so the panel
+   is as tall as the taller and switching moves nothing; only the open one shows. */
+const wordsOf = (v, k) => VCOPY[k] ? VCOPY[k] : [COPY[v][1], COPY[v][2]];
+function bodyOf(words) {
+  const d = document.createElement('div');
+  for (const part of [].concat(Array.isArray(words) ? words : [words])) {
+    if (typeof part === 'string') { const p = document.createElement('p'); p.textContent = part; d.append(p); continue; }
+    const h = document.createElement('div'), b = document.createElement('b'), p = document.createElement('p');
+    h.className = 'half'; b.textContent = part[0]; p.textContent = part[1]; h.append(b, p); d.append(h);
   }
+  return d;
+}
+function fillPanel(root, v) {
+  const q = sel => root.querySelector(sel), ks = variants(v), cur = vkey(v);
+  const on = (el, k) => { el.dataset.k = k; el.classList.toggle('on', k === cur); return el; };
+  q('h2').replaceChildren(...ks.map(k => { const sp = document.createElement('span'); sp.className = 'vt'; sp.textContent = wordsOf(v, k)[0]; return on(sp, k); }));
+  const vw = q('.views'); vw.hidden = !SUB[v];
+  vw.replaceChildren(...(SUB[v] || []).map(([lab, k]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = lab; b.dataset.k = k; b.setAttribute('aria-pressed', k === cur ? 'true' : 'false'); return b; }));
+  q('.body').replaceChildren(...ks.map(k => { const d = bodyOf(wordsOf(v, k)[1]); d.className = 'bv'; return on(d, k); }));
   /* a trail's last stop hands over to the other trail, and points out to the docs, packages and gallery */
   const pv = prevOf(v), nx = nextOf(v), over = trailOf(nx) !== trailOf(v), wb = q('.walk').children, label = over ? 'Walk the ' + TNAME[trailOf(nx)].toLowerCase() : COPY[nx][0];
   wb[0].hidden = !pv; wb[0].querySelector('span').textContent = pv ? COPY[pv][0] : '';
@@ -2431,13 +3007,31 @@ function fillPanel(root, v) {
   wb[2].hidden = !over;
   const ho = q('.handoff'); if (ho) { ho.hidden = !over; ho.querySelector('button').textContent = label + ' →'; }
   q('.det').hidden = !REPLAYS[v] || reduced;
-  /* the snippet: one line per span, its tokens set as text; both readings are always laid out */
-  const k = CODE[v], pre = q('pre');
-  const hl = CODE_HL[v] || [];
-  pre.replaceChildren(...k.src.map((l, j) => { const sp = document.createElement('span'), no = k.no.includes(j); sp.append(...codeLine(l, hl[j], no)); if (no) sp.className = 'no'; return sp; }));
+  /* the snippets: one line per span, its tokens set as text; a caption over it where it needs one,
+     and under it where the excerpt lives in the public source */
+  q('.code').replaceChildren(...ks.map(k => {
+    const d = document.createElement('div'), c = CODE[k], hl = CODE_HL[k] || [], pre = document.createElement('pre');
+    if (CCAP[k]) { const p = document.createElement('p'); p.className = 'ccap'; p.textContent = CCAP[k]; d.append(p); }
+    pre.replaceChildren(...c.src.map((l, j) => { const sp = document.createElement('span'), no = c.no.includes(j); sp.append(...codeLine(l, hl[j], no)); if (no) sp.className = 'no'; return sp; }));
+    d.append(pre);
+    if (SRC[k]) { const p = document.createElement('p'); p.className = 'src'; p.append(...SRC[k].map(([lab, path]) => { const a = document.createElement('a'); a.href = SRC_AT + path; a.textContent = lab; a.rel = 'noopener'; return a; })); d.append(p); }
+    d.className = 'cv'; return on(d, k);
+  }));
+  fillActs(root, v);
   fitCode(root);
   root.classList.toggle('code-on', codeOpen);
   root.querySelectorAll('.deep button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.r === 'code') === codeOpen ? 'true' : 'false'));
+}
+/* the controls a scene answers to: native buttons; a switch shows whether it is on */
+const ACT_LABEL = { add: k => (stOf(k).n || 0) >= 3 ? 'Start over' : 'Add a Place' };
+function fillActs(root, v) {
+  const k = vkey(v), A = ACTS[k] || [], box = root.querySelector('.acts');
+  box.hidden = !A.length;
+  box.replaceChildren(...A.map(([lab, name, sw]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.a = name; b.textContent = ACT_LABEL[name] ? ACT_LABEL[name](k) : lab;
+    if (sw) b.setAttribute('aria-pressed', stOf(k)[name] ? 'true' : 'false');
+    return b;
+  }));
 }
 /* the colouring is the editor grammar's: tools/site_highlight.py parses each snippet with
    tree-sitter-hirsel and stores its highlight ranges in CODE_HL, so nothing parses here. A line is
@@ -2473,7 +3067,7 @@ function codeLine(l, hl, no) {
 const CODE_LONGEST = Math.max(...Object.values(CODE).flatMap(k => k.src.map(l => l.length).filter(n => n <= 48)));
 let codeFit = '';
 function fitCode(root) {
-  const box = root.querySelector('.code'), pre = box.firstChild, base = MOB ? 12 : 13, floor = 11;
+  const box = root.querySelector('.code'), pres = [...box.querySelectorAll('pre')], pre = pres[0], base = MOB ? 12 : 13, floor = 11;
   const w = root.querySelector('.slot').clientWidth, key = w + ':' + base;
   if (!w) return;
   if (codeFit.split('|')[0] !== key) {
@@ -2482,13 +3076,13 @@ function fitCode(root) {
     const adv = probe.getBoundingClientRect().width / 40 / 100; probe.remove();
     codeFit = key + '|' + Math.max(floor, Math.min(base, Math.floor(w / (CODE_LONGEST * adv) * 4) / 4));
   }
-  pre.style.fontSize = codeFit.split('|')[1] + 'px';
+  pres.forEach(p => { p.style.fontSize = codeFit.split('|')[1] + 'px'; });
   const reads = [root.querySelector('.body'), box];
   reads.forEach(el => { el.style.maxHeight = ''; });
-  /* stacked, the panel has a ceiling: a reading taller than the room left under the heading and
-     the switch scrolls inside its slot, so the heading never scrolls away */
-  if (STACK && root === $('panel')) {
-    const cap = parseFloat(getComputedStyle(root).maxHeight), over = cap ? root.scrollHeight - cap : 0;
+  /* the panel has a ceiling (stacked, its max-height; beside the scene, the room under the ridge): a reading taller than the room left under the heading and the
+     switch scrolls inside its slot, so the heading never scrolls away */
+  if (root === $('panel')) {
+    const cap = STACK ? parseFloat(getComputedStyle(root).maxHeight) : H - 16 - (+root.dataset.by || 16), over = cap ? root.scrollHeight - cap : 0;
     if (over > 0) { const room = root.querySelector('.slot').offsetHeight - over; reads.forEach(el => { el.style.maxHeight = room + 'px'; }); }
   }
   reads.forEach(fadeMore);
@@ -2517,6 +3111,7 @@ function renderDom(v, quiet) {
   if (hill) textIn([...$('land').children, $('footStrip')], 26, 5);
   else textIn([...(wasHill ? [$('wm'), $('idx')] : []), $('pTitle'), $('slot'), $('det'), $('deep'), $('panel').querySelector('.walk'), $('handoff'), ...(wasHill ? [$('bar')] : [])], view === null || arr >= 0 ? 20 : 30, 5);
 }
+const SHORT = { local: 'Content-addressed', authority: 'Authority' };
 /* walking: on along the trail, back to the hill from its first stop, and over to the other trail past its last */
 function nextOf(v) { const t = trailOf(v); if (!t) return TRAILS.stack[0]; const L = TRAILS[t], i = L.indexOf(v); return i < L.length - 1 ? L[i + 1] : TRAILS[otherTrail(t)][0]; }
 function prevOf(v) { const t = trailOf(v); if (!t) return null; const L = TRAILS[t], i = L.indexOf(v); return i > 0 ? L[i - 1] : 'hill'; }
@@ -2529,7 +3124,7 @@ let laid = '';
 function layTrail(t) {
   if (laid === t) return; laid = t;
   const mk = (v, inner) => { const b = document.createElement('button'); b.dataset.v = v; b.append(...inner); return b; };
-  strip.replaceChildren(...TRAILS[t].map(v => mk(v, [COPY[v][0]])));
+  strip.replaceChildren(...TRAILS[t].map(v => mk(v, [SHORT[v] || COPY[v][0]])));
   $('listItems').replaceChildren(...['hill', ...TRAILS[t]].map(v => { const li = document.createElement('li'), i = document.createElement('i'); i.setAttribute('aria-hidden', 'true'); li.append(mk(v, [i, COPY[v][0]])); return li; }));
   $('ticks').replaceChildren(...TRAILS[t].map(() => document.createElement('i')));
   document.querySelectorAll('.trails button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t ? 'true' : 'false'));
@@ -2601,6 +3196,45 @@ $('deep').addEventListener('click', e => {
   codeOpen = on; const pe = $('panel'); pe.classList.toggle('code-on', on);
   pe.querySelectorAll('.deep button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
 });
+/* a stop's second reading: its words, code and scene change together, the walk stays where it is */
+$('views').addEventListener('click', e => {
+  const b = e.target.closest('button[data-k]'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
+  SUBV[view] = SUB[view].findIndex(x => x[1] === b.dataset.k);
+  for (const k of variants(view)) ST[k] = {};
+  setView(view, false, true);
+  $('views').querySelector('[data-k="' + b.dataset.k + '"]').focus({ preventScroll: true });
+  say(b.textContent + '. ' + (scene.cap ? scene.cap(sT) : ''));
+});
+/* the scene's controls: each sets a time on the scene clock, which the scene reads back */
+function act(name) {
+  const k = vkey(view), st = stOf(k), T = sT + .001;
+  switch (k + ':' + name) {
+    case 'handler:call': case 'places:call': st.call = T; break;
+    case 'store:tiered': st.tiered = st.tiered ? 0 : T; break;
+    case 'reactive:change': st.k = st.change === undefined ? 1 : 1 - (st.k || 0); st.change = T; break;
+    case 'durable:cut': if (st.cut !== undefined && !reduced && T - st.cut < 260) return; st.cut = T; break;
+    case 'packing:add': if ((st.n || 0) >= 3) st.n = 0; else { st.n = (st.n || 0) + 1; st.add = T; } break;
+    case 'fleet:move':
+      if (reduced) { if ((st.k || 0) >= 4) { st.side0 = 1 - (st.side0 || 0); st.k = 1; } else st.k = (st.k || 0) + 1; }
+      else { if (st.m !== undefined && T - st.m < FLEET_T[3] + 10) return; if (st.m !== undefined) st.side0 = 1 - (st.side0 || 0); st.m = T; }
+      break;
+    case 'simulation:replay': st.replay = T; break;
+    case 'packages:comment': st.comment = st.comment ? 0 : T; st.ceiling = 0; break;
+    case 'packages:ceiling': st.ceiling = st.ceiling ? 0 : T; st.comment = 0; break;
+    case 'safe_lean:snap': st.n = (st.n || 0) + 1; st.snap = T; break;
+    case 'safe_lean:theorem': st.theorem = st.theorem ? 0 : T; break;
+    case 'local_rev:callee': case 'local_rev:comment': st.log = (st.log || []).concat([[name, T]]); break;
+    default: return;
+  }
+  fillActs($('panel'), view);
+  const b = $('acts').querySelector('[data-a="' + name + '"]'); if (b) b.focus({ preventScroll: true });
+  say(scene.cap ? scene.cap(reduced ? sT : sT + 400) : '');
+  if (reduced) { pose(); draw(); }
+}
+$('acts').addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (b) act(b.dataset.a); });
+/* what a control did, said once for a screen reader */
+let sayT = 0;
+function say(t) { const el = $('status'); el.textContent = ''; clearTimeout(sayT); sayT = setTimeout(() => { el.textContent = t; }, 60); }
 let ptrFocus = null;
 $('panel').addEventListener('pointerdown', e => { ptrFocus = e.target.closest('button,a'); });
 $('panel').addEventListener('keydown', e => { if (e.key === 'Tab') ptrFocus = null; });
