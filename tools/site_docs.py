@@ -252,12 +252,12 @@ def render_code_card(
     elif lang in ("sh", "bash", "shell"):
         inner = highlight_shell_html(lines)
         lang_label = "sh"
-    elif lang == "toml" or (lang == "text" and lines and lines[0].lstrip().startswith("[")):
+    elif lang == "hcfg":
         inner = "\n".join(
             f'<span class="ln">{html.escape(line, quote=False)}</span>'
             for line in lines
         )
-        lang_label = "hirsel.toml"
+        lang_label = "hirsel.hcfg"
     else:
         inner = "\n".join(
             f'<span class="ln">{html.escape(line, quote=False)}</span>'
@@ -701,7 +701,7 @@ def install_part_html(install_sh: str, ref: str, parser, query) -> str:
             "<code>hirsel prof</code> sampling is Linux-only for now.</p></div>"
             "</div>",
             heading("h2", "first-project", "Your first project"),
-            "<p><code>hirsel new</code> scaffolds a package with <code>hirsel.toml</code>, "
+            "<p><code>hirsel new</code> scaffolds a package with <code>hirsel.hcfg</code>, "
             "<code>main.hirsel</code> and <code>tests.hirsel</code>:</p>",
             quickstart,
             "<h3>Generated <code>main.hirsel</code></h3>",

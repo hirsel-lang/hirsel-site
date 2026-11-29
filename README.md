@@ -20,7 +20,7 @@ The toolchain is ad-hoc signed, not notarized; `curl | sh` installs it on macOS 
 | `src/main.hirsel` | The server's entry: settings, listener, graceful stop |
 | `src/site.hirsel` | Loading the built site, clean-URL resolution, `_headers` rules, the route table |
 | `tests/site_laws.hirsel` | The server's laws (`hirsel test`) |
-| `hirsel.toml` | The package, with the server's grants in `[program]` |
+| `hirsel.hcfg` | The package, with the server's limit and grants in `program` |
 | `Dockerfile`, `fly.toml`, `.github/workflows/deploy.yml` | The image and its deployment |
 
 ## Building the site
@@ -64,7 +64,7 @@ served. It also reads `_site/_headers`, which it uses but never serves.
 - `Content-Type` comes from the file extension unless a rule sets one.
 - `Cache-Control` defaults to `public, max-age=0, must-revalidate`.
 
-Its authority is declared in `hirsel.toml`:
+Its authority is declared in `hirsel.hcfg`:
 
 - `Net=Listen 0.0.0.0/0`
 - the `_site` directory

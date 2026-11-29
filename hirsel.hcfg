@@ -1,0 +1,39 @@
+// The server's whole authority: listen on any IPv4 address, read the built site below
+// _site/ (relative to where the executable starts), and read its three settings.
+pkg_v1.Package(
+    name: "local/hirsel_site",
+    version: "1.0.0",
+    charge: ChargeV1,
+    sources: [
+        ("src/main.hirsel", "main"),
+        ("src/site.hirsel", "site"),
+    ],
+    dependencies: [
+        ("std", Toolchain(package: "std", major: 1, authority: [])),
+    ],
+    program: Some(Program(
+        module: Some("main"),
+        limit: Some(268435456),
+        grants: Some([
+            Net(Listen(cidr: "0.0.0.0/0", first_port: 1, last_port: 65535)),
+            Dir("_site"),
+            Clock,
+            Tasks,
+            Env(["PORT", "BUCKET_NAME", "AWS_ENDPOINT_URL_S3"]),
+            Process,
+            Stderr,
+        ]),
+    )),
+    tests: Some(Tests(
+        sources: [("tests/site_laws.hirsel", "site")],
+        limit: 134217728,
+        grants: [
+            Clock,
+            Tasks,
+            Dir("."),
+            Net(Listen(cidr: "127.0.0.1/32", first_port: 0, last_port: 65535)),
+            Net(Connect(cidr: "127.0.0.1/32", first_port: 1, last_port: 65535)),
+        ],
+        runs: [],
+    )),
+)

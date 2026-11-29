@@ -72,7 +72,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libc6-dev \
 COPY --from=hirsel-toolchain / /opt/hirsel/
 ENV PATH=/opt/hirsel:$PATH
 WORKDIR /work
-COPY hirsel.toml hirsel.lock ./
+COPY hirsel.hcfg hirsel.lock ./
 COPY src/ src/
 COPY tests/ tests/
 RUN hirsel test && hirsel build --release -o /out/hirsel-site
@@ -87,5 +87,5 @@ COPY --from=site /out/_site ./_site
 USER nobody
 ENV PORT=8080
 EXPOSE 8080
-# The executable reads _site/ relative to its working directory (hirsel.toml [program] dirs).
+# The executable reads _site/ relative to its working directory (hirsel.hcfg program grants, Dir("_site")).
 CMD ["/app/hirsel-site"]
