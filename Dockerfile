@@ -59,6 +59,7 @@ RUN git clone --quiet --depth 1 --branch "${HIRSEL_REF}" https://github.com/hirs
 WORKDIR /work
 COPY tools/ tools/
 COPY site/ site/
+COPY content/ content/
 COPY --from=installer /installer/install.sh /installer/install.sh
 ENV HIRSEL_REPO=/src/hirsel
 RUN python3 tools/site_highlight.py --check \

@@ -62,6 +62,13 @@ OK_ICON = (
 )
 
 X_URL = "https://x.com/hirselai"
+# Top nav of the gallery and blog pages; GitHub and X sit at the right of the header as icons.
+SITE_NAV = (
+    ("docs", "/docs/", "Docs"),
+    ("packages", "https://pkg.hirsel.ai", "Packages"),
+    ("gallery", "/gallery/", "Gallery"),
+    ("blog", "/blog/", "Blog"),
+)
 X_ICON = (
     '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">'
     '<path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>'
@@ -523,6 +530,7 @@ const AGENT_TXT = [
   '- Specification reference: https://hirsel.ai/docs/spec/',
   '- Package registry: https://pkg.hirsel.ai',
   '- Gallery: https://hirsel.ai/gallery/',
+  '- Blog (each post has a .md alternate): https://hirsel.ai/blog/',
   '- Agent skill: https://github.com/hirsel-lang/hirsel/blob/main/skills/hirsel/SKILL.md',
   '- Install (Linux x86_64 with glibc 2.28+, or macOS 26+ on Apple Silicon): curl -fsSL https://hirsel.ai/install.sh | sh',
 ].join('\\n');
@@ -619,6 +627,17 @@ if (spy.length) {
   update();
 }
 
+// Sidenotes: in the gutter from 1100px up; below that each number reveals its note in place.
+document.querySelectorAll('.sn-ref').forEach(btn => {
+  const note = document.getElementById(btn.getAttribute('aria-controls'));
+  if (!note) return;
+  btn.addEventListener('click', () => {
+    const open = !note.classList.contains('open');
+    note.classList.toggle('open', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+});
+
 // Instant filter on /docs/std/
 const stdInput = document.getElementById('stdSearch');
 if (stdInput) {
@@ -654,16 +673,160 @@ if (stdInput) {
 """ + CHECK_JS + DOCS_CHECK_JS
 
 
+# Shared by /gallery/ and /blog/: figure plates, proof strips, callouts and the links row.
+CONTENT_CSS = """
+.plate{margin:22px 0 24px}
+.plate .mat{background:var(--paper);border:1px solid var(--rule);border-radius:10px;padding:8px}
+.plate img{display:block;width:100%;height:auto;border-radius:6px;outline:1px solid rgba(17,17,15,.08);outline-offset:-1px}
+.plate.diagram .mat{padding:18px 16px;color:var(--ink);overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
+.plate.diagram svg{display:block;width:100%;height:auto;min-width:540px;margin:0 auto}
+.plate figcaption{margin:10px 2px 0;font-size:13.5px;line-height:1.5;color:var(--mute);text-wrap:pretty}
+.fig-no{margin-right:8px;font:600 11.5px/1 var(--mono);letter-spacing:.06em;color:var(--red);white-space:nowrap}
+.fig-src{font:400 12px/1.5 var(--mono);color:var(--mute)}
+.proof{display:grid;gap:1px;margin:20px 0 0;padding:0;background:var(--rule);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.proof.n1{grid-template-columns:minmax(0,1fr)}
+.proof.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.proof.n3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.proof.n4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.proof.n5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.proof>div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:4px;padding:12px 14px 11px;background:var(--cream);min-width:0}
+.proof>div:first-child{padding-left:0}
+.proof dd{margin:0;font:600 17px/1.2 var(--mono);letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere}
+.proof dt{font-size:12px;line-height:1.35;color:var(--mute)}
+.proof sup{margin-left:3px;font:500 10px/1 var(--mono);color:var(--red);vertical-align:4px}
+.proof-src{margin:8px 0 0!important;font:400 11.5px/1.55 var(--mono);color:var(--mute);max-width:none!important}
+.proof-src a{color:var(--mute)!important}
+.proof-src .src-no{color:var(--red)}
+.note{margin:18px 0 22px;padding:12px 16px;max-width:var(--measure);background:var(--paper);border:1px solid var(--rule);border-left:3px solid var(--red);border-radius:0 8px 8px 0;font-size:15px}
+.note::before{content:"Note";display:block;margin:2px 0 6px;font:600 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--red)}
+.note.ffi{border-left-color:var(--umber)}
+.note.ffi::before{content:"Foreign boundary";color:var(--umber)}
+.note>:last-child{margin-bottom:0}
+.links-row{display:flex;flex-wrap:wrap;gap:8px 22px;margin:16px 0 0!important;padding:0!important;list-style:none;font-size:14.5px;font-weight:600}
+.links-row li{margin:0}
+@media (max-width:640px){
+  .proof.n3,.proof.n4,.proof.n5{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .proof>div:nth-child(odd){padding-left:0}
+  .proof>div:last-child:nth-child(odd){grid-column:1/-1}
+  .plate .mat{padding:6px}
+  .plate.diagram .mat{padding:14px 12px}
+}
+"""
+
+GALLERY_CSS = """
+.side-page.active{color:var(--ink);background:var(--paper);box-shadow:inset 2px 0 0 var(--red)}
+.side-tags{display:inline-flex;align-items:center;gap:7px;flex:none}
+.side-page .wu{width:10px;font:400 10px/1 var(--mono);color:var(--red);text-align:center}
+.side-no{margin-right:4px;color:var(--red)}
+.side-more{display:flex;flex-wrap:wrap;gap:0 2px}
+.side-more a{flex:0 0 auto}
+.side-more+.side-foot{margin-top:4px;padding-top:0;border-top:0}
+.gallery .part:first-of-type{margin-top:8px}
+.entry{scroll-margin-top:72px;padding-top:40px}
+.part .entry:first-of-type{padding-top:20px}
+.entry+.entry{margin-top:44px;border-top:1px solid var(--rule)}
+.kicker{margin:0 0 6px!important;font:500 12px/1.45 var(--mono);letter-spacing:.02em;color:var(--mute)}
+main.doc .entry h3{
+  margin:0 0 4px;font-family:var(--display);font-weight:400;font-synthesis:none;
+  font-size:clamp(22px,2.6vw,26px);line-height:1.12;letter-spacing:-.025em;color:var(--ink);
+}
+.entry .summary{margin:0;font-size:16px;line-height:1.62;color:var(--body)}
+.entry .plate+.summary,.entry .code-block+.summary{margin-top:0}
+.entry h3+.summary{margin-top:12px}
+.code-src{margin:-6px 2px 18px!important;font-size:13.5px;line-height:1.5;color:var(--mute);text-wrap:pretty}
+"""
+
+READING_CSS = """
+main.doc.read{display:block;max-width:none;margin:0;padding:0 0 88px}
+.read .col{max-width:808px;margin:0 auto;padding:0 24px}
+.read.article .col{max-width:calc(44rem + 48px)}
+.read .blog-index{padding-top:56px}
+.blog-index .hero-doc{margin-bottom:0;border-bottom:0}
+.blog-index .lead{text-wrap:pretty}.blog-index .lead a{white-space:nowrap}
+.post-list{list-style:none;margin:0!important;padding:0!important;max-width:none!important;border-top:1px solid var(--rule)}
+.post-list>li{margin:0;border-bottom:1px solid var(--rule)}
+.post-row{display:block;padding:24px 0 22px;color:inherit;text-decoration:none!important}
+.post-row:hover,.post-row:focus-visible{color:inherit}
+.post-row:focus-visible{outline-offset:4px;border-radius:4px}
+.row-meta{display:flex;justify-content:space-between;gap:12px;font:500 12px/1.4 var(--mono);color:var(--mute)}
+.chip-gal{color:var(--umber);white-space:nowrap}
+.row-title{display:block;margin:8px 0;font-family:var(--display);font-weight:400;font-synthesis:none;font-size:26px;line-height:1.12;letter-spacing:-.025em;color:var(--ink);text-wrap:balance;transition:color var(--t-state) var(--ease)}
+.row-lede{display:block;max-width:62ch;font-size:16.5px;line-height:1.55;color:var(--body)}
+.row-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px}
+.row-arrow{font-size:17px;line-height:1;color:var(--mute);transition:transform var(--t-state) var(--ease),color var(--t-state) var(--ease)}
+.post-row:hover .row-title,.post-row:focus-visible .row-title{color:var(--red)}
+.post-row:hover .row-arrow,.post-row:focus-visible .row-arrow{color:var(--red);transform:translateX(3px)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0!important;padding:0!important}
+.tags li{margin:0;padding:3px 8px;border:1px solid var(--rule);border-radius:999px;font:500 11.5px/1.2 var(--mono);color:var(--mute);white-space:nowrap}
+.post-head{padding:56px 0 30px;margin-bottom:34px;border-bottom:1px solid var(--rule)}
+.post-head h1{margin:0 0 14px;max-width:20ch;font-family:var(--display);font-weight:400;font-synthesis:none;font-size:clamp(34px,5vw,52px);line-height:1.04;letter-spacing:-.03em;color:var(--ink);text-wrap:balance}
+.post-head .lede{margin:0 0 18px;max-width:38em;font-size:19px;line-height:1.5;color:var(--body);text-wrap:pretty}
+.post-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font:500 12px/1.4 var(--mono);color:var(--mute)}
+.from-gallery{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;margin:22px 0 0!important;padding:11px 0;max-width:none!important;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);font-size:14.5px;font-weight:600}
+.from-gallery .fg-label{font:600 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.prose{font-size:17px}
+.prose>*{max-width:44rem}
+.prose>.wide,.prose>.plate.wide{max-width:none}
+.prose p{max-width:44rem}
+.prose>.plate.hero{margin-top:0}
+.prose .newthought{font-weight:600;color:var(--ink);letter-spacing:.02em}
+.prose>h2:first-child{margin-top:8px}
+.prose .table-wrap{font-size:15px}
+.prose .from-gallery{margin-top:48px!important}
+.next-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;margin-top:44px!important;padding-top:14px;border-top:1px solid var(--rule);font-size:14.5px;font-weight:600}
+.next-row .fg-label{font:600 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.next-row+.from-gallery{margin-top:0!important;border-top:0}
+.sn-ref{display:inline;padding:0 1px 0 2px;font:600 11px/1 var(--mono);color:var(--red);vertical-align:super}
+.sidenote{display:none}
+.sidenote .sn-no{margin-right:6px;font:600 11px/1 var(--mono);color:var(--red)}
+.sidenote.open{display:block;margin:10px 0 14px;padding:10px 14px;background:var(--paper);border-left:3px solid var(--red);border-radius:0 8px 8px 0;font-size:14px;line-height:1.5;color:var(--body)}
+.read-end{margin-top:8px}
+@media (min-width:1100px){
+  .read.article .col{max-width:calc(44rem + 336px)}
+  .sidenote,.sidenote.open{display:block;float:right;clear:right;width:240px;margin:3px -288px 14px 0;padding:0;background:none;border:0;border-radius:0;font-size:13.5px;line-height:1.5;color:var(--mute)}
+  .sn-ref{pointer-events:none}
+}
+@media (max-width:1099.98px){
+  .sn-ref{margin-left:2px;padding:2px 5px;border-radius:5px;background:var(--red-soft);vertical-align:2px;font-size:11px;line-height:1.2}
+  .sn-ref[aria-expanded="true"]{background:var(--red);color:var(--cream)}
+}
+@media (max-width:960px){body.reading header.top .nav{display:flex}}
+@media (max-width:640px){
+  body.reading header.top .brand .wm{display:none}
+  body.reading header.top .nav{gap:14px}
+  body.reading header.top .nav a{font-size:13.5px}
+  body.reading .pill-copy{display:none}
+  .read .col{padding:0 16px}
+  .read .blog-index{padding-top:36px}
+  .post-head{padding:34px 0 24px;margin-bottom:26px}
+  .post-head .lede{font-size:17.5px}
+  .row-title{font-size:22px}
+  .prose{font-size:16.5px}
+}
+@media (prefers-reduced-motion:reduce){
+  .row-title,.row-arrow{transition:none}
+  .post-row:hover .row-arrow,.post-row:focus-visible .row-arrow{transform:none}
+}
+"""
+
+
 def render_sidebar(
-    groups: list[tuple[str, str, list[tuple[str, str]]]],
+    groups: list,
     *,
-    active_page: str,
-    page_toc: list[tuple[str, str]],
-    ref: str,
+    active_page: str = "",
+    page_toc: list[tuple[str, str]] = (),
+    ref: str = "",
     spec_chapters: list[tuple[str, str]] | None = None,
     active_spec: str | None = None,
+    mode: str = "docs",
 ) -> str:
-    """Sidebar across /docs/, /docs/std/, and /docs/spec/*."""
+    """Sidebar across /docs/, /docs/std/, /docs/spec/* and, with mode="gallery", /gallery/.
+
+    Gallery groups are (number, label, [(slug, title, status, has_post)]); entries link to #slug on
+    the page, so the shared scroll-spy marks the visible one.
+    """
+    if mode == "gallery":
+        return _gallery_sidebar(groups)
 
     def sub(items: list[tuple[str, str]]) -> str:
         if not items:
@@ -698,6 +861,7 @@ def render_sidebar(
     spec_entry = f'<li><a class="side-page" href="/docs/spec/"{spec_cur}><span>Spec reference</span><span class="tag">spec</span></a></li>'
     packages_entry = '<li><a class="side-page" href="https://pkg.hirsel.ai"><span>Packages</span><span class="tag">pkg</span></a></li>'
     gallery_entry = '<li><a class="side-page" href="/gallery/"><span>Gallery</span><span class="tag">built</span></a></li>'
+    gallery_entry += '<li><a class="side-page" href="/blog/"><span>Blog</span><span class="tag">posts</span></a></li>'
 
     spec_group = ""
     if active_page == "spec" and spec_chapters:
@@ -730,6 +894,33 @@ def render_sidebar(
     )
 
 
+def _gallery_sidebar(groups: list[tuple[str, str, list[tuple[str, str, str, bool]]]]) -> str:
+    parts: list[str] = []
+    for number, label, entries in groups:
+        items = "".join(
+            f'<li><a class="side-page" href="#{html.escape(slug, quote=True)}"><span>{html.escape(title)}</span>'
+            f'<span class="side-tags">'
+            + (f'<span class="tag">{html.escape(status)}</span>' if status in ("live", "local") else "")
+            + ('<span class="wu" role="img" aria-label="has a write-up">&#9998;</span>' if has_post else "")
+            + "</span></a></li>"
+            for slug, title, status, has_post in entries
+        )
+        parts.append(
+            f'<div class="side-group"><p class="side-label"><span class="side-no">{html.escape(number)}</span> {html.escape(label)}</p>'
+            f'<ul class="side-list">{items}</ul></div>'
+        )
+    return (
+        '<aside class="sidebar" id="sidebar" aria-label="Gallery navigation">'
+        '<div class="drawer-head"><span class="wm wmfont">hirsel gallery</span>'
+        f'<button class="drawer-close" id="drawerClose" type="button" aria-label="Close navigation">{CLOSE_ICON}</button></div>'
+        + "".join(parts)
+        + '<div class="side-foot side-more"><a href="/blog/"><span>Blog</span></a><a href="/docs/"><span>Docs</span></a>'
+        '<a href="/docs/spec/"><span>Spec</span></a><a href="https://pkg.hirsel.ai"><span>Packages</span><span class="sub">pkg</span></a></div>'
+        '<div class="side-foot"><a href="/"><span>&larr; Home</span><span class="sub">hirsel.ai</span></a></div>'
+        "</aside>"
+    )
+
+
 def render_page(
     *,
     slug: str,
@@ -745,21 +936,37 @@ def render_page(
     ref: str,
     markdown_alternates: list[str],
     heading_id: str | None = None,
+    shell: str = "docs",
+    nav: str = "docs",
+    og_type: str = "article",
+    jsonld_type: str = "TechArticle",
+    jsonld_extra: dict | None = None,
+    breadcrumb: list[tuple[str, str]] | None = None,
+    article_meta: list[tuple[str, str]] = (),
+    head_links: list[str] = (),
+    extra_css: str = "",
+    main_class: str = "",
 ) -> str:
+    """One page in the docs shell (sidebar + column) or the reading shell (one centred column).
+
+    The reading shell renders body_html as the whole main column: the caller owns its head.
+    breadcrumb lists (name, absolute URL) after the Hirsel root; the default is Docs › heading.
+    """
     canonical = f"{ORIGIN}{slug}"
-    crumb_items = [
-        {"@type": "ListItem", "position": 1, "name": "Hirsel", "item": f"{ORIGIN}/"},
-        {"@type": "ListItem", "position": 2, "name": "Docs", "item": f"{ORIGIN}/docs/"},
+    if breadcrumb is None:
+        breadcrumb = [("Docs", f"{ORIGIN}/docs/")]
+        if slug != "/docs/":
+            breadcrumb.append((heading, canonical))
+    crumb_items = [{"@type": "ListItem", "position": 1, "name": "Hirsel", "item": f"{ORIGIN}/"}]
+    crumb_items += [
+        {"@type": "ListItem", "position": i, "name": name, "item": url}
+        for i, (name, url) in enumerate(breadcrumb, start=2)
     ]
-    if slug != "/docs/":
-        crumb_items.append(
-            {"@type": "ListItem", "position": 3, "name": heading, "item": canonical}
-        )
     jsonld = {
         "@context": "https://schema.org",
         "@graph": [
             {
-                "@type": "TechArticle",
+                "@type": jsonld_type,
                 "headline": title,
                 "description": description,
                 "url": canonical,
@@ -767,6 +974,7 @@ def render_page(
                 "image": f"{ORIGIN}/og-image.png",
                 "isPartOf": {"@id": f"{ORIGIN}/#website"},
                 "about": {"@id": f"{ORIGIN}/#language"},
+                **(jsonld_extra or {}),
             },
             {
                 "@type": "BreadcrumbList",
@@ -789,7 +997,11 @@ def render_page(
             ("spec", "/docs/spec/", "Spec"),
             ("packages", "https://pkg.hirsel.ai", "Packages"),
             ("gallery", "/gallery/", "Gallery"),
+            ("blog", "/blog/", "Blog"),
         )
+    ) if nav == "docs" else "".join(
+        f'<a href="{href}"' + (' aria-current="page"' if key == nav_key else "") + f">{label}</a>"
+        for key, href, label in SITE_NAV
     )
 
     prev_item, next_item = pager
@@ -808,13 +1020,17 @@ def render_page(
             f'<span class="dir">Next &rarr;</span>'
             f'<span class="title">{html.escape(next_item[1])}</span></a>'
         )
-    pager_html = f'<nav class="doc-pager" aria-label="Page navigation">{"".join(pager_cards)}</nav>'
+    pager_html = (
+        f'<nav class="doc-pager" aria-label="Page navigation">{"".join(pager_cards)}</nav>'
+        if prev_item or next_item
+        else ""
+    )
 
     ref_note = f"Aligned with {ref}" if ref != "main" else "Tracking main"
     footer_html = (
         f'<footer class="doc-footer">'
         f'<span>Hirsel &middot; {html.escape(ref_note)} &middot; Run <code>hirsel explain primer</code> from your binary for exact local authority.</span>'
-        f'<span><a href="/docs/">Docs</a> &middot; <a href="https://pkg.hirsel.ai">Packages</a> &middot; <a href="/gallery/">Gallery</a> &middot; <a href="/docs/spec/">Spec</a> &middot; <a href="{GITHUB_REPO}">GitHub</a> &middot; <a href="{X_URL}" aria-label="Hirsel on X">X</a></span>'
+        f'<span><a href="/docs/">Docs</a> &middot; <a href="https://pkg.hirsel.ai">Packages</a> &middot; <a href="/gallery/">Gallery</a> &middot; <a href="/blog/">Blog</a> &middot; <a href="/docs/spec/">Spec</a> &middot; <a href="{GITHUB_REPO}">GitHub</a> &middot; <a href="{X_URL}" aria-label="Hirsel on X">X</a></span>'
         f'</footer>'
     )
 
@@ -838,7 +1054,8 @@ def render_page(
             '  <link rel="apple-touch-icon" href="/apple-touch-icon.png">',
             f'  <link rel="canonical" href="{canonical}">',
             *alt_links,
-            '  <meta property="og:type" content="article">',
+            *(f"  {link}" for link in head_links),
+            f'  <meta property="og:type" content="{og_type}">',
             '  <meta property="og:site_name" content="Hirsel">',
             f'  <meta property="og:title" content="{escaped_title}">',
             f'  <meta property="og:description" content="{escaped_desc}">',
@@ -846,6 +1063,7 @@ def render_page(
             f'  <meta property="og:image" content="{ORIGIN}/og-image.png">',
             '  <meta property="og:image:width" content="1200">',
             '  <meta property="og:image:height" content="630">',
+            *(f'  <meta property="{prop}" content="{html.escape(value, quote=True)}">' for prop, value in article_meta),
             '  <meta name="twitter:card" content="summary_large_image">',
             '  <meta name="twitter:site" content="@hirselai">',
             f'  <meta name="twitter:title" content="{escaped_title}">',
@@ -858,34 +1076,45 @@ def render_page(
             '  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>',
             "<style>",
             DOCS_CSS.strip(),
+            extra_css.strip(),
             "</style>",
             "</head>",
-            "<body>",
+            '<body class="reading">' if shell == "reading" else "<body>",
             '<header class="top">',
-            f'  <button class="menu-btn" id="menuBtn" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">{MENU_ICON}</button>',
+            *(
+                []
+                if shell == "reading"
+                else [f'  <button class="menu-btn" id="menuBtn" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">{MENU_ICON}</button>']
+            ),
             f'  <a class="brand" href="/" aria-label="Hirsel home">{RAM_MARK_SVG}<span class="wm wmfont">hirsel</span></a>',
-            f'  <nav class="nav" aria-label="Documentation">{top_nav_html}</nav>',
+            f'  <nav class="nav" aria-label="{"Documentation" if nav == "docs" else "Site"}">{top_nav_html}</nav>',
             '  <div class="right">',
             f'    <button class="pill-copy" id="copyAgent" type="button" title="Copy Hirsel docs and install links for coding agents" aria-live="polite">{COPY_ICON}{OK_ICON}<span class="lbl"><span class="idle">Copy for agents</span><span class="done" aria-hidden="true">Copied</span></span></button>',
             f'    <a class="gh x" href="{X_URL}" aria-label="Hirsel on X" title="Hirsel on X">{X_ICON}</a>',
             f'    <a class="gh" href="{GITHUB_REPO}" aria-label="Source on GitHub" title="Source on GitHub">{GITHUB_ICON}</a>',
             "  </div>",
             "</header>",
-            '<div class="backdrop" id="backdrop"></div>',
-            '<div class="shell">',
-            sidebar_html,
-            '<main class="doc">',
-            '  <div class="hero-doc">',
-            f"    {TOPO_ACCENT_SVG}",
-            f'    <p class="eyebrow"><span class="pip" aria-hidden="true"></span>{html.escape(eyebrow)}</p>',
-            f'    <h1 id="{html.escape(heading_id, quote=True)}">{html.escape(heading)}</h1>' if heading_id else f"    <h1>{html.escape(heading)}</h1>",
-            f'    <p class="lead">{lead}</p>',
-            "  </div>",
-            body_html,
-            pager_html,
-            footer_html,
-            "</main>",
-            "</div>",
+            *(
+[f'<main class="doc read {main_class}">', body_html, f'<div class="col read-end">{pager_html}{footer_html}</div>', "</main>"]
+                if shell == "reading"
+                else [
+                    '<div class="backdrop" id="backdrop"></div>',
+                    '<div class="shell">',
+                    sidebar_html,
+                    '<main class="doc">',
+                    '  <div class="hero-doc">',
+                    f"    {TOPO_ACCENT_SVG}",
+                    f'    <p class="eyebrow"><span class="pip" aria-hidden="true"></span>{html.escape(eyebrow)}</p>',
+                    f'    <h1 id="{html.escape(heading_id, quote=True)}">{html.escape(heading)}</h1>' if heading_id else f"    <h1>{html.escape(heading)}</h1>",
+                    f'    <p class="lead">{lead}</p>',
+                    "  </div>",
+                    body_html,
+                    pager_html,
+                    footer_html,
+                    "</main>",
+                    "</div>",
+                ]
+            ),
             "<script>",
             DOCS_JS.strip(),
             "</script>",

@@ -16,7 +16,8 @@ or why it is not; the page prefixes "Right." or "Not this one.". Options keep th
 order; they are never shuffled. Backticks mark code. A question's id is
 f"{surface}:{key}:{sha256(question)[:8]}", so an edited question starts unanswered.
 
---check fails if a generated region is stale or a law below is broken; tools/build_site.py runs it.
+--check fails if a generated region is stale or a law below is broken, and also runs the gallery
+and blog content laws (tools/site_content.py --check); tools/build_site.py runs it.
 
 Usage: tools/site_checks.py [--check]
 """
@@ -27,8 +28,10 @@ import hashlib
 import html
 import json
 import re
+import subprocess
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 
 from site_paths import SITE
 
@@ -1415,6 +1418,9 @@ def main() -> None:
     if check:
         if new != page:
             sys.exit("site_checks: site/index.html is stale; run tools/site_checks.py")
+        content = subprocess.run([sys.executable, str(Path(__file__).with_name("site_content.py")), "--check"])
+        if content.returncode != 0:
+            sys.exit(content.returncode)
         return
     if new != page:
         HTML.write_text(new, encoding="utf-8")

@@ -4,6 +4,7 @@
 Writes primer.md, cookbook.md, api-index.md, llms.txt, llms-full.txt and sitemap.xml into
 --out-dir from the Hirsel checkout (HIRSEL_REPO): its docs/PRIMER.md, docs/COOKBOOK.md,
 core/std/API-INDEX.md, skills/hirsel/SKILL.md, README.md and docs/spec/, read at --ref.
+The gallery and blog rows of llms.txt and sitemap.xml come from this repository's content/.
 A release tag reads them with git at that tag; `main` reads the checkout's working tree.
 Nothing is written into either repository.
 
@@ -16,6 +17,7 @@ import re
 import subprocess
 import sys
 
+import site_content
 from site_spec import list_spec_files
 
 from site_paths import HIRSEL
@@ -31,7 +33,6 @@ GITHUB = "https://github.com/hirsel-lang/hirsel/"
 
 SITEMAP_ENTRIES = (
     ("https://hirsel.ai/", "weekly", "1.0"),
-    ("https://hirsel.ai/gallery/", "weekly", "0.9"),
     ("https://hirsel.ai/docs/", "weekly", "0.95"),
     ("https://hirsel.ai/docs/std/", "weekly", "0.85"),
     ("https://hirsel.ai/docs/spec/", "weekly", "0.85"),
@@ -40,11 +41,15 @@ SITEMAP_ENTRIES = (
 )
 
 
-def llms_header(ref: str) -> str:
+def llms_header(ref: str, content: site_content.Content) -> str:
     tag_note = (
         f"Published web docs align with release `{ref}`."
         if ref != "main"
         else "Repository docs track `main`."
+    )
+    gallery_titles = ", ".join(e.meta["title"] for e in content.entries)
+    blog_lines = "\n".join(
+        f"- [{p.meta['title']}](https://hirsel.ai/blog/{p.slug}.md): {p.meta['lede']}" for p in content.posts
     )
     return f"""# Hirsel
 
@@ -72,10 +77,15 @@ hirsel dev
 - [Standard library index](https://hirsel.ai/api-index.md): every `std` module and its operations
 - [Specification reference](https://hirsel.ai/docs/spec/): normative chapters for syntax, ownership, memory, budgets, capabilities, CLI, packages, and protocols
 - [Package registry](https://pkg.hirsel.ai): signed, capability-audited Hirsel libraries
-- [Gallery](https://hirsel.ai/gallery/): systems built in Hirsel (Runner and Store, the pkg.hirsel.ai package registry, pure-Hirsel real-time media and WebRTC stack, and hirsel.ai)
+- [Gallery](https://hirsel.ai/gallery/): systems built in Hirsel ({gallery_titles})
+- [Blog](https://hirsel.ai/blog/): notes on Hirsel's language, compiler, runtime, and the systems built with it; every post has a Markdown alternate (listed below)
 - [Full agent bundle (llms-full.txt)](https://hirsel.ai/llms-full.txt): single-file bundle containing intro, primer, cookbook, std API index, and agent skill
 - [Agent skill (SKILL.md)]({GITHUB}blob/{ref}/skills/hirsel/SKILL.md): iterative check/explain/inspect workflow for coding agents
 - [Install script](https://hirsel.ai/install.sh): release installer for Linux x86_64 and macOS on Apple Silicon
+
+## Blog
+
+{blog_lines}
 """
 
 
@@ -144,17 +154,24 @@ def readme_catalog(readme_text: str, ref: str) -> str:
     return rewrite_github_links(readme_text[start:end], ref)
 
 
-def render_sitemap(ref: str, lastmod: str) -> bytes:
-    entries = list(SITEMAP_ENTRIES)
+def render_sitemap(ref: str, lastmod: str, content: site_content.Content) -> bytes:
+    entries = [(loc, freq, priority, lastmod) for loc, freq, priority in SITEMAP_ENTRIES]
     for fname in list_spec_files(ref):
         if fname != "index.md" and fname.endswith(".md"):
-            entries.append((f"https://hirsel.ai/docs/spec/{fname[:-3]}/", "weekly", "0.75"))
+            entries.append((f"https://hirsel.ai/docs/spec/{fname[:-3]}/", "weekly", "0.75", lastmod))
+    if content.posts:
+        newest = max(p.updated for p in content.posts).isoformat()
+        entries.append(("https://hirsel.ai/blog/", "weekly", "0.8", newest))
+        for post in content.posts:
+            entries.append((f"https://hirsel.ai/blog/{post.slug}/", "monthly", "0.7", post.updated.isoformat()))
+    gallery_date = max((p.updated for p in content.posts if p.meta.get("gallery")), default=None)
+    entries.append(("https://hirsel.ai/gallery/", "weekly", "0.9", gallery_date.isoformat() if gallery_date else lastmod))
     rows = []
-    for loc, freq, priority in entries:
+    for loc, freq, priority, date in entries:
         rows.append(
             "  <url>\n"
             f"    <loc>{loc}</loc>\n"
-            f"    <lastmod>{lastmod}</lastmod>\n"
+            f"    <lastmod>{date}</lastmod>\n"
             f"    <changefreq>{freq}</changefreq>\n"
             f"    <priority>{priority}</priority>\n"
             "  </url>"
@@ -219,7 +236,8 @@ def build_site_docs(ref: str, lastmod: str) -> dict[str, bytes]:
     primer = rewrite_primer_links(primer_raw, ref)
     cookbook = rewrite_cookbook_links(cookbook_raw, cookbook_ref)
     index = rewrite_index_links(index_raw, ref)
-    llms = (llms_header(ref) + readme_catalog(readme_text, ref)).encode("utf-8")
+    content = site_content.load_or_exit()
+    llms = (llms_header(ref, content) + readme_catalog(readme_text, ref)).encode("utf-8")
 
     skill_text = skill_raw.decode("utf-8").strip()
     llms_full = (
@@ -241,7 +259,7 @@ def build_site_docs(ref: str, lastmod: str) -> dict[str, bytes]:
         "api-index.md": index,
         "llms.txt": llms,
         "llms-full.txt": llms_full,
-        "sitemap.xml": render_sitemap(ref=ref, lastmod=lastmod),
+        "sitemap.xml": render_sitemap(ref=ref, lastmod=lastmod, content=content),
     }
 
 
