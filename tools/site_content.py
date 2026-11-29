@@ -282,6 +282,10 @@ def load() -> tuple[Content, list[str]]:
             errors.append(f"{where}: status {meta.get('status')!r} is not one of {', '.join(STATUSES)}")
         deny(where, meta.get("title"), meta.get("summary"), meta.get("kicker"))
         check_visual("gallery", where, meta.get("visual", {"kind": "none"}))
+        if not isinstance(meta.get("enter", True), bool):
+            errors.append(f"{where}: enter must be true or false")
+        elif meta.get("enter") is False and (meta.get("post") or any(l.get("live") for l in meta.get("links", []))):
+            errors.append(f"{where}: enter = false is for entries with no live link and no write-up")
         check_proof(where, meta.get("proof"))
         check_links(where, meta.get("links"))
         if BANNED_LINK_RE.search(raw):
@@ -471,20 +475,29 @@ class Renderer:
         title = diagram_title(svg)
         return svg.replace("<svg ", f'<svg role="img" aria-label="{esc(title)}" ', 1)
 
-    def screenshot_plate(self, collection, spec, number, *, eager, wide=False, hero=False, sizes) -> str:
+    @staticmethod
+    def mat(inner: str, enter: dict | None) -> str:
+        """The plate's mat; with `enter` (href, label, badge) the whole mat is a link to it."""
+        if enter is None:
+            return f'<div class="mat">{inner}</div>'
+        return (
+            f'<a class="mat mat-link" href="{esc(enter["href"])}" aria-label="{esc(enter["aria"])}">'
+            f'{inner}<span class="mat-badge" aria-hidden="true">{enter["badge"]}</span></a>'
+        )
+
+    def screenshot_plate(self, collection, spec, number, *, eager, wide=False, hero=False, sizes, enter=None) -> str:
         cls = "plate" + (" wide" if wide else "") + (" hero" if hero else "")
         return (
-            f'<figure class="{cls}"><div class="mat">'
-            + self.img(collection, spec["src"], spec["alt"], eager=eager, sizes=sizes)
-            + "</div>"
+            f'<figure class="{cls}">'
+            + self.mat(self.img(collection, spec["src"], spec["alt"], eager=eager, sizes=sizes), enter)
             + self.caption(number, spec["caption"], spec.get("source", ""))
             + "</figure>"
         )
 
-    def diagram_plate(self, name, caption, number, *, wide=False, hero=False) -> str:
+    def diagram_plate(self, name, caption, number, *, wide=False, hero=False, enter=None) -> str:
         cls = "plate diagram" + (" wide" if wide else "") + (" hero" if hero else "")
         return (
-            f'<figure class="{cls}"><div class="mat">{self.diagram_svg(name)}</div>'
+            f'<figure class="{cls}">{self.mat(self.diagram_svg(name), enter)}'
             + self.caption(number, caption, "")
             + "</figure>"
         )
@@ -548,41 +561,63 @@ class Renderer:
             sections = []
             for entry in members:
                 m = entry.meta
-                visual = m.get("visual", {"kind": "none"})
-                kind = visual.get("kind", "none")
-                if kind == "screenshot":
-                    figure += 1
-                    visual_html = self.screenshot_plate(
-                        "gallery", visual, figure, eager=first_plate,
-                        sizes="(min-width: 1180px) 744px, (min-width: 961px) calc(100vw - 360px), calc(100vw - 32px)",
-                    )
-                    first_plate = False
-                elif kind == "diagram":
-                    figure += 1
-                    visual_html = self.diagram_plate(visual["name"], visual["caption"], figure)
-                elif kind == "code":
-                    visual_html = self.code(visual["code"], visual.get("lang", "hirsel"), f"gallery/{entry.slug}")
-                    if visual.get("caption"):
-                        visual_html += f'<p class="code-src">{self.inline(visual["caption"])}</p>'
-                else:
-                    visual_html = ""
                 links = m.get("links", [])
                 ordered = [l for l in links if l.get("live")]
                 if post := m.get("post"):
                     ordered.append({"label": "Read the write-up", "href": f"/blog/{post}/", "post": True})
                 ordered += [l for l in links if not l.get("live")]
+                # The entry's way in: its live link, else its write-up, else its first link. The
+                # banner, the title and the call to action all lead there. `enter = false` marks an
+                # entry whose links are peers with no single way in.
+                primary, rest = (ordered[0], ordered[1:]) if ordered and m.get("enter", True) else (None, ordered)
+                enter = None
+                if primary is not None:
+                    external = primary["href"].startswith("http")
+                    arrow = "&#8599;" if external else "&rarr;"
+                    verb = "Open live" if primary.get("live") else ("Read" if primary.get("post") else "Open")
+                    enter = {
+                        "href": primary["href"],
+                        "aria": f'{m["title"]}: {primary["label"]}',
+                        "badge": f"{verb}&nbsp;{arrow}",
+                        "cta": f'<a class="entry-go{" live" if primary.get("live") else ""}" href="{esc(primary["href"])}">'
+                        f'{esc(primary["label"])}<span class="go-arrow" aria-hidden="true">{arrow}</span></a>',
+                    }
+                visual = m.get("visual", {"kind": "none"})
+                kind = visual.get("kind", "none")
+                if kind == "screenshot":
+                    figure += 1
+                    visual_html = self.screenshot_plate(
+                        "gallery", visual, figure, eager=first_plate, enter=enter,
+                        sizes="(min-width: 1180px) 744px, (min-width: 961px) calc(100vw - 360px), calc(100vw - 32px)",
+                    )
+                    first_plate = False
+                elif kind == "diagram":
+                    figure += 1
+                    visual_html = self.diagram_plate(visual["name"], visual["caption"], figure, enter=enter)
+                elif kind == "code":
+                    # Code stays selectable text, so it is never wrapped in a link.
+                    visual_html = self.code(visual["code"], visual.get("lang", "hirsel"), f"gallery/{entry.slug}")
+                    if visual.get("caption"):
+                        visual_html += f'<p class="code-src">{self.inline(visual["caption"])}</p>'
+                else:
+                    visual_html = ""
                 links_html = "".join(
                     f'<li><a href="{esc(l["href"])}">{esc(l["label"])}{ARROW_ON}</a></li>'
                     if l.get("post") or (l.get("live") and l["href"].startswith("/"))
                     else f"<li>{self.link(l['label'], l['href'])}</li>"
-                    for l in ordered
+                    for l in rest
                 )
                 kicker = f'<p class="kicker">{self.inline(m["kicker"])}</p>' if m.get("kicker") else ""
+                title = esc(m["title"])
+                if enter is not None:
+                    title = f'<a class="entry-title" href="{esc(enter["href"])}">{title}</a>'
                 sections.append(
                     f'<section class="entry" id="{entry.slug}" aria-labelledby="{entry.slug}-title">'
-                    f"{kicker}"
-                    f'<h3 id="{entry.slug}-title">{esc(m["title"])}'
-                    f'<a class="anchor" href="#{entry.slug}" aria-label="Link to {esc(m["title"])}">#</a></h3>'
+                    f'<div class="entry-head"><div class="entry-name">{kicker}'
+                    f'<h3 id="{entry.slug}-title">{title}'
+                    f'<a class="anchor" href="#{entry.slug}" aria-label="Link to {esc(m["title"])}">#</a></h3></div>'
+                    + (enter["cta"] if enter is not None else "")
+                    + "</div>"
                     f"{visual_html}"
                     f'<p class="summary">{self.inline(m["summary"])}</p>'
                     f'{self.proof(m.get("proof"))}'

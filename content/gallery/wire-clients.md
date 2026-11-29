@@ -3,6 +3,7 @@ title   = "Backend wire clients"
 group   = "network"
 order   = 30
 status  = "library"
+enter   = false
 kicker  = "library · nats · redis · dns · smtp · websocket · proto · postgres · mcp"
 summary = "Clients for the services a backend talks to, each a package whose dependency row names exactly what it reaches. Redis needs `Net`, `Clock` and a `Secret` for its password; the Protobuf runtime needs nothing."
 
