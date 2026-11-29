@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Hirsel — Your whole backend in one native binary</title>
-  <meta name="description" content="Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside explicit capabilities, memory and step budgets, and deterministic replay. Beyond local disk, you need only S3.">
+  <meta name="description" content="Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside explicit capabilities and memory and step budgets, and replays deterministically. Beyond local disk, you need only S3.">
   <meta name="theme-color" content="#FBF6EC">
   <meta name="color-scheme" content="light">
   <link rel="icon" href="/favicon.ico" sizes="any">
@@ -16,7 +16,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Hirsel">
   <meta property="og:title" content="Hirsel — Good fences make fast systems.">
-  <meta property="og:description" content="Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside explicit capabilities, memory and step budgets, and deterministic replay. Beyond local disk, you need only S3.">
+  <meta property="og:description" content="Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside explicit capabilities and memory and step budgets, and replays deterministically. Beyond local disk, you need only S3.">
   <meta property="og:url" content="https://hirsel.ai/">
   <meta property="og:image" content="https://hirsel.ai/og-image.png">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Hirsel ram mark, wordmark, and Hirsel code snippet showing explicit capabilities and byte budgets on warm cream.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Hirsel — Good fences make fast systems.">
-  <meta name="twitter:description" content="Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside explicit capabilities, memory and step budgets, and deterministic replay. Beyond local disk, you need only S3.">
+  <meta name="twitter:description" content="Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside explicit capabilities and memory and step budgets, and replays deterministically. Beyond local disk, you need only S3.">
   <meta name="twitter:image" content="https://hirsel.ai/og-image.png">
   <meta name="twitter:image:alt" content="Hirsel ram mark, wordmark, and Hirsel code snippet showing explicit capabilities and byte budgets on warm cream.">
   <script type="application/ld+json">
@@ -36,7 +36,7 @@
         "@id": "https://hirsel.ai/#website",
         "name": "Hirsel",
         "url": "https://hirsel.ai/",
-        "description": "Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside explicit capabilities, memory and step budgets, and deterministic replay. Beyond local disk, you need only S3.",
+        "description": "Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside explicit capabilities and memory and step budgets, and replays deterministically. Beyond local disk, you need only S3.",
         "inLanguage": "en"
       },
       {
@@ -109,8 +109,11 @@ header .ov-nav a{position:relative;color:var(--mute);text-decoration:none;paddin
 header .ov-nav a::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1.5px;background:currentColor;transform:scaleX(0);transform-origin:left;opacity:.35;transition:transform var(--t-state) var(--ease),opacity var(--t-state) var(--ease)}
 header .ov-nav a:hover,header .ov-nav a:focus-visible{color:var(--ink)}
 header .ov-nav a:hover::after,header .ov-nav a:focus-visible::after{transform:scaleX(1)}
-header .idx{flex:1;min-width:0;display:flex;align-items:center;gap:20px;overflow-x:auto;scrollbar-width:none}
-header .idx::-webkit-scrollbar{display:none}
+header .idx{flex:1;min-width:0;display:flex;align-items:center;gap:20px}
+/* the trail switch stays put; only the stops scroll when the header is narrow */
+header .strip{flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+header .strip::-webkit-scrollbar{display:none}
+header .strip.over{padding:0 18px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 18px),transparent)}
 /* the two trails: which one you walk, a quiet pair of words; the one underfoot sits on a patch of shade */
 .trails{display:inline-flex;flex:none;gap:2px;padding:2px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--rule)}
 .trails button{padding:3px 10px 4px;border-radius:999px;font-size:13px;font-weight:500;line-height:1.3;color:var(--mute);white-space:nowrap;transition:color var(--t-state) var(--ease),background-color var(--t-state) var(--ease)}
@@ -414,7 +417,7 @@ html,body{height:auto;overflow:auto}
   <section class="land" id="land">
     <h1 class="wmfont">hirsel</h1>
     <p class="head">Good fences make fast systems.</p>
-    <p class="tag">Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside explicit capabilities, memory and step budgets, and deterministic replay. Beyond local disk, you need only S3.</p>
+    <p class="tag">Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside explicit capabilities and memory and step budgets, and replays deterministically. Beyond local disk, you need only S3.</p>
     <div class="actions">
       <button class="in" id="walkIn" data-t="stack">Walk the stack <span aria-hidden="true">&rarr;</span></button>
       <button class="in alt" id="walkLang" data-t="language">Walk the language <span aria-hidden="true">&rarr;</span></button>
@@ -436,10 +439,10 @@ html,body{height:auto;overflow:auto}
   <ol>
     <li><b>Handler.</b> One call carries one value. This function takes an unsigned integer and returns it. It has no Store handle or host capability. The next stop registers this same function as a compute entry.</li>
     <li><b>Place.</b> Give the call a gate. A Place runs an application against its own Store. Runner registers a typed entry and sets the maximum bytes and steps for a call. Here the two numeric arguments are those bounds. Other entry kinds can read, transact or subscribe.</li>
-    <li><b>Store.</b> The rows stay in the fold. A Place declares tables in code. Here both the key and the stored value are unsigned integers. Handles let a transaction use that schema. A collection using Tiered residency can keep sealed pages in packs and bring pages into a bounded cache as needed.</li>
+    <li><b>Store.</b> The rows stay in the fold. A Place declares tables in code. Here both the key and the stored value are unsigned integers. Handles let a transaction use that schema. A Tiered collection keeps sealed pages in packs and pulls them into a bounded cache as needed.</li>
     <li><b>Reactive.</b> Follow the rows you asked for. A subscription can name the part of a table it wants. This Directory query selects all rows in its leases slot. Runner tracks covered ranges and query reads. A cover-only hit can send changed rows; a read-set hit can rerun the query at a durable snapshot.</li>
     <li><b>Durable.</b> The reply waits for the commit. For a successful transaction on persistent backing, Runner holds the reply until the covering Store ticket is durable. A reopened Store retains at least the acknowledged prefix. A later commit whose reply never arrived can also survive. Store upgrades stage schema and activation before cutover.</li>
-    <li><b>Packing.</b> Several Places can share one process. Runner serves each Place. An in-process host can run several first-party Places on helper units with room for them. A pack host can also load admitted native code and share an installed image among matching synchronous Places. Each Place keeps its own bindings and execution. A shared pool has one owner. Packed code: one installed image serves matching synchronous Places, each with its own bindings.</li>
+    <li><b>Packing.</b> Several Places can share one process. An in-process host runs first-party Places across helper units with room for them. A pack host can also load admitted native code and share one installed image among matching synchronous Places. Each Place keeps its own bindings and execution. A shared pool has one owner. Packed code: one installed image serves matching synchronous Places, each with its own bindings.</li>
     <li><b>Fleet.</b> The route follows the holder. Enrolled hosts can move a Directory partition between them. The source seals, the destination stages, and the controller commits the new head before the destination serves. Each host checks its tenure. A stale route cannot authorize a second holder. For ephemeral workloads, a Directory Place issues term-bounded leases.</li>
     <li><b>Simulation.</b> Walk the same failure twice. Hirsel tests can supply virtual capabilities and a seed. The Store crash simulator checks recovered states against recorded history and an acknowledgement floor. The filesystem can keep a subset of sectors from an interrupted write. The Fleet simulator separately exercises its move kernel across simulated hosts.</li>
     <li><b>Packages.</b> Check the bytes before they travel. A published library has a root over its canonical contents. Fetch verifies the expected contents and bindings. The lock records the resolved root. Dependency declarations also set capability ceilings. A library that reaches beyond its ceiling fails checking, even when its bytes match.</li>
@@ -452,7 +455,7 @@ html,body{height:auto;overflow:auto}
     <li><b>Bounded.</b> A full patch refuses the next mouthful. Every allocation counts against bound bytes, and loops can enforce bound steps. Running out raises Capacity or OutOfTime — ordinary failures your code can catch and recover from.</li>
     <li><b>Deterministic.</b> One run, every time. Given the same inputs, recorded events and limits, every run of one build behaves identically — down to steps and OOM. Excludes Foreign code and external stops. Capture a run with hirsel run --record, then reproduce it offline with hirsel tape replay at zero host grants. Swap live capabilities for std.sim — virtual clock, network, disk and S3 — and sweep crash and power-cut schedules across the whole stack with hirsel test --sim.</li>
     <li><b>Explicit authority.</b> Only a sheep handed the key goes through the gate. Files, network, clocks, randomness, env, tasks, secrets and Foreign arrive only as parameters. Linux Dir uses openat2(RESOLVE_BENEATH), Net enforces explicit allowlists, Secret is unreadable, and a missing grant exits 103 naming everything omitted. Dependencies from pkg.hirsel.ai stay inside the ceiling you grant them.</li>
-    <li><b>Content-addressed code.</b> A name can stay. The code can change. Hirsel can reuse a local body check when its recorded inputs match. A function revision covers the checked code it can reach. An edit to a called body can change the caller’s revision while its public name and signature stay fixed. This Store helper reads the revision of a versioned descriptor.</li>
+    <li><b>Content-addressed code.</b> A name can stay. The code can change. Hirsel can reuse a local body check when its recorded inputs match. A function revision covers the checked code it can reach. An edit to a called body can change the caller’s revision while its public name and signature stay fixed. Revision: this Store helper reads the revision of a versioned descriptor.</li>
     <li><b>Fast.</b> A straight line across the hill. Development builds use Cranelift and release builds use LLVM. A standard-library byte search compares a block of byte lanes and turns the matches into a bit mask. Hirsel can reuse a body check when its recorded inputs match. In the edit shown in code, changing the body of twice rechecked one definition.</li>
   </ol>
 </section>
@@ -532,13 +535,13 @@ const COPY = {
   places: ['Place', 'Give the call a gate.',
     'A Place runs an application against its own Store. Runner registers a typed entry and sets the maximum bytes and steps for a call. Here the two numeric arguments are those bounds. Other entry kinds can read, transact or subscribe.'],
   store: ['Store', 'The rows stay in the fold.',
-    'A Place declares tables in code. Here both the key and the stored value are unsigned integers. Handles let a transaction use that schema. A collection using Tiered residency can keep sealed pages in packs and bring pages into a bounded cache as needed.'],
+    'A Place declares tables in code. Here both the key and the stored value are unsigned integers. Handles let a transaction use that schema. A Tiered collection keeps sealed pages in packs and pulls them into a bounded cache as needed.'],
   reactive: ['Reactive', 'Follow the rows you asked for.',
     'A subscription can name the part of a table it wants. This Directory query selects all rows in its leases slot. Runner tracks covered ranges and query reads. A cover-only hit can send changed rows; a read-set hit can rerun the query at a durable snapshot.'],
   durable: ['Durable', 'The reply waits for the commit.',
     'For a successful transaction on persistent backing, Runner holds the reply until the covering Store ticket is durable. A reopened Store retains at least the acknowledged prefix. A later commit whose reply never arrived can also survive. Store upgrades stage schema and activation before cutover.'],
   packing: ['Packing', 'Several Places can share one process.',
-    'Runner serves each Place. An in-process host can run several first-party Places on helper units with room for them. A pack host can also load admitted native code and share an installed image among matching synchronous Places. Each Place keeps its own bindings and execution. A shared pool has one owner.'],
+    'An in-process host runs first-party Places across helper units with room for them. A pack host can also load admitted native code and share one installed image among matching synchronous Places. Each Place keeps its own bindings and execution. A shared pool has one owner.'],
   fleet: ['Fleet', 'The route follows the holder.',
     'Enrolled hosts can move a Directory partition between them. The source seals, the destination stages, and the controller commits the new head before the destination serves. Each host checks its tenure. A stale route cannot authorize a second holder. For ephemeral workloads, a Directory Place issues term-bounded leases.'],
   simulation: ['Simulation', 'Walk the same failure twice.',
@@ -560,7 +563,7 @@ const COPY = {
   authority: ['Explicit authority', 'Only a sheep handed the key goes through the gate.',
     'Files, network, clocks, randomness, env, tasks, secrets and Foreign arrive only as parameters. Linux Dir uses openat2(RESOLVE_BENEATH), Net enforces explicit allowlists, Secret is unreadable, and a missing grant exits 103 naming everything omitted. Dependencies from pkg.hirsel.ai stay inside the ceiling you grant them.'],
   local: ['Content-addressed code', 'A name can stay. The code can change.',
-    'Hirsel can reuse a local body check when its recorded inputs match. A function revision covers the checked code it can reach. An edit to a called body can change the caller’s revision while its public name and signature stay fixed. This Store helper reads the revision of a versioned descriptor.'],
+    'Hirsel can reuse a local body check when its recorded inputs match. A function revision covers the checked code it can reach. An edit to a called body can change the caller’s revision while its public name and signature stay fixed.'],
   fast: ['Fast', 'A straight line across the hill.',
     ['Development builds use Cranelift and release builds use LLVM.',
       ['run', 'A standard-library byte search compares a block of byte lanes and turns the matches into a bit mask.'],
@@ -575,6 +578,8 @@ const SUB = {
   fast: [['Run', 'fast_run'], ['Build', 'fast']],
 };
 const VCOPY = {
+  local_rev: ['A name can stay. The code can change.',
+    'Hirsel can reuse a local body check when its recorded inputs match. A function revision covers the checked code it can reach. An edit to a called body can change the caller’s revision while its public name and signature stay fixed. This Store helper reads the revision of a versioned descriptor.'],
   safe_lean: ['What survives a snapshot?',
     'This is an ordinary Hirsel definition. Lean checks that any finite sequence of these snapshots preserves the projected map and its root metadata. Reference counts, capacity failures and update operations are outside the theorem.'],
 };
@@ -2429,7 +2434,8 @@ function stackDraw(c, s, S, st, t, a, layer, packed) {
       note('helper 2', p2[0] - 8, p2[1] - 4, la, { align: 'right' });
       /* the process is named at its right corner, or under its front corner where the screen ends first */
       const pr = K(PROC[2], PROC[1]);
-      if (MOB || pr[0] + 8 + 80 > W - 12) { const pf = [[PROC[0], PROC[1]], [PROC[2], PROC[1]], [PROC[2], PROC[3]], [PROC[0], PROC[3]]].map(q => K(q[0], q[1])).reduce((m, q) => q[1] > m[1] ? q : m); note('one process', pf[0], pf[1] + 14, la * .9); }
+      if (MOB || pr[0] + 8 + 80 > W - 12) { const pf = [[PROC[0], PROC[1]], [PROC[2], PROC[1]], [PROC[2], PROC[3]], [PROC[0], PROC[3]]].map(q => K(q[0], q[1])).reduce((m, q) => q[1] > m[1] ? q : m);
+        if (pf[0] + 14 + 80 <= W - 8) note('one process', pf[0] + 14, pf[1] + 2, la * .9, { align: 'left' }); else note('one process', pf[0], pf[1] + 14, la * .9); }
       else note('one process', pr[0] + 8, pr[1] - 10, la * .9, { align: 'left' });
       RESIDENT.concat(ADDS).forEach(([h, k, nm], j) => {
         const [U0, V0] = SLOTS[h][k], add = j >= 3 ? addedAt(st, t, j - 3) : 1; const q = K(U0 + 1.5, V0 - .05);
@@ -2450,8 +2456,11 @@ function stackDraw(c, s, S, st, t, a, layer, packed) {
   { const fv = lvis(s, 6) * a, la = lab(6);
     if (fv > .01) {
       const west = HOST_W, east = HOST_E, pW = K(west[0], west[3]), pE = K(east[0], east[3]);
-      note('west host', pW[0] - 8, pW[1] + ts * .1, fv * .9, { align: 'right' });
-      note('east host', pE[0] - 8, pE[1] + ts * .1, fv * .9, { align: 'right' });
+      /* phone-wide the hosts are small: west host is lifted clear of the route into it, and east host
+         is named under its own diamond so it never lands on the west one */
+      note('west host', pW[0] - 8, pW[1] + ts * .1 - (MOB ? 11 : 0), fv * .9, { align: 'right' });
+      if (MOB) { const eb = K(east[2], east[3]); note('east host', eb[0], eb[1] + 12, fv * .9); }
+      else note('east host', pE[0] - 8, pE[1] + ts * .1, fv * .9, { align: 'right' });
       const cp = K((CTRL[0] + CTRL[2]) / 2, CTRL[1]), headE = fph.p >= 3 ? 1 - fph.from : fph.from;
       note('controller', cp[0], cp[1] - ts * .2 - 30, fv, { sub: 'fleet.places' });
       note('A · head → ' + (headE ? 'east' : 'west'), cp[0], cp[1] - ts * .2 + 2, fv * (fph.p === 3 && !reduced ? .55 + .45 * Math.sin((t - fs.m) * .3) : 1), { size: MOB ? 10.5 : 11.5, col: INK });
@@ -3104,7 +3113,7 @@ function renderDom(v, quiet) {
     $('bPrev').disabled = !pv; $('bPrev').setAttribute('aria-label', pv ? 'Back to ' + COPY[pv][0] : 'Back');
     $('bNext').classList.toggle('over', over); $('bNext').setAttribute('aria-label', over ? 'On to the ' + TNAME[trailOf(nx)] + ' trail' : 'On to ' + COPY[nx][0]);
     /* a strip wider than its room keeps the stop you stand on in view */
-    const ix = $('idx'), on = strip.querySelector('.on'); if (on && ix.scrollWidth > ix.clientWidth + 1) ix.scrollLeft = Math.max(0, strip.offsetLeft + on.offsetLeft - (ix.clientWidth - on.offsetWidth) / 2);
+    const on = strip.querySelector('.on'), wide = strip.scrollWidth > strip.clientWidth + 1; strip.classList.toggle('over', wide); if (on && wide) strip.scrollLeft = Math.max(0, on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2);
   }
   $('det').hidden = !REPLAYS[v] || reduced;
   if (quiet) return;
