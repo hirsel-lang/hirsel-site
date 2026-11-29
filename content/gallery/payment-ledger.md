@@ -4,7 +4,7 @@ group   = "live"
 order   = 15
 status  = "live"
 kicker  = "live · runs in your browser · hirsel-lang/systems"
-summary = "Six merchant Places on three hosts, compiled to a 463,652-byte Wasm module that runs in the tab and imports nothing. Drop a reply and retry it, move a shard, send a write from a stale epoch, kill a host or spill a cold tier; the page checks the conservation invariant after every step."
+summary = "The textbook thirteen-box payment system, rebuilt as one Hirsel Place per merchant: the receipt check, the double-entry posting and the journal append commit in one transaction. It runs in your tab as a 463,652-byte Wasm module with no imports, so you can drop replies, send stale writes and kill hosts while the page checks that money is conserved."
 
 [visual]
 kind    = "diagram"

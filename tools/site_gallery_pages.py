@@ -53,8 +53,8 @@ PLAYABLE = (
         slug="payment-ledger",
         title="Double-entry payment ledger",
         description=(
-            "A double-entry payment ledger in Hirsel: six merchant Places on three hosts, idempotent "
-            "retries, epoch fencing and tiered storage, running live as a Hirsel-compiled Wasm module."
+            "The textbook payment system as one Hirsel Place per merchant: idempotent receipts, "
+            "double entry and the journal in one transaction, live in the browser as a Wasm module."
         ),
         worker="ledger-worker.js",
         sources=("place", "ledger", "world"),

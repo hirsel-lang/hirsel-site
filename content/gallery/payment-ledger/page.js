@@ -68,10 +68,10 @@
     const card = document.createElement('article');
     card.className = 'host';
     card.dataset.online = 'true';
-    card.innerHTML = `<div class="h-head"><span>${name}</span><span class="h-idx">${h}</span><span class="h-state">ONLINE</span></div>
+    card.innerHTML = `<div class="h-head"><span>${name}</span><span class="h-idx">${h}</span><span class="h-state">online</span></div>
       <ul class="shards"></ul>
-      <div class="pyr"><div class="tier t-mem" title="In-memory batch: pending receipts and memory segments"><span class="tl">mem</span><span class="cells"></span><span class="tn">0</span></div>
-      <div class="tier t-nvme" title="Local NVMe segments"><span class="tl">nvme</span><span class="cells"></span><span class="tn">0</span></div></div>`;
+      <div class="pyr"><div class="tier t-mem" title="In-memory batch: pending receipts and memory segments"><span class="tl">Memory</span><span class="cells"></span><span class="tn">0</span></div>
+      <div class="tier t-nvme" title="Local NVMe segments"><span class="tl">NVMe</span><span class="cells"></span><span class="tn">0</span></div></div>`;
     el.hostGrid.appendChild(card);
     return {card, state: card.querySelector('.h-state'), shards: card.querySelector('.shards'),
       mem: card.querySelector('.t-mem'), nvme: card.querySelector('.t-nvme')};
@@ -246,7 +246,7 @@
       const H = hostEls[h];
       const was = H.card.dataset.online;
       H.card.dataset.online = String(up);
-      H.state.textContent = up ? 'ONLINE' : 'KILLED';
+      H.state.textContent = up ? 'online' : 'killed';
       if (was === 'true' && !up) { H.card.classList.remove('hit'); void H.card.offsetWidth; H.card.classList.add('hit'); }
     });
 
@@ -350,7 +350,7 @@
       const epoch = s.merchants[p.shard] ? s.merchants[p.shard].epoch : '';
       const detail = eventDetail(p, r);
       li.innerHTML = `<span class="lt">t${String(p.born).padStart(3, '0')}</span><span class="ls">M${p.shard}</span>`
-        + `<span class="lr">${ROUTE(p.source)}→${ROUTE(p.target)} <span class="le ev-${p.event.tag}">${eventName(p.event).toUpperCase()}</span></span>`
+        + `<span class="lr">${ROUTE(p.source)}→${ROUTE(p.target)} <span class="le ev-${p.event.tag}">${eventName(p.event)}</span></span>`
         + `<span class="lt">e${epoch}</span>`
         + (detail ? `<span class="lq">${escapeHtml(detail)}</span>` : '');
       frag.prepend(li);
@@ -384,7 +384,7 @@
   }
   const at = {
     client: () => { const r = box(el.client); return {x: r.x + r.w / 2, y: r.y + r.h}; },
-    row: m => { const r = box(rowEls[m].li); return {x: r.x + 10, y: r.y + r.h / 2}; },
+    row: m => { const r = box(rowEls[m].li); return {x: r.x + r.w / 2, y: r.y + 1}; },
     host: h => { const r = box(hostEls[h].card); return {x: r.x + r.w / 2, y: r.y + 12}; },
     mem: h => { const r = box(hostEls[h].mem); return {x: r.x + r.w / 2, y: r.y + r.h / 2}; },
     nvme: h => { const r = box(hostEls[h].nvme); return {x: r.x + r.w / 2, y: r.y + r.h / 2}; },
@@ -460,10 +460,10 @@
       }
       // A hairline of the path behind the packet, then a solid dot with a paper rim.
       const col = COLORS[f.color];
-      const tail = Math.max(0, t - 0.32);
+      const tail = Math.max(0, t - 0.2);
       ctx.strokeStyle = col;
       ctx.lineWidth = 1;
-      ctx.globalAlpha = alpha * 0.45;
+      ctx.globalAlpha = alpha * 0.3;
       ctx.beginPath();
       for (let k = 0; k <= 12; k++) {
         const q = point(f, tail + (t - tail) * k / 12);
