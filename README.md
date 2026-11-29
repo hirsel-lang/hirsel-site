@@ -50,7 +50,7 @@ Run it without `--check` to regenerate.
 ## Test your reading
 
 Every knowledge check on the site lives in `tools/site_checks.py`: the homepage's one question per
-stop ("In one question"), the questions at the end of each `/docs/` Part, and those on
+stop (the "Quiz" reading), the questions at the end of each `/docs/` Part, and those on
 `/docs/std/`, `/docs/spec/` and each spec chapter. It also holds the shared option-and-stamp
 styles and script. The docs generators import it. The homepage is hand-written, so the tool
 writes four marked regions into `site/index.html`: the shared styles, the shared script,

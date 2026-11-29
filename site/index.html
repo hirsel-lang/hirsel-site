@@ -101,7 +101,11 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 button:disabled{cursor:default;opacity:.38}
 a{color:inherit}
 .hero-stage{position:fixed;inset:0;width:100%;height:100dvh;overflow:hidden;z-index:1}
-canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* the stage in four layers: the hill, its grain, the cover's still ground, then the flock and its scenes */
+canvas#hill,#grain,canvas#ground,canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+canvas#hill,#grain,canvas#ground{pointer-events:none}
+#grain{background-size:220px 220px}
+canvas#ground{opacity:0}
 .wmfont{font-family:"Archivo Black","Arial Black","Inter",system-ui,sans-serif;font-weight:400;font-synthesis:none;letter-spacing:-.035em}
 
 header{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:24px;padding:calc(20px + var(--sat)) max(48px,var(--sar)) 14px max(48px,var(--sal));z-index:20;background:transparent}
@@ -174,7 +178,7 @@ header .strip button.on::after{transform:scaleX(1);opacity:1}
 .det button:hover,.det button:focus-visible{color:var(--ink);border-bottom-color:var(--ink)}
 .det button:hover svg,.det button:focus-visible svg{transform:rotate(-60deg)}
 /* the deep dive: closed, one more quiet row like Replay; open, the property as Hirsel source on oat */
-/* In words, in code, in one question: three readings of one slot. All stand in the same grid cell,
+/* In words, in code, a quiz: three readings of one slot. All stand in the same grid cell,
    so the slot is always as tall as the tallest and switching moves nothing; only opacity changes.
    The outgoing reading leaves quickly, the incoming one follows a beat behind, so they never mix. */
 .slot{display:grid;margin-top:20px}
@@ -406,8 +410,9 @@ header .menu:active{background:rgba(17,17,15,.06)}
 .list{position:fixed;inset:auto 0 0;margin:0;width:auto;max-width:none;max-height:min(88dvh,640px);overflow:auto;overscroll-behavior:contain;
   padding:8px max(12px,var(--sar)) calc(12px + var(--sab)) max(12px,var(--sal));border:0;border-radius:16px 16px 0 0;background:var(--cream);color:var(--ink);
   box-shadow:0 -10px 32px rgba(17,17,15,.10),0 -1px 0 var(--rule);
-  transition:transform var(--t-arrive) var(--ease),overlay var(--t-arrive) allow-discrete,display var(--t-arrive) allow-discrete}
-.list:not([open]){transform:translateY(100%)}
+  transition:transform 420ms var(--ease),overlay 420ms allow-discrete,display 420ms allow-discrete}
+/* the sheet goes faster than it came */
+.list:not([open]){transform:translateY(100%);transition-duration:300ms}
 @starting-style{.list[open]{transform:translateY(100%)}}
 .list::backdrop{background:rgba(17,17,15,.16);opacity:1;transition:opacity var(--t-state) var(--ease),overlay var(--t-state) allow-discrete,display var(--t-state) allow-discrete}
 .list:not([open])::backdrop{opacity:0}
@@ -436,6 +441,27 @@ header .menu:active{background:rgba(17,17,15,.06)}
   .bar .ticks{display:none}
   .panel{max-height:44vh}
 }
+/* words on their way out: a copy of what was read, fading where it stood while the new words wait */
+.leaving{pointer-events:none}
+/* the Lean proof of Safe: one card over the hill, on the page's own cream, opened from a pill on the stop */
+.lean{width:min(540px,calc(100% - 32px));max-height:min(86dvh,640px);margin:auto;padding:20px 24px 22px;overflow:auto;overscroll-behavior:contain;border:0;border-radius:14px;
+  background:var(--cream);color:var(--ink);box-shadow:0 18px 48px rgba(17,17,15,.14),0 0 0 1px var(--rule);
+  opacity:1;transform:none;transition:opacity 260ms var(--ease),transform 260ms var(--ease),overlay 260ms allow-discrete,display 260ms allow-discrete}
+.lean:not([open]){opacity:0;transform:translateY(8px);transition-duration:180ms}
+@starting-style{.lean[open]{opacity:0;transform:translateY(8px)}}
+.lean::backdrop{background:rgba(17,17,15,.16);opacity:1;transition:opacity var(--t-state) var(--ease),overlay var(--t-state) allow-discrete,display var(--t-state) allow-discrete}
+.lean:not([open])::backdrop{opacity:0}
+@starting-style{.lean[open]::backdrop{opacity:0}}
+.lean .top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:0 -10px 0 0}
+.lean h2{margin:6px 0 0;font:400 24px/1.12 "Archivo Black","Arial Black",Inter,system-ui,sans-serif;font-synthesis:none;letter-spacing:-.02em;text-wrap:balance}
+.lean .x{flex:none;width:44px;height:44px;margin-top:-6px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:var(--mute);transition:color var(--t-state) var(--ease),background-color var(--t-state) var(--ease)}
+.lean .x svg{width:16px;height:16px}
+.lean .x:hover,.lean .x:focus-visible{color:var(--ink);background:rgba(17,17,15,.06)}
+.lean>p{margin:12px 0 0;font-size:15px;line-height:1.55;color:var(--body);max-width:52ch;text-wrap:pretty}
+.lean .code{margin-top:16px;padding-top:14px;border-top:1px solid var(--rule);overflow:visible}
+.lean .code+.code{margin-top:14px}
+.lean .src{margin-top:14px}
+@media (max-width:700px){.lean{padding:16px 18px 18px}.lean h2{font-size:21px}.lean>p{font-size:14.5px}}
 @media (hover:hover){
   .bar a.step:hover,.bar .step:not(:disabled):hover,.list ol button:hover,.list .x:hover{color:var(--ink)}
   header .menu:hover{opacity:1;background:rgba(17,17,15,.06)}
@@ -448,12 +474,14 @@ header .menu:active{background:rgba(17,17,15,.06)}
   .list,.list:not([open]){transform:none;transition:opacity var(--t-state) var(--ease),overlay var(--t-state) allow-discrete,display var(--t-state) allow-discrete}
   .list:not([open]){opacity:0}
   @starting-style{.list[open]{opacity:0}}
+  .lean,.lean:not([open]){transform:none}
+  @starting-style{.lean[open]{transform:none}}
 }
 </style>
 <!-- without scripts: keep the cover readable, hide only the interactive canvas and walk buttons -->
 <noscript><style>
 html,body{height:auto;overflow:auto}
-#c,#walkIn,#walkLang,.panel,.bar,.list{display:none!important}
+#hill,#grain,#ground,#c,#walkIn,#walkLang,.panel,.bar,.list,.lean{display:none!important}
 .ns-trails{max-width:42rem;margin:0 max(48px,var(--sal)) 64px;padding-top:8px;border-top:1px solid var(--rule)}
 .ns-trails h2{margin:28px 0 10px;font-size:20px;font-weight:600;letter-spacing:-.01em}
 .ns-trails ol{margin:0;padding-left:1.4em;font-size:15px;line-height:1.55;color:#3d3b35}
@@ -485,6 +513,9 @@ html,body{height:auto;overflow:auto}
 </header>
 
 <div class="hero-stage" id="heroStage">
+  <canvas id="hill" aria-hidden="true"></canvas>
+  <div id="grain" aria-hidden="true"></div>
+  <canvas id="ground" aria-hidden="true"></canvas>
   <canvas id="c" aria-hidden="true"></canvas>
   <p class="cap" id="cap" aria-hidden="true" hidden></p>
   <p class="sr" id="status" role="status" aria-live="polite"></p>
@@ -572,7 +603,7 @@ html,body{height:auto;overflow:auto}
   <div class="deep" id="deep" role="group" aria-label="Read this">
     <button id="wordsBtn" data-r="words" aria-pressed="true" aria-controls="pBody">In words</button>
     <button id="codeBtn" data-r="code" aria-pressed="false" aria-controls="code">In code</button>
-    <button id="quizBtn" data-r="quiz" aria-pressed="false" aria-controls="quiz">In one question</button>
+    <button id="quizBtn" data-r="quiz" aria-pressed="false" aria-controls="quiz">Quiz</button>
     <span class="tally" id="tally" aria-hidden="true" hidden></span>
   </div>
   <div class="walk">
@@ -604,6 +635,15 @@ html,body{height:auto;overflow:auto}
   </div>
   <div class="trails" id="listTrails" role="group" aria-label="Trail"><button data-t="stack" aria-pressed="false">Stack</button><button data-t="language" aria-pressed="false">Language</button></div>
   <ol id="listItems"></ol>
+</dialog>
+
+<dialog class="lean" id="lean" aria-labelledby="leanT">
+  <div class="top">
+    <h2 id="leanT"></h2>
+    <button class="x" id="leanX" aria-label="Close" autofocus><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
+  </div>
+  <p id="leanP"></p>
+  <div class="code" id="leanCode"></div>
 </dialog>
 
 <script>
@@ -672,16 +712,21 @@ const COPY = {
    have its own line and words. Each entry: [the label on its switch, the key of its code]. */
 const SUB = {
   packing: [['Helper choice', 'packing'], ['Packed code', 'packing_load']],
-  safe: [['Ownership', 'safe'], ['Lean proof', 'safe_lean']],
   local: [['Check', 'local'], ['Revision', 'local_rev']],
   fast: [['Run', 'fast_run'], ['Build', 'fast']],
 };
 const VCOPY = {
   local_rev: ['A name can stay. The code can change.',
     'Checking a body reads only that body and the signatures it names, so Hirsel reuses a body’s check when nothing it read has changed. Each function also has a revision: a digest of its checked code and the code it reaches. Edit a callee and the caller’s revision changes, though its name and signature do not. Edit a comment and no revision changes. This Store helper reads the revision of a versioned descriptor.'],
-  safe_lean: ['What survives a snapshot?',
-    'This is an ordinary Hirsel definition. Lean checks that any finite sequence of these snapshots preserves the projected map and its root metadata. Reference counts, capacity failures and update operations are outside the theorem.'],
 };
+/* Safe's Lean proof, read in a card opened from the stop: its question, its words, the Hirsel
+   function (CODE.safe_lean) and the theorem Lean checks about it */
+const LEAN = ['What survives a snapshot?',
+  'This is an ordinary Hirsel definition. Lean checks that any finite sequence of these snapshots preserves the projected map and its root metadata. Reference counts, capacity failures and update operations are outside the theorem.'];
+const LEAN_THM = [
+  [['k', 'theorem'], ' ', ['d', 'snapshot_history'], ' (m ', ['o', ':'], ' ', ['t', 'OMap'], ' K V) (history ', ['o', ':'], ' ', ['t', 'List'], ' ', ['t', 'Unit'], ') ', ['o', ':']],
+  ['    history.foldl (', ['k', 'fun'], ' version _ ', ['o', '=>'], ' snapshot version) m ', ['o', '='], ' m'],
+];
 /* In code: each stop as real Hirsel, opened on request. The library excerpts are quoted from the
    Hirsel source exactly as printed there; the short examples are checked by `hirsel check` as shown
    (refusals explain why the checker rejects the line); the shell lines are transcripts. no: the
@@ -842,7 +887,7 @@ const CODE = {
 const CCAP = {
   packing: 'How the in-process host chooses a helper',
   packing_load: 'Packed code: Hirsel source inside a native loader test',
-  safe_lean: 'The Hirsel function in the Lean proof of snapshot preservation',
+  safe_lean: 'The Hirsel function',
   fast: 'One measured edit, cached',
 };
 const SRC_AT = 'https://github.com/hirsel-lang/hirsel/blob/0b45392e4db0c2e9f97f91c2d76c6bdabf21f6b5/';
@@ -871,7 +916,7 @@ const ACTS = {
   fleet: [['Move Place A', 'move']],
   simulation: [['Replay the cut', 'replay']],
   packages: [['Edit a comment', 'comment', true], ['Exceed ceiling', 'ceiling', true]],
-  safe_lean: [['Take a snapshot', 'snap'], ['Read the theorem', 'theorem', true]],
+  safe: [['Lean proof', 'lean']],
   local_rev: [['Edit callee', 'callee'], ['Edit comment', 'comment']],
 };
 /* which reading of a stop is open; and the key its words, code and controls are filed under */
@@ -1337,86 +1382,150 @@ const FARS = [
   { par: .3, up: 80, a1: 12, f1: .0027, p1: 4.1, a2: 6, f2: .0071, p2: 1.9, col: '#F7F0E4' },
   { par: .45, up: 42, a1: 14, f1: .0033, p1: .7, a2: 7, f2: .0089, p2: 3.3, col: '#F5EEE0' },
 ];
-const farY = (L, x) => { const X = x + pan * L.par; return rb - L.up + Math.sin(X * L.f1 + L.p1) * L.a1 + Math.sin(X * L.f2 + L.p2) * L.a2; };
-let GRAIN = null;
-function makeGrain() {
+/* the grain: one seeded tile, laid once as the background of its own layer over the hill and under the flock */
+{
   const c = document.createElement('canvas'), S = 220; c.width = c.height = S; const g = c.getContext('2d'), r = mb(31);
   for (let i = 0; i < 2600; i++) { const x = r() * S, y = r() * S, d = r(); g.fillStyle = d < .7 ? 'rgba(60,50,30,' + (.05 + r() * .07).toFixed(3) + ')' : 'rgba(255,255,250,' + (.25 + r() * .3).toFixed(3) + ')'; g.fillRect(x, y, d < .9 ? 1 : 1.5, d < .9 ? 1 : 1.5); }
-  GRAIN = ctx.createPattern(c, 'repeat');
+  document.getElementById('grain').style.backgroundImage = 'url(' + c.toDataURL() + ')';
 }
-/* a dry-stone dyke: a run of small stones along a far slope, then down it */
-function dyke(L, X0, X1, Xturn, drop, a) {
-  ctx.fillStyle = INK;
-  for (let x = -4; x < W + 4; x += 3.1) {
-    const X = x + pan * L.par, Xm = ((X % 2600) + 2600) % 2600; if (Xm < X0 || Xm > X1) continue;
-    const y = farY(L, x) + 9 + Math.max(0, Xm - Xturn) * drop, n = Math.floor(X / 3.1);
-    const h = 1.3 + hh(n, 21) * 1.1; ctx.globalAlpha = a * (.7 + hh(n, 22) * .3); ctx.fillRect(x, y - h, 2.2, h);
+/* the hill has its own canvas. Every layer of it is a pure function of world x (x + pan·par),
+   drawn with the ridge base as y = 0, so a layer can be painted for any stretch of world once and
+   then only placed: a walk paints each layer once into a strip as wide as the whole pan, and each
+   frame is five copies. At rest nothing touches it. */
+const hcv = document.getElementById('hill'), hctx = hcv.getContext('2d');
+const fy = (L, X) => -L.up + Math.sin(X * L.f1 + L.p1) * L.a1 + Math.sin(X * L.f2 + L.p2) * L.a2;
+const ny = X => Math.sin(X * .0041) * 16 + Math.sin(X * .0107 + 1.3) * 8;
+/* one ridge line on the world grid from Xa to Xb, as an open run or closed down to yb */
+function ridgePath(c, f, ox, Xa, Xb, step, yb) {
+  const X0 = Math.floor(Xa / step) * step; let X = X0;
+  c.beginPath();
+  if (yb !== undefined) c.moveTo(X0 - ox, yb);
+  for (; X <= Xb + step; X += step) { const y = f(X); if (yb === undefined && X === X0) c.moveTo(X - ox, y); else c.lineTo(X - ox, y); }
+  if (yb !== undefined) { c.lineTo(X - step - ox, yb); c.closePath(); }
+}
+function farPaint(c, k, ox, Xa, Xb, yb) {
+  const L = FARS[k], f = X => fy(L, X);
+  c.fillStyle = L.col; ridgePath(c, f, ox, Xa, Xb, 8, yb); c.fill();
+  c.strokeStyle = INK; c.lineWidth = 1; c.globalAlpha = .035 + k * .015; ridgePath(c, f, ox, Xa, Xb, 8); c.stroke(); c.globalAlpha = 1;
+}
+/* a dry-stone dyke: a run of small stones along a far slope, then down it, each stone fixed in the world */
+function dykePaint(c, k, X0, X1, Xturn, drop, a, ox, Xa, Xb) {
+  const L = FARS[k]; c.fillStyle = INK;
+  for (let n = Math.floor((Xa - 4) / 3.1), n1 = Math.ceil((Xb + 4) / 3.1); n <= n1; n++) {
+    const X = n * 3.1, Xm = ((X % 2600) + 2600) % 2600; if (Xm < X0 || Xm > X1) continue;
+    const y = fy(L, X) + 9 + Math.max(0, Xm - Xturn) * drop, h = 1.3 + hh(n, 21) * 1.1;
+    c.globalAlpha = a * (.7 + hh(n, 22) * .3); c.fillRect(X - ox, y - h, 2.2, h);
   }
-  ctx.globalAlpha = 1;
+  c.globalAlpha = 1;
 }
-function drawHill() {
-  ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
-  FARS.forEach((L, k) => {
-    ctx.fillStyle = L.col; ctx.beginPath(); ctx.moveTo(0, H);
-    for (let x = 0; x <= W + 8; x += 8) ctx.lineTo(x, farY(L, x));
-    ctx.lineTo(W, H); ctx.fill();
-    ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.globalAlpha = .035 + k * .015; ctx.beginPath();
-    for (let x = 0; x <= W + 8; x += 8) { const y = farY(L, x); x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); ctx.globalAlpha = 1;
-  });
-  dyke(FARS[1], 300, 1500, 1100, .05, .11);
-  dyke(FARS[2], 1500, 2400, 2050, .09, .14);
-  ctx.fillStyle = HILL; ctx.beginPath(); ctx.moveTo(0, H);
-  for (let x = 0; x <= W + 8; x += 8) ctx.lineTo(x, rY(x, pan, rb));
-  ctx.lineTo(W, H); ctx.fill();
+function nearPaint(c, ox, Xa, Xb, yb) {
+  c.fillStyle = HILL; ridgePath(c, ny, ox, Xa, Xb, 8, yb); c.fill();
   /* air over the near brow: the hill pales toward its own ridge line */
-  const top = rb - 26, hz = ctx.createLinearGradient(0, top, 0, top + 150);
+  const hz = c.createLinearGradient(0, -26, 0, 124);
   hz.addColorStop(0, 'rgba(250,245,235,.75)'); hz.addColorStop(1, 'rgba(250,245,235,0)');
-  ctx.save(); ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x <= W + 8; x += 8) ctx.lineTo(x, rY(x, pan, rb)); ctx.lineTo(W, H); ctx.clip();
-  ctx.fillStyle = hz; ctx.fillRect(0, top, W, 152); ctx.restore();
-  ctx.strokeStyle = INK; ctx.lineWidth = 1;
-  ctx.globalAlpha = .13; ctx.beginPath(); for (let x = 0; x <= W + 8; x += 8) { const y = rY(x, pan, rb); x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
+  c.fillStyle = hz; c.fill();
+  c.strokeStyle = INK; c.lineWidth = 1;
+  c.globalAlpha = .13; ridgePath(c, ny, ox, Xa, Xb, 8); c.stroke();
   for (let k = 1; k < 26; k++) {
-    const off = 11 * k + 1.25 * k * k; if (rb + off - 40 > H) break;
-    ctx.globalAlpha = .022 + Math.min(k, 8) * .0035; ctx.beginPath();
-    for (let x = 0; x <= W + 10; x += 10) { const y = rY(x, pan, rb) + off + Math.sin((x + pan) * .0052 + k * 1.9) * (2 + k * .6); x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-    ctx.stroke();
+    const off = 11 * k + 1.25 * k * k; if (off - 40 > yb) break;
+    c.globalAlpha = .022 + Math.min(k, 8) * .0035;
+    ridgePath(c, X => ny(X) + off + Math.sin(X * .0052 + k * 1.9) * (2 + k * .6), ox, Xa, Xb, 10); c.stroke();
   }
-  ctx.globalAlpha = 1;
-  if (GRAIN) { ctx.fillStyle = GRAIN; ctx.fillRect(0, 0, W, H); }
+  c.globalAlpha = 1;
 }
-
-/* the hill only changes while the view walks; otherwise it is painted once and reused */
-let hillCv = null, hillKey = '';
+/* the layers back to front, each with its parallax and the band of y it can reach (the near hill,
+   opaque, hides everything of the far ones below its own ridge) */
+const HLAYERS = [
+  { par: FARS[0].par, y0: -140, y1: 26, paint: (c, ox, Xa, Xb, yb) => farPaint(c, 0, ox, Xa, Xb, yb) },
+  { par: FARS[1].par, y0: -104, y1: 26, paint: (c, ox, Xa, Xb, yb) => farPaint(c, 1, ox, Xa, Xb, yb) },
+  { par: FARS[2].par, y0: -68, y1: 26, paint: (c, ox, Xa, Xb, yb) => { farPaint(c, 2, ox, Xa, Xb, yb); dykePaint(c, 2, 1500, 2400, 2050, .09, .14, ox, Xa, Xb); } },
+  { par: FARS[1].par, y0: -96, y1: -28, paint: (c, ox, Xa, Xb) => dykePaint(c, 1, 300, 1500, 1100, .05, .11, ox, Xa, Xb) },
+  { par: 1, y0: -30, y1: null, paint: nearPaint },
+];
+/* the hill at rest, painted straight onto its canvas at the current pan and ridge */
+function paintHill() {
+  hctx.setTransform(1, 0, 0, 1, 0, 0); hctx.fillStyle = BG; hctx.fillRect(0, 0, hcv.width, hcv.height);
+  hctx.setTransform(DPR, 0, 0, DPR, 0, rb * DPR);
+  for (const L of HLAYERS) { const ox = pan * L.par; L.paint(hctx, ox, ox - 4, ox + W + 4, L.y1 === null ? H - rb + 2 : L.y1); }
+  hctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+/* a walk's strips: each layer over the whole stretch of world the walk will show, placed so that
+   at the walk's end every strip lands on whole device pixels and the last frame is the resting hill */
+const SPOOL = HLAYERS.map(() => document.createElement('canvas'));
+let strips = null;
+function makeStrips() {
+  strips = { panB, rbB, full: true, L: [] };
+  HLAYERS.forEach((L, j) => {
+    const lo = Math.min(panA, panB) * L.par - 4, hi = Math.max(panA, panB) * L.par + W + 4, xb = panB * L.par;
+    const y1 = L.y1 === null ? H - Math.min(rbA, rbB) + 2 : L.y1;
+    let sd = Math.min(DPR, 8192 / (hi - lo + 2), 8192 / (y1 - L.y0 + 2));
+    if (sd < DPR) strips.full = false;
+    const ox = xb - Math.ceil((xb - lo) * sd) / sd, oy = Math.floor((rbB + L.y0) * sd) / sd - rbB;
+    const w = hi - ox, h = y1 - oy, dw = Math.ceil(w * sd), dh = Math.ceil(h * sd), c = SPOOL[j];
+    if (c.width < dw || c.height < dh) { c.width = Math.max(c.width, dw); c.height = Math.max(c.height, dh); }
+    const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, dw, dh);
+    g.setTransform(sd, 0, 0, sd, 0, -oy * sd); L.paint(g, ox, ox, ox + w, y1);
+    strips.L.push({ c, par: L.par, ox, oy, sd, sw: dw, sh: dh });
+  });
+}
+function blitStrips() {
+  hctx.setTransform(1, 0, 0, 1, 0, 0); hctx.fillStyle = BG; hctx.fillRect(0, 0, hcv.width, hcv.height);
+  /* on whole device pixels: a full-resolution strip is then copied, never resampled */
+  for (const s of strips.L) hctx.drawImage(s.c, 0, 0, s.sw, s.sh, Math.round((s.ox - pan * s.par) * DPR), Math.round((rb + s.oy) * DPR), s.sw * DPR / s.sd, s.sh * DPR / s.sd);
+}
+const idle = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 500 }) : f => setTimeout(f, 60);
+/* a long walk's strips are pooled; the very wide ones are let go once the walk is over */
+function trimStrips() { if (strips) return; for (const c of SPOOL) if (c.width * c.height > 3 * hcv.width * hcv.height) c.width = c.height = 0; }
+let hillAt = '';
 function hillLayer() {
-  if (tr < 1) { hillKey = ''; drawHill(); return; }
-  const key = cv.width + 'x' + cv.height + ':' + pan.toFixed(2) + ':' + rb.toFixed(2);
-  if (key !== hillKey) {
-    if (!hillCv) hillCv = document.createElement('canvas');
-    hillCv.width = cv.width; hillCv.height = cv.height;
-    const main = ctx; ctx = hillCv.getContext('2d'); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    drawHill(); ctx = main; hillKey = key;
-  }
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(hillCv, 0, 0); ctx.restore();
+  const k = pan + ',' + rb; if (k === hillAt) return; hillAt = k;
+  if (!strips) { paintHill(); return; }
+  if (trR < 1) { blitStrips(); return; }
+  /* landed: a full-resolution strip already holds the resting hill; a softer one is repainted once idle */
+  if (pan === strips.panB && rb === strips.rbB) blitStrips(); else paintHill();
+  const soft = !strips.full; strips = null;
+  idle(() => { if (soft && trR >= 1 && hillAt === k) paintHill(); trimStrips(); });
+}
+/* the cover's ground (walls, posts, patches, the chalk of both trails at rest) is baked once onto
+   its own canvas; fades set the canvas's opacity, and the pointer's extra chalk is drawn over it */
+const gcv = document.getElementById('ground'), gctx = gcv.getContext('2d');
+let gAt = null, gKey = '', gOp = '';
+function groundLayer(s, a) {
+  if (s && a > .01) {
+    const k = s.bk();
+    if (s !== gAt || k !== gKey) {
+      gAt = s; gKey = k; gctx.setTransform(1, 0, 0, 1, 0, 0); gctx.clearRect(0, 0, gcv.width, gcv.height); gctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      const m = ctx; ctx = gctx; s.bake(); ctx = m;
+    }
+  } else a = 0;
+  const op = a >= .999 ? '1' : a.toFixed(3);
+  if (op !== gOp) { gOp = op; gcv.style.opacity = op; }
 }
 
 /* ---------- slots: every scene asks for N places; who stands where is decided at the cut ---------- */
 /* how far the ridge flock reaches below the ridge line (rows, jitter and the line's own swell) */
 const RIDGE_B = () => MOB ? 36 : 48;
-function geom(view, pe) {
+/* a view's layout: the ridge under the header and the box its scene has, beside or above its text.
+   prepPanel writes, geomOf only reads what was measured, so many panels can share one layout pass */
+function prepPanel(pe, hdB) { pe.dataset.by = hdB + (MOB ? 36 : 64) + RIDGE_B() + 12; pe.style.top = STACK ? '' : Math.round(H / 2) + 'px'; pe.style.maxHeight = ''; }
+function geomOf(view, hdB, pn) {
   const g = { vi: VIEWS.indexOf(view) };
   g.pTo = PAN(view) * W * .55;
-  /* a phone's hill rises to the same height as every other view's, so the sky stays a strip */
-  if (view === 'hill') { g.rTo = MOB ? Math.round(Math.max(88, H * .11, document.querySelector('header').getBoundingClientRect().bottom + 36)) : H * .23; return g; }
-  const hd = document.querySelector('header').getBoundingClientRect();
-  g.hdB = hd.bottom; g.rTo = hd.bottom + (MOB ? 36 : 64);
-  pe = pe || $('panel'); const by = g.rTo + RIDGE_B() + 12; pe.dataset.by = by;
-  pe.style.top = STACK ? '' : Math.round(H / 2) + 'px'; pe.style.maxHeight = '';
-  const pn = pe.getBoundingClientRect(); g.pn = pn;
-  /* the panel is one height in words or in code (its slot holds the taller of the two) */
+  g.hdB = hdB; g.rTo = hdB + (MOB ? 36 : 64);
+  const by = g.rTo + RIDGE_B() + 12;
+  g.pn = pn;
+  /* the panel is one height in words, in code or in the quiz (its slot holds the tallest of the three) */
   g.ph = pn.height;
   if (STACK) { const m = MOB ? 16 : 32; g.box = { x: m, y: by, w: W - 2 * m, h: pn.top - 14 - by }; }
   else { const x0 = pn.right + (W <= 1000 ? 44 : 64); g.box = { x: x0, y: by, w: W - 48 - x0, h: H - 52 - by }; }
   return g;
+}
+function geom(view) {
+  /* a phone's hill rises to the same height as every other view's, so the sky stays a strip */
+  if (view === 'hill') return { vi: VIEWS.indexOf(view), pTo: PAN(view) * W * .55, rTo: MOB ? Math.round(Math.max(88, H * .11, document.querySelector('header').getBoundingClientRect().bottom + 36)) : H * .23 };
+  const hdB = document.querySelector('header').getBoundingClientRect().bottom, pe = $('panel');
+  prepPanel(pe, hdB);
+  return geomOf(view, hdB, pe.getBoundingClientRect());
 }
 /* the band a view's block (its scene, and beside it its text) has to stand in under the ridge,
    and the sky, gaps and the block's height measured against it. Stacked, the text is pinned to the
@@ -1427,41 +1536,57 @@ function band(g, eh) {
   const RB = RIDGE_B(), Hc = STACK ? eh : Math.max(eh, g.ph);
   return { Hc, top: g.hdB + RB, bot: STACK ? g.pn.top - 12 : H - 20 };
 }
-/* a hidden stand-in for the panel, so any view's text can be measured without touching the live one */
-let ghost = null;
-function ghostOf(v) {
-  if (!ghost) {
-    ghost = $('panel').cloneNode(true); ghost.removeAttribute('id'); ghost.removeAttribute('aria-live');
-    ghost.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
-    ghost.setAttribute('aria-hidden', 'true'); ghost.inert = true; ghost.style.visibility = 'hidden';
-    ghost.querySelectorAll('*').forEach(el => { el.style.opacity = el.style.transform = ''; });
-    ghost.style.maxHeight = '';
-    document.body.append(ghost);
-  }
-  ghost.hidden = false; fillPanel(ghost, v);
-  return ghost;
-}
 /* the ridge: one height for every view at a given window size, so walking between views never
    moves it. Each view asks for the sky its own block would leave (its gap above and below a third
    of the spare ground, up to a cap); the ridge takes the least of those, so the tallest view keeps
-   its balance and every other view stands its block in the middle of the ground below. */
-let SKY = null;
+   its balance and every other view stands its block in the middle of the ground below. Every view's
+   text is laid out at once in hidden stand-ins for the panel (each with all its readings, the quiz
+   among them), then all are measured in one pass. Kept until the size or the fonts change; the
+   answers given count too, but only between walks (the cover remeasures while idle, a step off it
+   drops a stale one), so the ridge never moves under a walk that is going on. */
+let SKY = null, skyKey = '', skyAns = '', fontGen = 0;
+const ansSig = () => VIEWS.filter(answered).join(',');
+const skyAt = () => W + 'x' + H + '@' + DPR + ':' + fontGen;
 function skyNow() {
-  if (SKY !== null) return SKY;
-  const B = BAND(); let sky = Infinity;
-  for (const v of VIEWS) {
-    if (v === 'hill') continue;
+  const key = skyAt();
+  if (SKY !== null && key === skyKey) return SKY;
+  const B = BAND(), hdB = document.querySelector('header').getBoundingClientRect().bottom;
+  const tpl = $('panel').cloneNode(true); tpl.removeAttribute('id'); tpl.removeAttribute('aria-live');
+  tpl.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+  tpl.setAttribute('aria-hidden', 'true'); tpl.inert = true; tpl.hidden = false;
+  tpl.style.visibility = 'hidden'; tpl.style.transform = ''; tpl.style.maxHeight = '';
+  tpl.querySelectorAll('*').forEach(el => { el.style.opacity = el.style.transform = el.style.maxHeight = ''; });
+  const box = document.createElement('div'), vs = VIEWS.filter(v => v !== 'hill');
+  const ghosts = vs.map(v => { const gh = tpl.cloneNode(true); fillPanel(gh, v, true); box.append(gh); return gh; });
+  document.body.append(box);
+  /* one mono size for all of them, from the first one's slot (every panel is the same width) */
+  fitSize(ghosts[0]); const fs = codeFit.split('|')[1];
+  for (const gh of ghosts) { gh.querySelectorAll('.code pre').forEach(p => { p.style.fontSize = fs + 'px'; }); prepPanel(gh, hdB); }
+  const rects = ghosts.map(gh => gh.getBoundingClientRect());
+  box.remove();
+  let sky = Infinity;
+  vs.forEach((v, i) => {
     const keep = SUBV[v], n = SUB[v] ? SUB[v].length : 1;
     for (let j = 0; j < n; j++) {
       if (SUB[v]) SUBV[v] = j;
-      const g = geom(v, ghostOf(v)), sc = SC[v](g), bd = band(g, sc.ext[1] - sc.ext[0]);
+      const g = geomOf(v, hdB, rects[i]), sc = SC[v](g), bd = band(g, sc.ext[1] - sc.ext[0]);
       const free = bd.bot - bd.top - bd.Hc, gap = Math.min(B.maxGap, Math.max(B.minGap, free / 3.1));
       sky = Math.min(sky, free - 2 * gap);
     }
     if (SUB[v]) SUBV[v] = keep;
-  }
-  ghost.hidden = true;
+  });
+  skyKey = key; skyAns = ansSig();
   return SKY = Math.max(B.minSky, Math.round(sky));
+}
+/* the cover measures the walk's ridge while idle, so the first step onto a trail pays nothing:
+   the page is put in walk mode, measured and put back inside one task, so nothing paints between */
+function warmSky() {
+  if (view !== 'hill' || (SKY !== null && skyKey === skyAt() && skyAns === ansSig())) return;
+  const de = document.documentElement, show = [$('wm'), $('idx')], hide = [$('land'), $('footStrip')];
+  de.classList.add('walk-mode'); document.body.classList.add('in-walk'); show.forEach(e => e.hidden = false); hide.forEach(e => e.hidden = true);
+  if (!laid) layTrail('stack');
+  if (skyAns !== ansSig()) SKY = null;
+  try { skyNow(); } finally { de.classList.remove('walk-mode'); document.body.classList.remove('in-walk'); show.forEach(e => e.hidden = true); hide.forEach(e => e.hidden = false); }
 }
 /* side by side: the panel stands on the scene's middle while it fits, rises toward the ridge when
    it does not, and is pinned and scrolling only once it is taller than the room under the ridge */
@@ -1593,21 +1718,39 @@ SC.hill = (g) => {
   let redSlot = 0; slots.forEach((l, j) => { if (Math.hypot(l.cx - rp[0], l.cy - rp[1]) < Math.hypot(slots[redSlot].cx - rp[0], slots[redSlot].cy - rp[1])) redSlot = j; });
   return {
     slots, redSlot, ids: [], key: 0, redGrazes: true,
-    ground(t, a) {
-      for (const w of segs) drawWall(w.A, w.B, w.st, a * .19 * w.fa, w.k);
-      for (const p of posts) { const k = (MOB ? .5 : .6) + .3 * cl01((p[1] - g.rTo) / (H - g.rTo)); post(p[0], p[1], a * .3 * sm((p[1] - top) / 220), k); }
-      for (const l of slots) patch(l.cx, l.cy, cw * .43, ch * .43, a * .85);
+    ground(t, a) { paintGround(a, true); },
+    /* at rest the ground is baked (trails at their resting ink, answered chalk included) and only the
+       pointer's extra ink is drawn each frame, over the baked dot */
+    bake() { paintGround(1, false); },
+    bk: () => trailDone.stack + ',' + trailDone.language,
+    ink(a) {
       ctx.save(); ctx.fillStyle = INK;
       for (const t in trails) {
-        const T = trails[t], hi = trailHi[t], walked = T.len * trailDone[t];
+        const hi = trailHi[t]; if (hi <= .005) continue;
+        const T = trails[t], walked = T.len * trailDone[t], base = MOB ? .36 : .26;
         for (const [x, y, d, k] of T.dots) {
           const f = sm(d / 40) * (1 - sm((d - T.len + 70) / 70)); if (f <= .01) continue;
-          ctx.globalAlpha = a * f * k * ((MOB ? .36 : .26) + hi * .46 + (d < walked ? .16 : 0)); ctx.beginPath(); ctx.arc(x, y, (MOB ? 1 : 1.15) + hi * .45, 0, Math.PI * 2); ctx.fill();
+          const dn = d < walked ? .16 : 0, at = a * f * k * (base + hi * .46 + dn), ab = a * f * k * (base + dn);
+          ctx.globalAlpha = 1 - (1 - at) / (1 - ab); ctx.beginPath(); ctx.arc(x, y, (MOB ? 1 : 1.15) + hi * .45, 0, Math.PI * 2); ctx.fill();
         }
       }
       ctx.restore();
     },
   };
+  function paintGround(a, live) {
+    for (const w of segs) drawWall(w.A, w.B, w.st, a * .19 * w.fa, w.k);
+    for (const p of posts) { const k = (MOB ? .5 : .6) + .3 * cl01((p[1] - g.rTo) / (H - g.rTo)); post(p[0], p[1], a * .3 * sm((p[1] - top) / 220), k); }
+    for (const l of slots) patch(l.cx, l.cy, cw * .43, ch * .43, a * .85);
+    ctx.save(); ctx.fillStyle = INK;
+    for (const t in trails) {
+      const T = trails[t], hi = live ? trailHi[t] : 0, walked = T.len * trailDone[t];
+      for (const [x, y, d, k] of T.dots) {
+        const f = sm(d / 40) * (1 - sm((d - T.len + 70) / 70)); if (f <= .01) continue;
+        ctx.globalAlpha = a * f * k * ((MOB ? .36 : .26) + hi * .46 + (d < walked ? .16 : 0)); ctx.beginPath(); ctx.arc(x, y, (MOB ? 1 : 1.15) + hi * .45, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
 };
 
 const SC_OWN = (g) => {
@@ -2395,8 +2538,8 @@ function stackScene(S) {
     const hgt = (y1 - y0) * ts + fr.top + fr.bot + CAPH, top = b.y + (b.h - hgt) / 2;
     const cam = { ox: b.x + b.w / 2 - (x0 + x1) / 2 * ts, oy: top + fr.top - y0 * ts, ts };
     const o = { from: null };
-    const camNow = () => o.from ? lerpCam(o.from.cam, cam, ease(Math.min(1, tr))) : cam;
-    const sNow = () => o.from ? lerp(o.from.s, S, ease(Math.min(1, tr))) : S;
+    const camNow = () => o.from ? lerpCam(o.from.cam, cam, ease(Math.min(1, trR))) : cam;
+    const sNow = () => o.from ? lerp(o.from.s, S, ease(Math.min(1, trR))) : S;
     const K = camK(cam), sz = c => Math.max(MOB ? 8 : 10, Math.min(40 * VS, c.ts * .42));
     /* the slots: the caller always; the subscribers at their stops; a sheep in each Place once there are several */
     const slots = [];
@@ -2814,65 +2957,7 @@ function stackDraw(c, s, S, st, t, a, layer, packed) {
 }
 ['handler', 'places', 'store', 'reactive', 'durable', 'packing', 'fleet', 'simulation', 'packages'].forEach((v, S) => { SC[v] = stackScene(S); });
 
-/* ---------- second readings of three language stops ---------- */
-/* Safe, the Lean proof: the same nine patches; one root post in front holds the map, and every
-   snapshot is one more tag staked to that same root. The theorem says the map read through any of
-   them is the map: any number of snapshots, the same bindings and root metadata. */
-const SC_LEAN = (g) => {
-  const b = g.box, ids = [], st = stOf('safe_lean');
-  /* phone-wide the theorem card lies over the map instead of under the tags, so the map has the room */
-  const cw = Math.min(b.w / (MOB ? 3.3 : 4.2), MOB ? (b.h - 130) / 1.77 : (b.h - 150) / 1.6, 200 * VS), ch = cw * .5, s = Math.min(cw * (MOB ? .27 : .32), 40 * VS);
-  const gx = b.x + b.w * (MOB ? .5 : .4), P = isoGrid(gx, b.y + 18 + s + ch * 1.5, 3, 3, cw);
-  const slots = P.map((p, k) => ({ x: p[0], y: p[1] + ch * .1, s, a: 1, rx: cw * .14, ry: ch * .14, slot: k }));
-  const gb = Math.max(...P.map(p => p[1] + ch * .5)), root = [gx, gb + 30];
-  const tagY = root[1] + 52, cardH = MOB ? 112 : 100;
-  const nOf = () => st.n || 0, tagsOf = n => n <= 3 ? ['m', ...Array.from({ length: n }, (x, j) => 'snapshot ' + (j + 1))] : ['m', '…', 'snapshot ' + (n - 1), 'snapshot ' + n];
-  return {
-    slots, redSlot: 4, ids, key: 60, start: 0,
-    ext: [Math.min(...slots.map(l => l.y - s * 1.15)) - 6, MOB ? tagY + 22 + CAPH : tagY - 18 + cardH + 14 + CAPH],
-    cap: () => 'Lean checks the theorem for any number of snapshots',
-    ground(t, a) {
-      const u = reduced ? 999 : t - (st.snap ?? -999), pulse = u >= 0 && u < 60 ? Math.sin(u / 60 * Math.PI) : 0;
-      P.forEach(p => patch(p[0], p[1], cw * .44, ch * .44, a));
-      if (pulse > .01) { const O = [P[0], P[2], P[8], P[6]]; ctx.save(); ctx.globalAlpha = a * pulse * .6; ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.setLineDash([4, 4]);
-        ctx.beginPath(); ctx.moveTo(O[0][0], O[0][1] - ch * .5); ctx.lineTo(O[1][0] + cw * .5, O[1][1]); ctx.lineTo(O[2][0], O[2][1] + ch * .5); ctx.lineTo(O[3][0] - cw * .5, O[3][1]); ctx.closePath(); ctx.stroke(); ctx.restore(); }
-      /* the root: one post, and a line up into the map */
-      dashed([[root[0], root[1] - 14], [root[0], gb - ch * .3]], a * .35);
-    },
-    over(t, a) {
-      const th = st.theorem ? sm(reduced ? 1 : (t - st.theorem) / 18) : 0;
-      post(root[0], root[1], a, MOB ? 2.2 : 2.8);
-      note('root', root[0] + 12, root[1] - 8, a, { align: 'left', sub: 'bindings and metadata' });
-      const n = nOf(), tags = tagsOf(n), sp = Math.min(MOB ? 78 : 104, (b.w - 40) / tags.length), x0 = gx - (tags.length - 1) * sp / 2;
-      const u = reduced ? 999 : t - (st.snap ?? -999);
-      tags.forEach((tg, j) => {
-        const x = Math.max(b.x + 30, Math.min(b.x + b.w - 30, x0 + j * sp)), fresh = j === tags.length - 1 && n > 0 ? sm(u / 24) : 1, al = a * fresh * (1 - (MOB ? 0 : th * .75));
-        if (tg !== '…') {
-          ctx.save(); ctx.globalAlpha = al * .55; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(x, tagY - 12); ctx.lineTo(root[0], root[1] + 2); ctx.stroke(); ctx.restore();
-          post(x, tagY - 8, al, MOB ? 1.4 : 1.7);
-        }
-        note(tg, x, tagY + 6, al, { size: MOB ? 11 : 12 });
-      });
-      if (th > .01) {
-        const cw2 = Math.min(b.w - 8, MOB ? 340 : 470), cx = Math.max(b.x + cw2 / 2, Math.min(b.x + b.w - cw2 / 2, gx));
-        const fz = MOB ? 10.5 : 12, lh = fz + 4, mono = n2 => n2 + 'px ' + getComputedStyle(document.body).getPropertyValue('--mono');
-        const sans = '500 ' + (fz - .5) + 'px Inter, system-ui, sans-serif', line = 'history.foldl (fun version _ => snapshot version) m = m';
-        ctx.save(); ctx.font = '400 ' + mono(fz - (MOB ? 1.5 : 1));
-        const code = ctx.measureText(line).width > cw2 - 28 ? ['history.foldl (fun version _ =>', '  snapshot version) m = m'] : [line];
-        ctx.font = sans; const words = 'Any number of successive snapshots preserves the original bindings and root metadata.'.split(' '), prose = []; let ln = '';
-        for (const w2 of words) { const tt = ln ? ln + ' ' + w2 : w2; if (ctx.measureText(tt).width > cw2 - 28) { prose.push(ln); ln = w2; } else ln = tt; } prose.push(ln);
-        const hgt = 12 + lh + 4 + code.length * lh + 10 + prose.length * lh + 10;
-        const y = MOB ? Math.max(b.y + 4, (P[0][1] + gb) / 2 - hgt / 2) : tagY - 18;
-        ctx.globalAlpha = a * th; ctx.fillStyle = BG; ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.roundRect(cx - cw2 / 2, y, cw2, hgt, 8); ctx.fill(); ctx.stroke();
-        ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = INK; const lx = cx - cw2 / 2 + 14;
-        ctx.font = '600 ' + mono(fz); ctx.fillText('theorem snapshot_history', lx, y + 12);
-        ctx.font = '400 ' + mono(fz - (MOB ? 1.5 : 1)); code.forEach((l2, k) => ctx.fillText(l2, lx, y + 12 + lh + 4 + k * lh));
-        ctx.font = sans; ctx.globalAlpha = a * th * .75; prose.forEach((l2, k) => ctx.fillText(l2, lx, y + 12 + lh + 4 + code.length * lh + 10 + k * lh));
-        ctx.restore();
-      }
-    },
-  };
-};
+/* ---------- second readings of two language stops ---------- */
 /* Content-addressed, revisions: two definitions, each on its patch under a fixed nameplate, each
    with a revision tag. Editing the callee's body gives it a new revision, and so its caller too;
    editing a comment leaves both where they were. */
@@ -2971,7 +3056,7 @@ const SC_RUN = (g) => {
     },
   };
 };
-SC.safe = g => (vkey('safe') === 'safe_lean' ? SC_LEAN : SC_OWN)(g);
+SC.safe = SC_OWN;
 SC.local = g => (vkey('local') === 'local_rev' ? SC_REV : SC_CHECK)(g);
 SC.fast = g => (vkey('fast') === 'fast' ? SC_BUILD : SC_RUN)(g);
 
@@ -3017,8 +3102,17 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* scenes on their way out, each on its own clock, fading from the alpha it had when it was left:
    a second step taken mid-walk fades what is on screen from where it stood, never re-shows it */
 let scene = null, fading = [], view = null;
-let gT = 0, sT = 0, tr = 1, arr = -1, refit = false;
+/* tr is the walk's progress on the tick clock; trR is where it stands at the moment a frame is drawn,
+   between two ticks, so a walk is as smooth as the display. TRn: this walk's length in ticks */
+let gT = 0, sT = 0, tr = 1, trR = 1, arr = -1, refit = false;
 const TR = 104;
+let TRn = TR;
+/* a walk takes longer the further it goes: a step along a trail is quick, the cover's walk in and
+   out is the hero move, and a jump of several stops takes longest */
+function walkLen(from, to) {
+  const d = Math.abs(PAN(to) - PAN(from || 'hill')), far = d > 1 ? Math.min(120, 96 + 8 * d) : 0;
+  return from === null || from === 'hill' || to === 'hill' ? Math.max(TR, far) : far || 84;
+}
 const rend = Array.from({ length: N }, () => ({ x: 0, y: 0, s: 0, a: 0, face: 1, hd: 0 }));
 let snap = null, hop = new Float32Array(N);
 /* the cover's two trails: how strongly each is inked, easing toward what the pointer or focus asks */
@@ -3028,14 +3122,17 @@ const trailDone = { stack: 0, language: 0 };
 /* a finished trail: the red ram gives its arrival hop once more, on the global clock */
 let hopAt = -1;
 
+/* the canvases are sized only when the stage's size or density changes */
 function resize() {
-  const stage = document.getElementById('heroStage');
-  DPR = Math.min(2, window.devicePixelRatio || 1);
-  W = stage ? stage.clientWidth : innerWidth;
-  H = stage ? stage.clientHeight : innerHeight;
+  const stage = document.getElementById('heroStage'), d = Math.min(2, window.devicePixelRatio || 1);
+  const w = stage ? stage.clientWidth : innerWidth, h = stage ? stage.clientHeight : innerHeight;
+  if (d === DPR && w === W && h === H) return false;
+  DPR = d; W = w; H = h;
   MOB = W <= 700; STACK = W <= 900; VS = Math.max(1, Math.min(1.3, W / 1280, H / 900));
-  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  makeGrain(); SKY = null;
+  for (const c of [hcv, gcv, cv]) { c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); }
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  hillAt = ''; gAt = null; strips = null;
+  return true;
 }
 function build(v) {
   const g = geom(v); let sc = SC[v](g); sc.g = g;
@@ -3050,62 +3147,87 @@ const progOf = (i, T) => ease(i === REDI ? cl01((T - rw[0]) / (rw[1] - rw[0])) :
    brush, with a size that shrinks early and grows late, so sheep are small wherever the flock is
    close-packed */
 const bv = Array.from({ length: N }, () => [0, 0]);
-function moveAt(i, T, o, qx, qy, qs, qa) {
+function moveTo4(i, T, o, qx, qy, qs, qa, out, at) {
   const e = progOf(i, T), shrink = qs < o.s, es = ease(shrink ? cl01(T / .6) : cl01((T - .4) / .6)), b = Math.sin(e * Math.PI);
-  return [lerp(o.x, qx, e) + bv[i][0] * b, lerp(o.y, qy, e) - b * hop[i] + bv[i][1] * b, lerp(o.s, qs, es), lerp(o.a, qa, shrink ? es : e)];
+  out[at] = lerp(o.x, qx, e) + bv[i][0] * b; out[at + 1] = lerp(o.y, qy, e) - b * hop[i] + bv[i][1] * b; out[at + 2] = lerp(o.s, qs, es); out[at + 3] = lerp(o.a, qa, shrink ? es : e);
 }
+const M4 = new Float64Array(4);
+function moveAt(i, T, o, qx, qy, qs, qa) { moveTo4(i, T, o, qx, qy, qs, qa, M4, 0); return M4; }
 function pathAt(i, T) { const q = scene.L[i]; return moveAt(i, T, snap[i], q.x, q.y, q.s, q.a); }
 const RW = [[0, 1], [0, .7], [.3, 1], [.15, .85]], KS = 60;
 let rw = RW[0];
-function table() { const S = []; for (let k = 0; k <= KS; k++) { const row = []; for (let j = 0; j < N; j++) row.push(pathAt(j, k / KS)); S.push(row); } return S; }
+/* every sheep's walk sampled at KS + 1 steps: [x, y, size, alpha] at (k·N + j)·4 */
+const TB = new Float64Array((KS + 1) * N * 4);
+function table(rows) {
+  for (const j of rows) { const o = snap[j], q = scene.L[j]; for (let k = 0; k <= KS; k++) moveTo4(j, k / KS, o, q.x, q.y, q.s, q.a, TB, (k * N + j) * 4); }
+}
+const ALL = Array.from({ length: N }, (_, j) => j);
 function plan() {
   for (let i = 0; i < N; i++) { const o = snap[i], q = scene.L[i]; hop[i] = Math.min(6, Math.hypot(q.x - o.x, q.y - o.y) * .02); bv[i][0] = bv[i][1] = 0; }
   /* the red sheep: its own stretch of the clock */
-  let S = table(), best = -1e9, bw = RW[0];
+  table(ALL); let best = -1e9, bw = RW[0];
   for (const w of RW) {
     rw = w; let m = 9;
     for (let k = 1; k < KS; k++) {
-      const A = pathAt(REDI, k / KS); if (A[3] < .2) continue;
-      for (let j = 1; j < N; j++) { const B = S[k][j]; if (B[3] < .2 || Math.max(A[2], B[2]) < 15) continue; m = Math.min(m, Math.hypot(A[0] - B[0], A[1] - B[1]) / ((A[2] + B[2]) / 2)); }
+      const A = pathAt(REDI, k / KS), ax = A[0], ay = A[1], as = A[2]; if (A[3] < .2) continue;
+      for (let j = 1; j < N; j++) { const o = (k * N + j) * 4, bs = TB[o + 2]; if (TB[o + 3] < .2 || Math.max(as, bs) < 15) continue; m = Math.min(m, Math.hypot(ax - TB[o], ay - TB[o + 1]) / ((as + bs) / 2)); }
     }
     const v = Math.min(m, 1.1) - (w[1] - w[0] < 1 ? .04 : 0);
     if (v > best + 1e-6) { best = v; bw = w; }
   }
   rw = scene.from ? RW[0] : bw;
-  /* then any pair that would still brush each bows gently away from the other */
-  const rel = []; for (let i = 0; i < N; i++) { const o = snap[i], q = scene.L[i]; if (Math.max(o.s, q.s) >= 15 && Math.max(o.a, q.a) > .2) rel.push(i); }
+  /* then any pair that would still brush each bows gently away from the other. A pair whose walks,
+     each swept out by its hop and its largest bow and grown by half its size, never overlap can never
+     brush, so only the rest is looked at */
+  const rel = [], bx = [];
+  for (let i = 0; i < N; i++) {
+    const o = snap[i], q = scene.L[i]; if (!(Math.max(o.s, q.s) >= 15 && Math.max(o.a, q.a) > .2)) continue;
+    const sm2 = Math.max(o.s, q.s), r = sm2 * 2 + sm2 / 2;
+    rel.push(i); bx.push([Math.min(o.x, q.x) - r, Math.max(o.x, q.x) + r, Math.min(o.y, q.y) - 6 - r, Math.max(o.y, q.y) + r]);
+  }
+  const pairs = [];
+  for (let p = 0; p < rel.length; p++) for (let r = p + 1; r < rel.length; r++) { const A = bx[p], B = bx[r]; if (A[0] < B[1] && B[0] < A[1] && A[2] < B[3] && B[2] < A[3]) pairs.push(rel[p], rel[r]); }
+  const moved = new Uint8Array(N); let rows = [REDI];
   for (let pass = 0; pass < 24; pass++) {
-    S = table(); let any = false;
-    for (let p = 0; p < rel.length; p++) for (let r = p + 1; r < rel.length; r++) {
-      const i = rel[p], j = rel[r], A0 = S[0][i], B0 = S[0][j], A1 = S[KS][i], B1 = S[KS][j];
-      const fl = Math.min(.9, Math.hypot(A0[0] - B0[0], A0[1] - B0[1]) / ((A0[2] + B0[2]) / 2 || 1), Math.hypot(A1[0] - B1[0], A1[1] - B1[1]) / ((A1[2] + B1[2]) / 2 || 1));
+    table(rows); moved.fill(0); let any = false;
+    for (let pi = 0; pi < pairs.length; pi += 2) {
+      const i = pairs[pi], j = pairs[pi + 1], i0 = i * 4, j0 = j * 4, i1 = (KS * N + i) * 4, j1 = (KS * N + j) * 4;
+      const fl = Math.min(.9, Math.hypot(TB[i0] - TB[j0], TB[i0 + 1] - TB[j0 + 1]) / ((TB[i0 + 2] + TB[j0 + 2]) / 2 || 1), Math.hypot(TB[i1] - TB[j1], TB[i1 + 1] - TB[j1 + 1]) / ((TB[i1 + 2] + TB[j1 + 2]) / 2 || 1));
       let m = 9, mk = 0;
-      for (let k = 1; k < KS; k++) { const A = S[k][i], B = S[k][j]; if (A[3] < .2 || B[3] < .2 || Math.max(A[2], B[2]) < 15) continue; const d = Math.hypot(A[0] - B[0], A[1] - B[1]) / ((A[2] + B[2]) / 2); if (d < m) { m = d; mk = k; } }
+      for (let k = 1; k < KS; k++) {
+        const a = (k * N + i) * 4, b = (k * N + j) * 4; if (TB[a + 3] < .2 || TB[b + 3] < .2 || Math.max(TB[a + 2], TB[b + 2]) < 15) continue;
+        const d = Math.hypot(TB[a] - TB[b], TB[a + 1] - TB[b + 1]) / ((TB[a + 2] + TB[b + 2]) / 2); if (d < m) { m = d; mk = k; }
+      }
       if (m >= fl - .02) continue;
       any = true;
-      const A = S[mk][i], B = S[mk][j], Sz = (A[2] + B[2]) / 2; let ux = A[0] - B[0], uy = A[1] - B[1], ul = Math.hypot(ux, uy);
+      const a = (mk * N + i) * 4, b = (mk * N + j) * 4, Sz = (TB[a + 2] + TB[b + 2]) / 2; let ux = TB[a] - TB[b], uy = TB[a + 1] - TB[b + 1], ul = Math.hypot(ux, uy);
       if (ul < 1e-3) { const dx = scene.L[i].x - snap[i].x, dy = scene.L[i].y - snap[i].y, dl = Math.hypot(dx, dy) || 1; ux = -dy / dl; uy = dx / dl; } else { ux /= ul; uy /= ul; }
       const push = (fl - m) * Sz * .75 + 1;
       /* whichever is further from either end of its walk gives way more: the bow costs it least */
       const si = Math.sin(progOf(i, mk / KS) * Math.PI), sj = Math.sin(progOf(j, mk / KS) * Math.PI), f = push / Math.max(.1, si + sj);
-      bv[i][0] += ux * f; bv[i][1] += uy * f; bv[j][0] -= ux * f; bv[j][1] -= uy * f;
+      bv[i][0] += ux * f; bv[i][1] += uy * f; bv[j][0] -= ux * f; bv[j][1] -= uy * f; moved[i] = moved[j] = 1;
     }
     for (const i of rel) { const q = scene.L[i], lim = Math.max(snap[i].s, q.s) * 2, l = Math.hypot(bv[i][0], bv[i][1]); if (l > lim) { bv[i][0] *= lim / l; bv[i][1] *= lim / l; } }
     if (!any) break;
+    rows = []; for (let i = 0; i < N; i++) if (moved[i]) rows.push(i);
   }
 }
 function setView(v, first, again) {
   if (v === view && !again) return;
-  const wasHill = view === null || view === 'hill';
+  const from = view, wasHill = view === null || view === 'hill';
   const nowHill = v === 'hill';
   /* a walk along the stack keeps its one drawing: the camera and the count ease, nothing fades */
   const along = !first && !reduced && scene && scene.view && trailOf(v) === 'stack' ? scene.view() : null;
+  if (!first && !again && !reduced) leave(wasHill, nowHill);
+  if (leanD.open) leanD.close();
   view = v;
   if (!again) for (const k of variants(v)) ST[k] = {};
   renderDom(v, again);
   if (wasHill !== nowHill) {
     resize();
     if (!nowHill) window.scrollTo(0, 0);
+    /* an answer given since the ridge was measured can change a panel's height: measure again */
+    if (!nowHill && SKY !== null && ansSig() !== skyAns) SKY = null;
   }
   const instant = first || reduced;
   if (trailOf(v)) lastStop[trailOf(v)] = v;
@@ -3113,7 +3235,7 @@ function setView(v, first, again) {
   if (instant) fading = [];
   else if (along) fading = [];
   else {
-    const e0 = ease(Math.min(1, tr)), og = 1 - sm(e0 * 1.6), oo = 1 - sm(e0 * 1.5);
+    const e0 = ease(Math.min(1, trR)), og = 1 - sm(e0 * 1.6), oo = 1 - sm(e0 * 1.5);
     fading = fading.map(f => ({ ...f, g: f.g * og, o: f.o * oo })).filter(f => f.g > .01 || f.o > .01);
     if (scene) fading.push({ sc: scene, t: sT, g: sm((e0 - .35) / .65) * (arr >= 0 ? sm(arr / 54) : 1), o: sm((e0 - .5) / .5) * (arr >= 0 ? sm((arr - 40) / 40) : 1) });
   }
@@ -3122,26 +3244,47 @@ function setView(v, first, again) {
   scene.from = along;
   bindScene(scene, assign(scene, first ? null : snap));
   panA = pan; rbA = rb; panB = scene.g.pTo; rbB = scene.g.rTo;
-  sT = first ? (scene.start || 0) : 0; tr = instant ? 1 : 0;
+  sT = first ? (scene.start || 0) : 0; tr = trR = instant ? 1 : 0; TRn = walkLen(from, v);
   arr = first && !reduced ? 0 : -1;
   /* first arrival: the words come up with the flock, the name first, the way in last */
   if (first) {
     const nav = $('ovNav'), wk = $('panel').querySelector('.walk');
-    if (v === 'hill') textIn([...$('land').children, nav, $('footStrip')], [8, 36, 42, 54, 48, 62]);
-    else textIn([$('wm'), $('idx'), nav, $('pTitle'), $('slot'), $('det'), $('deep'), wk, $('handoff'), $('bar')], [8, 12, 16, 30, 35, 40, 42, 45, 48, 45]);
+    if (v === 'hill') textIn([...$('land').children, nav, $('footStrip')], [8, 36, 42, 54, 48, 62], 0, 38);
+    else textIn([$('wm'), $('idx'), nav, $('pTitle'), $('slot'), $('det'), $('deep'), wk, $('handoff'), $('bar')], [8, 12, 16, 30, 35, 40, 42, 45, 48, 45], 0, 38);
   }
-  if (instant) { pan = panB; rb = rbB; }
-  if (!instant) plan();
+  if (instant) { pan = panB; rb = rbB; strips = null; }
+  else { plan(); if (panA !== panB || rbA !== rbB) makeStrips(); else strips = null; }
   if (reduced) still();
   if (first) { pose(); snap = rend.map(r => ({ ...r })); }
+  /* the click's own work is not walked off as catch-up ticks: the walk starts on the next frame */
+  last = null; acc = 0;
+}
+/* the words being left fade where they stand (opacity only, quicker than words arrive) while the
+   new ones come in behind the walk: a copy of what was on screen, inert, over the live element */
+let leaving = [];
+function leave(wasHill, nowHill) {
+  for (const c of leaving) c.remove(); leaving = [];
+  const from = wasHill ? [$('land'), $('footStrip')] : [$('panel'), ...(nowHill ? [$('bar')] : [])];
+  for (const el of txtEls) if (el.getAnimations().some(an => an.id === 'txt' && an.playState === 'running')) el.dataset.xo = getComputedStyle(el).opacity;
+  for (const el of from) {
+    if (el.hidden || !el.offsetParent && getComputedStyle(el).position !== 'fixed') continue;
+    const c = el.cloneNode(true);
+    for (const n of [c, ...c.querySelectorAll('[id]')]) { if (n.id === 'bPrev' || n.id === 'bNext') n.style.justifyContent = n.id === 'bPrev' ? 'flex-start' : 'flex-end'; n.removeAttribute('id'); }
+    for (const n of [c, ...c.querySelectorAll('[data-xo]')]) if (n.dataset.xo !== undefined) { n.style.opacity = n.dataset.xo; delete n.dataset.xo; }
+    c.removeAttribute('aria-live'); c.setAttribute('aria-hidden', 'true'); c.inert = true; c.classList.add('leaving');
+    if (el.scrollTop) c.scrollTop = el.scrollTop;
+    el.after(c); leaving.push(c);
+    c.animate([{ opacity: getComputedStyle(c).opacity }, { opacity: 0 }], { duration: 120, easing: 'cubic-bezier(.33,1,.68,1)', fill: 'forwards' }).onfinish = () => { c.remove(); leaving = leaving.filter(x => x !== c); };
+  }
+  for (const el of txtEls) delete el.dataset.xo;
 }
 function still() {
   /* reduced motion: advance the seeded scene to its telling moment and draw one frame */
   sT = scene.key || 0; gT = 0;
-  tr = 1; pose(); draw();
+  tr = trR = 1; pose(); draw();
 }
 function pose() {
-  const moving = tr < 1 && snap;
+  const moving = trR < 1 && snap;
   for (let i = 0; i < N; i++) {
     const l = scene.L[i]; let p = scene.pose && !l.ridge ? scene.pose(i, l, sT) : null;
     if (!p) { const g2 = graze(i * 7 + 3, gT); p = { x: l.x + g2[0] * l.rx, y: l.y + g2[1] * l.ry - g2[3], face: g2[2], hd: g2[4] }; }
@@ -3150,11 +3293,11 @@ function pose() {
     let hd = reduced || (i === REDI && !scene.redGrazes) ? 0 : p.hd || 0;
     if (hd && scene.calm && !l.ridge) hd *= scene.calm(i, l, sT);
     if (moving) {
-      const e = progOf(i, tr), o = snap[i];
+      const e = progOf(i, trR), o = snap[i];
       r.face = Math.abs(p.x - o.x) > 4 && e > 0 && e < 1 ? (p.x > o.x ? 1 : -1) : (e >= 1 ? p.face : o.face);
-      const m = moveAt(i, tr, o, p.x, p.y, s, a); r.x = m[0]; r.y = m[1]; r.s = m[2]; r.a = m[3];
+      const m = moveAt(i, trR, o, p.x, p.y, s, a); r.x = m[0]; r.y = m[1]; r.s = m[2]; r.a = m[3];
       /* a walk between views: heads come up as it starts and may go down again once it has settled */
-      r.hd = Math.max(o.hd * (1 - sm(tr / .12)), hd * sm((tr - .85) / .15));
+      r.hd = Math.max(o.hd * (1 - sm(trR / .12)), hd * sm((trR - .85) / .15));
     } else { r.x = p.x; r.y = p.y; r.s = s; r.a = a; r.face = p.face; r.hd = hd; }
     if (arr >= 0) arrive(i, r);
     if (i === REDI && hopAt >= 0) { const u = (gT - hopAt) / 22; if (u >= 1 || u < 0) hopAt = -1; else if (u > 0) r.y -= Math.sin(u * Math.PI) * r.s * .16; }
@@ -3170,42 +3313,57 @@ function arrive(i, r) {
   if (i === REDI) { const u = (arr - d - ARR_D) / 22; if (u > 0 && u < 1) r.y -= Math.sin(u * Math.PI) * r.s * .16; }
 }
 function draw() {
-  const e = ease(Math.min(1, tr));
-  if (tr < 1) { pan = lerp(panA, panB, e); rb = lerp(rbA, rbB, e); } else { pan = panB; rb = rbB; }
+  const e = ease(Math.min(1, trR));
+  if (trR < 1) { pan = lerp(panA, panB, e); rb = lerp(rbA, rbB, e); } else { pan = panB; rb = rbB; }
   hillLayer();
-  const ga = arr >= 0 ? sm(arr / 54) : 1;
-  if (tr < 1) for (const f of fading) f.sc.ground && f.sc.ground(f.t, f.g * (1 - sm(e * 1.6)));
-  scene.ground && scene.ground(sT, (scene.from ? 1 : sm((e - .35) / .65)) * ga);
+  ctx.clearRect(0, 0, W, H);
+  const ga = arr >= 0 ? sm(arr / 54) : 1, sa = (scene.from ? 1 : sm((e - .35) / .65)) * ga, fg = f => f.g * (1 - sm(e * 1.6));
+  /* one cover at a time stands baked on its own canvas: the live one, else the one fading out */
+  let gs = scene.bake ? scene : null, gA = sa;
+  if (!gs && trR < 1) for (const f of fading) if (f.sc.bake) { gs = f.sc; gA = fg(f); }
+  groundLayer(gs, gA);
+  if (trR < 1) for (const f of fading) if (f.sc !== gs) f.sc.ground && f.sc.ground(f.t, fg(f));
+  if (gs) gs.ink(gA);
+  if (scene !== gs) scene.ground && scene.ground(sT, sa);
   const order = rend.map((r, i) => i).sort((p, q) => rend[p].y - rend[q].y);
   for (const i of order) { const r = rend[i]; sheep(r.x, r.y, r.s, r.face, i === REDI, r.a, r.hd); }
-  if (tr < 1) for (const f of fading) f.sc.over && f.sc.over(f.t, f.o * (1 - sm(e * 1.5)));
+  if (trR < 1) for (const f of fading) f.sc.over && f.sc.over(f.t, f.o * (1 - sm(e * 1.5)));
   const oa = (scene.from ? 1 : sm((e - .5) / .5)) * (arr >= 0 ? sm((arr - 40) / 40) : 1);
   scene.over && scene.over(sT, oa);
   caption(oa);
 }
 /* the scene's caption: one line under the drawing, saying what it shows now */
-let capTxt = null, capAt = '';
+let capTxt = null, capAt = '', capOp = null;
 function caption(a) {
   const el = $('cap'), txt = scene.cap ? scene.cap(sT) : '';
   if (txt !== capTxt) { capTxt = txt; el.textContent = txt; el.hidden = !txt; }
   if (!txt) return;
-  const b = scene.g.box, at = Math.round(b.x + b.w / 2) + ',' + Math.round(scene.ext[1] - CAPH + 10) + ',' + a.toFixed(2);
-  if (at === capAt) return; capAt = at;
-  el.style.left = Math.round(b.x + b.w / 2) + 'px'; el.style.top = Math.round(scene.ext[1] - CAPH + 10) + 'px'; el.style.opacity = a >= .99 ? '' : a.toFixed(2);
+  /* the place is written only when it moves; a fade writes only the opacity */
+  const b = scene.g.box, x = Math.round(b.x + b.w / 2), y = Math.round(scene.ext[1] - CAPH + 10), at = x + ',' + y, op = a >= .99 ? '' : a.toFixed(2);
+  if (at !== capAt) { capAt = at; el.style.left = x + 'px'; el.style.top = y + 'px'; }
+  if (op !== capOp) { capOp = op; el.style.opacity = op; }
 }
 function tick() {
   for (const t in trailHi) trailHi[t] += (trailWant[t] - trailHi[t]) * .14;
-  gT++; sT++; if (tr < 1) { tr = Math.min(1, tr + 1 / TR); if (tr >= 1 && refit) { refit = false; rebuild(); } }
-  if (arr >= 0 && ++arr > ARR_END) arr = -1;
-  if (txt) txt.t++;
+  gT++; sT++;
+  if (tr < 1) {
+    tr = Math.min(1, tr + 1 / TRn);
+    if (tr >= 1) { if (refit) { refit = false; rebuild(); } if (view === 'hill') idle(warmSky); }
+  }
+  if (arr >= 0 && ++arr > ARR_END) { arr = -1; if (view === 'hill') idle(warmSky); }
   if (tr < 1) for (const f of fading) f.t++;
 }
-let last = null, acc = 0, lastFrame = 0;
+let last = null, acc = 0, lastFrame = 0, trDrawn = -1;
+const STEP = 1000 / 60;
+/* ticks change the state; a frame draws it, at the walk's place between ticks. A frame that brings
+   no tick and no new walk position (every other frame at 120 Hz, at rest) draws nothing */
 function advance(now) {
   if (last === null) last = now;
   acc += Math.min(120, now - last); last = now;
-  let n = 0; while (acc >= 1000 / 60 && n < 8) { tick(); acc -= 1000 / 60; n++; }
-  pose(); draw(); paintText();
+  let n = 0; while (acc >= STEP && n < 8) { tick(); acc -= STEP; n++; }
+  trR = tr < 1 ? Math.min(1, tr + acc / STEP / TRn) : 1;
+  if (!n && trR === trDrawn) return;
+  trDrawn = trR; pose(); draw();
 }
 function frame() { lastFrame = performance.now(); advance(lastFrame); requestAnimationFrame(frame); }
 /* watchdog: where frames are not being produced (headless capture), keep the fixed-step clock going */
@@ -3215,28 +3373,23 @@ document.addEventListener('visibilitychange', () => { last = null; acc = 0; });
 
 /* ---------- page ---------- */
 const $ = id => document.getElementById(id);
-/* In words, in code or in one question: words on every load, then the reader's choice holds from view to view */
+/* In words, in code or as a quiz: words on every load, then the reader's choice holds from view to view */
 let reading = 'words';
-const strip = $('strip'), list = $('list'), listBtns = () => [...list.querySelectorAll('ol button')];
+const strip = $('strip'), list = $('list'), listBtns = () => [...list.querySelectorAll('ol button')], leanD = $('lean');
 /* the stops whose run can be wound back and walked again */
 const REPLAYS = { deterministic: DET };
-/* words arrive as the flock settles, on the flock's own tick clock: the old text goes at once and
-   the new rises in behind the walk. Only opacity and transform are written, never read back. */
+/* words arrive as the flock settles: the old text fades where it stands and the new rises in behind
+   the walk. The motion is the compositor's (opacity and transform), so it holds while the canvas works */
 const EASE = 'cubic-bezier(.16,1,.3,1)';
-let txt = null;
-function textIn(els, d0, step) {
-  if (txt) txt.els.forEach(([el]) => { el.style.opacity = el.style.transform = ''; });
-  txt = null; if (reduced) return;
-  txt = { t: 0, els: els.filter(Boolean).map((el, k) => [el, Array.isArray(d0) ? d0[k] : d0 + k * step, 38]) };
-  paintText();
-}
-function paintText() {
-  if (!txt) return; let done = true;
-  for (const [el, d, dur] of txt.els) {
-    const f = cl01((txt.t - d) / dur), e = 1 - Math.pow(1 - f, 3); if (f < 1) done = false;
-    el.style.opacity = f >= 1 ? '' : e.toFixed(3); el.style.transform = f >= 1 ? '' : 'translateY(' + ((1 - e) * 12).toFixed(2) + 'px)';
-  }
-  if (done) txt = null;
+let txtEls = [];
+function textIn(els, d0, step, dur) {
+  for (const el of txtEls) for (const an of el.getAnimations()) if (an.id === 'txt') an.cancel();
+  txtEls = []; if (reduced) return;
+  els.filter(Boolean).forEach((el, k) => {
+    const d = Array.isArray(d0) ? d0[k] : d0 + k * step;
+    const an = el.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { delay: d * STEP, duration: (dur || 30) * STEP, easing: 'cubic-bezier(.33,1,.68,1)', fill: 'backwards' });
+    an.id = 'txt'; txtEls.push(el);
+  });
 }
 /* a view's words into a panel: the live one, or the hidden stand-in that measures them. A stop read
    two ways lays out both readings in the same cells (its heading, its words, its code), so the panel
@@ -3256,7 +3409,7 @@ function bodyOf(words) {
   }
   return d;
 }
-function fillPanel(root, v) {
+function fillPanel(root, v, measure) {
   const q = sel => root.querySelector(sel), ks = variants(v), cur = vkey(v);
   const on = (el, k) => { el.dataset.k = k; el.classList.toggle('on', k === cur); return el; };
   q('h2').replaceChildren(...ks.map(k => { const sp = document.createElement('span'); sp.className = 'vt'; sp.textContent = wordsOf(v, k)[0]; return on(sp, k); }));
@@ -3282,11 +3435,11 @@ function fillPanel(root, v) {
   }));
   fillActs(root, v);
   fillQuiz(root, v);
-  fitCode(root);
+  if (!measure) fitCode(root);
   root.dataset.r = reading;
   root.querySelectorAll('.deep button').forEach(b => b.setAttribute('aria-pressed', b.dataset.r === reading ? 'true' : 'false'));
 }
-/* in one question: the stop's check (CHECKS, from tools/site_checks.py) on the shared core. The
+/* the quiz: the stop’s check (CHECKS, from tools/site_checks.py) on the shared core. The
    question is one per stop, whichever reading of the stop is open. The trail's last unanswered
    stop also keeps room for the line that says the trail is done, so answering moves nothing. */
 const answered = v => !!CHECKS[v] && CK.has(CHECKS[v].id);
@@ -3333,6 +3486,7 @@ function fillActs(root, v) {
   box.replaceChildren(...A.map(([lab, name, sw]) => {
     const b = document.createElement('button'); b.type = 'button'; b.dataset.a = name; b.textContent = ACT_LABEL[name] ? ACT_LABEL[name](k) : lab;
     if (sw) b.setAttribute('aria-pressed', stOf(k)[name] ? 'true' : 'false');
+    if (name === 'lean') b.setAttribute('aria-haspopup', 'dialog');
     return b;
   }));
 }
@@ -3369,16 +3523,21 @@ function codeLine(l, hl, no) {
    Stacked, a snippet taller than the room the panel has scrolls inside itself, under a fade. */
 const CODE_LONGEST = Math.max(...Object.values(CODE).flatMap(k => k.src.map(l => l.length).filter(n => n <= 48)));
 let codeFit = '';
-function fitCode(root) {
-  const box = root.querySelector('.code'), pres = [...box.querySelectorAll('pre')], pre = pres[0], base = MOB ? 12 : 13, floor = 11;
+function fitSize(root) {
+  const pre = root.querySelector('.code pre'), base = MOB ? 12 : 13, floor = 11;
   const w = root.querySelector('.slot').clientWidth, key = w + ':' + base;
-  if (!w) return;
+  if (!w || !pre) return false;
   if (codeFit.split('|')[0] !== key) {
     pre.style.fontSize = '100px'; const probe = document.createElement('span');
     probe.style.cssText = 'position:absolute;visibility:hidden;white-space:pre'; probe.textContent = 'x'.repeat(40); pre.append(probe);
     const adv = probe.getBoundingClientRect().width / 40 / 100; probe.remove();
     codeFit = key + '|' + Math.max(floor, Math.min(base, Math.floor(w / (CODE_LONGEST * adv) * 4) / 4));
   }
+  return true;
+}
+function fitCode(root) {
+  if (!fitSize(root)) return;
+  const box = root.querySelector('.code'), pres = [...box.querySelectorAll('pre')];
   pres.forEach(p => { p.style.fontSize = codeFit.split('|')[1] + 'px'; });
   const reads = [root.querySelector('.body'), box, root.querySelector('.quiz')];
   reads.forEach(el => { el.style.maxHeight = ''; });
@@ -3411,8 +3570,8 @@ function renderDom(v, quiet) {
   $('det').hidden = !REPLAYS[v] || reduced;
   paintMarks();
   if (quiet) return;
-  if (hill) textIn([...$('land').children, $('footStrip')], 26, 5);
-  else textIn([...(wasHill ? [$('wm'), $('idx')] : []), $('pTitle'), $('slot'), $('det'), $('deep'), $('panel').querySelector('.walk'), $('handoff'), ...(wasHill ? [$('bar')] : [])], view === null || arr >= 0 ? 20 : 30, 5);
+  if (hill) textIn([...$('land').children, $('footStrip')], 12, 4);
+  else textIn([...(wasHill ? [$('wm'), $('idx')] : []), $('pTitle'), $('slot'), $('det'), $('deep'), $('panel').querySelector('.walk'), $('handoff'), ...(wasHill ? [$('bar')] : [])], 12, 4);
 }
 const SHORT = { local: 'Content-addressed', authority: 'Authority' };
 /* walking: on along the trail, back to the hill from its first stop, and over to the other trail past its last */
@@ -3446,12 +3605,12 @@ const rebuild = () => {
   /* the red ram keeps the red place, wherever the new layout put it */
   const was = rof.indexOf(REDI); if (was !== scene.rs) { rof[was] = rof[scene.rs]; rof[scene.rs] = REDI; }
   bindScene(scene, rof);
-  panB = pan = scene.g.pTo; rbB = rb = scene.g.rTo; fading = []; tr = 1; sT = keepT;
+  panB = pan = scene.g.pTo; rbB = rb = scene.g.rTo; fading = []; tr = trR = 1; sT = keepT; strips = null;
   if (reduced) still(); else { pose(); draw(); }
 };
 addEventListener('resize', rebuild);
 /* headings reflow when the web fonts arrive; re-measure the panel and landing block then */
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { SKY = null; if (tr >= 1) rebuild(); else refit = true; });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fontGen++; if (tr >= 1) rebuild(); else refit = true; });
 
 $('wm').addEventListener('click', () => setView('hill'));
 /* the cover's two ways in: each opens its trail at the first stop, and inks its trail on the hill while pointed at */
@@ -3484,14 +3643,41 @@ $('bNow').addEventListener('click', e => openList(e.currentTarget));
 $('listX').addEventListener('click', () => list.close());
 list.addEventListener('click', e => { const r = list.getBoundingClientRect(); if (e.target === list && (e.clientY < r.top || e.clientX < r.left || e.clientX > r.right)) list.close(); });
 $('listItems').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; list.close(); setView(b.dataset.v); });
+/* Safe's Lean proof, in a card over the stop: its words, the Hirsel function, the theorem and where
+   both live; closed by Escape, the cross or a tap outside, and focus goes back to the pill */
+let leanFrom = null;
+function openLean(from) {
+  $('leanT').textContent = LEAN[0]; $('leanP').textContent = LEAN[1];
+  const block = (cap, lines) => {
+    const d = document.createElement('div'), p = document.createElement('p'), pre = document.createElement('pre');
+    p.className = 'ccap'; p.textContent = cap; pre.replaceChildren(...lines); d.append(p, pre); return d;
+  };
+  const c = CODE.safe_lean, hl = CODE_HL.safe_lean || [];
+  const fn = c.src.map((l, j) => { const sp = document.createElement('span'); sp.append(...codeLine(l, hl[j], false)); return sp; });
+  const thm = LEAN_THM.map(toks => {
+    const sp = document.createElement('span');
+    sp.append(...toks.map(t => { if (typeof t === 'string') return document.createTextNode(t); const e = document.createElement('span'); e.className = t[0]; e.textContent = t[1]; return e; }));
+    return sp;
+  });
+  const src = document.createElement('p'); src.className = 'src';
+  src.append(...SRC.safe_lean.map(([lab, path]) => { const a = document.createElement('a'); a.href = SRC_AT + path; a.textContent = lab; a.rel = 'noopener'; return a; }));
+  $('leanCode').replaceChildren(block(CCAP.safe_lean, fn), block('The theorem Lean checks', thm), src);
+  leanFrom = from; from.setAttribute('aria-expanded', 'true'); leanD.showModal();
+}
+leanD.addEventListener('close', () => {
+  const b = leanFrom; leanFrom = null; if (!b) return;
+  b.setAttribute('aria-expanded', 'false'); if (b.isConnected && b.offsetParent) b.focus({ preventScroll: true });
+});
+$('leanX').addEventListener('click', () => leanD.close());
+leanD.addEventListener('click', e => { const r = leanD.getBoundingClientRect(); if (e.target === leanD && (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right)) leanD.close(); });
 /* replay: wind the run back and play it again over the prints already on the ground */
 $('replayBtn').addEventListener('click', () => {
-  const run = REPLAYS[view]; if (!run || tr < 1) return;
+  const run = REPLAYS[view]; if (!run) return;
   sT = run.rewindFrom(sT);
   /* the mark turns back once, as the run does */
   const ic = $('replayBtn').querySelector('svg'); if (ic && ic.animate) ic.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-360deg)' }], { duration: 700, easing: EASE });
 });
-/* In words, in code, in one question: the same slot read three ways; switching fades one reading
+/* In words, in code, as a quiz: the same slot read three ways; switching fades one reading
    for another and moves nothing, so neither the panel nor the flock changes place */
 $('deep').addEventListener('click', e => {
   const b = e.target.closest('button[data-r]'); if (!b || b.dataset.r === reading) return;
@@ -3527,8 +3713,6 @@ function act(name) {
     case 'simulation:replay': st.replay = T; break;
     case 'packages:comment': st.comment = st.comment ? 0 : T; st.ceiling = 0; break;
     case 'packages:ceiling': st.ceiling = st.ceiling ? 0 : T; st.comment = 0; break;
-    case 'safe_lean:snap': st.n = (st.n || 0) + 1; st.snap = T; break;
-    case 'safe_lean:theorem': st.theorem = st.theorem ? 0 : T; break;
     case 'local_rev:callee': case 'local_rev:comment': st.log = (st.log || []).concat([[name, T]]); break;
     default: return;
   }
@@ -3537,7 +3721,7 @@ function act(name) {
   say(scene.cap ? scene.cap(reduced ? sT : sT + 400) : '');
   if (reduced) { pose(); draw(); }
 }
-$('acts').addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (b) act(b.dataset.a); });
+$('acts').addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (!b) return; if (b.dataset.a === 'lean') openLean(b); else act(b.dataset.a); });
 /* what a control did, said once for a screen reader */
 let sayT = 0;
 function say(t) { const el = $('status'); el.textContent = ''; clearTimeout(sayT); sayT = setTimeout(() => { el.textContent = t; }, 60); }
@@ -3548,6 +3732,7 @@ $('panel').addEventListener('keydown', e => { if (e.key === 'Tab') ptrFocus = nu
 addEventListener('hashchange', () => { const h = viewOfHash(location.hash.slice(1)); if (list.open) list.close(); if (h) setView(h); });
 addEventListener('keydown', e => {
   swiped = false;
+  if (leanD.open) return;
   if (list.open) {
     /* up and down walk the list; everything else is the dialog's own (Tab, Escape) */
     const B = listBtns(), k = B.indexOf(document.activeElement), d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
@@ -3574,7 +3759,7 @@ if (vv) vv.addEventListener('resize', () => document.documentElement.classList.t
 addEventListener('pointerdown', e => {
   swiped = false; if (view === 'hill' || e.pointerType === 'mouse') return;
   touching.add(e.pointerId);
-  if (touching.size > 1 || list.open || zoomed() || e.clientX < SW.EDGE || e.clientX > innerWidth - SW.EDGE) { sw = null; return; }
+  if (touching.size > 1 || list.open || leanD.open || zoomed() || e.clientX < SW.EDGE || e.clientX > innerWidth - SW.EDGE) { sw = null; return; }
   sw = { id: e.pointerId, x: e.clientX, y: e.clientY, lock: '', pts: [[e.clientX, e.timeStamp]] };
 }, true);
 addEventListener('pointermove', e => {
@@ -3588,7 +3773,7 @@ const endTouch = e => {
   touching.delete(e.pointerId);
   if (!sw || e.pointerId !== sw.id) return;
   const s = sw; sw = null;
-  if (e.type !== 'pointerup' || s.lock !== 'x' || list.open) return;
+  if (e.type !== 'pointerup' || s.lock !== 'x' || list.open || leanD.open) return;
   const dx = e.clientX - s.x, dy = e.clientY - s.y;
   if (Math.abs(dx) < Math.abs(dy) * 1.2) return;
   /* speed over the last few samples, in the stroke's own direction */
@@ -3619,7 +3804,7 @@ function scrollsFurther(el, dy) {
   return false;
 }
 addEventListener('wheel', e => {
-  if (view === 'hill' || e.ctrlKey || list.open) return;
+  if (view === 'hill' || e.ctrlKey || list.open || leanD.open) return;
   const k = e.deltaMode === 1 ? WH.LINE : e.deltaMode === 2 ? innerHeight : 1, dx = e.deltaX * k, dy = e.deltaY * k;
   if (!dy || Math.abs(dx) >= Math.abs(dy)) return;
   const t = e.timeStamp, gap = t - whAt; whAt = t;
