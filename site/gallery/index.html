@@ -22,6 +22,7 @@
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@hirselai">
   <meta name="twitter:title" content="Gallery — Hirsel">
   <meta name="twitter:description" content="Services, protocols, and libraries written in Hirsel: Runner and Store, the pkg.hirsel.ai package registry, pure-Hirsel real-time media and WebRTC networking, and hirsel.ai itself.">
   <meta name="twitter:image" content="https://hirsel.ai/og-image.png">
@@ -171,13 +172,14 @@ main.gallery{max-width:780px;margin:0 auto;padding:48px 28px 88px}
     <a href="https://pkg.hirsel.ai">Packages</a>
     <a href="/gallery/" aria-current="page">Gallery</a>
     <a href="https://github.com/hirsel-lang/hirsel">GitHub</a>
+    <a href="https://x.com/hirselai" aria-label="Hirsel on X">X</a>
   </nav>
 </header>
 
 <main class="gallery">
   <div class="hero-doc">
     <h1>Gallery</h1>
-    <p class="lead">Real services, network protocols, and libraries written in Hirsel show how explicit capabilities, bounded memory, and deterministic tests hold up in production.</p>
+    <p class="lead">Services, network protocols and libraries written in Hirsel. Each one runs under explicit capabilities and bounded memory, and is tested deterministically.</p>
   </div>
 
   <section class="entry" id="runner-store">
@@ -208,7 +210,7 @@ main.gallery{max-width:780px;margin:0 auto;padding:48px 28px 88px}
     </div>
     <p>The public registry at <a href="https://pkg.hirsel.ai"><code>https://pkg.hirsel.ai</code></a> runs in Hirsel from <code>core/programs/registry</code>.</p>
     <ul>
-      <li>Admission checks package content roots, compiles public interfaces, and computes exact capability authority cards.</li>
+      <li>Admission checks package content roots, compiles public interfaces, and lists exactly which capabilities each release reaches.</li>
       <li>Two signed append-only logs record releases and lifecycle status events covering retirements, takedowns, or OSV advisories.</li>
       <li>A Store-backed discovery daemon serves BM25 search, an MCP endpoint, JSON discovery tools, and zero-JavaScript HTML pages from one projection.</li>
     </ul>
@@ -224,10 +226,10 @@ main.gallery{max-width:780px;margin:0 auto;padding:48px 28px 88px}
       <h2>Real-time media and WebRTC</h2>
       <span class="kicker">pure Hirsel transport &middot; SFU</span>
     </div>
-    <p>Pure Hirsel packages implement audio and video transports with no <code>Foreign</code> code; <code>hirsel test --sim</code> and recorded replay verify them end to end.</p>
+    <p>Pure Hirsel packages implement audio and video transports with no <code>Foreign</code> code; they are tested with <code>hirsel test --sim</code> and recorded replay.</p>
     <ul>
       <li>Transport and security libraries include <code>dtls</code> for DTLS 1.2, <code>srtp</code> for SRTP and SRTCP, <code>rtp</code> with RTX pacing and bandwidth estimation, <code>rtp_jitter</code> for jitter buffering, <code>stun_ice</code> for STUN and ICE-lite, <code>turn</code> for TURN relay, <code>quic</code> for QUIC, <code>webtransport</code>, <code>moq</code> for Media over QUIC, and <code>sframe</code> for end-to-end encryption.</li>
-      <li>SFU and framing libraries include <code>webrtc_sfu</code> for simulcast and SVC, <code>media_bits</code> for bitstream parsing, <code>media_container</code> for Ogg or MP4 and WebM containers, and <code>media_record</code> for room capture.</li>
+      <li>SFU and framing libraries include <code>webrtc_sfu</code> for simulcast and SVC, <code>media_bits</code> for bitstream parsing, <code>media_container</code> for Ogg, MP4 and WebM containers, and <code>media_record</code> for room capture.</li>
     </ul>
     <p class="note ffi">Codec libraries in <code>hirsel-lang/codecs</code> such as <code>opus</code>, <code>av1</code>, <code>h264</code>, <code>image_jpeg</code>, and <code>image_webp</code> wrap C code behind explicit <code>Foreign</code> parameters, separate from the pure transport and SFU packages above.</p>
     <div class="links">
@@ -263,6 +265,7 @@ main.gallery{max-width:780px;margin:0 auto;padding:48px 28px 88px}
       <a href="/gallery/">Gallery</a>
       <a href="/docs/spec/">Spec</a>
       <a href="https://github.com/hirsel-lang/hirsel">GitHub</a>
+      <a href="https://x.com/hirselai" aria-label="Hirsel on X">X</a>
     </nav>
   </footer>
 </div>

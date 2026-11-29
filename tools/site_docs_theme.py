@@ -10,6 +10,8 @@ from __future__ import annotations
 import html
 import json
 
+from site_checks import CHECK_CSS, CHECK_JS, DOCS_CHECK_CSS, DOCS_CHECK_JS
+
 ORIGIN = "https://hirsel.ai"
 GITHUB_REPO = "https://github.com/hirsel-lang/hirsel"
 
@@ -57,6 +59,12 @@ OK_ICON = (
     '<svg class="ic-ok" viewBox="0 0 16 16" aria-hidden="true" fill="none" '
     'stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'
     '<path d="M3.2 8.4 6.5 11.7 12.8 4.8"/></svg>'
+)
+
+X_URL = "https://x.com/hirselai"
+X_ICON = (
+    '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">'
+    '<path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>'
 )
 
 GITHUB_ICON = (
@@ -173,6 +181,8 @@ header.top .gh{
 }
 header.top .gh:hover,header.top .gh:focus-visible{opacity:1;background:rgba(17,17,15,.06)}
 header.top .gh svg{width:19px;height:19px;display:block}
+header.top .gh.x{margin-right:-2px}
+header.top .gh.x svg{width:15px;height:15px}
 
 /* Two-column docs shell */
 .shell{display:flex;align-items:flex-start;max-width:1360px;margin:0 auto}
@@ -499,7 +509,7 @@ td code{white-space:nowrap}
   html{scroll-behavior:auto}
   aside.sidebar,.pill-copy,.nav-card,header.top .nav a::after{transition:none}
 }
-"""
+""" + CHECK_CSS + DOCS_CHECK_CSS
 
 DOCS_JS = """
 const AGENT_TXT = [
@@ -641,7 +651,7 @@ if (stdInput) {
     }
   });
 }
-"""
+""" + CHECK_JS + DOCS_CHECK_JS
 
 
 def render_sidebar(
@@ -804,7 +814,7 @@ def render_page(
     footer_html = (
         f'<footer class="doc-footer">'
         f'<span>Hirsel &middot; {html.escape(ref_note)} &middot; Run <code>hirsel explain primer</code> from your binary for exact local authority.</span>'
-        f'<span><a href="/docs/">Docs</a> &middot; <a href="https://pkg.hirsel.ai">Packages</a> &middot; <a href="/gallery/">Gallery</a> &middot; <a href="/docs/spec/">Spec</a> &middot; <a href="{GITHUB_REPO}">GitHub</a></span>'
+        f'<span><a href="/docs/">Docs</a> &middot; <a href="https://pkg.hirsel.ai">Packages</a> &middot; <a href="/gallery/">Gallery</a> &middot; <a href="/docs/spec/">Spec</a> &middot; <a href="{GITHUB_REPO}">GitHub</a> &middot; <a href="{X_URL}" aria-label="Hirsel on X">X</a></span>'
         f'</footer>'
     )
 
@@ -837,6 +847,7 @@ def render_page(
             '  <meta property="og:image:width" content="1200">',
             '  <meta property="og:image:height" content="630">',
             '  <meta name="twitter:card" content="summary_large_image">',
+            '  <meta name="twitter:site" content="@hirselai">',
             f'  <meta name="twitter:title" content="{escaped_title}">',
             f'  <meta name="twitter:description" content="{escaped_desc}">',
             f'  <meta name="twitter:image" content="{ORIGIN}/og-image.png">',
@@ -856,6 +867,7 @@ def render_page(
             f'  <nav class="nav" aria-label="Documentation">{top_nav_html}</nav>',
             '  <div class="right">',
             f'    <button class="pill-copy" id="copyAgent" type="button" title="Copy Hirsel docs and install links for coding agents" aria-live="polite">{COPY_ICON}{OK_ICON}<span class="lbl"><span class="idle">Copy for agents</span><span class="done" aria-hidden="true">Copied</span></span></button>',
+            f'    <a class="gh x" href="{X_URL}" aria-label="Hirsel on X" title="Hirsel on X">{X_ICON}</a>',
             f'    <a class="gh" href="{GITHUB_REPO}" aria-label="Source on GitHub" title="Source on GitHub">{GITHUB_ICON}</a>',
             "  </div>",
             "</header>",

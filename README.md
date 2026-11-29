@@ -47,6 +47,19 @@ tree. `HIRSEL_REPO` can stand in for `--hirsel-repo`. A source check runs in the
 too: `tools/site_highlight.py --check` (the landing page's highlighted Hirsel proof against the grammar).
 Run it without `--check` to regenerate.
 
+## Test your reading
+
+Every knowledge check on the site lives in `tools/site_checks.py`: the homepage's one question per
+stop ("In one question"), the questions at the end of each `/docs/` Part, and those on
+`/docs/std/`, `/docs/spec/` and each spec chapter. It also holds the shared option-and-stamp
+styles and script. The docs generators import it. The homepage is hand-written, so the tool
+writes four marked regions into `site/index.html`: the shared styles, the shared script,
+`const CHECKS`, and the noscript list. Run `tools/site_checks.py` after editing a question.
+`tools/build_site.py` runs `tools/site_checks.py --check` first. The build fails if a region is
+stale, or if a question breaks a law: 3 or 4 options, at most 25 words in a question, 12 in an
+option and 30 in a reason, and no more than half of a trail's or page's answers in one position.
+Answers are kept in the browser only, under `localStorage["hirsel.checks"]`.
+
 ## The server
 
 The server uses only Hirsel's standard library: `std.http` and `std.router` for HTTP/1.1, and

@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Hirsel — Your whole backend in one native binary</title>
-  <meta name="description" content="Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside explicit capabilities and memory and step budgets, and replays deterministically. Beyond local disk, you need only S3.">
+  <meta name="description" content="Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside the capabilities it was granted and the memory and step limits you set, and a recorded run replays exactly. Beyond local disk, you need only S3.">
   <meta name="theme-color" content="#FBF6EC">
   <meta name="color-scheme" content="light">
   <link rel="icon" href="/favicon.ico" sizes="any">
@@ -16,15 +16,16 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Hirsel">
   <meta property="og:title" content="Hirsel — Good fences make fast systems.">
-  <meta property="og:description" content="Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside explicit capabilities and memory and step budgets, and replays deterministically. Beyond local disk, you need only S3.">
+  <meta property="og:description" content="Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside the capabilities it was granted and the memory and step limits you set, and a recorded run replays exactly. Beyond local disk, you need only S3.">
   <meta property="og:url" content="https://hirsel.ai/">
   <meta property="og:image" content="https://hirsel.ai/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Hirsel ram mark, wordmark, and Hirsel code snippet showing explicit capabilities and byte budgets on warm cream.">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@hirselai">
   <meta name="twitter:title" content="Hirsel — Good fences make fast systems.">
-  <meta name="twitter:description" content="Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside explicit capabilities and memory and step budgets, and replays deterministically. Beyond local disk, you need only S3.">
+  <meta name="twitter:description" content="Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside the capabilities it was granted and the memory and step limits you set, and a recorded run replays exactly. Beyond local disk, you need only S3.">
   <meta name="twitter:image" content="https://hirsel.ai/og-image.png">
   <meta name="twitter:image:alt" content="Hirsel ram mark, wordmark, and Hirsel code snippet showing explicit capabilities and byte budgets on warm cream.">
   <script type="application/ld+json">
@@ -36,7 +37,7 @@
         "@id": "https://hirsel.ai/#website",
         "name": "Hirsel",
         "url": "https://hirsel.ai/",
-        "description": "Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside explicit capabilities and memory and step budgets, and replays deterministically. Beyond local disk, you need only S3.",
+        "description": "Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside the capabilities it was granted and the memory and step limits you set, and a recorded run replays exactly. Beyond local disk, you need only S3.",
         "inLanguage": "en"
       },
       {
@@ -46,7 +47,8 @@
         "url": "https://hirsel.ai/",
         "description": "Hirsel compiles your whole backend into one native binary.",
         "sameAs": [
-          "https://github.com/hirsel-lang/hirsel"
+          "https://github.com/hirsel-lang/hirsel",
+          "https://x.com/hirselai"
         ]
       },
       {
@@ -165,20 +167,31 @@ header .strip button.on::after{transform:scaleX(1);opacity:1}
 .panel .body .half b{font-weight:600;color:var(--ink);text-transform:capitalize}
 .panel .body .half b::after{content:".\2002"}
 .panel .body .half p{display:inline}
+.panel .body code{font-family:var(--mono);font-size:.875em;color:var(--ink);overflow-wrap:anywhere}
 .det{margin-top:14px}
 .det button{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:500;color:var(--mute);border-bottom:1px solid var(--rule);padding-bottom:1px;transition:color var(--t-state) var(--ease),border-color var(--t-state) var(--ease)}
 .det button svg{width:13px;height:13px;flex:none;transition:transform var(--t-state) var(--ease)}
 .det button:hover,.det button:focus-visible{color:var(--ink);border-bottom-color:var(--ink)}
 .det button:hover svg,.det button:focus-visible svg{transform:rotate(-60deg)}
 /* the deep dive: closed, one more quiet row like Replay; open, the property as Hirsel source on oat */
-/* In words, in code: two readings of one slot. Both stand in the same grid cell, so the slot is
-   always as tall as the taller of the two and switching moves nothing; only opacity changes. The
-   outgoing reading leaves quickly, the incoming one follows a beat behind, so they never mix. */
+/* In words, in code, in one question: three readings of one slot. All stand in the same grid cell,
+   so the slot is always as tall as the tallest and switching moves nothing; only opacity changes.
+   The outgoing reading leaves quickly, the incoming one follows a beat behind, so they never mix. */
 .slot{display:grid;margin-top:20px}
 .slot>*{grid-area:1/1;min-width:0}
-.panel .body,.panel .code{transition:opacity 120ms var(--ease),visibility 0s linear 120ms}
-.panel.code-on .body,.panel:not(.code-on) .code{opacity:0;visibility:hidden}
-.panel:not(.code-on) .body,.panel.code-on .code{transition:opacity 200ms var(--ease) 70ms,visibility 0s}
+.panel .body,.panel .code,.panel .quiz{transition:opacity 120ms var(--ease),visibility 0s linear 120ms}
+.panel:not([data-r=words]) .body,.panel:not([data-r=code]) .code,.panel:not([data-r=quiz]) .quiz{opacity:0;visibility:hidden}
+.panel[data-r=words] .body,.panel[data-r=code] .code,.panel[data-r=quiz] .quiz{transition:opacity 200ms var(--ease) 70ms,visibility 0s}
+/* the third reading: one question for the stop. A right answer is stamped in ink, a wrong one is
+   underlined in red, as the one refusal on the page is; progress is the grass's moss */
+.slot>.quiz{margin:0;padding:0;border:0}
+.quiz .qq{float:left;width:100%;padding:0;margin:0 0 12px;font:600 16px/1.42 Inter,system-ui,sans-serif;color:var(--ink);letter-spacing:-.01em;text-wrap:pretty}
+.quiz .qq+*{clear:both}
+.quiz .qq code{font-family:var(--mono);font-size:.88em;font-weight:500}
+.deep .tally{margin-left:auto;align-self:center;font:500 12px/1 var(--mono);color:var(--mute);font-variant-numeric:tabular-nums}
+header .strip button.done::before{content:"";position:absolute;right:-9px;top:50%;width:6px;height:3px;margin-top:-2px;background:var(--moss);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.ticks i.done{background:var(--moss)}
+.list ol button.done i{background:var(--moss)}
 .deep{display:flex;gap:18px;padding-top:14px}
 .det:not([hidden])+.deep{padding-top:10px}
 .deep button{position:relative;font-size:14px;font-weight:500;color:var(--mute);padding:3px 0 4px;transition:color var(--t-state) var(--ease)}
@@ -194,7 +207,7 @@ header .strip button.on::after{transform:scaleX(1);opacity:1}
    muted grey. Red belongs to the one refusal or failure only: its code is underlined in red and its
    comment is red. Lines keep their exact spacing; a size is fitted so code lines hold whole, and
    only a line still too long breaks, at a space, under a hanging indent. */
-.slot>.body,.code{align-self:start;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
+.slot>.body,.code,.slot>.quiz{align-self:start;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
 .slot>.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}
 .code{--umber:#80552A;--moss:#4F6A2E;--faint:rgba(17,17,15,.46)}
 .code pre{margin:0;padding-bottom:4px;font:400 13px/1.62 ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono","Liberation Mono",monospace;color:var(--ink);tab-size:2;font-variant-ligatures:none}
@@ -208,6 +221,57 @@ header .strip button.on::after{transform:scaleX(1);opacity:1}
 .code pre .no .c,.code pre .out{color:var(--red)}
 .code .x{text-decoration:underline 1.5px var(--red);text-underline-offset:.5em;text-decoration-skip-ink:none}
 .code pre ::selection{background:rgba(203,39,31,.18)}
+/* CHECK_CORE css: generated by tools/site_checks.py; do not edit */
+.opts{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.opt{position:relative;display:grid;grid-template-columns:auto 1fr 20px;align-items:center;gap:10px;width:100%;
+  min-height:38px;padding:7px 10px 8px 12px;border-radius:10px;text-align:left;font-size:14.5px;line-height:1.35;color:var(--ink);
+  box-shadow:inset 0 0 0 1px var(--rule-strong);
+  transition:box-shadow var(--t-press) var(--ease),background-color 260ms var(--ease),opacity 260ms var(--ease),color var(--t-press) var(--ease),transform var(--t-press) var(--ease)}
+.opt .k{font:500 11.5px/1 var(--mono);color:var(--mute);font-variant-numeric:tabular-nums}
+.opt code,.fb code,.qq code{font-family:var(--mono);font-size:.875em;color:var(--ink);overflow-wrap:anywhere}
+.opt:focus-visible{outline-offset:2px}
+.opt:not([aria-disabled]):hover{box-shadow:inset 0 0 0 1px var(--ink)}
+.opt:not([aria-disabled]):active{box-shadow:inset 0 0 0 1px var(--ink);transform:translateY(1px)}
+.opt[aria-disabled]{cursor:default}
+.opt .stamp{width:20px;height:20px;color:var(--ink);opacity:0;transform:rotate(var(--rot,-5deg))}
+.opt.ok{background:var(--paper);box-shadow:inset 0 0 0 1px var(--ink)}
+.opt.ok .stamp{opacity:1}
+.opt.ok.now{animation:ck-press 220ms var(--ease)}
+.opt.ok.now .stamp{animation:ck-stamp 240ms var(--ease) both}
+.opt.dim{opacity:.5}
+.opt.no{color:var(--mute)}
+.opt .t{text-decoration:underline 1.5px transparent;text-underline-offset:.32em;text-decoration-skip-ink:none;transition:text-decoration-color 160ms var(--ease)}
+.opt.no .t{text-decoration-color:var(--red)}
+.opt.no.now{animation:ck-nudge 240ms var(--ease)}
+.ck-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* the feedback line is as tall as the longest thing it can say, so an answer moves nothing */
+.fb{display:grid;margin:12px 0 0;min-height:3em;font-size:14px;line-height:1.5;color:var(--body,#2b2a26);text-wrap:pretty}
+.fb>*{grid-area:1/1;min-width:0}
+.fb .fbs{visibility:hidden}
+.fb b{font-weight:600;color:var(--ink)}
+.fb.no .fbm b{color:var(--red)}
+.fb .fbm.now{animation:ck-fb 200ms var(--ease) 60ms both}
+.fb .again{display:inline-block;line-height:inherit;margin-left:8px;font-size:13px;color:var(--mute);border-bottom:1px solid var(--rule);padding-bottom:1px}
+.fb button.again:hover,.fb button.again:focus-visible{color:var(--ink);border-bottom-color:var(--ink)}
+@keyframes ck-stamp{0%{opacity:0;transform:rotate(var(--rot)) scale(1.32)}55%{opacity:1;transform:rotate(var(--rot)) scale(.94)}100%{opacity:1;transform:rotate(var(--rot)) scale(1)}}
+@keyframes ck-press{35%{transform:translateY(1.5px)}}
+@keyframes ck-nudge{25%{transform:translateX(-3px)}60%{transform:translateX(2px)}}
+@keyframes ck-fb{from{opacity:0}}
+@media not ((hover:hover) and (pointer:fine)){ .opt{grid-template-columns:1fr 20px} .opt .k{display:none} }
+@media (max-width:700px){
+  .opts{gap:0;border-radius:10px;box-shadow:inset 0 0 0 1px var(--rule-strong)}
+  .opt{border-radius:0;box-shadow:none;min-height:40px}
+  .opts li+li .opt{box-shadow:inset 0 1px 0 var(--rule)}
+  .opt::before{content:"";position:absolute;inset:-2px 0}
+  .opts li:first-child .opt{border-radius:10px 10px 0 0}.opts li:last-child .opt{border-radius:0 0 10px 10px}
+  .opts .opt.ok{box-shadow:inset 0 0 0 1px var(--ink)}
+  .fb{font-size:13.5px}
+}
+@media (prefers-reduced-motion:reduce){
+  .opt,.opt .t{transition:none}
+  .opt.now,.opt.now .stamp,.fb .fbm.now{animation:none!important}
+}
+/* end CHECK_CORE css */
 .walk{display:flex;justify-content:space-between;gap:16px;margin-top:28px;padding-top:16px;border-top:1px solid var(--rule);font-size:14px;font-weight:500}
 .walk button{color:var(--mute);transition:color var(--t-state) var(--ease)} .walk button:hover,.walk button:focus-visible{color:var(--ink)}
 .walk .ar{display:inline-block;font-style:normal;transition:transform var(--t-state) var(--ease)}
@@ -276,6 +340,7 @@ header .strip button.on::after{transform:scaleX(1);opacity:1}
 }
 /* tablets: the scene takes the full width above, the text sits below on a readable measure */
 @media (max-width:900px) and (min-width:701px){
+  .quiz .qq,.quiz .opts,.quiz .fb{max-width:46ch}
   .panel{right:max(32px,var(--sar));top:auto;bottom:calc(24px + var(--sab));transform:none;width:auto;max-width:600px;max-height:46vh;overflow:auto}
   .panel .body{max-width:62ch}
   .walk{margin-top:16px;padding-top:12px}
@@ -308,9 +373,11 @@ header .strip button.on::after{transform:scaleX(1);opacity:1}
   /* a thumb-sized target round each word, without moving the row */
   .deep button::before{content:"";position:absolute;inset:-12px -11px -6px}
   .code pre{line-height:1.55}
+  .quiz .qq{font-size:15px;margin-bottom:10px}
   .walk{display:none}
   .handoff{display:flex}
 }
+@media (max-width:340px){.deep .tally{display:none}}
 /* a phone walks the hill from the bottom, under the thumb: back, where you are (which opens the
    whole list), on. The same hairline and muted arrows as the walk row it stands in for. */
 :root{--bar:52px}
@@ -331,7 +398,7 @@ header .strip button.on::after{transform:scaleX(1);opacity:1}
 /* small patches, one per stop on this trail: the one you stand on is inked */
 .ticks{display:flex;gap:4px}
 .ticks i{width:12px;height:6px;background:#D3C6A9;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);transition:background-color var(--t-state) var(--ease)}
-.ticks i.on{background:var(--ink)}
+.ticks i.on,.ticks i.on.done{background:var(--ink)}
 header .menu{display:none;align-items:center;justify-content:center;width:44px;height:44px;margin:-4px 4px -4px 0;border-radius:50%;color:var(--ink);opacity:.82}
 header .menu svg{width:20px;height:20px;display:block}
 header .menu:active{background:rgba(17,17,15,.06)}
@@ -360,7 +427,7 @@ header .menu:active{background:rgba(17,17,15,.06)}
 .list ol button i{width:14px;height:7px;flex:none;background:#DDD2B9;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
 .list ol button:active{background:rgba(17,17,15,.05)}
 .list ol button[aria-current]{color:var(--ink);font-weight:600}
-.list ol button[aria-current] i{background:var(--ink)}
+.list ol button[aria-current] i,.list ol button[aria-current].done i{background:var(--ink)}
 @media (max-width:700px){.bar{display:flex}}
 /* a phone on its side: one short row for the bar, and the text scrolls sooner so the scene keeps its ground */
 @media (max-width:700px) and (max-height:480px){
@@ -377,7 +444,7 @@ header .menu:active{background:rgba(17,17,15,.06)}
   /* no travel: state still changes colour and weight, nothing slides or turns */
   header .strip button::after{transition:opacity var(--t-state) var(--ease)}
   .land .in span,.walk .ar,header .gh svg,.det button svg,.bar .ar{transform:none!important}
-  .panel .body,.panel .code,.panel:not(.code-on) .body,.panel.code-on .code{transition:none}
+  .panel .body,.panel .code,.panel .quiz,.panel[data-r] :is(.body,.code,.quiz){transition:none}
   .list,.list:not([open]){transform:none;transition:opacity var(--t-state) var(--ease),overlay var(--t-state) allow-discrete,display var(--t-state) allow-discrete}
   .list:not([open]){opacity:0}
   @starting-style{.list[open]{opacity:0}}
@@ -391,6 +458,12 @@ html,body{height:auto;overflow:auto}
 .ns-trails h2{margin:28px 0 10px;font-size:20px;font-weight:600;letter-spacing:-.01em}
 .ns-trails ol{margin:0;padding-left:1.4em;font-size:15px;line-height:1.55;color:#3d3b35}
 .ns-trails li+li{margin-top:6px}
+.ns-checks>li+li{margin-top:16px}
+.ns-checks p{margin:0}
+.ns-checks ol{margin-top:4px}
+.ns-checks details{margin-top:6px}
+.ns-checks summary{cursor:pointer;font-weight:600;color:var(--ink)}
+.ns-checks details p{margin-top:4px}
 .hero-stage{position:static;height:auto;padding:96px max(48px,var(--sar)) 48px max(48px,var(--sal))}
 .land,.foot-strip{position:static;max-width:42rem;margin-top:28px}
 </style></noscript>
@@ -407,6 +480,7 @@ html,body{height:auto;overflow:auto}
     <a href="https://pkg.hirsel.ai">Packages</a>
     <a href="/gallery/">Gallery</a>
     <a href="https://github.com/hirsel-lang/hirsel">GitHub</a>
+    <a href="https://x.com/hirselai" aria-label="Hirsel on X">X</a>
   </nav>
 </header>
 
@@ -417,7 +491,7 @@ html,body{height:auto;overflow:auto}
   <section class="land" id="land">
     <h1 class="wmfont">hirsel</h1>
     <p class="head">Good fences make fast systems.</p>
-    <p class="tag">Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside explicit capabilities and memory and step budgets, and replays deterministically. Beyond local disk, you need only S3.</p>
+    <p class="tag">Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside the capabilities it was granted and the memory and step limits you set, and a recorded run replays exactly. Beyond local disk, you need only S3.</p>
     <div class="actions">
       <button class="in" id="walkIn" data-t="stack">Walk the stack <span aria-hidden="true">&rarr;</span></button>
       <button class="in alt" id="walkLang" data-t="language">Walk the language <span aria-hidden="true">&rarr;</span></button>
@@ -438,26 +512,48 @@ html,body{height:auto;overflow:auto}
   <h2>Walk the stack</h2>
   <ol>
     <li><b>Handler.</b> One call carries one value. This function takes an unsigned integer and returns it. It has no Store handle or host capability. The next stop registers this same function as a compute entry.</li>
-    <li><b>Place.</b> Give the call a gate. A Place runs an application against its own Store. Runner registers a typed entry and sets the maximum bytes and steps for a call. Here the two numeric arguments are those bounds. Other entry kinds can read, transact or subscribe.</li>
-    <li><b>Store.</b> The rows stay in the fold. A Place declares tables in code. Here both the key and the stored value are unsigned integers. Handles let a transaction use that schema. A Tiered collection keeps sealed pages in packs and pulls them into a bounded cache as needed.</li>
-    <li><b>Reactive.</b> Follow the rows you asked for. A subscription can name the part of a table it wants. This Directory query selects all rows in its leases slot. Runner tracks covered ranges and query reads. A cover-only hit can send changed rows; a read-set hit can rerun the query at a durable snapshot.</li>
-    <li><b>Durable.</b> The reply waits for the commit. For a successful transaction on persistent backing, Runner holds the reply until the covering Store ticket is durable. A reopened Store retains at least the acknowledged prefix. A later commit whose reply never arrived can also survive. Store upgrades stage schema and activation before cutover.</li>
-    <li><b>Packing.</b> Several Places can share one process. An in-process host runs first-party Places across helper units with room for them. A pack host can also load admitted native code and share one installed image among matching synchronous Places. Each Place keeps its own bindings and execution. A shared pool has one owner. Packed code: one installed image serves matching synchronous Places, each with its own bindings.</li>
-    <li><b>Fleet.</b> The route follows the holder. Enrolled hosts can move a Directory partition between them. The source seals, the destination stages, and the controller commits the new head before the destination serves. Each host checks its tenure. A stale route cannot authorize a second holder. For ephemeral workloads, a Directory Place issues term-bounded leases.</li>
-    <li><b>Simulation.</b> Walk the same failure twice. Hirsel tests can supply virtual capabilities and a seed. The Store crash simulator checks recovered states against recorded history and an acknowledgement floor. The filesystem can keep a subset of sectors from an interrupted write. The Fleet simulator separately exercises its move kernel across simulated hosts.</li>
-    <li><b>Packages.</b> Check the bytes before they travel. A published library has a root over its canonical contents. Fetch verifies the expected contents and bindings. The lock records the resolved root. Dependency declarations also set capability ceilings. A library that reaches beyond its ceiling fails checking, even when its bytes match.</li>
+    <li><b>Place.</b> Give the call a gate. A Place runs one application against its own Store. Runner is the library that hosts it. It registers each typed entry with a byte limit and a step limit for a call: here <code>65536</code> bytes and <code>1000</code> steps. Other entry kinds query the Store or transact on it.</li>
+    <li><b>Store.</b> The tables live in the program. A Place declares its tables in code. Here the key and the stored value are both unsigned integers. Declaring a table returns a handle, and a transaction reads and writes through it. A Tiered collection can be larger than RAM: its sealed pages live in packs, and RAM holds a bounded cache.</li>
+    <li><b>Reactive.</b> Follow the rows you asked for. A subscription names the rows it wants. This query asks for every row of the <code>leases</code> table. For each subscription Runner remembers the key ranges it sent (the cover) and the keys the query read. A commit that changes only covered rows sends those rows. A commit that changes a key the query read reruns the query once. Nothing is sent before the commit is durable.</li>
+    <li><b>Durable.</b> The reply waits for the commit. When a transaction commits to a Store on disk, Runner holds the reply until that commit is durable. After a crash, the reopened Store has every commit whose reply was sent. It may also have a later commit that became durable before its reply left.</li>
+    <li><b>Packing.</b> Several Places can share one process. One host process can run several Places, spread over helper units; a new Place goes to the helper with the most room. A pack host can also install compiled Hirsel code while it runs, and matching Places share one installed image. Each Place keeps its own bindings, limits and grants. Every Place in a pool must have the same owner. Different owners run in separate processes. Packed code: one installed image serves matching synchronous Places, each with its own bindings.</li>
+    <li><b>Fleet.</b> The route follows the holder. Enrolled hosts can move a Place between them. The source seals it, the destination stages it, and the controller commits the new head, the record of who holds the Place, before the destination serves. A host serves only while its own durable tenure matches that head, so a stale route cannot create a second holder. Ephemeral workloads take leases from a Directory Place instead.</li>
+    <li><b>Simulation.</b> Walk the same failure twice. A test can run on virtual capabilities driven by one seed. The Store crash simulator kills the process or cuts power mid-run, reopens the Store, and checks what survived against a reference model written from the spec. A power cut keeps the synced bytes and a seed-chosen part of the rest. The Fleet simulator runs moves across three simulated hosts.</li>
+    <li><b>Packages.</b> Check the bytes before they travel. A published library is named by the SHA-256 root of its contents. Fetch checks the downloaded bytes against that root, and <code>hirsel.lock</code> records it. Each dependency row also sets a ceiling: the kinds of capability that package may reach. Leave the list out and the ceiling is empty. A library that reaches past its ceiling is refused, even when its bytes match.</li>
   </ol>
   <h2>Walk the language</h2>
   <ol>
-    <li><b>Safe.</b> Nothing is left lying on the hill. An accepted program has no undefined behaviour, no data races, no use after free and no leaked resources. Values are freed deterministically without a garbage collector; native C libraries behind Foreign are trusted. Lean proof: snapshot in the standard library’s ordered map is an ordinary Hirsel definition, and a Lean theorem checks that any finite sequence of snapshots preserves the projected map and its root metadata. Reference counts, capacity failures and update operations are outside the theorem.</li>
-    <li><b>Parallel.</b> Every task keeps to its own ground. Tasks share nothing. A value crosses tasks only by moving through a spawn, a channel or a join. Immutable Arc payloads are the only shared memory, and spawn_unit isolates budgets across units.</li>
-    <li><b>Memory.</b> The type decides who frees. An ordinary type has one owner, freed when it leaves scope. Data that dies together lives in a region and is freed at once; Columns[T], Inline[T, N] and Simd[T, N] declare exact layout. Sharing is opt-in and counted, and a move never copies owned data.</li>
-    <li><b>Bounded.</b> A full patch refuses the next mouthful. Every allocation counts against bound bytes, and loops can enforce bound steps. Running out raises Capacity or OutOfTime — ordinary failures your code can catch and recover from.</li>
-    <li><b>Deterministic.</b> One run, every time. Given the same inputs, recorded events and limits, every run of one build behaves identically — down to steps and OOM. Excludes Foreign code and external stops. Capture a run with hirsel run --record, then reproduce it offline with hirsel tape replay at zero host grants. Swap live capabilities for std.sim — virtual clock, network, disk and S3 — and sweep crash and power-cut schedules across the whole stack with hirsel test --sim.</li>
-    <li><b>Explicit authority.</b> Only a sheep handed the key goes through the gate. Files, network, clocks, randomness, env, tasks, secrets and Foreign arrive only as parameters. Linux Dir uses openat2(RESOLVE_BENEATH), Net enforces explicit allowlists, Secret is unreadable, and a missing grant exits 103 naming everything omitted. Dependencies from pkg.hirsel.ai stay inside the ceiling you grant them.</li>
-    <li><b>Content-addressed code.</b> A name can stay. The code can change. Hirsel can reuse a local body check when its recorded inputs match. A function revision covers the checked code it can reach. An edit to a called body can change the caller’s revision while its public name and signature stay fixed. Revision: this Store helper reads the revision of a versioned descriptor.</li>
-    <li><b>Fast.</b> A straight line across the hill. Development builds use Cranelift and release builds use LLVM. A standard-library byte search compares a block of byte lanes and turns the matches into a bit mask. Hirsel can reuse a body check when its recorded inputs match. In the edit shown in code, changing the body of twice rechecked one definition.</li>
+    <li><b>Safe.</b> Nothing is left lying on the hill. An accepted program has no undefined behaviour, no data races, no use after free and no leaked resources. Values are freed at a known point, with no garbage collector. One exception: native code called through Foreign is trusted, which means Hirsel does not check it. The guarantees hold only while that code keeps its contract. Lean proof: This is an ordinary Hirsel definition. Lean checks that any finite sequence of these snapshots preserves the projected map and its root metadata. Reference counts, capacity failures and update operations are outside the theorem.</li>
+    <li><b>Parallel.</b> Every task keeps to its own ground. Tasks share no mutable memory. A value reaches another task only by moving through a spawn, a channel, a connection or a join. The only shared memory is immutable: <code>Arc</code> within a unit, <code>Shared</code> between units. For a separate memory budget, <code>task.spawn_unit</code> runs the work in its own unit, and a <code>List</code> or <code>String</code> crosses as a copy.</li>
+    <li><b>Memory.</b> The type decides who frees. A value of an ordinary type has one owner and is freed when that owner leaves scope. Data that dies together goes in a <code>region</code> and is freed in one step. <code>Columns[T]</code>, <code>Inline[T, N]</code> and <code>Simd[T, N]</code> fix the layout exactly. Sharing is opt-in and reference-counted, and a move never copies the data.</li>
+    <li><b>Bounded.</b> A full budget refuses the next byte. Every allocation is charged to the current byte limit, and <code>bound bytes n { … }</code> sets a smaller one. <code>bound steps n { … }</code> counts each call and loop iteration. Running out of bytes fails with <code>Capacity</code>, which <code>isolate</code> or the task’s joiner catches. Running out of steps returns <code>Error(OutOfTime)</code> from the scope itself. Neither ends the run.</li>
+    <li><b>Deterministic.</b> One run, every time. Given the same outside inputs and limits, every run of one build behaves identically, down to the step count and the allocation that runs out of memory. Two kinds of run fall outside: one that calls native Foreign code, and one that a run stop ends (stack exhaustion, a deadlock, the host out of memory). Record a run with <code>hirsel run --record</code>, then rerun it with <code>hirsel tape replay</code>. Replay takes no grants: every outside answer comes from the tape. Give a test virtual capabilities from <code>std.sim</code> (clock, network, disk, S3), inject crashes and power cuts, and run it over many seeds with <code>hirsel test --sim --seeds N</code>.</li>
+    <li><b>Explicit authority.</b> Only a sheep handed the key goes through the gate. Files, network, clocks, randomness, environment variables, tasks, secrets and native code are reached only through capability parameters, starting at <code>main</code>. On Linux a <code>Dir</code> cannot resolve a path outside itself (<code>openat2</code> with <code>RESOLVE_BENEATH</code>). <code>Net</code> connects and listens only where its grant allows. A <code>Secret</code> can be used, but no operation returns its bytes. A run missing a grant does not start: it exits 103 and names each missing parameter. A dependency stays inside the ceiling its row sets.</li>
+    <li><b>Content-addressed code.</b> A name can stay. The code can change. Checking a body reads only that body and the signatures it names, so Hirsel reuses a body’s check when nothing it read has changed. Each function also has a revision: a digest of its checked code and the code it reaches. Edit a callee and the caller’s revision changes, though its name and signature do not. Edit a comment and no revision changes. Revision: this Store helper reads the revision of a versioned descriptor.</li>
+    <li><b>Fast.</b> One body rechecked. Thirty-two bytes compared at once. Development builds compile with Cranelift and release builds with LLVM. The standard library’s byte search compares 32 bytes in one vector operation and turns the matches into a bit mask. After an edit to the body of <code>twice</code>, <code>hirsel check</code> rechecked one definition. Run again with no edit, it rechecked none.</li>
   </ol>
+<!-- CHECKS-NS: generated by tools/site_checks.py; do not edit -->
+  <h2>Test your reading</h2>
+  <ol class="ns-checks">
+    <li><p><b>Handler.</b> What can <code>compute</code> reach besides the value it is passed?</p><ol type="1"><li>The Place's Store, through Runner.</li><li>Nothing: it takes no capability parameter.</li><li>The clock, to time itself.</li></ol><details><summary>Show the answer</summary><p><b>2. Nothing: it takes no capability parameter.</b> Outside effects arrive only through capability arguments, and this function has none.</p></details></li>
+    <li><p><b>Place.</b> The entry is registered with <code>65536</code> bytes and <code>1000</code> steps. A call needs more steps. What does the caller get?</p><ol type="1"><li>A typed fault for that call.</li><li>Nothing: the Place exits.</li><li>The answer, late: limits only warn.</li></ol><details><summary>Show the answer</summary><p><b>1. A typed fault for that call.</b> A compute call runs under its registered bounds and returns its answer or a typed fault.</p></details></li>
+    <li><p><b>Store.</b> A Tiered table grows larger than RAM. What does your code see?</p><ol type="1"><li><code>Capacity</code> on the next write.</li><li><code>None</code> for rows that were evicted.</li><li>Nothing different.</li></ol><details><summary>Show the answer</summary><p><b>3. Nothing different.</b> Eviction is never visible to the program.</p></details></li>
+    <li><p><b>Reactive.</b> A commit changes a row a subscriber was sent, but no key its query read. What does Runner send?</p><ol type="1"><li>The changed rows only.</li><li>The whole result, after rerunning the query.</li><li>Nothing until the client asks again.</li></ol><details><summary>Show the answer</summary><p><b>1. The changed rows only.</b> A change inside the cover alone sends those rows and does not rerun the query.</p></details></li>
+    <li><p><b>Durable.</b> Power fails after a commit is durable but before its reply leaves. After reopen, is the commit there?</p><ol type="1"><li>No: a commit with no reply rolls back.</li><li>Yes.</li><li>Only if the client retries.</li></ol><details><summary>Show the answer</summary><p><b>2. Yes.</b> Every durable commit is in the recovered history, whether or not its reply was sent.</p></details></li>
+    <li><p><b>Packing.</b> Two customers' Places must run on one machine. What does the packing rule require?</p><ol type="1"><li>One pool, with a byte limit for each.</li><li>One pool, with code digests checked on each call.</li><li>Separate OS processes.</li></ol><details><summary>Show the answer</summary><p><b>3. Separate OS processes.</b> A pack pool has one owner, and that is the supported security boundary.</p></details></li>
+    <li><p><b>Fleet.</b> The Fleet control plane becomes unreachable. What do Places that are already placed do?</p><ol type="1"><li>Stop until it returns.</li><li>Keep serving under their durable tenure.</li><li>Elect a controller among themselves.</li></ol><details><summary>Show the answer</summary><p><b>2. Keep serving under their durable tenure.</b> A holder serves from its own durable record of the head it holds.</p></details></li>
+    <li><p><b>Simulation.</b> A simulated test fails on seed 41. What does running seed 41 again give?</p><ol type="1"><li>The same failure, step for step.</li><li>A different schedule each time.</li><li>Roughly the same failure, timing permitting.</li></ol><details><summary>Show the answer</summary><p><b>1. The same failure, step for step.</b> Virtual capabilities take every outside input from the seed, so one build repeats exactly.</p></details></li>
+    <li><p><b>Packages.</b> A dependency's bytes match the lock, but its code opens a socket and its row has <code>authority: []</code>. What happens?</p><ol type="1"><li>It builds: matching bytes are enough.</li><li>It builds, and the connect fails at run time.</li><li>Checking refuses it.</li></ol><details><summary>Show the answer</summary><p><b>3. Checking refuses it.</b> An empty ceiling allows no capability kind, and <code>check</code> and <code>audit</code> both refuse.</p></details></li>
+    <li><p><b>Safe.</b> In <code>keep</code>, why is the final <code>name</code> refused?</p><ol type="1"><li><code>name</code> was moved into <code>kept</code>.</li><li>A <code>take</code> parameter cannot be returned.</li><li><code>String</code> values cannot leave a function.</li></ol><details><summary>Show the answer</summary><p><b>1. <code>name</code> was moved into <code>kept</code>.</b> After <code>let kept = name</code> the value has one owner, <code>kept</code>, and <code>name</code> is no longer available.</p></details></li>
+    <li><p><b>Parallel.</b> <code>Job</code> is declared <code>send</code> and holds an <code>Rc[String]</code>. What does the checker do?</p><ol type="1"><li>Accepts it and copies the string at spawn.</li><li>Accepts it; a race would be caught at run time.</li><li>Refuses the type.</li></ol><details><summary>Show the answer</summary><p><b>3. Refuses the type.</b> <code>Rc</code> is never <code>send</code>, so a <code>send</code> type cannot contain one.</p></details></li>
+    <li><p><b>Memory.</b> Suppose the <code>region</code> block returned <code>t</code> instead of <code>text.len(t)</code>. What happens?</p><ol type="1"><li><code>t</code> is copied out to the heap.</li><li>It is refused.</li><li>It works until the region's memory is reused.</li></ol><details><summary>Show the answer</summary><p><b>2. It is refused.</b> Region data cannot outlive its region, which is freed when the block ends.</p></details></li>
+    <li><p><b>Bounded.</b> Inside <code>bound bytes 64</code>, code asks for a 100-byte list. What happens?</p><ol type="1"><li>The scope evaluates to <code>Error(Capacity)</code>.</li><li>A <code>Capacity</code> failure that <code>isolate</code> or the joiner catches.</li><li>The run stops with exit 102.</li><li>The list is capped at 64 bytes.</li></ol><details><summary>Show the answer</summary><p><b>2. A <code>Capacity</code> failure that <code>isolate</code> or the joiner catches.</b> The body ran out, and the scope does not catch that.</p></details></li>
+    <li><p><b>Deterministic.</b> Which run falls outside the same-build determinism guarantee?</p><ol type="1"><li>One that runs out of memory.</li><li>One that spawns tasks.</li><li>One that calls native Foreign code.</li></ol><details><summary>Show the answer</summary><p><b>3. One that calls native Foreign code.</b> Native code is trusted and unchecked, so the rule excludes it.</p></details></li>
+    <li><p><b>Explicit authority.</b> <code>main</code> takes a <code>Clock</code>, and the run is started without granting one. What happens?</p><ol type="1"><li>It starts, and clock reads return zero.</li><li>It starts, and the first clock read fails.</li><li>It does not start: exit 103, naming <code>Clock</code>.</li></ol><details><summary>Show the answer</summary><p><b>3. It does not start: exit 103, naming <code>Clock</code>.</b> A run prints one line per parameter not granted and exits.</p></details></li>
+    <li><p><b>Content-addressed code.</b> You edit only a comment inside a function. What happens to its revision?</p><ol type="1"><li>It changes, and so do its callers' revisions.</li><li>Nothing.</li><li>It changes, but callers' revisions stay.</li></ol><details><summary>Show the answer</summary><p><b>2. Nothing.</b> Comments, layout and local names leave the revision equal.</p></details></li>
+    <li><p><b>Fast.</b> You change the body of <code>twice</code> but not its signature. Which bodies does <code>hirsel check</code> recheck?</p><ol type="1"><li><code>twice</code> and every function that calls it.</li><li>Only <code>twice</code>.</li><li>Every body in the package.</li></ol><details><summary>Show the answer</summary><p><b>2. Only <code>twice</code>.</b> Checking a body reads that body and the signatures it names.</p></details></li>
+  </ol>
+<!-- end CHECKS-NS -->
 </section>
 </noscript>
 
@@ -467,6 +563,7 @@ html,body{height:auto;overflow:auto}
   <div class="slot" id="slot">
     <div class="body" id="pBody"></div>
     <div class="code" id="code" role="region" aria-label="In code"></div>
+    <fieldset class="quiz" id="quiz"></fieldset>
   </div>
   <div class="acts" id="acts" role="group" aria-label="Try the scene" hidden></div>
   <div class="det" id="det" hidden>
@@ -475,6 +572,8 @@ html,body{height:auto;overflow:auto}
   <div class="deep" id="deep" role="group" aria-label="Read this">
     <button id="wordsBtn" data-r="words" aria-pressed="true" aria-controls="pBody">In words</button>
     <button id="codeBtn" data-r="code" aria-pressed="false" aria-controls="code">In code</button>
+    <button id="quizBtn" data-r="quiz" aria-pressed="false" aria-controls="quiz">In one question</button>
+    <span class="tally" id="tally" aria-hidden="true" hidden></span>
   </div>
   <div class="walk">
     <button id="prevBtn"><i class="ar" aria-hidden="true">&larr;</i> <span></span></button>
@@ -533,41 +632,41 @@ const COPY = {
   handler: ['Handler', 'One call carries one value.',
     'This function takes an unsigned integer and returns it. It has no Store handle or host capability. The next stop registers this same function as a compute entry.'],
   places: ['Place', 'Give the call a gate.',
-    'A Place runs an application against its own Store. Runner registers a typed entry and sets the maximum bytes and steps for a call. Here the two numeric arguments are those bounds. Other entry kinds can read, transact or subscribe.'],
-  store: ['Store', 'The rows stay in the fold.',
-    'A Place declares tables in code. Here both the key and the stored value are unsigned integers. Handles let a transaction use that schema. A Tiered collection keeps sealed pages in packs and pulls them into a bounded cache as needed.'],
+    'A Place runs one application against its own Store. Runner is the library that hosts it. It registers each typed entry with a byte limit and a step limit for a call: here `65536` bytes and `1000` steps. Other entry kinds query the Store or transact on it.'],
+  store: ['Store', 'The tables live in the program.',
+    'A Place declares its tables in code. Here the key and the stored value are both unsigned integers. Declaring a table returns a handle, and a transaction reads and writes through it. A Tiered collection can be larger than RAM: its sealed pages live in packs, and RAM holds a bounded cache.'],
   reactive: ['Reactive', 'Follow the rows you asked for.',
-    'A subscription can name the part of a table it wants. This Directory query selects all rows in its leases slot. Runner tracks covered ranges and query reads. A cover-only hit can send changed rows; a read-set hit can rerun the query at a durable snapshot.'],
+    'A subscription names the rows it wants. This query asks for every row of the `leases` table. For each subscription Runner remembers the key ranges it sent (the cover) and the keys the query read. A commit that changes only covered rows sends those rows. A commit that changes a key the query read reruns the query once. Nothing is sent before the commit is durable.'],
   durable: ['Durable', 'The reply waits for the commit.',
-    'For a successful transaction on persistent backing, Runner holds the reply until the covering Store ticket is durable. A reopened Store retains at least the acknowledged prefix. A later commit whose reply never arrived can also survive. Store upgrades stage schema and activation before cutover.'],
+    'When a transaction commits to a Store on disk, Runner holds the reply until that commit is durable. After a crash, the reopened Store has every commit whose reply was sent. It may also have a later commit that became durable before its reply left.'],
   packing: ['Packing', 'Several Places can share one process.',
-    'An in-process host runs first-party Places across helper units with room for them. A pack host can also load admitted native code and share one installed image among matching synchronous Places. Each Place keeps its own bindings and execution. A shared pool has one owner.'],
+    'One host process can run several Places, spread over helper units; a new Place goes to the helper with the most room. A pack host can also install compiled Hirsel code while it runs, and matching Places share one installed image. Each Place keeps its own bindings, limits and grants. Every Place in a pool must have the same owner. Different owners run in separate processes.'],
   fleet: ['Fleet', 'The route follows the holder.',
-    'Enrolled hosts can move a Directory partition between them. The source seals, the destination stages, and the controller commits the new head before the destination serves. Each host checks its tenure. A stale route cannot authorize a second holder. For ephemeral workloads, a Directory Place issues term-bounded leases.'],
+    'Enrolled hosts can move a Place between them. The source seals it, the destination stages it, and the controller commits the new head, the record of who holds the Place, before the destination serves. A host serves only while its own durable tenure matches that head, so a stale route cannot create a second holder. Ephemeral workloads take leases from a Directory Place instead.'],
   simulation: ['Simulation', 'Walk the same failure twice.',
-    'Hirsel tests can supply virtual capabilities and a seed. The Store crash simulator checks recovered states against recorded history and an acknowledgement floor. The filesystem can keep a subset of sectors from an interrupted write. The Fleet simulator separately exercises its move kernel across simulated hosts.'],
+    'A test can run on virtual capabilities driven by one seed. The Store crash simulator kills the process or cuts power mid-run, reopens the Store, and checks what survived against a reference model written from the spec. A power cut keeps the synced bytes and a seed-chosen part of the rest. The Fleet simulator runs moves across three simulated hosts.'],
   packages: ['Packages', 'Check the bytes before they travel.',
-    'A published library has a root over its canonical contents. Fetch verifies the expected contents and bindings. The lock records the resolved root. Dependency declarations also set capability ceilings. A library that reaches beyond its ceiling fails checking, even when its bytes match.'],
+    'A published library is named by the SHA-256 root of its contents. Fetch checks the downloaded bytes against that root, and `hirsel.lock` records it. Each dependency row also sets a ceiling: the kinds of capability that package may reach. Leave the list out and the ceiling is empty. A library that reaches past its ceiling is refused, even when its bytes match.'],
   safe: ['Safe', 'Nothing is left lying on the hill.',
-    'An accepted program has no undefined behaviour, no data races, no use after free and no leaked resources. Values are freed deterministically without a garbage collector; native C libraries behind Foreign are trusted.'],
+    'An accepted program has no undefined behaviour, no data races, no use after free and no leaked resources. Values are freed at a known point, with no garbage collector. One exception: native code called through Foreign is trusted, which means Hirsel does not check it. The guarantees hold only while that code keeps its contract.'],
   parallel: ['Parallel', 'Every task keeps to its own ground.',
-    'Tasks share nothing. A value crosses tasks only by moving through a spawn, a channel or a join. Immutable Arc payloads are the only shared memory, and spawn_unit isolates budgets across units.'],
+    'Tasks share no mutable memory. A value reaches another task only by moving through a spawn, a channel, a connection or a join. The only shared memory is immutable: `Arc` within a unit, `Shared` between units. For a separate memory budget, `task.spawn_unit` runs the work in its own unit, and a `List` or `String` crosses as a copy.'],
   memory: ['Memory', 'The type decides who frees.',
-    'An ordinary type has one owner, freed when it leaves scope. Data that dies together lives in a region and is freed at once; Columns[T], Inline[T, N] and Simd[T, N] declare exact layout. Sharing is opt-in and counted, and a move never copies owned data.'],
-  bounded: ['Bounded', 'A full patch refuses the next mouthful.',
-    'Every allocation counts against bound bytes, and loops can enforce bound steps. Running out raises Capacity or OutOfTime — ordinary failures your code can catch and recover from.'],
+    'A value of an ordinary type has one owner and is freed when that owner leaves scope. Data that dies together goes in a `region` and is freed in one step. `Columns[T]`, `Inline[T, N]` and `Simd[T, N]` fix the layout exactly. Sharing is opt-in and reference-counted, and a move never copies the data.'],
+  bounded: ['Bounded', 'A full budget refuses the next byte.',
+    'Every allocation is charged to the current byte limit, and `bound bytes n { … }` sets a smaller one. `bound steps n { … }` counts each call and loop iteration. Running out of bytes fails with `Capacity`, which `isolate` or the task’s joiner catches. Running out of steps returns `Error(OutOfTime)` from the scope itself. Neither ends the run.'],
   deterministic: ['Deterministic', 'One run, every time.',
-    ['Given the same inputs, recorded events and limits, every run of one build behaves identically — down to steps and OOM. Excludes Foreign code and external stops.',
-      ['replay', 'Capture a run with hirsel run --record, then reproduce it offline with hirsel tape replay at zero host grants.'],
-      ['simulate', 'Swap live capabilities for std.sim — virtual clock, network, disk and S3 — and sweep crash and power-cut schedules across the whole stack with hirsel test --sim.']]],
+    ['Given the same outside inputs and limits, every run of one build behaves identically, down to the step count and the allocation that runs out of memory. Two kinds of run fall outside: one that calls native Foreign code, and one that a run stop ends (stack exhaustion, a deadlock, the host out of memory).',
+      ['replay', 'Record a run with `hirsel run --record`, then rerun it with `hirsel tape replay`. Replay takes no grants: every outside answer comes from the tape.'],
+      ['simulate', 'Give a test virtual capabilities from `std.sim` (clock, network, disk, S3), inject crashes and power cuts, and run it over many seeds with `hirsel test --sim --seeds N`.']]],
   authority: ['Explicit authority', 'Only a sheep handed the key goes through the gate.',
-    'Files, network, clocks, randomness, env, tasks, secrets and Foreign arrive only as parameters. Linux Dir uses openat2(RESOLVE_BENEATH), Net enforces explicit allowlists, Secret is unreadable, and a missing grant exits 103 naming everything omitted. Dependencies from pkg.hirsel.ai stay inside the ceiling you grant them.'],
+    'Files, network, clocks, randomness, environment variables, tasks, secrets and native code are reached only through capability parameters, starting at `main`. On Linux a `Dir` cannot resolve a path outside itself (`openat2` with `RESOLVE_BENEATH`). `Net` connects and listens only where its grant allows. A `Secret` can be used, but no operation returns its bytes. A run missing a grant does not start: it exits 103 and names each missing parameter. A dependency stays inside the ceiling its row sets.'],
   local: ['Content-addressed code', 'A name can stay. The code can change.',
-    'Hirsel can reuse a local body check when its recorded inputs match. A function revision covers the checked code it can reach. An edit to a called body can change the caller’s revision while its public name and signature stay fixed.'],
-  fast: ['Fast', 'A straight line across the hill.',
-    ['Development builds use Cranelift and release builds use LLVM.',
-      ['run', 'A standard-library byte search compares a block of byte lanes and turns the matches into a bit mask.'],
-      ['build', 'Hirsel can reuse a body check when its recorded inputs match. In the edit shown in code, changing the body of twice rechecked one definition.']]],
+    'Checking a body reads only that body and the signatures it names, so Hirsel reuses a body’s check when nothing it read has changed. Each function also has a revision: a digest of its checked code and the code it reaches. Edit a callee and the caller’s revision changes, though its name and signature do not. Edit a comment and no revision changes.'],
+  fast: ['Fast', 'One body rechecked. Thirty-two bytes compared at once.',
+    ['Development builds compile with Cranelift and release builds with LLVM.',
+      ['run', 'The standard library’s byte search compares 32 bytes in one vector operation and turns the matches into a bit mask.'],
+      ['build', 'After an edit to the body of `twice`, `hirsel check` rechecked one definition. Run again with no edit, it rechecked none.']]],
 };
 /* a stop read two ways: the first reading is the stop's own; a second has its own code, and may
    have its own line and words. Each entry: [the label on its switch, the key of its code]. */
@@ -579,7 +678,7 @@ const SUB = {
 };
 const VCOPY = {
   local_rev: ['A name can stay. The code can change.',
-    'Hirsel can reuse a local body check when its recorded inputs match. A function revision covers the checked code it can reach. An edit to a called body can change the caller’s revision while its public name and signature stay fixed. This Store helper reads the revision of a versioned descriptor.'],
+    'Checking a body reads only that body and the signatures it names, so Hirsel reuses a body’s check when nothing it read has changed. Each function also has a revision: a digest of its checked code and the code it reaches. Edit a callee and the caller’s revision changes, though its name and signature do not. Edit a comment and no revision changes. This Store helper reads the revision of a versioned descriptor.'],
   safe_lean: ['What survives a snapshot?',
     'This is an ordinary Hirsel definition. Lean checks that any finite sequence of these snapshots preserves the projected map and its root metadata. Reference counts, capacity failures and update operations are outside the theorem.'],
 };
@@ -940,6 +1039,151 @@ const CODE_HL = {
   ],
 };
 /* end CODE_HL */
+/* CHECKS: generated by tools/site_checks.py; do not edit */
+const CHECKS = {
+  handler: {"id":"home:handler:bb861d5d","c":1,"q":"What can `compute` reach besides the value it is passed?","o":[["The Place's Store, through Runner.","It takes no Store handle, so it holds none."],["Nothing: it takes no capability parameter.","Outside effects arrive only through capability arguments, and this function has none."],["The clock, to time itself.","Reading a clock needs a `Clock` argument."]]},
+  places: {"id":"home:places:5ef9d1e0","c":0,"q":"The entry is registered with `65536` bytes and `1000` steps. A call needs more steps. What does the caller get?","o":[["A typed fault for that call.","A compute call runs under its registered bounds and returns its answer or a typed fault."],["Nothing: the Place exits.","The bounds isolate one call; they do not stop the Place."],["The answer, late: limits only warn.","The bounds are enforced on every call."]]},
+  store: {"id":"home:store:b99ab887","c":2,"q":"A Tiered table grows larger than RAM. What does your code see?","o":[["`Capacity` on the next write.","Sealed pages move to packs, and RAM keeps a bounded cache."],["`None` for rows that were evicted.","An evicted page is read back from its pack."],["Nothing different.","Eviction is never visible to the program."]]},
+  reactive: {"id":"home:reactive:726837fe","c":0,"q":"A commit changes a row a subscriber was sent, but no key its query read. What does Runner send?","o":[["The changed rows only.","A change inside the cover alone sends those rows and does not rerun the query."],["The whole result, after rerunning the query.","A rerun happens only when a key the query read changes."],["Nothing until the client asks again.","Subscribers are sent changes; they do not poll."]]},
+  durable: {"id":"home:durable:78758a2e","c":1,"q":"Power fails after a commit is durable but before its reply leaves. After reopen, is the commit there?","o":[["No: a commit with no reply rolls back.","Durability decides survival, and the reply only reports it."],["Yes.","Every durable commit is in the recovered history, whether or not its reply was sent."],["Only if the client retries.","Recovery does not depend on the client."]]},
+  packing: {"id":"home:packing:29a155f0","c":2,"q":"Two customers' Places must run on one machine. What does the packing rule require?","o":[["One pool, with a byte limit for each.","Limits bound memory, and a pool still shares side channels."],["One pool, with code digests checked on each call.","A digest is identity, never authority."],["Separate OS processes.","A pack pool has one owner, and that is the supported security boundary."]]},
+  fleet: {"id":"home:fleet:23be6f58","c":1,"q":"The Fleet control plane becomes unreachable. What do Places that are already placed do?","o":[["Stop until it returns.","Only new cross-host grants need the control plane."],["Keep serving under their durable tenure.","A holder serves from its own durable record of the head it holds."],["Elect a controller among themselves.","Fleet has no gossip mesh."]]},
+  simulation: {"id":"home:simulation:88956f48","c":0,"q":"A simulated test fails on seed 41. What does running seed 41 again give?","o":[["The same failure, step for step.","Virtual capabilities take every outside input from the seed, so one build repeats exactly."],["A different schedule each time.","The schedule is drawn from the seed and nothing else."],["Roughly the same failure, timing permitting.","Time is virtual too, so timing cannot differ."]]},
+  packages: {"id":"home:packages:a2697070","c":2,"q":"A dependency's bytes match the lock, but its code opens a socket and its row has `authority: []`. What happens?","o":[["It builds: matching bytes are enough.","The root proves which bytes they are, and the ceiling limits what they reach."],["It builds, and the connect fails at run time.","The reach is found when the workspace is checked."],["Checking refuses it.","An empty ceiling allows no capability kind, and `check` and `audit` both refuse."]]},
+  safe: {"id":"home:safe:63a93679","c":0,"q":"In `keep`, why is the final `name` refused?","o":[["`name` was moved into `kept`.","After `let kept = name` the value has one owner, `kept`, and `name` is no longer available."],["A `take` parameter cannot be returned.","Returning `kept` would be accepted."],["`String` values cannot leave a function.","An owned `String` moves out freely."]]},
+  parallel: {"id":"home:parallel:3f479dd6","c":2,"q":"`Job` is declared `send` and holds an `Rc[String]`. What does the checker do?","o":[["Accepts it and copies the string at spawn.","Nothing is copied implicitly to make a type sendable."],["Accepts it; a race would be caught at run time.","Data races are ruled out before the program runs."],["Refuses the type.","`Rc` is never `send`, so a `send` type cannot contain one."]]},
+  memory: {"id":"home:memory:52729e7c","c":1,"q":"Suppose the `region` block returned `t` instead of `text.len(t)`. What happens?","o":[["`t` is copied out to the heap.","Nothing leaves a region by implicit copy."],["It is refused.","Region data cannot outlive its region, which is freed when the block ends."],["It works until the region's memory is reused.","That would be use after free, which an accepted program cannot have."]]},
+  bounded: {"id":"home:bounded:a1a148d1","c":1,"q":"Inside `bound bytes 64`, code asks for a 100-byte list. What happens?","o":[["The scope evaluates to `Error(Capacity)`.","The scope returns `Error` only when its own 64 bytes cannot be reserved."],["A `Capacity` failure that `isolate` or the joiner catches.","The body ran out, and the scope does not catch that."],["The run stops with exit 102.","`Capacity` is a failure, and a run stop is a different thing."],["The list is capped at 64 bytes.","An allocation is admitted whole or refused."]]},
+  deterministic: {"id":"home:deterministic:19ee1a88","c":2,"q":"Which run falls outside the same-build determinism guarantee?","o":[["One that runs out of memory.","Where a run runs out of memory is part of what repeats."],["One that spawns tasks.","Task scheduling is inside the guarantee."],["One that calls native Foreign code.","Native code is trusted and unchecked, so the rule excludes it."]]},
+  authority: {"id":"home:authority:d2153c18","c":2,"q":"`main` takes a `Clock`, and the run is started without granting one. What happens?","o":[["It starts, and clock reads return zero.","There is no stand-in capability."],["It starts, and the first clock read fails.","The check happens before any program code runs."],["It does not start: exit 103, naming `Clock`.","A run prints one line per parameter not granted and exits."]]},
+  local: {"id":"home:local:42ff772f","c":1,"q":"You edit only a comment inside a function. What happens to its revision?","o":[["It changes, and so do its callers' revisions.","A revision names checked code, and comments are not in it."],["Nothing.","Comments, layout and local names leave the revision equal."],["It changes, but callers' revisions stay.","Neither changes."]]},
+  fast: {"id":"home:fast:9bc9b9fa","c":1,"q":"You change the body of `twice` but not its signature. Which bodies does `hirsel check` recheck?","o":[["`twice` and every function that calls it.","A caller's check reads the signature of `twice`, which did not change."],["Only `twice`.","Checking a body reads that body and the signatures it names."],["Every body in the package.","Unchanged checks are reused."]]},
+};
+/* end CHECKS */
+/* CHECK_CORE: generated by tools/site_checks.py; do not edit */
+const CK = (() => {
+  const KEY = 'hirsel.checks', subs = [];
+  let mem = { marks: {}, rail: '' }, live = true;
+  const read = () => {
+    if (!live) return;
+    try {
+      const o = JSON.parse(localStorage.getItem(KEY) || '{}') || {};
+      mem = { marks: o.marks && typeof o.marks === 'object' ? o.marks : {}, rail: o.rail === 'open' || o.rail === 'closed' ? o.rail : '' };
+    } catch (e) { live = false; }
+  };
+  const write = () => { if (!live) return; try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { live = false; } };
+  const edit = f => { read(); f(); write(); };
+  read();
+  addEventListener('storage', e => { if (e.key !== KEY && e.key !== null) return; read(); subs.forEach(f => f()); });
+  /* words with `code` marks: the marked runs become <code>, the rest stays text */
+  const inl = (el, s) => { el.replaceChildren(...String(s).split('`').map((t, j) => { if (!(j % 2)) return document.createTextNode(t); const c = document.createElement('code'); c.textContent = t; return c; })); return el; };
+  const mk = (tag, cls, s) => { const e = document.createElement(tag); if (cls) e.className = cls; if (s != null) inl(e, s); return e; };
+  const plain = s => String(s).replace(/`/g, '');
+  /* the tally mark: one tick, the ink pooled where its strokes meet, pressed at a turn of its own */
+  const SVG = 'http://www.w3.org/2000/svg', stamp = () => {
+    const s = document.createElementNS(SVG, 'svg'), p = document.createElementNS(SVG, 'path'), c = document.createElementNS(SVG, 'circle');
+    s.setAttribute('class', 'stamp'); s.setAttribute('viewBox', '0 0 20 20'); s.setAttribute('aria-hidden', 'true');
+    for (const [k, v] of [['d', 'M4.5 10.6 8.3 14.2 15.6 5.6'], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '2.1'], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round']]) p.setAttribute(k, v);
+    for (const [k, v] of [['cx', '8.3'], ['cy', '14.2'], ['r', '1.55'], ['fill', 'currentColor']]) c.setAttribute(k, v);
+    s.append(p, c); return s;
+  };
+  const rot = id => { let h = 7; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return (-3 - (h % 51) / 10) + 'deg'; };
+  const now = el => { el.classList.remove('now'); void el.offsetWidth; el.classList.add('now'); setTimeout(() => el.classList.remove('now'), 320); };
+  /* a box that scrolls its own text (the homepage slot, the docs rail card) brings the answer's
+     line into view inside itself; the page never moves */
+  const reveal = el => {
+    for (let sc = el.parentElement; sc && sc !== document.body; sc = sc.parentElement) {
+      if (!/auto|scroll/.test(getComputedStyle(sc).overflowY) || sc.scrollHeight <= sc.clientHeight) continue;
+      const over = el.getBoundingClientRect().bottom - sc.getBoundingClientRect().bottom;
+      if (over > 0) sc.scrollBy({ top: Math.ceil(over) + 2, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      return;
+    }
+  };
+  /* one question in a fieldset. d: {id, c, q?, o?, line?, onMark(fresh) -> line, announce(text)}.
+     Without d.o the options are read from the fieldset's own list (the docs' no-JS markup). */
+  function wire(fs, d) {
+    if (!fs.querySelector('legend')) fs.replaceChildren(mk('legend', 'qq', d.q));
+    const old = fs.querySelector('.opts'), src = old ? [...old.children].map(li => [[...li.childNodes], li.dataset.why || '']) : d.o;
+    if (old) old.remove();
+    fs.querySelectorAll('.ans').forEach(x => x.remove());
+    const opts = mk('ol', 'opts'), r = rot(d.id), whys = src.map(x => x[1]), wrong = new Set();
+    const btns = src.map(([t, why], i) => {
+      const b = mk('button', 'opt'), k = mk('span', 'k', String(i + 1)), tx = mk('span', 't');
+      b.type = 'button'; b.dataset.i = i; b.style.setProperty('--rot', r); b.setAttribute('aria-keyshortcuts', String(i + 1));
+      k.setAttribute('aria-hidden', 'true');
+      if (typeof t === 'string') inl(tx, t); else tx.append(...t);
+      b.append(k, tx, mk('span', 'ck-sr st'), stamp());
+      const li = document.createElement('li'); li.append(b); opts.append(li); return b;
+    });
+    /* everything the line can say, laid in one cell under the live one */
+    const fb = mk('p', 'fb'), fbm = mk('span', 'fbm');
+    const say = (el, i, line, live) => {
+      el.replaceChildren(); if (i < 0) return;
+      const ok = i === d.c;
+      el.append(mk('b', '', ok ? 'Right.' : 'Not this one.'));
+      if (whys[i]) el.append(' ', mk('span', '', whys[i]));
+      if (ok && line) el.append(' ', mk('span', '', line));
+      if (ok) { const a = mk(live ? 'button' : 'span', 'again', 'Ask again'); if (live) a.type = 'button'; el.append(a); }
+    };
+    src.forEach((_, i) => { const s = mk('span', 'fbs'); s.setAttribute('aria-hidden', 'true'); say(s, i, i === d.c ? d.line || '' : '', false); fb.append(s); });
+    fb.append(fbm);
+    fs.append(opts, fb);
+    const paint = right => btns.forEach((b, i) => {
+      const ok = right && i === d.c, no = !right && wrong.has(i), dim = right && i !== d.c;
+      b.classList.toggle('ok', ok); b.classList.toggle('no', no); b.classList.toggle('dim', dim);
+      if (ok || no || dim) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+      b.querySelector('.st').textContent = ok ? ', correct' : no ? ', not this one' : '';
+    });
+    opts.addEventListener('click', e => {
+      const b = e.target.closest('.opt'); if (!b || b.hasAttribute('aria-disabled')) return;
+      const i = +b.dataset.i;
+      if (i === d.c) {
+        wrong.clear(); edit(() => { mem.marks[d.id] = 1; });
+        const line = d.onMark ? d.onMark(true) || '' : '';
+        paint(true); say(fbm, i, line, true); fb.classList.remove('no');
+        if (d.announce) d.announce('Right. ' + plain(whys[i]) + (line ? ' ' + line : ''));
+      } else {
+        wrong.add(i); paint(false); say(fbm, i, '', true); fb.classList.add('no');
+        if (d.announce) d.announce('Not this one. ' + plain(whys[i]));
+      }
+      now(b); now(fbm); reveal(fb);
+    });
+    fb.addEventListener('click', e => {
+      if (!e.target.closest('button.again')) return;
+      edit(() => { delete mem.marks[d.id]; });
+      wrong.clear(); paint(false); say(fbm, -1); fb.classList.remove('no');
+      if (d.onMark) d.onMark(false);
+      btns[0].focus({ preventScroll: true });
+    });
+    /* answered before (this visit, an earlier one, another tab): shown as answered, without motion */
+    const sync = () => {
+      if (mem.marks[d.id]) { wrong.clear(); paint(true); if (!btns[d.c].classList.contains('now')) say(fbm, d.c, '', true); fb.classList.remove('no'); }
+      else if (btns[d.c].classList.contains('ok')) { paint(false); say(fbm, -1); }
+    };
+    sync();
+    return { sync };
+  }
+  /* 1-4 press option n of a question */
+  function key(e, fs) {
+    if (!fs || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !/^[1-4]$/.test(e.key)) return false;
+    const b = fs.querySelectorAll('.opt')[+e.key - 1]; if (!b) return false;
+    e.preventDefault(); if (fs.contains(document.activeElement)) b.focus({ preventScroll: true }); b.click(); return true;
+  }
+  /* marks under this page's own prefixes that no question here carries any more are dropped */
+  function prune(ids) {
+    const pre = id => id.slice(0, id.lastIndexOf(':') + 1), own = new Set(ids.map(pre)), keep = new Set(ids);
+    let drop = false;
+    for (const id in mem.marks) if (own.has(pre(id)) && !keep.has(id)) { delete mem.marks[id]; drop = true; }
+    if (drop) write();
+  }
+  return {
+    wire, key, prune, inl,
+    has: id => !!mem.marks[id],
+    pref: (k, v) => { if (v === undefined) return mem[k]; edit(() => { mem[k] = v; }); },
+    on: f => subs.push(f),
+  };
+})();
+/* end CHECK_CORE */
 
 /* ---------- seeded randomness ---------- */
 function mb(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -1355,10 +1599,10 @@ SC.hill = (g) => {
       for (const l of slots) patch(l.cx, l.cy, cw * .43, ch * .43, a * .85);
       ctx.save(); ctx.fillStyle = INK;
       for (const t in trails) {
-        const T = trails[t], hi = trailHi[t];
+        const T = trails[t], hi = trailHi[t], walked = T.len * trailDone[t];
         for (const [x, y, d, k] of T.dots) {
           const f = sm(d / 40) * (1 - sm((d - T.len + 70) / 70)); if (f <= .01) continue;
-          ctx.globalAlpha = a * f * k * ((MOB ? .36 : .26) + hi * .46); ctx.beginPath(); ctx.arc(x, y, (MOB ? 1 : 1.15) + hi * .45, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = a * f * k * ((MOB ? .36 : .26) + hi * .46 + (d < walked ? .16 : 0)); ctx.beginPath(); ctx.arc(x, y, (MOB ? 1 : 1.15) + hi * .45, 0, Math.PI * 2); ctx.fill();
         }
       }
       ctx.restore();
@@ -2779,6 +3023,10 @@ const rend = Array.from({ length: N }, () => ({ x: 0, y: 0, s: 0, a: 0, face: 1,
 let snap = null, hop = new Float32Array(N);
 /* the cover's two trails: how strongly each is inked, easing toward what the pointer or focus asks */
 const trailHi = { stack: 0, language: 0 }, trailWant = { stack: 0, language: 0 };
+/* how much of each trail the reader has answered, inked into its chalk from the walk buttons up */
+const trailDone = { stack: 0, language: 0 };
+/* a finished trail: the red ram gives its arrival hop once more, on the global clock */
+let hopAt = -1;
 
 function resize() {
   const stage = document.getElementById('heroStage');
@@ -2909,6 +3157,7 @@ function pose() {
       r.hd = Math.max(o.hd * (1 - sm(tr / .12)), hd * sm((tr - .85) / .15));
     } else { r.x = p.x; r.y = p.y; r.s = s; r.a = a; r.face = p.face; r.hd = hd; }
     if (arr >= 0) arrive(i, r);
+    if (i === REDI && hopAt >= 0) { const u = (gT - hopAt) / 22; if (u >= 1 || u < 0) hopAt = -1; else if (u > 0) r.y -= Math.sin(u * Math.PI) * r.s * .16; }
   }
 }
 /* arrival: the flock comes over the brow and settles, nearest the ridge first, in a seeded wave;
@@ -2966,8 +3215,8 @@ document.addEventListener('visibilitychange', () => { last = null; acc = 0; });
 
 /* ---------- page ---------- */
 const $ = id => document.getElementById(id);
-/* In words or in code: words on every load, then the reader's choice holds from view to view */
-let codeOpen = false;
+/* In words, in code or in one question: words on every load, then the reader's choice holds from view to view */
+let reading = 'words';
 const strip = $('strip'), list = $('list'), listBtns = () => [...list.querySelectorAll('ol button')];
 /* the stops whose run can be wound back and walked again */
 const REPLAYS = { deterministic: DET };
@@ -2993,12 +3242,17 @@ function paintText() {
    two ways lays out both readings in the same cells (its heading, its words, its code), so the panel
    is as tall as the taller and switching moves nothing; only the open one shows. */
 const wordsOf = (v, k) => VCOPY[k] ? VCOPY[k] : [COPY[v][1], COPY[v][2]];
+/* words with `code` marks: the marked runs become <code>, the rest stays text */
+function inl(el, s) {
+  el.replaceChildren(...s.split('`').map((t, j) => { if (!(j % 2)) return document.createTextNode(t); const c = document.createElement('code'); c.textContent = t; return c; }));
+  return el;
+}
 function bodyOf(words) {
   const d = document.createElement('div');
   for (const part of [].concat(Array.isArray(words) ? words : [words])) {
-    if (typeof part === 'string') { const p = document.createElement('p'); p.textContent = part; d.append(p); continue; }
+    if (typeof part === 'string') { d.append(inl(document.createElement('p'), part)); continue; }
     const h = document.createElement('div'), b = document.createElement('b'), p = document.createElement('p');
-    h.className = 'half'; b.textContent = part[0]; p.textContent = part[1]; h.append(b, p); d.append(h);
+    h.className = 'half'; b.textContent = part[0]; inl(p, part[1]); h.append(b, p); d.append(h);
   }
   return d;
 }
@@ -3027,9 +3281,49 @@ function fillPanel(root, v) {
     d.className = 'cv'; return on(d, k);
   }));
   fillActs(root, v);
+  fillQuiz(root, v);
   fitCode(root);
-  root.classList.toggle('code-on', codeOpen);
-  root.querySelectorAll('.deep button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.r === 'code') === codeOpen ? 'true' : 'false'));
+  root.dataset.r = reading;
+  root.querySelectorAll('.deep button').forEach(b => b.setAttribute('aria-pressed', b.dataset.r === reading ? 'true' : 'false'));
+}
+/* in one question: the stop's check (CHECKS, from tools/site_checks.py) on the shared core. The
+   question is one per stop, whichever reading of the stop is open. The trail's last unanswered
+   stop also keeps room for the line that says the trail is done, so answering moves nothing. */
+const answered = v => !!CHECKS[v] && CK.has(CHECKS[v].id);
+const DONE_LINE = { stack: 'Every stop on the stack, answered.', language: 'Every stop on the language trail, answered.' };
+let quizW = null;
+function fillQuiz(root, v) {
+  const fs = root.querySelector('.quiz'), d = CHECKS[v], live = root === $('panel'), t = trailOf(v);
+  fs.replaceChildren(); if (live) quizW = null;
+  if (!d) return;
+  /* the panel already speaks when the stop changes; an answer is said once, through #status */
+  fs.setAttribute('aria-live', 'off');
+  const line = TRAILS[t].every(s => s === v || answered(s)) ? DONE_LINE[t] : '';
+  const w = CK.wire(fs, live ? { ...d, line, onMark: ok => marked(v, ok), announce: say } : { ...d, line });
+  if (live) quizW = w;
+}
+function marked(v, ok) {
+  paintMarks();
+  const t = trailOf(v);
+  if (!ok || !TRAILS[t].every(answered)) return '';
+  if (!reduced) hopAt = gT;
+  return DONE_LINE[t];
+}
+/* the hillside remembers: moss after each answered stop on the strip, the drawer and the ticks;
+   the count beside the readings while the question is open; the chalk on the cover */
+function paintMarks() {
+  for (const t in trailDone) trailDone[t] = TRAILS[t].filter(answered).length / TRAILS[t].length;
+  for (const b of [...strip.querySelectorAll('button'), ...listBtns()]) {
+    const on = answered(b.dataset.v), sr = b.querySelector('.sr');
+    b.classList.toggle('done', on); if (sr) sr.textContent = on ? ', answered' : '';
+  }
+  const t = trailOf(view), tally = $('tally');
+  tally.hidden = !t || reading !== 'quiz';
+  if (!t) return;
+  const L = TRAILS[t], i = L.indexOf(view);
+  [...$('ticks').children].forEach((x, k) => x.classList.toggle('done', answered(L[k])));
+  tally.textContent = L.filter(answered).length + ' / ' + L.length;
+  $('bNow').setAttribute('aria-label', COPY[view][0] + ', ' + (i + 1) + ' of ' + L.length + ' on the ' + TNAME[t] + ' trail' + (answered(view) ? ', answered' : '') + '. All stops');
 }
 /* the controls a scene answers to: native buttons; a switch shows whether it is on */
 const ACT_LABEL = { add: k => (stOf(k).n || 0) >= 3 ? 'Start over' : 'Add a Place' };
@@ -3086,7 +3380,7 @@ function fitCode(root) {
     codeFit = key + '|' + Math.max(floor, Math.min(base, Math.floor(w / (CODE_LONGEST * adv) * 4) / 4));
   }
   pres.forEach(p => { p.style.fontSize = codeFit.split('|')[1] + 'px'; });
-  const reads = [root.querySelector('.body'), box];
+  const reads = [root.querySelector('.body'), box, root.querySelector('.quiz')];
   reads.forEach(el => { el.style.maxHeight = ''; });
   /* the panel has a ceiling (stacked, its max-height; beside the scene, the room under the ridge): a reading taller than the room left under the heading and the
      switch scrolls inside its slot, so the heading never scrolls away */
@@ -3109,13 +3403,13 @@ function renderDom(v, quiet) {
     fillPanel($('panel'), v);
     const pv = prevOf(v), nx = nextOf(v), over = trailOf(nx) !== t, L = TRAILS[t], i = L.indexOf(v);
     $('bName').textContent = c[0]; [...$('ticks').children].forEach((x, k) => x.classList.toggle('on', k === i));
-    $('bNow').setAttribute('aria-label', c[0] + ', ' + (i + 1) + ' of ' + L.length + ' on the ' + TNAME[t] + ' trail. All stops');
     $('bPrev').disabled = !pv; $('bPrev').setAttribute('aria-label', pv ? 'Back to ' + COPY[pv][0] : 'Back');
     $('bNext').classList.toggle('over', over); $('bNext').setAttribute('aria-label', over ? 'On to the ' + TNAME[trailOf(nx)] + ' trail' : 'On to ' + COPY[nx][0]);
     /* a strip wider than its room keeps the stop you stand on in view */
     const on = strip.querySelector('.on'), wide = strip.scrollWidth > strip.clientWidth + 1; strip.classList.toggle('over', wide); if (on && wide) strip.scrollLeft = Math.max(0, on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2);
   }
   $('det').hidden = !REPLAYS[v] || reduced;
+  paintMarks();
   if (quiet) return;
   if (hill) textIn([...$('land').children, $('footStrip')], 26, 5);
   else textIn([...(wasHill ? [$('wm'), $('idx')] : []), $('pTitle'), $('slot'), $('det'), $('deep'), $('panel').querySelector('.walk'), $('handoff'), ...(wasHill ? [$('bar')] : [])], view === null || arr >= 0 ? 20 : 30, 5);
@@ -3132,7 +3426,7 @@ function walkTrail(t) { if (list.open) list.close(); setView(lastStop[t] || TRAI
 let laid = '';
 function layTrail(t) {
   if (laid === t) return; laid = t;
-  const mk = (v, inner) => { const b = document.createElement('button'); b.dataset.v = v; b.append(...inner); return b; };
+  const mk = (v, inner) => { const b = document.createElement('button'), sr = document.createElement('span'); sr.className = 'sr'; b.dataset.v = v; b.append(...inner, sr); return b; };
   strip.replaceChildren(...TRAILS[t].map(v => mk(v, [SHORT[v] || COPY[v][0]])));
   $('listItems').replaceChildren(...['hill', ...TRAILS[t]].map(v => { const li = document.createElement('li'), i = document.createElement('i'); i.setAttribute('aria-hidden', 'true'); li.append(mk(v, [i, COPY[v][0]])); return li; }));
   $('ticks').replaceChildren(...TRAILS[t].map(() => document.createElement('i')));
@@ -3197,14 +3491,17 @@ $('replayBtn').addEventListener('click', () => {
   /* the mark turns back once, as the run does */
   const ic = $('replayBtn').querySelector('svg'); if (ic && ic.animate) ic.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-360deg)' }], { duration: 700, easing: EASE });
 });
-/* In words, in code: the same slot read two ways; switching fades one reading for the other and
-   moves nothing, so neither the panel nor the flock changes place */
+/* In words, in code, in one question: the same slot read three ways; switching fades one reading
+   for another and moves nothing, so neither the panel nor the flock changes place */
 $('deep').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  const on = b.dataset.r === 'code'; if (on === codeOpen) return;
-  codeOpen = on; const pe = $('panel'); pe.classList.toggle('code-on', on);
+  const b = e.target.closest('button[data-r]'); if (!b || b.dataset.r === reading) return;
+  reading = b.dataset.r; const pe = $('panel'); pe.dataset.r = reading;
   pe.querySelectorAll('.deep button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+  paintMarks();
 });
+/* marks set in another tab: the open question and every mark follow */
+CK.prune(Object.values(CHECKS).map(d => d.id));
+CK.on(() => { if (quizW) quizW.sync(); paintMarks(); if (reduced && view === 'hill') draw(); });
 /* a stop's second reading: its words, code and scene change together, the walk stays where it is */
 $('views').addEventListener('click', e => {
   const b = e.target.closest('button[data-k]'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
@@ -3247,7 +3544,7 @@ function say(t) { const el = $('status'); el.textContent = ''; clearTimeout(sayT
 let ptrFocus = null;
 $('panel').addEventListener('pointerdown', e => { ptrFocus = e.target.closest('button,a'); });
 $('panel').addEventListener('keydown', e => { if (e.key === 'Tab') ptrFocus = null; });
-[$('pBody'), $('code')].forEach(el => el.addEventListener('scroll', () => fadeMore(el), { passive: true }));
+[$('pBody'), $('code'), $('quiz')].forEach(el => el.addEventListener('scroll', () => fadeMore(el), { passive: true }));
 addEventListener('hashchange', () => { const h = viewOfHash(location.hash.slice(1)); if (list.open) list.close(); if (h) setView(h); });
 addEventListener('keydown', e => {
   swiped = false;
@@ -3263,6 +3560,8 @@ addEventListener('keydown', e => {
   if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && ptrFocus && document.activeElement === ptrFocus) ptrFocus.blur();
   if (e.key === 'Escape' && view !== 'hill') { setView('hill'); return; }
   if (view === 'hill') return;
+  /* 1 to 4 answer the open question; focus moves to the option only if it is already in the question */
+  if (reading === 'quiz' && CK.key(e, $('quiz'))) return;
   if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1);
 });
 /* swipe: a sideways stroke walks one view, left on and right back, through the same go() as every

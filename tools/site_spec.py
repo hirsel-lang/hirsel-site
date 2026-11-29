@@ -13,6 +13,7 @@ import re
 import subprocess
 from pathlib import Path
 
+from site_checks import page_check, with_check
 from site_docs_theme import GITHUB_REPO, render_page, render_sidebar
 
 from site_paths import HIRSEL
@@ -167,6 +168,7 @@ def build_spec_pages(
         f'<div class="spec-grid">{chapter_cards}</div>'
         f"{idx_body}"
     )
+    index_body_html = with_check(index_body_html, page_check("spec-index", "spec-index"))
     first_pager = (
         ("/docs/std/", "Standard library"),
         (f"/docs/spec/{chapters[0][0]}/", chapters[0][1]) if chapters else None,
@@ -214,6 +216,7 @@ def build_spec_pages(
             f"<code>docs/spec/{html.escape(fname)}</code></a></p>"
         )
         full_body = (f'<div class="release-note">{banner}</div>' if banner else "") + source_note + body_html
+        full_body = with_check(full_body, page_check("spec", stem))
         prev_p = ("/docs/spec/", "Spec overview") if pos == 0 else (f"/docs/spec/{chapters[pos - 1][0]}/", chapters[pos - 1][1])
         next_p = (f"/docs/spec/{chapters[pos + 1][0]}/", chapters[pos + 1][1]) if pos + 1 < len(chapters) else None
         pages[f"docs/spec/{stem}/index.html"] = render_page(

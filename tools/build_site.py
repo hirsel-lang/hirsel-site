@@ -13,6 +13,9 @@ release's SHA256SUMS before it is passed as --installer (the Dockerfile does bot
 fails unless the installer's platform arms are exactly the platforms the site's copy names
 (SUPPORTED_TARGETS).
 
+Before anything is copied, tools/site_checks.py --check runs: the build fails if the homepage's
+generated "Test your reading" regions are stale or a question breaks one of its laws.
+
 Usage: tools/build_site.py --hirsel-repo PATH --installer INSTALL_SH [--out _site] [--release-tag TAG]
 """
 import argparse
@@ -128,6 +131,8 @@ def main() -> None:
     repo = args.hirsel_repo.resolve()
     os.environ["HIRSEL_REPO"] = str(repo)
     ref = args.release_tag or latest_release_tag(repo)
+    # the homepage's generated knowledge-check regions are current and every question obeys the laws
+    subprocess.run([sys.executable, str(TOOLS / "site_checks.py"), "--check"], check=True)
     if (SITE / "install.sh").exists():
         sys.exit("build_site: site/install.sh must not exist; the installer comes from the release (--installer)")
     install_sh = args.installer.read_text(encoding="utf-8")

@@ -22,6 +22,7 @@ from pathlib import Path
 
 from site_grammar import ensure_binding, load_grammar, tokenize_lines
 from site_docs_theme import COPY_ICON, GITHUB_REPO, OK_ICON, render_page, render_sidebar
+from site_checks import DOCS as DOCS_CHECKS, docs_check, page_check, with_check
 from site_spec import build_spec_pages, list_spec_files
 
 
@@ -601,10 +602,11 @@ def architecture_part_html(ref: str) -> str:
             ),
             heading("h2", "deterministic-simulation-and-replay", "Deterministic simulation and replay"),
             p(
-                "One build produces the same execution trace for the same inputs, including step counts and `Capacity` errors. "
-                "Swap real host capabilities for `std.sim` with `hirsel test --sim --seeds 100` to exercise crashes, network "
-                "splits, and S3 recovery in milliseconds. Capture production runs with `hirsel run --record` and reproduce them "
-                "offline with `hirsel replay` at zero host grants."
+                "One build behaves identically for the same inputs and limits, including step counts and where it runs out of "
+                "memory, unless it calls native `Foreign` code or a run stop ends it. Replace host capabilities with `std.sim` "
+                "and run `hirsel test --sim --seeds 100` to exercise crashes, network splits and S3 recovery without a network "
+                "or a disk. Capture production runs with `hirsel run --record` and reproduce them offline with "
+                "`hirsel tape replay`, which takes no grants."
             ),
             heading("h2", "fast-output-and-hard-caps", "Fast output and hard caps"),
             p(
@@ -612,7 +614,7 @@ def architecture_part_html(ref: str) -> str:
                 "annotations. Wrap untrusted work in `bound bytes` and `bound steps` so runaway inputs return catchable "
                 "errors instead of killing the host."
             ),
-            "</section>",
+            part_close("architecture"),
         ]
     )
 
@@ -642,9 +644,9 @@ def packages_part_html(ref: str, parser, query) -> str:
             card(["hirsel add hirsel.ai/archive@1", "hirsel update"], "packages-add"),
             p(
                 "`hirsel add` verifies the release log, replays the status log for retirements and OSV advisories, checks the "
-                "content root, updates `hirsel.hcfg` and `hirsel.lock`, and records the `authority` ceiling. Unqualified adds "
-                "and updates wait 72 hours after publication; pin an exact version such as `hirsel.ai/archive@1.2.0` to bypass "
-                "the wait."
+                "content root, updates `hirsel.hcfg` and `hirsel.lock`, and records the `authority` ceiling. By default, an add "
+                "or update without an exact version skips releases younger than 72 hours. Name an exact version such as "
+                "`hirsel.ai/archive@1.2.0` to take a newer one."
             ),
             heading("h2", "preview-trust", "Preview trust configuration"),
             p(
@@ -685,7 +687,7 @@ def packages_part_html(ref: str, parser, query) -> str:
                 "facts, and commits the release to the signed log. Read the [registry specification](/docs/spec/registry/) and "
                 "[packages specification](/docs/spec/packages/) for the full wire and trust contracts."
             ),
-            "</section>",
+            part_close("packages"),
         ]
     )
 
@@ -716,8 +718,8 @@ def tooling_part_html(ref: str, parser, query) -> str:
     replay_cmd = card(
         [
             "hirsel run app --record session.tape --dir inputs --grant Stdout -- input.json",
-            "hirsel replay app --tape session.tape",
-            "hirsel replay app --tape session.tape --diagnose",
+            "hirsel tape replay app --tape session.tape",
+            "hirsel tape replay app --tape session.tape --diagnose",
             "hirsel tape show session.tape --include-credentials",
             "hirsel test app --replay",
         ],
@@ -759,7 +761,8 @@ def tooling_part_html(ref: str, parser, query) -> str:
             heading("h2", "record-and-replay", "Record and replay"),
             "<p>Pass <code>--record FILE.tape</code> to record every host provider input and delivery of a run into a new, owner-only tape file, "
             "without altering the program (<a href=\"/docs/spec/capabilities/#cap-9-recording-is-outside-the-program\">recording is outside the program</a>). "
-            "Replay the tape with <code>hirsel replay</code> using zero host grants; programs reaching <code>Foreign</code> code cannot be recorded or replayed. "
+            "Replay the tape with <code>hirsel tape replay</code>, which takes no grants; a program that can reach native <code>Foreign</code> code cannot be recorded or replayed; "
+            "a contained (WebAssembly) foreign module can. "
             f'Full format and verdict rules live in <a href="{html.escape(rec_url, quote=True)}">docs/recording.md</a>.</p>',
             replay_cmd,
             heading("h2", "aarch64-cross-compiling", "AArch64 cross-compiling"),
@@ -770,7 +773,7 @@ def tooling_part_html(ref: str, parser, query) -> str:
             "add <code>--emulator</code> and <code>--sysroot</code> when running or testing under QEMU. See "
             '<a href="/docs/spec/cli/">the CLI specification</a> for native build and target options.</p>',
             aarch64_cmd,
-            "</section>",
+            part_close("tooling"),
         ]
     )
 
@@ -780,14 +783,22 @@ def heading(tag: str, hid: str, text: str) -> str:
 
 
 def part_open(no: int, pid: str, title: str, intro_html: str, banner_html: str = "") -> str:
+    """A Part's opening. A Part with questions (site_checks.DOCS) gets its body wrapped, so its
+    "Test your reading" card can stand beside it in the rail; part_close(pid) closes either."""
     banner = f'<div class="release-note">{banner_html}</div>' if banner_html else ""
     first = " first" if no == 1 else ""
+    check = " has-check" if DOCS_CHECKS.get(pid) else ""
+    body = '<div class="part-body">' if check else ""
     return (
-        f'<section class="part{first}" aria-labelledby="{pid}">'
+        f'<section class="part{first}{check}" aria-labelledby="{pid}">{body}'
         f'<p class="part-no">{no:02d}</p>'
         f'<h2 class="part-title" id="{pid}">{title}</h2>'
         f'<p class="part-lead">{intro_html}</p>{banner}'
     )
+
+
+def part_close(pid: str) -> str:
+    return f"</div>{docs_check(pid)}</section>" if DOCS_CHECKS.get(pid) else "</section>"
 
 
 def install_part_html(install_sh: str, ref: str, parser, query) -> str:
@@ -872,7 +883,7 @@ def install_part_html(install_sh: str, ref: str, parser, query) -> str:
             "<p>The installer served at <code class=\"w\">https://hirsel.ai/install.sh</code> is shown verbatim below.</p>",
             f'<details class="source-drawer"><summary><span>Show <code>install.sh</code></span>'
             f'<span class="hint">{install_lines} lines &middot; POSIX sh</span></summary>{source}</details>',
-            "</section>",
+            part_close("install"),
         ]
     )
 
@@ -978,6 +989,7 @@ def build_std_page(api_index_md: str, ref: str, parser, query, groups) -> str:
     eyebrow = f"Standard library · {total_modules} modules · {total_ops:,} ops"
     if ref != "main":
         eyebrow += f" · {ref}"
+    body_html = with_check(body_html, page_check("std", "std"))
     return render_page(
         slug="/docs/std/",
         title="Hirsel Standard Library — Module & Operation Index",
@@ -1045,10 +1057,10 @@ def build_docs_pages(
             install_part_html(install_sh, ref, parser, query),
             part_open(3, "language", "Language", primer_lead, primer_banner),
             primer_body,
-            "</section>",
+            part_close("language"),
             part_open(4, "cookbook", "Cookbook", cook_lead, cook_banner),
             cook_body,
-            "</section>",
+            part_close("cookbook"),
             tooling_part_html(ref, parser, query),
             packages_part_html(ref, parser, query),
         ]
