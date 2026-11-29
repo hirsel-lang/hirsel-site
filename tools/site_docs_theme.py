@@ -67,6 +67,7 @@ SITE_NAV = (
     ("docs", "/docs/", "Docs"),
     ("packages", "https://pkg.hirsel.ai", "Packages"),
     ("gallery", "/gallery/", "Gallery"),
+    ("systems", "/systems/", "Systems"),
     ("blog", "/blog/", "Blog"),
 )
 X_ICON = (
@@ -530,6 +531,7 @@ const AGENT_TXT = [
   '- Specification reference: https://hirsel.ai/docs/spec/',
   '- Package registry: https://pkg.hirsel.ai',
   '- Gallery: https://hirsel.ai/gallery/',
+  '- Systems (live, playable systems compiled to Wasm): https://hirsel.ai/systems/',
   '- Blog (each post has a .md alternate): https://hirsel.ai/blog/',
   '- Agent skill: https://github.com/hirsel-lang/hirsel/blob/main/skills/hirsel/SKILL.md',
   '- Install (Linux x86_64 with glibc 2.28+, or macOS 26+ on Apple Silicon): curl -fsSL https://hirsel.ai/install.sh | sh',
@@ -803,6 +805,17 @@ main.doc.read{display:block;max-width:none;margin:0;padding:0 0 88px}
   .row-title{font-size:22px}
   .prose{font-size:16.5px}
 }
+/* The bar keeps its five links on one line down to 360px; X stays in the footer. */
+@media (max-width:420px){
+  body.reading header.top{gap:10px}
+  body.reading header.top .nav{gap:11px}
+  body.reading header.top .nav a{font-size:13px}
+  body.reading header.top .right .gh.x{display:none}
+}
+@media (max-width:374px){
+  body.reading header.top .nav{gap:9px}
+  body.reading header.top .nav a{font-size:12.5px}
+}
 @media (prefers-reduced-motion:reduce){
   .row-title,.row-arrow{transition:none}
   .post-row:hover .row-arrow,.post-row:focus-visible .row-arrow{transform:none}
@@ -861,6 +874,7 @@ def render_sidebar(
     spec_entry = f'<li><a class="side-page" href="/docs/spec/"{spec_cur}><span>Spec reference</span><span class="tag">spec</span></a></li>'
     packages_entry = '<li><a class="side-page" href="https://pkg.hirsel.ai"><span>Packages</span><span class="tag">pkg</span></a></li>'
     gallery_entry = '<li><a class="side-page" href="/gallery/"><span>Gallery</span><span class="tag">built</span></a></li>'
+    gallery_entry += '<li><a class="side-page" href="/systems/"><span>Systems</span><span class="tag">live</span></a></li>'
     gallery_entry += '<li><a class="side-page" href="/blog/"><span>Blog</span><span class="tag">posts</span></a></li>'
 
     spec_group = ""
@@ -997,6 +1011,7 @@ def render_page(
             ("spec", "/docs/spec/", "Spec"),
             ("packages", "https://pkg.hirsel.ai", "Packages"),
             ("gallery", "/gallery/", "Gallery"),
+            ("systems", "/systems/", "Systems"),
             ("blog", "/blog/", "Blog"),
         )
     ) if nav == "docs" else "".join(
@@ -1030,7 +1045,7 @@ def render_page(
     footer_html = (
         f'<footer class="doc-footer">'
         f'<span>Hirsel &middot; {html.escape(ref_note)} &middot; Run <code>hirsel explain primer</code> from your binary for exact local authority.</span>'
-        f'<span><a href="/docs/">Docs</a> &middot; <a href="https://pkg.hirsel.ai">Packages</a> &middot; <a href="/gallery/">Gallery</a> &middot; <a href="/blog/">Blog</a> &middot; <a href="/docs/spec/">Spec</a> &middot; <a href="{GITHUB_REPO}">GitHub</a> &middot; <a href="{X_URL}" aria-label="Hirsel on X">X</a></span>'
+        f'<span><a href="/docs/">Docs</a> &middot; <a href="https://pkg.hirsel.ai">Packages</a> &middot; <a href="/gallery/">Gallery</a> &middot; <a href="/systems/">Systems</a> &middot; <a href="/blog/">Blog</a> &middot; <a href="/docs/spec/">Spec</a> &middot; <a href="{GITHUB_REPO}">GitHub</a> &middot; <a href="{X_URL}" aria-label="Hirsel on X">X</a></span>'
         f'</footer>'
     )
 

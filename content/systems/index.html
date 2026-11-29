@@ -1,0 +1,75 @@
+<div class="sys-wide">
+  <header class="sys-hero">
+    <p class="eyebrow"><span class="pip" aria-hidden="true"></span>Systems</p>
+    <h1>Systems in Hirsel</h1>
+    <p class="lede">Classic system-design problems, each built in Hirsel and published as a public repository. Each system's pure core is compiled to a Wasm module that runs in your browser, so you can operate the system and break it on purpose.</p>
+  </header>
+
+  <a class="sys-feature" href="/systems/payment-ledger/">
+    <div class="fx-art" aria-hidden="true">
+      <svg viewBox="0 0 520 320" preserveAspectRatio="xMidYMid meet" fill="none">
+        <defs>
+          <radialGradient id="ixGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#10b981" stop-opacity=".9"/><stop offset="1" stop-color="#10b981" stop-opacity="0"/></radialGradient>
+        </defs>
+        <rect x="205" y="26" width="110" height="34" rx="7" fill="#0c1017" stroke="rgba(148,163,184,.35)"/>
+        <text x="260" y="47" text-anchor="middle" fill="#a7b1c2" font-family="ui-monospace,Menlo,monospace" font-size="11">client ingress</text>
+        <path d="M240 60 C200 96 110 96 96 128" stroke="rgba(34,211,238,.45)" stroke-dasharray="3 5"/>
+        <path d="M260 60 L260 128" stroke="rgba(34,211,238,.45)" stroke-dasharray="3 5"/>
+        <path d="M280 60 C320 96 410 96 424 128" stroke="rgba(34,211,238,.45)" stroke-dasharray="3 5"/>
+        <g font-family="ui-monospace,Menlo,monospace" font-size="10">
+          <g transform="translate(36 128)">
+            <rect width="120" height="138" rx="9" fill="#0c1017" stroke="rgba(148,163,184,.28)"/>
+            <text x="12" y="20" fill="#dde3ec">host-a</text><circle cx="106" cy="16" r="3.5" fill="#10b981"/>
+            <rect x="12" y="32" width="96" height="16" rx="3" fill="#121925"/><text x="18" y="44" fill="#a7b1c2">M0 e=1</text>
+            <rect x="12" y="52" width="96" height="16" rx="3" fill="#121925"/><text x="18" y="64" fill="#a7b1c2">M3 e=1</text>
+            <path d="M44 82h32l10 18H34z" fill="rgba(239,68,68,.75)"/>
+            <path d="M32 104h56l12 20H20z" fill="rgba(59,130,246,.75)"/>
+          </g>
+          <g transform="translate(200 128)">
+            <rect width="120" height="138" rx="9" fill="#0c1017" stroke="rgba(148,163,184,.28)"/>
+            <text x="12" y="20" fill="#dde3ec">host-b</text><circle cx="106" cy="16" r="3.5" fill="#10b981"/>
+            <rect x="12" y="32" width="96" height="16" rx="3" fill="#121925"/><text x="18" y="44" fill="#a7b1c2">M1 e=1</text>
+            <rect x="12" y="52" width="96" height="16" rx="3" fill="#121925"/><text x="18" y="64" fill="#a7b1c2">M4 e=1</text>
+            <path d="M44 82h32l10 18H34z" fill="rgba(239,68,68,.75)"/>
+            <path d="M32 104h56l12 20H20z" fill="rgba(59,130,246,.75)"/>
+          </g>
+          <g transform="translate(364 128)">
+            <rect width="120" height="138" rx="9" fill="#0c1017" stroke="rgba(239,68,68,.55)"/>
+            <text x="12" y="20" fill="#fca5a5">host-c</text><circle cx="106" cy="16" r="3.5" fill="#ef4444"/>
+            <text x="12" y="62" fill="#ef4444" font-size="11" letter-spacing="1">KILLED</text>
+            <path d="M44 82h32l10 18H34z" fill="rgba(239,68,68,.25)"/>
+            <path d="M32 104h56l12 20H20z" fill="rgba(59,130,246,.25)"/>
+          </g>
+          <path d="M392 170 C372 120 304 120 292 162" stroke="#a78bfa" stroke-width="1.5" stroke-dasharray="4 4"/>
+          <rect x="36" y="280" width="448" height="20" rx="5" fill="rgba(37,99,235,.55)"/>
+          <text x="260" y="294" text-anchor="middle" fill="#dbeafe">remote object storage</text>
+        </g>
+        <circle cx="260" cy="96" r="14" fill="url(#ixGlow)"/><circle cx="260" cy="96" r="3.5" fill="#d1fae5"/>
+      </svg>
+    </div>
+    <div class="fx-body">
+      <span class="fx-no">SYSTEM 01 · <span class="sys-tag live">Live · playable</span></span>
+      <h2>Double-entry payment ledger</h2>
+      <p>Six merchant Places on three hosts. Drop a reply and retry it, move a shard, send a write from a stale epoch, kill a host, spill a cold tier. Every step runs the Hirsel ledger in a {{wasm_bytes}}-byte Wasm module with no imports, and the page checks the conservation invariant after each one.</p>
+      <ul>
+        <li>idempotent retries</li><li>epoch fencing</li><li>failover</li><li>tiered storage</li><li>Store + SeqTable + Runner</li>
+      </ul>
+      <span class="fx-go">Operate the ledger <span aria-hidden="true">&rarr;</span></span>
+    </div>
+  </a>
+
+  <h2 class="sys-roster-h">Planned</h2>
+  <p class="sys-roster-lead">These systems are next. None of them is built yet.</p>
+  <ul class="sys-roster">
+    <li><span class="sys-tag">Planned</span><h3>Distributed rate limiter</h3><p>Token buckets that are shared across hosts, with bounded drift when a partition heals.</p><p class="probe">probe: burst · partition · heal</p></li>
+    <li><span class="sys-tag">Planned</span><h3>Real-time collaborative canvas</h3><p>Concurrent edits merged by one owner per document, with live subscriptions to every viewer.</p><p class="probe">probe: concurrent edit · reconnect</p></li>
+    <li><span class="sys-tag">Planned</span><h3>Multiplayer presence and chat</h3><p>Rooms, presence that expires on its own, and ordered delivery that survives a reconnect.</p><p class="probe">probe: join · drop · resume</p></li>
+    <li><span class="sys-tag">Planned</span><h3>Ad-click aggregator</h3><p>Deduplicated click streams rolled up into windowed counts, with late events and replay.</p><p class="probe">probe: duplicate · late event · replay</p></li>
+  </ul>
+
+  <div class="sys-method">
+    <div><h3>One repository per system</h3><p>Every system lives in <a href="https://github.com/hirsel-lang/systems">hirsel-lang/systems</a>, with its laws, a native server and the build script for its Wasm module.</p></div>
+    <div><h3>The same core runs in both places</h3><p>The browser runs the system's pure Hirsel core as a freestanding Wasm module. The Linux build runs that same core inside a Place backed by a durable Store.</p></div>
+    <div><h3>Honest boundaries</h3><p>Each page says which parts run natively and which parts the browser only simulates.</p></div>
+  </div>
+</div>

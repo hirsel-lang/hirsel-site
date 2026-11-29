@@ -16,8 +16,8 @@ The toolchain is ad-hoc signed, not notarized; `curl | sh` installs it on macOS 
 | Path | What it is |
 | --- | --- |
 | `site/` | Hand-written pages and assets: the landing page, fonts, `_headers` |
-| `content/` | The gallery and blog: one Markdown file per gallery entry (`content/gallery/`) and per post (`content/blog/`), their WebP images, and the diagrams (`content/diagrams/`). `tools/site_content.py --check` runs their laws |
-| `tools/` | Python generators that turn a Hirsel checkout's docs into `/docs/`, `/docs/std/`, `/docs/spec/`, `primer.md`, `cookbook.md`, `api-index.md`, `llms.txt`, `llms-full.txt` and `sitemap.xml`, and `content/` into `/gallery/`, `/blog/` and the Atom feed |
+| `content/` | The gallery and blog: one Markdown file per gallery entry (`content/gallery/`) and per post (`content/blog/`), their WebP images, the diagrams (`content/diagrams/`), and the playable systems (`content/systems/`: each page, its Hirsel sources and its Wasm module). `tools/site_content.py --check` and `tools/site_systems.py --check` run their laws |
+| `tools/` | Python generators that turn a Hirsel checkout's docs into `/docs/`, `/docs/std/`, `/docs/spec/`, `primer.md`, `cookbook.md`, `api-index.md`, `llms.txt`, `llms-full.txt` and `sitemap.xml`, and `content/` into `/gallery/`, `/blog/`, `/systems/` and the Atom feed |
 | `src/main.hirsel` | The server's entry: settings, listener, graceful stop |
 | `src/site.hirsel` | Loading the built site, clean-URL resolution, `_headers` rules, the route table |
 | `tests/site_laws.hirsel` | The server's laws (`hirsel test`) |

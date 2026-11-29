@@ -36,6 +36,8 @@ SITEMAP_ENTRIES = (
     ("https://hirsel.ai/docs/", "weekly", "0.95"),
     ("https://hirsel.ai/docs/std/", "weekly", "0.85"),
     ("https://hirsel.ai/docs/spec/", "weekly", "0.85"),
+    ("https://hirsel.ai/systems/", "weekly", "0.85"),
+    ("https://hirsel.ai/systems/payment-ledger/", "monthly", "0.8"),
     ("https://hirsel.ai/llms.txt", "weekly", "0.5"),
     ("https://hirsel.ai/llms-full.txt", "weekly", "0.5"),
 )
@@ -78,6 +80,7 @@ hirsel dev
 - [Specification reference](https://hirsel.ai/docs/spec/): normative chapters for syntax, ownership, memory, budgets, capabilities, CLI, packages, and protocols
 - [Package registry](https://pkg.hirsel.ai): signed, capability-audited Hirsel libraries
 - [Gallery](https://hirsel.ai/gallery/): systems built in Hirsel ({gallery_titles})
+- [Systems](https://hirsel.ai/systems/): classic system-design problems built in Hirsel, playable in the browser as Hirsel-compiled Wasm (double-entry payment ledger)
 - [Blog](https://hirsel.ai/blog/): notes on Hirsel's language, compiler, runtime, and the systems built with it; every post has a Markdown alternate (listed below)
 - [Full agent bundle (llms-full.txt)](https://hirsel.ai/llms-full.txt): single-file bundle containing intro, primer, cookbook, std API index, and agent skill
 - [Agent skill (SKILL.md)]({GITHUB}blob/{ref}/skills/hirsel/SKILL.md): iterative check/explain/inspect workflow for coding agents
