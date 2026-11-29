@@ -1,4 +1,4 @@
-// /systems/payment-ledger/: the cockpit, the comparison and the source tabs.
+// /gallery/payment-ledger/: the live stage, the comparison and the source tabs.
 // The world lives in ledger-worker.js as bytes returned by compute.wasm. This script only chooses
 // inputs (which transfer, which fault) and draws what the module returns.
 (() => {
@@ -107,7 +107,7 @@
   }
 
   // ---- The worker ---------------------------------------------------------------------------
-  const worker = new Worker('/systems/payment-ledger/ledger-worker.js', {type: 'module'});
+  const worker = new Worker('/gallery/payment-ledger/ledger-worker.js', {type: 'module'});
   let ready = false, fatal = false, inFlight = false, nextId = 0;
   const waiting = new Map();
   const queue = [];
@@ -372,22 +372,11 @@
   new ResizeObserver(resize).observe(el.topo);
   resize();
 
-  const COLORS = {cyan: '34,211,238', emerald: '16,185,129', amber: '245,158,11', red: '239,68,68', violet: '167,139,250',
-    blue: '59,130,246', deep: '37,99,235', orange: '251,146,60', slate: '148,163,184', crimson: '244,63,94'};
-  const sprites = {};
-  for (const [k, rgb] of Object.entries(COLORS)) {
-    const c = document.createElement('canvas');
-    c.width = c.height = 48;
-    const g = c.getContext('2d');
-    const grad = g.createRadialGradient(24, 24, 0, 24, 24, 24);
-    grad.addColorStop(0, 'rgba(255,255,255,1)');
-    grad.addColorStop(0.18, `rgba(${rgb},1)`);
-    grad.addColorStop(0.45, `rgba(${rgb},.35)`);
-    grad.addColorStop(1, `rgba(${rgb},0)`);
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 48, 48);
-    sprites[k] = c;
-  }
+  // Print inks, read from the stylesheet so the canvas and the legend agree.
+  const ink = name => getComputedStyle(el.topo).getPropertyValue(name).trim();
+  const COLORS = {ink: ink('--ink'), ok: ink('--pl-ok'), replay: ink('--pl-replay'), red: ink('--red'),
+    move: ink('--pl-move'), nvme: ink('--pl-nvme'), remote: ink('--pl-remote')};
+  const PAPER = ink('--cream');
 
   function box(node) {
     const a = node.getBoundingClientRect(), b = el.topo.getBoundingClientRect();
@@ -407,20 +396,20 @@
     const owner = snap && snap.merchants[m] ? snap.merchants[m].host : p.target;
     let from, to, color, opts = {};
     switch (e) {
-      case 'Submitted': from = at.client(); to = at.row(m); color = 'cyan'; break;
-      case 'Woke': from = at.client(); to = at.row(m); color = 'violet'; opts.ring = true; break;
-      case 'Booked': from = at.row(m); to = at.client(); color = 'emerald'; opts.size = 1.25; break;
-      case 'BusinessRefusal': from = at.row(m); to = at.client(); color = 'orange'; break;
-      case 'Replayed': from = at.row(m); to = at.client(); color = 'amber'; opts.size = 1.35; opts.ring = true; break;
+      case 'Submitted': from = at.client(); to = at.row(m); color = 'ink'; break;
+      case 'Woke': from = at.client(); to = at.row(m); color = 'move'; opts.ring = true; break;
+      case 'Booked': from = at.row(m); to = at.client(); color = 'ok'; opts.size = 1.25; break;
+      case 'BusinessRefusal': from = at.row(m); to = at.client(); color = 'red'; break;
+      case 'Replayed': from = at.row(m); to = at.client(); color = 'replay'; opts.size = 1.35; opts.ring = true; break;
       case 'ReplyLost': from = at.row(m); to = at.client(); color = 'red'; opts.die = 0.55; break;
       case 'NoRoute': from = at.client(); to = at.host(p.target < 3 ? p.target : owner); color = 'red'; opts.die = 0.8; break;
-      case 'Moved': from = at.host(p.source); to = at.host(p.target); color = 'violet'; opts.arc = -80; opts.dur = 1100; opts.size = 1.3; break;
+      case 'Moved': from = at.host(p.source); to = at.host(p.target); color = 'move'; opts.arc = -80; opts.dur = 1100; opts.size = 1.3; break;
       case 'Fenced': from = at.host(p.source); to = at.host(p.target); color = 'red'; opts.arc = -60; opts.bounce = true; opts.dur = 1200; opts.onHit = () => pulse(hostEls[p.target].card, 'shield'); break;
       case 'HostDown': pulse(hostEls[p.source].card, 'hit'); return;
-      case 'Flushed': from = at.row(m); to = at.mem(owner); color = 'crimson'; opts.dur = 500; opts.onHit = () => pulse(hostEls[owner].mem, 'hot'); break;
+      case 'Flushed': from = at.row(m); to = at.mem(owner); color = 'red'; opts.dur = 500; opts.onHit = () => pulse(hostEls[owner].mem, 'hot'); break;
       case 'Spilled':
-        if (p.event.value.tag === 'LocalNvme') { from = at.mem(owner); to = at.nvme(owner); color = 'blue'; opts.onHit = () => pulse(hostEls[owner].nvme, 'hot'); }
-        else { from = at.nvme(owner); to = at.remote(owner); color = 'deep'; opts.onHit = () => pulse(el.remote, 'hot'); }
+        if (p.event.value.tag === 'LocalNvme') { from = at.mem(owner); to = at.nvme(owner); color = 'nvme'; opts.onHit = () => pulse(hostEls[owner].nvme, 'hot'); }
+        else { from = at.nvme(owner); to = at.remote(owner); color = 'remote'; opts.onHit = () => pulse(el.remote, 'hot'); }
         opts.dur = 650; opts.arc = 0; break;
       case 'Slept': return;
       default: return;
@@ -463,29 +452,35 @@
         const k = (t - f.die) / (1 - f.die);
         const p = point(f, f.die);
         ctx.globalAlpha = Math.max(0, 1 - k * 1.6);
-        ctx.strokeStyle = `rgb(${COLORS.red})`;
-        ctx.lineWidth = 2;
-        const s = 5 + k * 6;
+        ctx.strokeStyle = COLORS.red;
+        ctx.lineWidth = 1.5;
+        const s = 4 + k * 5;
         ctx.beginPath(); ctx.moveTo(p.x - s, p.y - s); ctx.lineTo(p.x + s, p.y + s); ctx.moveTo(p.x + s, p.y - s); ctx.lineTo(p.x - s, p.y + s); ctx.stroke();
         continue;
       }
-      // trail
-      const spr = sprites[f.color];
-      for (let k = 5; k >= 1; k--) {
-        const tt = Math.max(0, t - k * 0.035);
-        const p = point(f, tt);
-        ctx.globalAlpha = alpha * (0.5 - k * 0.08);
-        const s = 12 * (f.size || 1) * (1 - k * 0.1);
-        ctx.drawImage(spr, p.x - s / 2, p.y - s / 2, s, s);
+      // A hairline of the path behind the packet, then a solid dot with a paper rim.
+      const col = COLORS[f.color];
+      const tail = Math.max(0, t - 0.32);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = alpha * 0.45;
+      ctx.beginPath();
+      for (let k = 0; k <= 12; k++) {
+        const q = point(f, tail + (t - tail) * k / 12);
+        k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y);
       }
+      ctx.stroke();
       const p = point(f, t);
       ctx.globalAlpha = alpha;
-      const s = 24 * (f.size || 1);
-      ctx.drawImage(spr, p.x - s / 2, p.y - s / 2, s, s);
+      ctx.fillStyle = col;
+      ctx.strokeStyle = PAPER;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 3.5 * (f.size || 1), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       if (f.ring) {
-        ctx.strokeStyle = `rgba(${COLORS[f.color]},${0.7 * alpha})`;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.arc(p.x, p.y, 8 + 4 * Math.sin(now / 90), 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1;
+        ctx.globalAlpha = 0.7 * alpha;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 8 + 3 * Math.sin(now / 90), 0, Math.PI * 2); ctx.stroke();
       }
     }
     ctx.globalAlpha = 1;

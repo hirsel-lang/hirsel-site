@@ -572,7 +572,8 @@ class Renderer:
                     ordered.append({"label": "Read the write-up", "href": f"/blog/{post}/", "post": True})
                 ordered += [l for l in links if not l.get("live")]
                 links_html = "".join(
-                    f'<li><a href="{esc(l["href"])}">{esc(l["label"])}{ARROW_ON}</a></li>' if l.get("post")
+                    f'<li><a href="{esc(l["href"])}">{esc(l["label"])}{ARROW_ON}</a></li>'
+                    if l.get("post") or (l.get("live") and l["href"].startswith("/"))
                     else f"<li>{self.link(l['label'], l['href'])}</li>"
                     for l in ordered
                 )

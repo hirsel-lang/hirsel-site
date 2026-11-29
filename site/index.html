@@ -281,11 +281,11 @@ header .strip button.done::before{content:"";position:absolute;right:-9px;top:50
 .walk .ar{display:inline-block;font-style:normal;transition:transform var(--t-state) var(--ease)}
 #prevBtn:hover .ar,#prevBtn:focus-visible .ar{transform:translateX(-4px)}
 #nextBtn:hover .ar,#nextBtn:focus-visible .ar{transform:translateX(4px)}
-/* the walk's last stop: quiet handoff out to Docs, Packages, Gallery, Systems and Blog */
+/* the walk's last stop: quiet handoff out to Docs, Packages, Gallery and Blog */
 .walk a{text-decoration:none;color:var(--mute);transition:color var(--t-state) var(--ease)} .walk a:hover,.walk a:focus-visible{color:var(--ink)}
 .walk{flex-wrap:wrap;row-gap:10px}
 .walk .nx{margin-left:auto}
-/* a trail's last stop: on to the other trail, in ink; under it, out to Docs, Packages, Gallery, Systems and Blog */
+/* a trail's last stop: on to the other trail, in ink; under it, out to Docs, Packages, Gallery and Blog */
 .walk .nx.over{color:var(--ink)}
 .walk .end-links{flex-basis:100%;display:flex;justify-content:flex-end;align-items:baseline;gap:14px;font-size:13px}
 .walk .end-links a{border-bottom:1px solid rgba(17,17,15,.22);padding-bottom:1px}
@@ -507,7 +507,6 @@ html,body{height:auto;overflow:auto}
     <a href="/docs/">Docs</a>
     <a href="https://pkg.hirsel.ai">Packages</a>
     <a href="/gallery/">Gallery</a>
-    <a href="/systems/">Systems</a>
     <a href="/blog/">Blog</a>
     <a href="https://github.com/hirsel-lang/hirsel">GitHub</a>
     <a href="https://x.com/hirselai" aria-label="Hirsel on X">X</a>
@@ -611,14 +610,13 @@ html,body{height:auto;overflow:auto}
   <div class="walk">
     <button id="prevBtn"><i class="ar" aria-hidden="true">&larr;</i> <span></span></button>
     <button class="nx" id="nextBtn"><span></span> <i class="ar" aria-hidden="true">&rarr;</i></button>
-    <span class="end-links" id="endLinks" hidden><a href="/docs/">Docs</a><a href="https://pkg.hirsel.ai">Packages</a><a href="/gallery/">Gallery</a><a href="/systems/">Systems</a><a href="/blog/">Blog</a></span>
+    <span class="end-links" id="endLinks" hidden><a href="/docs/">Docs</a><a href="https://pkg.hirsel.ai">Packages</a><a href="/gallery/">Gallery</a><a href="/blog/">Blog</a></span>
   </div>
   <div class="handoff" id="handoff" hidden>
     <button id="handBtn"></button>
     <a href="/docs/">Docs</a>
     <a href="https://pkg.hirsel.ai">Packages</a>
     <a href="/gallery/">Gallery</a>
-    <a href="/systems/">Systems</a>
     <a href="/blog/">Blog</a>
   </div>
 </section>
@@ -3420,7 +3418,7 @@ function fillPanel(root, v, measure) {
   const vw = q('.views'); vw.hidden = !SUB[v];
   vw.replaceChildren(...(SUB[v] || []).map(([lab, k]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = lab; b.dataset.k = k; b.setAttribute('aria-pressed', k === cur ? 'true' : 'false'); return b; }));
   q('.body').replaceChildren(...ks.map(k => { const d = bodyOf(wordsOf(v, k)[1]); d.className = 'bv'; return on(d, k); }));
-  /* a trail's last stop hands over to the other trail, and points out to the docs, packages, gallery, systems and blog */
+  /* a trail's last stop hands over to the other trail, and points out to the docs, packages, gallery and blog */
   const pv = prevOf(v), nx = nextOf(v), over = trailOf(nx) !== trailOf(v), wb = q('.walk').children, label = over ? 'Walk the ' + TNAME[trailOf(nx)].toLowerCase() : COPY[nx][0];
   wb[0].hidden = !pv; wb[0].querySelector('span').textContent = pv ? COPY[pv][0] : '';
   wb[1].querySelector('span').textContent = label; wb[1].classList.toggle('over', over);

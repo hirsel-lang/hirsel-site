@@ -1,12 +1,13 @@
-<div class="sys-wide">
-  <header class="sys-hero pl-hero">
-    <p class="eyebrow"><span class="pip" aria-hidden="true"></span><a href="/systems/">Systems</a>&nbsp;/ 01</p>
+<div class="pl-wide">
+  <header class="pl-hero">
+    <svg class="topo" viewBox="0 0 320 110" aria-hidden="true" fill="none"><path d="M12 104C68 82 114 34 192 26c56-6 92 14 126 30" stroke="currentColor" stroke-width="1"/><path d="M38 106C94 84 134 48 206 42c48-4 82 12 112 28" stroke="currentColor" stroke-width="1"/><path d="M72 108C124 88 158 62 222 58c40-2 68 10 96 26" stroke="currentColor" stroke-width="1"/><path d="M114 108C158 92 186 76 238 74c30-1 54 9 80 22" stroke="currentColor" stroke-width="1"/></svg>
+    <p class="eyebrow"><span class="pip" aria-hidden="true"></span><a href="/gallery/">Gallery</a>&nbsp;/&nbsp;<a href="/gallery/#live">Live demos</a></p>
     <h1>Double-entry payment ledger</h1>
     <p class="lede">Six merchant Places run on three hosts. Every balance, packet and invariant on this stage comes from the Hirsel ledger, compiled to a {{wasm_bytes}}-byte Wasm module that runs in this tab and imports nothing.</p>
   </header>
 </div>
 
-<section class="ck" id="cockpit" aria-label="Live payment ledger" data-ready="false">
+<section class="ck pl-wide" id="cockpit" aria-label="Live payment ledger" data-ready="false">
   <div class="ck-in">
     <div class="ck-bar">
       <span class="ck-id"><b>payment-ledger</b><span class="sep">/</span>compute.wasm <span id="wSize">{{wasm_bytes}} B</span><span class="sep">·</span><span id="wImports">imports —</span><span class="sep sep-x">·</span><span id="wExports">14 exports</span></span>
@@ -52,12 +53,12 @@
           <span class="rm-n" id="remoteN">0 segments</span>
         </div>
         <div class="legend" aria-hidden="true">
-          <span><i style="--c:var(--cyan)"></i>Submitted</span>
-          <span><i style="--c:var(--emerald)"></i>Booked</span>
-          <span><i style="--c:var(--amber)"></i>Replayed</span>
-          <span><i style="--c:var(--crimson)"></i>Fenced / lost</span>
-          <span><i style="--c:var(--violet)"></i>Moved</span>
-          <span><i style="--c:var(--blue)"></i>Flushed / spilled</span>
+          <span><i style="--c:var(--ink)"></i>Submitted</span>
+          <span><i style="--c:var(--pl-ok)"></i>Booked</span>
+          <span><i style="--c:var(--pl-replay)"></i>Replayed</span>
+          <span><i style="--c:var(--red)"></i>Fenced / declined / lost</span>
+          <span><i style="--c:var(--pl-move)"></i>Moved</span>
+          <span><i style="--c:var(--pl-nvme)"></i>Flushed / spilled</span>
         </div>
       </div>
     </div>
@@ -87,7 +88,7 @@
   </div>
 </section>
 
-<div class="sys-wide pl-body">
+<div class="pl-wide pl-body">
   <section class="cmp" aria-labelledby="cmp-title">
     <p class="part-no">02</p>
     <h2 id="cmp-title" class="pl-h2">Thirteen boxes, or one Place</h2>
@@ -166,7 +167,7 @@
 
     <div class="run">
       <div class="run-head"><span>Run it yourself</span><a href="https://github.com/hirsel-lang/systems/commit/{{commit}}">hirsel-lang/systems@{{commit_short}}</a></div>
-<pre class="sys-code run-code"><code><span class="ln"><span class="c"># with the Hirsel toolchain revision named in HIRSEL-PIN on your PATH</span></span>
+<pre class="pl-code run-code"><code><span class="ln"><span class="c"># with the Hirsel toolchain revision named in HIRSEL-PIN on your PATH</span></span>
 <span class="ln">git clone https://github.com/hirsel-lang/systems</span>
 <span class="ln">cd systems</span>
 <span class="ln">hirsel test packages/payment-ledger-core</span>

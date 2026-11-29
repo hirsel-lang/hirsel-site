@@ -1,22 +1,21 @@
 #!/usr/bin/env python3
-"""Generate /systems/ and its live systems from content/systems/.
+"""Generate the gallery's playable pages, /gallery/<slug>/, from content/gallery/<slug>/.
 
-content/systems/index.html is the body of the /systems/ index. Each live system has a directory:
-content/systems/<slug>/ holds page.html (the page body), page.css, page.js (the page's inline
-script), the compute worker, the generated Hirsel SDK in wasm/ (compute.wasm and its loader,
+A playable page belongs to the gallery entry content/gallery/<slug>.md, whose live link points at
+/gallery/<slug>/. Its directory holds page.html (the page body), page.css, page.js (the page's
+inline script), the compute worker, the generated Hirsel SDK in wasm/ (compute.wasm and its loader,
 copied byte for byte from the system's build), and in src/ the Hirsel sources the page shows,
-copied verbatim from the system's repository at SYSTEMS_COMMIT. content/systems/systems.css is
-shared by every page.
+copied verbatim from the system's repository at SYSTEMS_COMMIT.
 
 Page bodies may use these placeholders: {{code:NAME}} (src/NAME.hirsel, highlighted with the
 Hirsel grammar), {{lines:NAME}} (its line count), {{wasm_bytes}} (the size of wasm/compute.wasm),
 {{commit}} and {{commit_short}}.
 
-  site_systems.py --check
+  site_gallery_pages.py --check
       Run the laws and exit non-zero on any breach. Needs no Hirsel checkout.
-  site_systems.py --out-dir DIR [--release-tag TAG]
-      Write systems/index.html and each system's page, worker and wasm/ into DIR. Code is
-      highlighted with the Tree-sitter grammar of the Hirsel checkout (HIRSEL_REPO).
+  site_gallery_pages.py --out-dir DIR [--release-tag TAG]
+      Write each page, its worker and wasm/ into DIR/gallery/<slug>/. Code is highlighted with
+      the Tree-sitter grammar of the Hirsel checkout (HIRSEL_REPO).
 """
 
 from __future__ import annotations
@@ -31,9 +30,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SYSTEMS = ROOT / "content" / "systems"
+GALLERY = ROOT / "content" / "gallery"
 ORIGIN = "https://hirsel.ai"
-SYSTEMS_REPO = "https://github.com/hirsel-lang/systems"
 SYSTEMS_COMMIT = "7782c72f017c12306241820ba8a4f749944f11f4"
 # The generated SDK, published together: the loader pins the module's SHA-256.
 SDK_FILES = ("compute.wasm", "index.js", "index.d.ts", "codec.js", "package.json")
@@ -42,7 +40,7 @@ ARTIFACT_HASH_RE = re.compile(r'artifactHash = "([0-9a-f]{64})"')
 
 
 @dataclass(frozen=True)
-class System:
+class Playable:
     slug: str
     title: str
     description: str
@@ -50,8 +48,8 @@ class System:
     sources: tuple[str, ...]
 
 
-LIVE = (
-    System(
+PLAYABLE = (
+    Playable(
         slug="payment-ledger",
         title="Double-entry payment ledger",
         description=(
@@ -66,18 +64,27 @@ LIVE = (
 
 def check() -> list[str]:
     errors: list[str] = []
-    for name in ("index.html", "systems.css"):
-        if not (SYSTEMS / name).is_file():
-            errors.append(f"content/systems/{name}: missing")
-    index = SYSTEMS / "index.html"
-    if index.is_file():
-        for m in PLACEHOLDER_RE.finditer(index.read_text(encoding="utf-8")):
-            if m.group(1) not in ("wasm_bytes", "commit", "commit_short"):
-                errors.append(f"content/systems/index.html: {m.group(0)} is not available on the index")
-    for system in LIVE:
-        base = SYSTEMS / system.slug
-        where = f"content/systems/{system.slug}"
-        for name in ("page.html", "page.css", "page.js", system.worker):
+    for page in PLAYABLE:
+        base = GALLERY / page.slug
+        where = f"content/gallery/{page.slug}"
+        entry = GALLERY / f"{page.slug}.md"
+        if not entry.is_file():
+            errors.append(f"{where}.md: missing; a playable page belongs to a gallery entry")
+        else:
+            from site_content import ContentError, split_front_matter
+
+            text = entry.read_text(encoding="utf-8")
+            try:
+                meta, _ = split_front_matter(text, entry)
+            except ContentError as error:
+                meta = {}
+                errors.append(str(error))
+            if not any(l.get("live") and l.get("href") == f"/gallery/{page.slug}/" for l in meta.get("links", [])):
+                errors.append(f"{where}.md: its live link is not /gallery/{page.slug}/")
+            module = base / "wasm" / "compute.wasm"
+            if module.is_file() and f"{module.stat().st_size:,}" not in text:
+                errors.append(f"{where}.md: does not state compute.wasm's size, {module.stat().st_size:,} B")
+        for name in ("page.html", "page.css", "page.js", page.worker):
             if not (base / name).is_file():
                 errors.append(f"{where}/{name}: missing")
         for name in SDK_FILES:
@@ -92,19 +99,20 @@ def check() -> list[str]:
             elif pinned.group(1) != actual:
                 # The loader refuses the module at runtime: copy the SDK files together.
                 errors.append(f"{where}/wasm/compute.wasm: SHA-256 {actual} is not the loader's {pinned.group(1)}")
-        for name in system.sources:
+        for name in page.sources:
             if not (base / "src" / f"{name}.hirsel").is_file():
                 errors.append(f"{where}/src/{name}.hirsel: missing")
         script = base / "page.js"
         if script.is_file() and "</script" in script.read_text(encoding="utf-8").lower():
             errors.append(f"{where}/page.js: contains </script")
-        page = base / "page.html"
-        if page.is_file():
-            if "{{" in PLACEHOLDER_RE.sub("", page.read_text(encoding="utf-8")):
+        body = base / "page.html"
+        if body.is_file():
+            text = body.read_text(encoding="utf-8")
+            if "{{" in PLACEHOLDER_RE.sub("", text):
                 errors.append(f"{where}/page.html: malformed placeholder")
-            for m in PLACEHOLDER_RE.finditer(page.read_text(encoding="utf-8")):
+            for m in PLACEHOLDER_RE.finditer(text):
                 key, arg = m.group(1), m.group(2)
-                if key in ("code", "lines") and arg not in system.sources:
+                if key in ("code", "lines") and arg not in page.sources:
                     errors.append(f"{where}/page.html: {m.group(0)} names no source")
                 elif key not in ("code", "lines", "wasm_bytes", "commit", "commit_short"):
                     errors.append(f"{where}/page.html: unknown placeholder {m.group(0)}")
@@ -115,19 +123,19 @@ def check_or_exit() -> None:
     errors = check()
     if errors:
         for error in errors:
-            print(f"site_systems: {error}", file=sys.stderr)
-        sys.exit(f"site_systems: {len(errors)} breach(es)")
+            print(f"site_gallery_pages: {error}", file=sys.stderr)
+        sys.exit(f"site_gallery_pages: {len(errors)} breach(es)")
 
 
 def code_panel(lines: list[str], parser, query, label: str) -> str:
     import site_markdown
 
     inner, _ = site_markdown.highlight_hirsel_html(lines, parser, query, label)
-    return f'<pre class="sys-code"><code>{inner}</code></pre>'
+    return f'<pre class="pl-code"><code>{inner}</code></pre>'
 
 
-def fill(text: str, system: System, parser, query) -> str:
-    base = SYSTEMS / system.slug
+def fill(text: str, page: Playable, parser, query) -> str:
+    base = GALLERY / page.slug
 
     def sub(m: re.Match) -> str:
         key, arg = m.group(1), m.group(2)
@@ -135,7 +143,7 @@ def fill(text: str, system: System, parser, query) -> str:
             lines = (base / "src" / f"{arg}.hirsel").read_text(encoding="utf-8").splitlines()
             if key == "lines":
                 return str(len(lines))
-            return code_panel(lines, parser, query, f"systems/{system.slug}/{arg}")
+            return code_panel(lines, parser, query, f"gallery/{page.slug}/{arg}")
         if key == "wasm_bytes":
             return f"{(base / 'wasm' / 'compute.wasm').stat().st_size:,}"
         if key == "commit":
@@ -149,51 +157,26 @@ def fill(text: str, system: System, parser, query) -> str:
 
 def write_site(out_dir: Path, ref: str) -> None:
     check_or_exit()
-    from site_docs_theme import CONTENT_CSS, READING_CSS, render_page
+    from site_docs_theme import READING_CSS, render_page
     from site_grammar import ensure_binding, load_grammar
 
     ensure_binding(__file__)
-    shared_css = (SYSTEMS / "systems.css").read_text(encoding="utf-8")
     pages: dict[str, str] = {}
-    pages["systems/index.html"] = render_page(
-        slug="/systems/",
-        title="Systems in Hirsel",
-        description=(
-            "Classic system-design problems built in Hirsel and running live in the browser as "
-            "Hirsel-compiled Wasm, starting with a double-entry payment ledger."
-        ),
-        eyebrow="",
-        heading="",
-        lead="",
-        body_html=fill((SYSTEMS / "index.html").read_text(encoding="utf-8"), LIVE[0], None, None),
-        nav_key="systems",
-        nav="site",
-        sidebar_html="",
-        pager=(None, None),
-        ref=ref,
-        markdown_alternates=[],
-        shell="reading",
-        og_type="website",
-        jsonld_type="CollectionPage",
-        breadcrumb=[("Systems", f"{ORIGIN}/systems/")],
-        extra_css=READING_CSS + shared_css,
-        main_class="systems",
-    )
-    with tempfile.TemporaryDirectory(prefix="site-systems-") as temp:
+    with tempfile.TemporaryDirectory(prefix="site-gallery-pages-") as temp:
         _grammar, parser, query = load_grammar(temp)
-        for system in LIVE:
-            base = SYSTEMS / system.slug
-            body = fill(base.joinpath("page.html").read_text(encoding="utf-8"), system, parser, query)
+        for page in PLAYABLE:
+            base = GALLERY / page.slug
+            body = fill(base.joinpath("page.html").read_text(encoding="utf-8"), page, parser, query)
             script = base.joinpath("page.js").read_text(encoding="utf-8")
-            pages[f"systems/{system.slug}/index.html"] = render_page(
-                slug=f"/systems/{system.slug}/",
-                title=f"{system.title} — Systems in Hirsel",
-                description=system.description,
+            pages[f"gallery/{page.slug}/index.html"] = render_page(
+                slug=f"/gallery/{page.slug}/",
+                title=f"{page.title} — Hirsel gallery",
+                description=page.description,
                 eyebrow="",
                 heading="",
                 lead="",
                 body_html=f"{body}\n<script>\n{script}\n</script>",
-                nav_key="systems",
+                nav_key="gallery",
                 nav="site",
                 sidebar_html="",
                 pager=(None, None),
@@ -202,17 +185,17 @@ def write_site(out_dir: Path, ref: str) -> None:
                 shell="reading",
                 og_type="article",
                 jsonld_type="TechArticle",
-                breadcrumb=[("Systems", f"{ORIGIN}/systems/"), (system.title, f"{ORIGIN}/systems/{system.slug}/")],
-                extra_css=READING_CSS + CONTENT_CSS + shared_css + base.joinpath("page.css").read_text(encoding="utf-8"),
-                main_class="systems",
+                breadcrumb=[("Gallery", f"{ORIGIN}/gallery/"), (page.title, f"{ORIGIN}/gallery/{page.slug}/")],
+                extra_css=READING_CSS + base.joinpath("page.css").read_text(encoding="utf-8"),
+                main_class="playable",
             )
     for rel, text in pages.items():
         dest = out_dir / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(text, encoding="utf-8")
-    for system in LIVE:
-        base, dest = SYSTEMS / system.slug, out_dir / "systems" / system.slug
-        shutil.copyfile(base / system.worker, dest / system.worker)
+    for page in PLAYABLE:
+        base, dest = GALLERY / page.slug, out_dir / "gallery" / page.slug
+        shutil.copyfile(base / page.worker, dest / page.worker)
         (dest / "wasm").mkdir(exist_ok=True)
         for name in SDK_FILES:
             shutil.copyfile(base / "wasm" / name, dest / "wasm" / name)
@@ -227,7 +210,7 @@ def main() -> None:
     args = ap.parse_args()
     if args.check:
         check_or_exit()
-        print(f"site_systems: ok ({len(LIVE)} live system(s))")
+        print(f"site_gallery_pages: ok ({len(PLAYABLE)} playable page(s))")
         return
     write_site(args.out_dir, args.release_tag or "main")
 

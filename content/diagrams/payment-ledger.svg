@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 312" width="740" height="312">
+<title>Six merchant shards on three hosts: one owner per shard, a fenced stale write, a killed host and tiered storage</title>
+<defs>
+<marker id="payment-ledger-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<pattern id="payment-ledger-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V8" stroke="currentColor" stroke-width="1" stroke-opacity=".22"/></pattern>
+</defs>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="none" stroke="currentColor" stroke-width="1.25">
+<rect x="290" y="12" width="160" height="42" rx="6"/>
+<path d="M330 54C330 76 118 72 118 96" marker-end="url(#payment-ledger-arrow)"/>
+<path d="M370 54V96" marker-end="url(#payment-ledger-arrow)"/>
+<path d="M410 54C410 76 622 72 622 96" stroke-dasharray="3 4" stroke-opacity=".4"/>
+<rect x="20" y="98" width="196" height="152" rx="8"/>
+<rect x="272" y="98" width="196" height="152" rx="8"/>
+<rect x="524" y="98" width="196" height="152" rx="8" fill="url(#payment-ledger-hatch)" stroke-dasharray="4 3"/>
+<rect x="32" y="128" width="172" height="22" rx="4"/>
+<rect x="32" y="156" width="172" height="22" rx="4"/>
+<rect x="32" y="184" width="172" height="22" rx="4"/>
+<rect x="284" y="128" width="172" height="22" rx="4"/>
+<rect x="284" y="156" width="172" height="22" rx="4" fill="#CB271F" stroke="none"/>
+<rect x="284" y="184" width="172" height="22" rx="4"/>
+<path d="M204 167H282" stroke-dasharray="3 3"/>
+<path d="M238 161l12 12M250 161l-12 12" stroke-width="1.75"/>
+<path d="M88 214H148L156 228H80Z"/>
+<path d="M66 232H170L180 246H56Z"/>
+<path d="M340 214H400L408 228H332Z"/>
+<path d="M318 232H422L432 246H308Z"/>
+<path d="M592 214H652L660 228H584Z" stroke-opacity=".35"/>
+<path d="M570 232H674L684 246H560Z" stroke-opacity=".35"/>
+<rect x="584" y="160" width="76" height="22" rx="11" fill="#FBF6EC"/>
+<path d="M118 250V266" marker-end="url(#payment-ledger-arrow)"/>
+<path d="M370 250V266" marker-end="url(#payment-ledger-arrow)"/>
+<rect x="20" y="268" width="700" height="30" rx="6"/>
+</g>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="currentColor">
+<text x="304" y="30" font-weight="700">client</text>
+<text x="304" y="46" fill-opacity=".65">request_id · amount</text>
+<text x="32" y="118" font-weight="700">host-a</text>
+<text x="204" y="118" text-anchor="end" fill-opacity=".65">online</text>
+<text x="284" y="118" font-weight="700">host-b</text>
+<text x="456" y="118" text-anchor="end" fill-opacity=".65">online</text>
+<text x="536" y="118" font-weight="700" fill-opacity=".55">host-c</text>
+<text x="622" y="175" text-anchor="middle" font-weight="700" letter-spacing="1.5">KILLED</text>
+<text x="42" y="143" font-weight="700">M0</text><text x="72" y="143" fill-opacity=".65">e=1</text><text x="194" y="143" text-anchor="end" fill-opacity=".65">owner</text>
+<text x="42" y="171" font-weight="700">M2</text><text x="72" y="171" fill-opacity=".65">e=2</text><text x="194" y="171" text-anchor="end" fill-opacity=".65">moved</text>
+<text x="42" y="199" font-weight="700">M5</text><text x="72" y="199" fill-opacity=".65">e=2</text><text x="194" y="199" text-anchor="end" fill-opacity=".65">moved</text>
+<text x="294" y="143" font-weight="700">M1</text><text x="324" y="143" fill-opacity=".65">e=1</text><text x="446" y="143" text-anchor="end" fill-opacity=".65">owner</text>
+<text x="294" y="171" font-weight="700" fill="#FBF8F1">M3</text><text x="324" y="171" fill="#FBF8F1">e=2</text><text x="446" y="171" text-anchor="end" fill="#FBF8F1">owner</text>
+<text x="294" y="199" font-weight="700">M4</text><text x="324" y="199" fill-opacity=".65">e=1</text><text x="446" y="199" text-anchor="end" fill-opacity=".65">owner</text>
+<text x="244" y="155" text-anchor="middle" font-size="10" fill-opacity=".75">e=1</text>
+<text x="244" y="192" text-anchor="middle" font-size="10" fill-opacity=".75">fenced</text>
+<g font-size="9.5" letter-spacing=".6" text-anchor="middle">
+<text x="118" y="225">MEM</text><text x="118" y="243">NVME</text>
+<text x="370" y="225">MEM</text><text x="370" y="243">NVME</text>
+<text x="622" y="225" fill-opacity=".4">MEM</text><text x="622" y="243" fill-opacity=".4">NVME</text>
+</g>
+<text x="370" y="288" text-anchor="middle" font-weight="700" letter-spacing=".8">REMOTE OBJECT STORAGE</text>
+<text x="132" y="262" font-size="10" fill-opacity=".65">spill</text>
+<text x="384" y="262" font-size="10" fill-opacity=".65">spill</text>
+</g>
+</svg>

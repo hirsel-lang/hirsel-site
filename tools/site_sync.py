@@ -4,7 +4,8 @@
 Writes primer.md, cookbook.md, api-index.md, llms.txt, llms-full.txt and sitemap.xml into
 --out-dir from the Hirsel checkout (HIRSEL_REPO): its docs/PRIMER.md, docs/COOKBOOK.md,
 core/std/API-INDEX.md, skills/hirsel/SKILL.md, README.md and docs/spec/, read at --ref.
-The gallery and blog rows of llms.txt and sitemap.xml come from this repository's content/.
+The gallery and blog rows of llms.txt and sitemap.xml come from this repository's content/ and
+the playable gallery pages named in tools/site_gallery_pages.py.
 A release tag reads them with git at that tag; `main` reads the checkout's working tree.
 Nothing is written into either repository.
 
@@ -18,6 +19,7 @@ import subprocess
 import sys
 
 import site_content
+import site_gallery_pages
 from site_spec import list_spec_files
 
 from site_paths import HIRSEL
@@ -36,8 +38,6 @@ SITEMAP_ENTRIES = (
     ("https://hirsel.ai/docs/", "weekly", "0.95"),
     ("https://hirsel.ai/docs/std/", "weekly", "0.85"),
     ("https://hirsel.ai/docs/spec/", "weekly", "0.85"),
-    ("https://hirsel.ai/systems/", "weekly", "0.85"),
-    ("https://hirsel.ai/systems/payment-ledger/", "monthly", "0.8"),
     ("https://hirsel.ai/llms.txt", "weekly", "0.5"),
     ("https://hirsel.ai/llms-full.txt", "weekly", "0.5"),
 )
@@ -50,6 +50,10 @@ def llms_header(ref: str, content: site_content.Content) -> str:
         else "Repository docs track `main`."
     )
     gallery_titles = ", ".join(e.meta["title"] for e in content.entries)
+    playable_lines = "\n".join(
+        f"  - [{p.title}](https://hirsel.ai/gallery/{p.slug}/): playable in the browser as a Hirsel-compiled Wasm module"
+        for p in site_gallery_pages.PLAYABLE
+    )
     blog_lines = "\n".join(
         f"- [{p.meta['title']}](https://hirsel.ai/blog/{p.slug}.md): {p.meta['lede']}" for p in content.posts
     )
@@ -80,7 +84,7 @@ hirsel dev
 - [Specification reference](https://hirsel.ai/docs/spec/): normative chapters for syntax, ownership, memory, budgets, capabilities, CLI, packages, and protocols
 - [Package registry](https://pkg.hirsel.ai): signed, capability-audited Hirsel libraries
 - [Gallery](https://hirsel.ai/gallery/): systems built in Hirsel ({gallery_titles})
-- [Systems](https://hirsel.ai/systems/): classic system-design problems built in Hirsel, playable in the browser as Hirsel-compiled Wasm (double-entry payment ledger)
+{playable_lines}
 - [Blog](https://hirsel.ai/blog/): notes on Hirsel's language, compiler, runtime, and the systems built with it; every post has a Markdown alternate (listed below)
 - [Full agent bundle (llms-full.txt)](https://hirsel.ai/llms-full.txt): single-file bundle containing intro, primer, cookbook, std API index, and agent skill
 - [Agent skill (SKILL.md)]({GITHUB}blob/{ref}/skills/hirsel/SKILL.md): iterative check/explain/inspect workflow for coding agents
@@ -169,6 +173,8 @@ def render_sitemap(ref: str, lastmod: str, content: site_content.Content) -> byt
             entries.append((f"https://hirsel.ai/blog/{post.slug}/", "monthly", "0.7", post.updated.isoformat()))
     gallery_date = max((p.updated for p in content.posts if p.meta.get("gallery")), default=None)
     entries.append(("https://hirsel.ai/gallery/", "weekly", "0.9", gallery_date.isoformat() if gallery_date else lastmod))
+    for page in site_gallery_pages.PLAYABLE:
+        entries.append((f"https://hirsel.ai/gallery/{page.slug}/", "monthly", "0.8", lastmod))
     rows = []
     for loc, freq, priority, date in entries:
         rows.append(
