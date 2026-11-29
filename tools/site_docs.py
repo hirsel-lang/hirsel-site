@@ -119,6 +119,10 @@ def rewrite_human_href(url: str, ref: str, spec_files: set[str] | None = None) -
         return f"{GITHUB_REPO}/blob/{ref}/docs/{url}"
     if url.startswith("api/") or url == "API.md":
         return f"{GITHUB_REPO}/blob/{ref}/core/std/{url}"
+    if url.startswith("../"):
+        # A repo path relative to docs/ (e.g. ../core/programs/...): the release's source on GitHub,
+        # as site_spec.rewrite_href does for the spec pages.
+        return f"{GITHUB_REPO}/blob/{ref}/{url[3:]}"
     return url
 
 
