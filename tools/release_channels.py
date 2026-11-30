@@ -158,9 +158,11 @@ def record(tag, run, historical):
         for name in (fixture, worker):
             if not historical or name in verified:
                 expected.add(name)
+    linux_hosts = sum(host.endswith("-linux-gnu") for host in hosts)
     if (not hosts or set(verified) != expected or set(published) != expected | profiles | {"SHA256SUMS", "install.sh"}
             or profiles and {name.rsplit(".", 1)[1] for name in profiles} != {"profdata", "fdata"}
-            or not historical and len(profiles) != 2):
+            or not historical and any(sum(name.endswith(suffix) for name in profiles) != linux_hosts
+                                      for suffix in (".profdata", ".fdata"))):
         raise ValueError(f"{tag} has unsupported release inventory")
     if not historical and evidence != dict(v=1, tag=tag, sums_sha256=sums_hash, managed=True,
                                            hosts={name: row["archive_sha256"] for name, row in hosts.items()}):

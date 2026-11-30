@@ -65,8 +65,9 @@ class ReleaseChannelsTest(unittest.TestCase):
             sums = "".join(f"{checksum(data)}  {name}\n" for name, data in payloads.items()).encode()
             assets = [dict(name=name, digest=f"sha256:{checksum(data)}", state="uploaded")
                       for name, data in dict(payloads, SHA256SUMS=sums).items()]
-            for suffix in ("profdata", "fdata"):
-                assets.append(dict(name=f"{'a' * 64}.{suffix}", digest=f"sha256:{'a' * 64}", state="uploaded"))
+            for digest in ("a" * 64, "b" * 64):
+                for suffix in ("profdata", "fdata"):
+                    assets.append(dict(name=f"{digest}.{suffix}", digest=f"sha256:{digest}", state="uploaded"))
             release = dict(tag_name=tag, draft=False, published_at="2026-01-01",
                            prerelease=False, assets=assets)
             jobs = dict(zip(targets, (23, 24, 25)))
@@ -81,10 +82,14 @@ class ReleaseChannelsTest(unittest.TestCase):
                 self.assertEqual(accepted["hosts"]["aarch64-unknown-linux-gnu"],
                                  {"archive_sha256": evidence["hosts"]["aarch64-unknown-linux-gnu"],
                                   "validation_job": 25})
-                for case in ("draft", "failed host", "unsupported inventory", "bad sums",
-                             "unpublished", "wrong designation", "changed since validation"):
-                    release.update(draft=case == "draft",
-                                   assets=assets[:-3] + assets[-2:] if case == "unsupported inventory" else assets,
+                for case in ("draft", "failed host", "unsupported inventory", "missing profile",
+                             "bad sums", "unpublished", "wrong designation", "changed since validation"):
+                    released = assets
+                    if case == "unsupported inventory":
+                        released = assets[:-5] + assets[-4:]
+                    if case == "missing profile":
+                        released = assets[:-1]
+                    release.update(draft=case == "draft", assets=released,
                                    published_at=None if case == "unpublished" else "2026-01-01",
                                    prerelease=case == "wrong designation")
                     qualified = dict(evidence, sums_sha256="0" * 64) if case == "changed since validation" else evidence
