@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 490" width="340" height="490">
+<title>Place query diffs flow through Runner's bounded render hook and datastar.render into live SSE patches on the browser DOM</title>
+<defs><marker id="datastar-sse-narrow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="none" stroke="currentColor" stroke-width="1.25">
+<rect x="44" y="16" width="252" height="68" rx="6"/>
+<rect x="44" y="120" width="252" height="76" rx="6"/>
+<rect x="44" y="242" width="252" height="100" rx="8" fill="#CB271F" stroke="none"/>
+<rect x="44" y="388" width="252" height="76" rx="6"/>
+<path d="M170 84V118" marker-end="url(#datastar-sse-narrow-arrow)"/>
+<path d="M126 196V240" marker-end="url(#datastar-sse-narrow-arrow)"/>
+<path d="M214 242V198" marker-end="url(#datastar-sse-narrow-arrow)"/>
+<path d="M296 158H322V426H298" marker-end="url(#datastar-sse-narrow-arrow)"/>
+<path d="M44 426H18V50H42" stroke-dasharray="4 4" marker-end="url(#datastar-sse-narrow-arrow)"/>
+</g>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="currentColor">
+<text x="58" y="40" font-weight="700">Place query</text>
+<text x="58" y="60" fill-opacity=".65">Store commits · Caller-scoped</text>
+<text x="178" y="106" fill-opacity=".65">Batch</text>
+<text x="58" y="144" font-weight="700">Runner HTTP stream</text>
+<text x="58" y="164" fill-opacity=".65">auth guard · release fence</text>
+<text x="58" y="182" fill-opacity=".65">bound bytes · steps · isolate</text>
+<text x="118" y="222" text-anchor="end">batch + img</text>
+<text x="222" y="222">img + event</text>
+<text x="60" y="268" fill="#FBF8F1" font-weight="700">datastar.render</text>
+<text x="60" y="290" fill="#FBF8F1">no raw HTML · no authority</text>
+<text x="60" y="310" fill="#FBF8F1">complete → 1 patch</text>
+<text x="60" y="328" fill="#FBF8F1">delta → keyed row patches</text>
+<text x="170" y="370" text-anchor="middle" fill-opacity=".65">SSE · data-withdrawn on expiry</text>
+<text x="58" y="412" font-weight="700">Browser DOM</text>
+<text x="58" y="432" fill-opacity=".65">datastar.js only · stable ids</text>
+<text x="58" y="450" fill-opacity=".65">@post + Idempotency-Key</text>
+</g>
+</svg>

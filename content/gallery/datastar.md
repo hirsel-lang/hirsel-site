@@ -5,6 +5,7 @@ order   = 20
 status  = "library"
 kicker  = "library · hirsel.ai/datastar · Server-Sent Events"
 summary = "Turns any Place query into Datastar events over SSE. A complete batch goes out as one `datastar-patch-elements` event and later changes as keyed patches on stable row ids. When a credential expires, a withdrawal empties the region. There is no raw-HTML entry point: `script`, `style` and `template` are refused."
+post    = "datastar-over-sse"
 
 [visual]
 kind    = "code"
@@ -17,7 +18,7 @@ fn render(batch: runner.HttpRenderBatch, previous: Bytes) -> runner.HttpRendered
 // In the managed route for GET /board:
 //   renderer: Some(datastar.renderer("board", render, 1048576, runner.DEFAULT_STEPS))
 '''
-caption = "From the README. The renderer hook needs Runner from Hirsel main (9e322a54), after v0.4.1-pre."
+caption = "From the README. Runner's managed HTTP renderer ships in Hirsel v0.4.2-pre."
 
 [[proof]]
 value  = "1"
