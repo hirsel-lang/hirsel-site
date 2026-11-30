@@ -88,6 +88,7 @@
 .log .lq{grid-column:3/-1;color:var(--faint);overflow:hidden;text-overflow:ellipsis;font-size:10.5px}
 .ev-Submitted{color:var(--ink)}.ev-Booked{color:var(--pl-ok)}.ev-Replayed{color:var(--pl-replay)}
 .ev-BusinessRefusal,.ev-ReplyLost,.ev-Fenced,.ev-HostDown,.ev-NoRoute{color:var(--red)}
+.ev-Split{color:var(--pl-move);font-weight:500!important}
 .ev-Moved,.ev-Woke{color:var(--pl-move)}.ev-Flushed,.ev-Spilled{color:var(--pl-nvme)}.ev-Slept{color:var(--faint)}
 
 /* Topology: a faint drafting sheet */
@@ -107,6 +108,7 @@
   border:1px solid var(--rule);background:var(--pl-card);transition:border-color var(--t-state) var(--ease),background-color var(--t-state) var(--ease)}
 .h-head{display:flex;align-items:baseline;gap:7px;padding:0 2px 2px;font:600 12.5px/1.2 var(--mono);color:var(--ink)}
 .h-idx{font-weight:400;color:var(--faint)}
+.h-co:not([hidden])~.h-state{margin-left:10px}
 .h-state{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font:400 12px/1 var(--sans);color:var(--mute)}
 .h-state::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--pl-ok)}
 .host[data-online="false"]{border-color:rgb(var(--red-rgb) / .55);
@@ -123,7 +125,7 @@
 .shards:empty::before{content:"no shards";display:block;padding:12px 0;text-align:center;font:400 12px/1 var(--sans);color:var(--faint);border:1px dashed var(--rule-strong);border-radius:6px}
 .host[data-online="false"] .shards:empty::before{color:var(--red);border-color:rgb(var(--red-rgb) / .35);background:none}
 .m{margin:0!important}
-.m button{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:5px 7px;align-items:baseline;width:100%;padding:7px 8px;text-align:left;
+.m button{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:5px 7px;align-items:baseline;width:100%;padding:7px 8px;text-align:left;
   border:1px solid transparent;border-radius:6px;background:rgb(var(--ink-rgb) / .028);transition:border-color var(--t-state) var(--ease),opacity .3s,background-color var(--t-state) var(--ease)}
 .m button:hover{border-color:var(--rule-strong)}
 .m.sel button{border-color:var(--ink);background:var(--pl-card)}
@@ -131,7 +133,7 @@
 .m-ep{font:400 11px/1 var(--mono);color:var(--pl-move)}
 .m-ep.up{animation:epUp 1.2s ease-out}
 @keyframes epUp{from{color:var(--cream);background:var(--pl-move)}}
-.m-posted{justify-self:end;min-width:0;text-align:right;font:400 11px/1.2 var(--sans);color:var(--mute)}
+.m-posted{grid-column:4;justify-self:end;min-width:0;white-space:nowrap;text-align:right;font:400 11px/1.2 var(--sans);color:var(--mute)}
 .m-bar{grid-column:1/-1;display:flex;gap:2px;height:3px;border-radius:2px;overflow:hidden;background:rgb(var(--ink-rgb) / .06)}
 .m-bar i{display:block;height:100%;opacity:.75;transition:flex-grow .5s var(--ease)}
 .m-bar .c0,.m-nums .c0::before{background:var(--pl-ok)}
@@ -248,6 +250,7 @@ main.doc .pl-h2{margin:0 0 12px;padding:0;border:0;font-size:clamp(26px,3.2vw,34
 .why-v{margin:0!important;font-size:14.5px;line-height:1.55}
 .bdg{display:inline-block;padding:1px 7px;border-radius:4px;font:500 11.5px/1.5 var(--sans);vertical-align:1px}
 .bdg.native{background:rgb(var(--moss-rgb) / .14);color:var(--moss)}
+.bdg.kernel{background:rgb(var(--move-rgb) / .13);color:var(--pl-move)}
 .bdg.sim{background:rgb(var(--umber-rgb) / .14);color:var(--umber)}
 
 /* Source: the docs' code block */
@@ -322,8 +325,101 @@ main.doc .pl-h2{margin:0 0 12px;padding:0;border:0;font-size:clamp(26px,3.2vw,34
 }
 @media (prefers-reduced-motion:reduce){
   .tier .cells i.p{animation:none}
-  .log li.new,.m.flash button,.host.hit,.host.shield::after,.tier.hot,.remote.hot,.m-ep.up,.ctr dd.bump,.inv.tick .inv-dot{animation:none}
-  .box,.b,.seg button{transition:none}
+  .sp-ep.up,.sp-head b.bump,.inv-s b.bump,.log li.new,.m.flash button,.host.hit,.host.shield::after,.tier.hot,.remote.hot,.m-ep.up,.ctr dd.bump,.inv.tick .inv-dot{animation:none}
+  .box,.b,.seg button,.sl{transition:none}
+}
+
+/* ---- The split strip, leg tags and the page's own check ----------------------------------- */
+.inv-s{font:400 12px/1.4 var(--sans);color:var(--mute)}
+.inv-s b{font:500 12px/1.4 var(--mono);color:var(--ink)}
+.inv-s b.bump{animation:bump .45s ease-out}
+.inv-s .sep{margin:0 6px;color:var(--faint)}
+.inv-j{font:400 11px/1.4 var(--mono);color:var(--faint)}
+.inv-j[data-ok="false"]{color:var(--red)}
+
+.sp{margin:0 0 14px;padding:12px 14px;border:1px solid var(--rule);border-radius:8px;background:var(--pl-card)}
+.sp-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 20px;font:400 12.5px/1.35 var(--sans);color:var(--mute)}
+.sp-head b{font:600 12.5px/1.35 var(--mono);color:var(--ink)}
+.sp-head b.bump{animation:bump .45s ease-out}
+.sp-dec{display:inline-flex;align-items:center;gap:7px;font:600 13px/1.35 var(--sans);color:var(--ink)}
+.sp-dec::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--pl-replay)}
+.sp-dec[data-d^="CommitDecided"]::before{background:var(--pl-ok)}
+.sp-dec[data-d^="AbortDecided"]::before{background:var(--red)}
+.sp-dec[data-d$="done"]{color:var(--body)}
+.sp-ep{font:400 11px/1 var(--mono);color:var(--pl-move);border-radius:3px}
+.sp-ep.up{animation:epUp 1.2s ease-out}
+.sp-dl{margin-left:auto}
+.sp-legs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 0!important;padding:0!important;list-style:none;max-width:none!important}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:baseline;margin:0!important;padding:8px 10px;min-width:0;
+  border:1px solid var(--pl-hair);border-radius:6px;background:var(--paper);transition:border-color var(--t-state) var(--ease),background-color var(--t-state) var(--ease)}
+.sl-who{font:400 12px/1.3 var(--sans);color:var(--mute);min-width:0}
+.sl-who b{font:600 12px/1.3 var(--mono);color:var(--ink);margin-right:4px}
+.sl-amt{font:400 11.5px/1.3 var(--mono);color:var(--mute);white-space:nowrap}
+.sl-st{display:inline-flex;align-items:center;gap:6px;font:500 12.5px/1.3 var(--sans);color:var(--faint)}
+.sl-st::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.85}
+.sl-ack{grid-column:1/-1;font:400 11.5px/1.35 var(--sans);color:var(--faint)}
+.sl[data-state="Prepared"] .sl-st{color:var(--pl-replay)}
+.sl[data-state="Committed"] .sl-st{color:var(--pl-ok)}
+.sl[data-state="Rejected"] .sl-st{color:var(--red)}
+.sl[data-state="Voided"] .sl-st,.sl[data-state="Expired"] .sl-st{color:var(--mute)}
+.sl[data-lost="true"]{border-color:rgb(var(--red-rgb) / .45);background:var(--pl-blush)}
+.sl[data-lost="true"] .sl-ack{color:var(--red);font-weight:500}
+.sl[data-resent="true"] .sl-ack{color:var(--pl-replay)}
+
+.h-co{margin-left:auto;font:500 11px/1 var(--sans);color:var(--pl-move);white-space:nowrap}
+.h-co span{font-family:var(--mono);font-weight:400}
+.m-leg{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;justify-self:start;padding:1px 5px;border-radius:3px;
+  font:500 10.5px/1.35 var(--sans);color:var(--mute);background:rgb(var(--ink-rgb) / .05)}
+.m-leg[data-s="Prepared"]{color:var(--pl-replay);background:var(--pl-replay-soft)}
+.m-leg[data-s="Committed"]{color:var(--pl-ok);background:var(--pl-ok-soft)}
+.m-leg[data-s="Rejected"],.m-leg[data-s="lost"]{color:var(--red);background:var(--pl-blush)}
+
+.log li.l-split{white-space:normal}
+.log li.l-split .lr{grid-column:3/-1;white-space:normal}
+
+.ctl-split-row{padding-top:10px;border-top:1px solid var(--pl-hair)}
+.ctl-note{margin-left:10px;font-size:12px;color:var(--faint)}
+.ct-foot{padding:9px 16px;border-top:1px solid rgb(var(--ink-rgb) / .1);font:500 12px/1.3 var(--mono)}
+.ct-foot a{color:var(--mute)!important;text-decoration-color:var(--rule-strong)}
+.ct-foot a:hover,.ct-foot a:focus-visible{color:var(--ink)!important}
+
+@media (max-width:1060px) and (min-width:701px){
+  .h-head>span:first-child{white-space:nowrap}
+  .h-co:not([hidden])~.h-state{font-size:0;gap:0;margin-left:8px}
+}
+@media (max-width:1060px){.m-leg{grid-column:1/-1;grid-row:2}}
+@media (max-width:700px){
+  .ctl-play,.ctl-split{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ctl-split .ctl-k{grid-column:1/-1;margin:4px 0 0;line-height:1.4}
+  .ctl-note{display:block;margin:2px 0 0}
+  .sp{padding:10px 12px}
+  .sp-head{gap:4px 14px}
+  .sp-dec{flex-basis:100%}
+  .sp-dl{margin-left:0}
+  .sp-legs{grid-template-columns:minmax(0,1fr)}
+}
+
+/* ---- How Hirsel crosses Places ------------------------------------------------------------ */
+.flow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin:0 0 8px}
+.flow-col{padding:16px 18px 6px;border-top:2px solid var(--ink)}
+.flow-col:last-child{border-top-color:var(--pl-move)}
+main.doc .flow-col h3{margin:0 0 10px!important;padding:0;border:0;font:600 16.5px/1.3 var(--sans)!important;color:var(--ink)}
+.flow-col p{margin:0!important;font-size:15px;line-height:1.6;max-width:none!important}
+.cut-lead{margin:0 0 12px!important;font-size:14.5px;line-height:1.55;max-width:72ch!important}
+.cut-wrap{margin:0 0 28px;overflow-x:auto;border:1px solid var(--rule);border-radius:10px;background:var(--pl-card);scrollbar-width:thin}
+.cut-wrap:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+main.doc table.cut{width:100%;min-width:640px;margin:0;border-collapse:collapse;font:400 13px/1.4 var(--mono);color:var(--body)}
+main.doc .cut th,main.doc .cut td{padding:9px 14px;border:0;border-top:1px solid var(--pl-hair);text-align:right;white-space:nowrap;background:none}
+main.doc .cut thead th{border-top:0;font:500 12px/1.3 var(--sans);color:var(--mute);text-transform:none;letter-spacing:0}
+main.doc .cut th:first-child{text-align:left}
+main.doc .cut tbody th{font:500 13.5px/1.4 var(--sans);color:var(--ink)}
+main.doc .cut td:nth-child(6),main.doc .cut td:nth-child(7){color:var(--ink);font-weight:500}
+main.doc .cut tr.cut-lost th,main.doc .cut tr.cut-lost td{background:var(--pl-blush)}
+main.doc .cut tr.cut-lost th{box-shadow:inset 3px 0 0 var(--red)}
+main.doc .cut tr.cut-void th,main.doc .cut tr.cut-void td{color:var(--mute)}
+@media (max-width:700px){
+  .flow{grid-template-columns:minmax(0,1fr);gap:8px}
+  .flow-col{padding:14px 0 4px}
 }
 
 /* ---- Narrative: contents, requirements, seams, limits ------------------------------------- */

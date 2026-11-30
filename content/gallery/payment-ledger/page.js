@@ -1,18 +1,24 @@
 // /gallery/payment-ledger/: the live stage, the comparison and the source tabs.
 // The world lives in ledger-worker.js as bytes returned by compute.wasm. This script only chooses
-// inputs (which transfer, which fault) and draws what the module returns.
+// inputs (which transfer, which fault, which split) and draws what the module returns.
 (() => {
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
   // ---- Source tabs --------------------------------------------------------------------------
   const tabs = $$('.ct-bar [role="tab"]');
+  const foot = $('#ctFoot a');
   function selectTab(tab, focus) {
     for (const t of tabs) {
       const on = t === tab;
       t.setAttribute('aria-selected', String(on));
       t.tabIndex = on ? 0 : -1;
       document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+    }
+    if (foot) {
+      const file = tab.firstChild.textContent.trim().replace(/^(core|place)\//, 'packages/payment-ledger-$1/');
+      foot.href = foot.href.replace(/(\/blob\/[0-9a-f]+\/).*$/, `$1${file}`);
+      foot.textContent = `${file.split('/').pop()} on GitHub`;
     }
     if (focus) tab.focus();
   }
@@ -30,7 +36,8 @@
   function pick(box) {
     for (const b of boxes) b.setAttribute('aria-pressed', String(b === box));
     for (const p of parts) p.classList.toggle('on', p.dataset.part === box.dataset.part);
-    const badge = box.dataset.kind === 'sim' ? '<span class="bdg sim">simulated</span>' : '<span class="bdg native">native</span>';
+    const badge = {sim: '<span class="bdg sim">simulated</span>', kernel: '<span class="bdg kernel">Fleet kernel</span>'}[box.dataset.kind]
+      || '<span class="bdg native">native</span>';
     $('#whyK').innerHTML = `${box.querySelector('.bx-name').textContent} → ${badge}`;
     $('#whyV').innerHTML = box.parentElement.querySelector('template').innerHTML;
   }
@@ -46,6 +53,10 @@
   const CLIENT = 3;
   const ACCOUNTS = ['cash', 'clearing', 'reserve'];
   const TICK_MS = 1100;
+  const SPLIT_TICK_MS = 700; // Play advances an open split one tick at a time, without other traffic
+  const ORDER = 41n;
+  const TOTAL = 90000n;
+  const PARTS = [0, 2, 5]; // the split's payer, merchant and platform: M0, M2, M5
   const AUTO_CAP = 150n;   // auto traffic re-initialises the world past this many postings
   const MANUAL_CAP = 400n; // so does any action: every read decodes the whole state
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -58,9 +69,12 @@
     bytes: $('#cBytes'), cost: $('#cCost'), log: $('#log'), topo: $('#topo'), fx: $('#fx'), client: $('#client'),
     clientLast: $('#clientLast'), hostGrid: $('#hosts'), remote: $('#remote'), remoteCells: $('#remoteCells'),
     remoteN: $('#remoteN'), narr: $('#narr'), target: $('#target'), imports: $('#wImports'), size: $('#wSize'),
-    exports: $('#wExports'),
-    auto: $('#bAuto'), burst: $('#bBurst'), step: $('#bStep'), drop: $('#bDrop'), move: $('#bMove'),
-    stale: $('#bStale'), kill: $('#bKill'), spill: $('#bSpill'), reset: $('#bReset'),
+    exports: $('#wExports'), spend: $('#invSpend'), flight: $('#invFlight'), js: $('#invJs'),
+    split: $('#split'), spDec: $('#spDec'), spHost: $('#spHost'), spEp: $('#spEp'), spHeld: $('#spHeld'),
+    spFlight: $('#spFlight'), spDl: $('#spDl'), spLegs: $('#spLegs'),
+    auto: $('#bAuto'), burst: $('#bBurst'), step: $('#bStep'), transfer: $('#bTransfer'), drop: $('#bDrop'),
+    move: $('#bMove'), stale: $('#bStale'), kill: $('#bKill'), spill: $('#bSpill'), reset: $('#bReset'),
+    sSplit: $('#bSplit'), sKill: $('#bSplitKill'), sOver: $('#bSplitOver'), sExpire: $('#bSplitExpire'),
   };
 
   // Host cards and merchant rows are built once; rows move between cards when a shard moves.
@@ -68,23 +82,23 @@
     const card = document.createElement('article');
     card.className = 'host';
     card.dataset.online = 'true';
-    card.innerHTML = `<div class="h-head"><span>${name}</span><span class="h-idx">${h}</span><span class="h-state">online</span></div>
+    card.innerHTML = `<div class="h-head"><span>${name}</span><span class="h-idx">${h}</span><span class="h-co" hidden>checkout <span></span></span><span class="h-state">online</span></div>
       <ul class="shards"></ul>
       <div class="pyr"><div class="tier t-mem" title="In-memory batch: pending receipts and memory segments"><span class="tl">Memory</span><span class="cells"></span><span class="tn">0</span></div>
       <div class="tier t-nvme" title="Local NVMe segments"><span class="tl">NVMe</span><span class="cells"></span><span class="tn">0</span></div></div>`;
     el.hostGrid.appendChild(card);
-    return {card, state: card.querySelector('.h-state'), shards: card.querySelector('.shards'),
+    return {card, state: card.querySelector('.h-state'), co: card.querySelector('.h-co'), shards: card.querySelector('.shards'),
       mem: card.querySelector('.t-mem'), nvme: card.querySelector('.t-nvme')};
   });
   const rowEls = [];
   for (let m = 0; m < 6; m++) {
     const li = document.createElement('li');
     li.className = 'm';
-    li.innerHTML = `<button type="button" aria-label="Target merchant M${m}"><span class="m-id">M${m}</span><span class="m-ep">e=1</span><span class="m-posted">0 posted</span>
+    li.innerHTML = `<button type="button" aria-label="Target merchant M${m}"><span class="m-id">M${m}</span><span class="m-ep">e=1</span><span class="m-leg" hidden></span><span class="m-posted">0 posted</span>
       <span class="m-bar" aria-hidden="true"><i class="c0"></i><i class="c1"></i><i class="c2"></i></span>
       <span class="m-nums"><span class="c0">10,000</span><span class="c1">5,000</span><span class="c2">0</span></span></button>`;
     li.querySelector('button').addEventListener('click', () => setTarget(m));
-    rowEls.push({li, ep: li.querySelector('.m-ep'), posted: li.querySelector('.m-posted'),
+    rowEls.push({li, ep: li.querySelector('.m-ep'), leg: li.querySelector('.m-leg'), posted: li.querySelector('.m-posted'),
       bars: $$('.m-bar i', li), nums: $$('.m-nums span', li), host: -1, epoch: -1n});
   }
   const segBtns = [];
@@ -97,6 +111,16 @@
     el.target.appendChild(b);
     segBtns.push(b);
   }
+
+  const ACCOUNT_OF_LEG = ['cash', 'clearing', 'reserve'];
+  const legEls = PARTS.map((m, i) => {
+    const li = document.createElement('li');
+    li.className = 'sl';
+    li.innerHTML = `<span class="sl-who"><b>M${m}</b> ${ACCOUNT_OF_LEG[i]}</span><span class="sl-amt"></span>`
+      + `<span class="sl-st"></span><span class="sl-ack"></span>`;
+    el.spLegs.appendChild(li);
+    return {li, amt: li.querySelector('.sl-amt'), st: li.querySelector('.sl-st'), ack: li.querySelector('.sl-ack')};
+  });
 
   let target = 0;
   function setTarget(m) {
@@ -115,6 +139,10 @@
   const previous = new Map(); // merchant -> {host, epoch} it held before its last move
   let nextRequest = 10001n;
   const costs = [];
+  let scripted = false;   // a split scenario is running its own sequence of ticks
+  let checked = 0;        // mutations the page has checked with its own BigInt sum
+  let lost = new Set();   // split legs whose phase reply was lost and not yet acknowledged
+  let resent = new Set(); // legs acknowledged after a lost reply was resent
 
   worker.onmessage = ({data}) => {
     if (data.kind === 'ready') {
@@ -125,7 +153,7 @@
       el.exports.textContent = `${data.exports} exports`;
       el.status.textContent = `SHA-256 verified · loaded in ${Math.round(data.loadMs)} ms`;
       act('reset', [['init_world', 0]]).then(() => {
-        say('<b>Live.</b> The client submits transfers to each merchant\'s owner host. Every tick flushes each pending batch into a memory segment. Every number on this stage comes back from <code>compute.wasm</code>.');
+        say('<b>Live.</b> The client submits transfers to each merchant\'s owner host. Every tick flushes each pending batch into a memory segment. Every number on this stage comes back from <code>compute.wasm</code>. Try a split below to move money between merchants.');
         startAuto();
       });
       return;
@@ -169,13 +197,15 @@
   async function pump() {
     if (inFlight || !queue.length || !ready) return;
     inFlight = true;
+    cockpit.dataset.busy = 'true';
     syncButtons();
     const job = queue.shift();
     const before = snap;
     try {
       const posted = before ? totalPosted(before) : 0n;
       let ops = job.ops;
-      const recycle = job.kind !== 'reset' && posted >= MANUAL_CAP;
+      const fresh = ops.length && ops[0][0] === 'init_world';
+      const recycle = !fresh && posted >= MANUAL_CAP && !splitOpen(before);
       if (recycle) ops = [['init_world', 0], ...ops];
       const result = await send(ops);
       if (recycle) {
@@ -190,6 +220,7 @@
       job.resolve(null);
     } finally {
       inFlight = false;
+      if (!queue.length && !scripted) cockpit.dataset.busy = 'false';
       syncButtons();
       if (queue.length) pump();
     }
@@ -206,11 +237,17 @@
       const was = before && before.merchants[m];
       if (was && (was.host !== now.host || was.epoch !== now.epoch)) previous.set(m, {host: was.host, epoch: was.epoch});
     }
-    if (result.steps.some(s => s.name === 'init_world')) previous.clear();
+    const fresh = result.steps.some(s => s.name === 'init_world');
+    if (fresh) { previous.clear(); lost = new Set(); resent = new Set(); }
+    trackLost(result, fresh ? null : before);
     snap = result;
+    checked += result.checks;
     render(result, before);
+    renderSplit(result, fresh ? null : before);
     animate(result.steps);
+    animateSplit(result, fresh ? null : before);
     log(result.steps, result);
+    logSplit(splitNews(result, fresh ? null : before, true), result);
     const cost = result.wasm;
     costs.push(cost.ms / Math.max(1, cost.calls));
     if (costs.length > 40) costs.shift();
@@ -222,11 +259,20 @@
   function render(s, before) {
     const o = s.overview;
     const online = onlineHosts(s);
-    let sum = 0n;
-    for (const m of s.merchants) sum += m.cash + m.clearing + m.reserve;
-    el.invSum.textContent = fmt(sum);
+    const c = s.check;
+    const ok = s.conservation && c.ok && !s.failed;
+    el.invSum.textContent = fmt(c.total);
+    setNum(el.spend, fmt(c.spendable));
+    setNum(el.flight, fmt(c.inFlight));
+    el.inv.dataset.spendable = String(c.spendable);
+    el.inv.dataset.flight = String(c.inFlight);
     el.invBool.textContent = String(s.conservation);
-    el.inv.dataset.ok = String(s.conservation);
+    el.inv.dataset.ok = String(ok);
+    el.js.textContent = s.failed
+      ? `BigInt check failed after ${s.failed.name}`
+      : !c.agrees ? 'BigInt sum disagrees with money_totals'
+      : checked ? `BigInt sum agrees with money_totals · ${fmt(checked)} check${checked === 1 ? '' : 's'}` : 'BigInt sum agrees with money_totals';
+    el.js.dataset.ok = String(!s.failed && c.agrees);
     el.inv.classList.remove('tick'); void el.inv.offsetWidth; el.inv.classList.add('tick');
     const posted = totalPosted(s);
     const now = performance.now();
@@ -242,11 +288,14 @@
     el.packets.textContent = String(o.packets);
     el.bytes.textContent = `${fmt(s.bytes)} B`;
 
+    const co = s.split ? s.split.status : null;
     online.forEach((up, h) => {
       const H = hostEls[h];
       const was = H.card.dataset.online;
       H.card.dataset.online = String(up);
       H.state.textContent = up ? 'online' : 'killed';
+      H.co.hidden = !co || co.host !== h;
+      if (co && co.host === h) H.co.lastChild.textContent = `e=${co.epoch}`;
       if (was === 'true' && !up) { H.card.classList.remove('hit'); void H.card.offsetWidth; H.card.classList.add('hit'); }
     });
 
@@ -278,6 +327,7 @@
       });
       r.li.querySelector('button').title = `M${i}: cash ${fmt(m.cash)} · clearing ${fmt(m.clearing)} · reserve ${fmt(m.reserve)} · pending ${m.pending} · memory ${m.memory} · nvme ${m.nvme} · remote ${m.remote}`;
       r.li.classList.toggle('sleep', !m.active);
+      legTag(r, i, s);
       if (before && before.merchants[i].posted !== m.posted) { r.li.classList.remove('flash'); void r.li.offsetWidth; r.li.classList.add('flash'); }
       const t = tiers[m.host];
       t.pending += m.pending; t.memory += m.memory; t.nvme += m.nvme;
@@ -297,6 +347,114 @@
     }
   }
 
+  // ---- The split ----------------------------------------------------------------------------
+  const stateOf = leg => leg.participant_state.tag === 'Some' ? leg.participant_state.value.tag : null;
+  const has1 = o => o.tag === 'Some';
+  function splitOpen(s) { return !!(s && s.split && !s.split.status.complete); }
+  function legIndex(shard) { return PARTS.indexOf(shard); }
+
+  // A phase reply the module dropped shows as a ReplyLost packet from the merchant to the checkout.
+  // It stays "lost" until the checkout's acknowledgement for that leg arrives after the resend.
+  function trackLost(s, before) {
+    if (!s.split) return;
+    for (const step of s.steps) for (const p of step.fresh) {
+      if (p.event.tag === 'ReplyLost' && p.target !== CLIENT && legIndex(p.shard) >= 0) lost.add(legIndex(p.shard));
+    }
+    for (const i of [...lost]) {
+      const leg = s.split.legs[i];
+      if (leg && has1(leg.acknowledged.terminal_receipt)) { lost.delete(i); resent.add(i); }
+    }
+  }
+
+  function legTag(r, shard, s) {
+    const i = legIndex(shard);
+    const leg = s.split && i >= 0 ? s.split.legs[i] : null;
+    const st = leg ? stateOf(leg) : null;
+    if (!leg || !st) { r.leg.hidden = true; r.leg.removeAttribute('data-s'); return; }
+    const amt = fmt(leg.terms.amount), debit = leg.terms.side.tag === 'Debit';
+    let text;
+    if (st === 'Prepared') text = debit ? `${amt} held` : `+${amt} room`;
+    else if (st === 'Committed') text = debit ? `${amt} sent` : `+${amt} posted`;
+    else if (st === 'Rejected') text = 'declined';
+    else text = 'released';
+    if (lost.has(i)) text += ' · ack lost';
+    r.leg.hidden = false;
+    r.leg.textContent = text;
+    r.leg.dataset.s = lost.has(i) ? 'lost' : st;
+  }
+
+  function decisionText(status) {
+    const d = status.decision;
+    if (d.tag === 'Collecting') return 'Collecting reserves';
+    if (d.tag === 'CommitDecided') return status.complete ? 'Commit decided · settled' : 'Commit decided';
+    const why = d.value.tag === 'Deadline' ? 'deadline' : d.value.tag === 'Refused' ? 'refused' : 'cancelled';
+    return status.complete ? `Abort decided · ${why} · voided` : `Abort decided · ${why}`;
+  }
+
+  function renderSplit(s, before) {
+    if (!s.split) { el.split.hidden = true; el.split.removeAttribute('data-decision'); return; }
+    const {status, legs} = s.split;
+    el.split.hidden = false;
+    el.split.dataset.decision = status.decision.tag;
+    el.split.dataset.complete = String(status.complete);
+    el.spDec.dataset.d = status.decision.tag + (status.complete ? ' done' : '');
+    el.spDec.textContent = decisionText(status);
+    el.spHost.textContent = HOSTS[status.host] || `#${status.host}`;
+    el.spEp.textContent = `e=${status.epoch}`;
+    if (before && before.split && before.split.status.epoch !== status.epoch) pulse(el.spEp, 'up');
+    setNum(el.spHeld, fmt(s.check.held));
+    setNum(el.spFlight, fmt(s.check.inFlight));
+    el.spDl.textContent = `tick ${status.expires_at}`;
+    legs.forEach((leg, i) => {
+      const L = legEls[i];
+      const st = stateOf(leg);
+      const debit = leg.terms.side.tag === 'Debit';
+      L.amt.textContent = `${debit ? 'debit' : 'credit'} ${fmt(leg.terms.amount)}`;
+      L.st.textContent = st ? ({Prepared: debit ? 'Held' : 'Room booked', Committed: 'Posted', Rejected: 'Declined', Voided: 'Released', Expired: 'Expired'})[st] : 'Waiting';
+      L.li.dataset.state = st || 'None';
+      const acks = [];
+      if (has1(leg.acknowledged.reserve_receipt)) acks.push('reserve');
+      if (has1(leg.acknowledged.terminal_receipt)) acks.push(leg.acknowledged.terminal_receipt.value.phase.tag === 'Commit' ? 'commit' : 'void');
+      L.li.dataset.lost = String(lost.has(i));
+      L.li.dataset.resent = String(resent.has(i));
+      if (lost.has(i)) L.ack.textContent = 'Commit reply lost · checkout resends';
+      else if (resent.has(i)) L.ack.textContent = 'Resent commit answered from its receipt';
+      else L.ack.textContent = acks.length ? `Acknowledged: ${acks.join(', ')}` : 'Not acknowledged yet';
+    });
+  }
+
+  // What changed in the split between two snapshots, in words.
+  function splitNews(s, before, stream) {
+    if (!s.split) return [];
+    const out = [];
+    const was = before && before.split ? before.split : null;
+    const d0 = was ? was.status.decision.tag : null, d1 = s.split.status.decision.tag;
+    s.split.legs.forEach((leg, i) => {
+      const old = was ? was.legs[i] : null;
+      const m = `M${PARTS[i]}`, amt = fmt(leg.terms.amount), debit = leg.terms.side.tag === 'Debit';
+      const a = old ? stateOf(old) : null, b = stateOf(leg);
+      if (a !== b) {
+        if (b === 'Prepared') out.push(debit ? `${m} moved ${amt} from cash into a hold` : `${m} booked room for ${amt} in ${ACCOUNT_OF_LEG[i]}`);
+        else if (b === 'Committed') out.push(debit ? `${m} posted the ${amt} debit` : `${m} posted +${amt} to ${ACCOUNT_OF_LEG[i]}`);
+        else if (b === 'Rejected') out.push(`${m} declined the ${amt} debit: insufficient funds`);
+        else if (b === 'Voided') out.push(`${m} voided its leg`);
+        else if (b === 'Expired') out.push(`${m} released its leg at the deadline`);
+      }
+      if (old && !has1(old.acknowledged.reserve_receipt) && has1(leg.acknowledged.reserve_receipt)) out.push(`the checkout acknowledged ${m}'s reserve`);
+      if (old && !has1(old.acknowledged.terminal_receipt) && has1(leg.acknowledged.terminal_receipt)) {
+        out.push(resent.has(i) ? `${m}'s resent commit came back with its original receipt` : `the checkout acknowledged ${m}'s ${leg.acknowledged.terminal_receipt.value.phase.tag === 'Commit' ? 'commit' : 'void'}`);
+      }
+    });
+    if (d0 !== d1) {
+      if (d1 === 'CommitDecided') out.push('every leg is prepared, so the checkout recorded <b>Commit decided</b>');
+      if (d1 === 'AbortDecided') out.push(`the checkout recorded <b>Abort decided</b> (${s.split.status.decision.value.tag === 'Deadline' ? 'deadline passed' : 'refused'})`);
+    }
+    // The event stream already shows the ReplyLost packet itself.
+    if (!stream) for (const step of s.steps) for (const p of step.fresh) {
+      if (p.event.tag === 'ReplyLost' && p.target !== CLIENT) out.push(`M${p.shard}'s reply to the checkout was <b>lost</b>`);
+    }
+    return out;
+  }
   function cells(tier, segments, pending) {
     const shown = Math.min(segments, 14);
     const dots = Math.min(pending, 4);
@@ -359,6 +517,17 @@
     while (el.log.children.length > 40) el.log.lastChild.remove();
   }
 
+  function logSplit(news, s) {
+    for (const text of news) {
+      const li = document.createElement('li');
+      li.className = 'new l-split';
+      li.innerHTML = `<span class="lt">t${String(s.overview.tick).padStart(3, '0')}</span><span class="ls">#41</span>`
+        + `<span class="lr">split <span class="le ev-Split">${escapeHtml(text.replace(/<[^>]+>/g, ''))}</span></span>`;
+      el.log.prepend(li);
+    }
+    while (el.log.children.length > 40) el.log.lastChild.remove();
+  }
+
   // ---- Packet animation ---------------------------------------------------------------------
   const ctx = el.fx.getContext('2d');
   const flights = [];
@@ -395,6 +564,11 @@
     mem: h => { const r = box(hostEls[h].mem); return {x: r.x + r.w / 2, y: r.y + r.h / 2}; },
     nvme: h => { const r = box(hostEls[h].nvme); return {x: r.x + r.w / 2, y: r.y + r.h / 2}; },
     remote: h => { const r = box(el.remote), c = box(hostEls[h].card); return {x: c.x + c.w / 2, y: r.y + r.h / 2}; },
+    checkout: h => {
+      const node = hostEls[h].co;
+      if (node.hidden) return at.host(h);
+      const r = box(node); return {x: r.x + r.w / 2, y: r.y + r.h / 2};
+    },
   };
 
   function launch(p) {
@@ -407,7 +581,7 @@
       case 'Booked': from = at.row(m); to = at.client(); color = 'ok'; opts.size = 1.25; break;
       case 'BusinessRefusal': from = at.row(m); to = at.client(); color = 'red'; break;
       case 'Replayed': from = at.row(m); to = at.client(); color = 'replay'; opts.size = 1.35; opts.ring = true; break;
-      case 'ReplyLost': from = at.row(m); to = at.client(); color = 'red'; opts.die = 0.55; break;
+      case 'ReplyLost': from = at.row(m); to = p.target === CLIENT ? at.client() : at.checkout(p.target); color = 'red'; opts.die = 0.55; break;
       case 'NoRoute': from = at.client(); to = at.host(p.target < 3 ? p.target : owner); color = 'red'; opts.die = 0.8; break;
       case 'Moved': from = at.host(p.source); to = at.host(p.target); color = 'move'; opts.arc = -80; opts.dur = 1100; opts.size = 1.3; break;
       case 'Fenced': from = at.host(p.source); to = at.host(p.target); color = 'red'; opts.arc = -60; opts.bounce = true; opts.dur = 1200; opts.onHit = () => pulse(hostEls[p.target].card, 'shield'); break;
@@ -424,6 +598,31 @@
     flights.push({from, to, color, t0: performance.now(), dur: opts.dur || 760, ...opts});
     if (flights.length > 80) flights.splice(0, flights.length - 80);
     if (!raf) raf = requestAnimationFrame(frame);
+  }
+
+  // Split phases carry no packets of their own: draw each leg change the module returned, from the
+  // checkout to the merchant, and each acknowledgement back.
+  function animateSplit(s, before) {
+    if (!s.split || reduced) return;
+    const was = before && before.split ? before.split.legs : null;
+    const h = s.split.status.host;
+    let delay = 0;
+    s.split.legs.forEach((leg, i) => {
+      const old = was ? was[i] : null;
+      const m = PARTS[i];
+      const a = old ? stateOf(old) : null, b = stateOf(leg);
+      const go = (from, to, color, extra) => {
+        setTimeout(() => {
+          flights.push({from: from(), to: to(), color, t0: performance.now(), dur: 820, ...extra});
+          if (!raf) raf = requestAnimationFrame(frame);
+        }, delay);
+        delay += 140;
+      };
+      if (a !== b && b) go(() => at.checkout(h), () => at.row(m), b === 'Rejected' ? 'red' : 'move', {arc: -50});
+      const ackR = old && !has1(old.acknowledged.reserve_receipt) && has1(leg.acknowledged.reserve_receipt);
+      const ackT = old && !has1(old.acknowledged.terminal_receipt) && has1(leg.acknowledged.terminal_receipt);
+      if (ackR || ackT) go(() => at.row(m), () => at.checkout(h), resent.has(i) && ackT ? 'replay' : 'ok', {arc: -50, ring: resent.has(i) && ackT});
+    });
   }
 
   function pulse(node, cls) {
@@ -505,18 +704,24 @@
     }
   }
 
-  // ---- Auto traffic -------------------------------------------------------------------------
+  // ---- Play ---------------------------------------------------------------------------------
+  // Play runs random traffic. While a split is open it only advances ticks, so each phase of the
+  // split can be read on its own; it pauses when the order completes.
   let auto = false, autoTimer = 0, visible = true, onScreen = true, tickNo = 0;
+  let scenario = null;  // which split control started the open order
+  let token = 0;        // Reset bumps it, which ends any scripted sequence
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
   function startAuto() { setAuto(true); }
   function setAuto(on) {
     auto = on;
+    el.auto.dataset.on = String(on);
     el.auto.setAttribute('aria-pressed', String(on));
-    el.auto.querySelector('.lbl').textContent = on ? 'Auto traffic' : 'Auto paused';
+    el.auto.querySelector('.lbl').textContent = on ? 'Pause' : 'Play';
     schedule();
   }
   function schedule() {
     clearTimeout(autoTimer);
-    if (auto && visible && onScreen && ready && !fatal) autoTimer = setTimeout(autoTick, TICK_MS);
+    if (auto && !scripted && visible && onScreen && ready && !fatal) autoTimer = setTimeout(autoTick, splitOpen(snap) ? SPLIT_TICK_MS : TICK_MS);
   }
   function rand(n) { return Math.floor(Math.random() * n); }
   function transfer(shard) {
@@ -527,13 +732,18 @@
     return ['submit_transfer', id, shard, debit, credit, amount];
   }
   async function autoTick() {
-    if (!auto) return;
+    if (!auto || scripted) return;
     if (inFlight || queue.length) { schedule(); return; }
+    if (splitOpen(snap)) {
+      await act('split-tick', [['step_tick']], splitTickNarration);
+      schedule();
+      return;
+    }
     tickNo++;
     if (snap && totalPosted(snap) >= AUTO_CAP) {
       nextRequest = 10001n;
       await act('reset', [['init_world', 0]], () =>
-        say(`<b>Fresh world.</b> Auto traffic re-initialised the world after ${AUTO_CAP} postings, because every read decodes the whole state. Your own actions keep going up to ${MANUAL_CAP}.`));
+        say(`<b>Fresh world.</b> Play re-initialised the world after ${AUTO_CAP} postings, because every read decodes the whole state. Your own actions keep going up to ${MANUAL_CAP}.`));
       schedule();
       return;
     }
@@ -556,11 +766,14 @@
   // ---- Controls -----------------------------------------------------------------------------
   function syncButtons() {
     const live = ready && !fatal;
+    const free = live && !scripted;
     const online = snap ? onlineHosts(snap) : [true, true, true];
     const up = online.filter(Boolean).length;
-    for (const b of [el.auto, el.burst, el.step, el.drop, el.stale, el.spill, el.reset]) b.disabled = !live;
-    el.move.disabled = !live || up < 2;
-    el.kill.disabled = !live || up < 2;
+    for (const b of [el.auto, el.burst, el.step, el.transfer, el.drop, el.stale, el.spill,
+      el.sSplit, el.sKill, el.sOver, el.sExpire]) b.disabled = !free;
+    el.reset.disabled = !live;
+    el.move.disabled = !free || up < 2;
+    el.kill.disabled = !free || up < 2;
     el.kill.title = up < 2 ? 'One host is left. Reset the world to bring the others back.' : '';
   }
   function owner(m) { return snap.merchants[m].host; }
@@ -571,20 +784,56 @@
   }
   function stepFor(result, name) { return result.steps.find(s => s.name === name); }
   function has(step, tag) { return step && step.fresh.some(p => p.event.tag === tag); }
-  function inv(result) { return `conservation <code>${result.conservation}</code>`; }
+  function inv(result) {
+    const c = result.check;
+    return `spendable ${fmt(c.spendable)} · in flight ${fmt(c.inFlight)} · total ${fmt(c.total)} · conservation <code>${result.conservation}</code>`;
+  }
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  function sentence(parts) { return parts.length ? `${cap(parts.join('; '))}.` : ''; }
+
+  // The closing line of each split scenario, once the checkout reports the order complete.
+  function closing(r) {
+    const c = r.check, m = r.merchants;
+    const tail = `Spendable ${fmt(c.spendable)}, in flight ${fmt(c.inFlight)}, and the page's BigInt sum agreed with <code>money_totals</code> after every call.`;
+    if (scenario === 'over') return `<b>Aborted cleanly.</b> M0 holds ${fmt(m[0].cash)} cash, so the 10,001 debit was declined. The checkout decided Abort, and M2 and M5 released the room they had booked. No unit moved. ${tail}`;
+    if (scenario === 'expire') return `<b>Voided at the deadline.</b> The deadline passed before the checkout could decide Commit, so it decided Abort. M0's hold of 1,000 went back to cash, and every leg is released. ${tail}`;
+    if (scenario === 'kill') return `<b>Settled after the failover.</b> The checkout on ${HOSTS[r.split.status.host]} resent the commit at e=${r.split.status.epoch}. M2 answered from its stored receipt, so the +970 posted once: M2 clearing ${fmt(m[2].clearing)}, M5 reserve ${fmt(m[5].reserve)}. ${tail}`;
+    return `<b>Order #41 settled.</b> M0 paid 1,000 from cash, M2 clearing took +970 and M5 reserve took +30. ${tail}`;
+  }
+
+  function splitTickNarration(r, b) {
+    const news = splitNews(r, b);
+    if (r.split && r.split.status.complete && b && splitOpen(b)) {
+      setAuto(false);
+      say(closing(r));
+      scenario = null;
+      return;
+    }
+    say(`<b>Tick ${r.overview.tick}.</b> ${sentence(news) || 'The split is waiting on the next phase.'} ${cap(inv(r))}.`);
+  }
 
   el.auto.addEventListener('click', () => setAuto(!auto));
   el.step.addEventListener('click', () => act('step', [['step_tick']], (r, b) => {
+    if (r.split && (splitOpen(b) || splitOpen(r))) { splitTickNarration(r, b); return; }
     const st = stepFor(r, 'step_tick');
     const flushed = st.fresh.filter(p => p.event.tag === 'Flushed');
     const slept = st.fresh.filter(p => p.event.tag === 'Slept').map(p => `M${p.shard}`);
-    say(`<b>Tick ${r.overview.tick}.</b> ${flushed.length ? `${flushed.length} pending batch${flushed.length > 1 ? 'es' : ''} flushed into memory segments` : 'Nothing was pending'}${slept.length ? `; ${slept.join(', ')} idled out and packed` : ''}. Packets older than three ticks expired. ${inv(r)}.`);
+    say(`<b>Tick ${r.overview.tick}.</b> ${flushed.length ? `${flushed.length} pending batch${flushed.length > 1 ? 'es' : ''} flushed into memory segments` : 'Nothing was pending'}${slept.length ? `; ${slept.join(', ')} idled out and packed` : ''}. Packets older than three ticks expired · ${inv(r)}.`);
   }));
-  el.burst.addEventListener('click', () => act('burst', [['burst_transfers', 10]], (r, b) => {
+  el.transfer.addEventListener('click', () => {
+    const m = target, id = nextRequest++;
+    act('transfer', [['submit_transfer', id, m, 0, 1, 100n]], (r, b) => {
+      const reply = r.reply.tag === 'Reply' ? r.reply.value : null;
+      const was = b.merchants[m], now = r.merchants[m];
+      const outcome = reply && reply.outcome.tag === 'Posted' ? `booked as posting #${reply.outcome.value}` : `declined (${reply ? reply.outcome.value.tag : 'no receipt'})`;
+      say(`<b>Request #${id} to M${m}, 100 from cash to clearing, was ${outcome}.</b> M${m} cash ${fmt(was.cash)} → ${fmt(now.cash)}, clearing ${fmt(was.clearing)} → ${fmt(now.clearing)} · ${inv(r)}.`);
+    });
+  });
+  el.burst.addEventListener('click', () => act('burst', [['burst_transfers', 20]], (r, b) => {
     const st = stepFor(r, 'burst_transfers');
     const booked = st.fresh.filter(p => p.event.tag === 'Booked').length;
     const woke = st.fresh.filter(p => p.event.tag === 'Woke').map(p => `M${p.shard}`);
-    say(`<b>Burst of 10.</b> <code>burst_transfers</code> sent 10 one-unit transfers across all six merchants. ${booked} were booked${woke.length ? `, and ${woke.join(', ')} woke from packed` : ''}. Σ posted ${fmt(totalPosted(b))} → ${fmt(totalPosted(r))} · ${inv(r)}.`);
+    say(`<b>Burst of 20.</b> <code>burst_transfers</code> sent 20 one-unit transfers across all six merchants. ${booked} were booked${woke.length ? `, and ${woke.join(', ')} woke from packed` : ''}. Σ posted ${fmt(totalPosted(b))} → ${fmt(totalPosted(r))} · ${inv(r)}.`);
   }));
   el.drop.addEventListener('click', () => {
     const m = target;
@@ -618,12 +867,17 @@
       say(`<b>${HOSTS[prev.host]} wrote 500 to M${m} claiming epoch ${prev.epoch}.</b> ${fenced ? `It was <b>Fenced</b>: the owner is ${HOSTS[now.host]} at e=${now.epoch}.` : `Result: ${st.fresh.map(p => p.event.tag).join(', ')}.`} Balances are unchanged (posted ${b.merchants[m].posted} → ${now.posted}) · ${inv(r)}.`);
     });
   });
+  function checkoutMoved(r, b) {
+    const was = b && b.split ? b.split.status : null, now = r.split ? r.split.status : null;
+    return was && now && (was.host !== now.host || was.epoch !== now.epoch)
+      ? ` The checkout moved ${HOSTS[was.host]} → ${HOSTS[now.host]} at e=${now.epoch}.` : '';
+  }
   el.kill.addEventListener('click', () => {
     const h = owner(target);
     act('kill', [['kill_host', h]], (r, b) => {
-      const moved = r.merchants.map((m, i) => [i, m]).filter(([i, m]) => b.merchants[i].host === h);
+      const moved = r.merchants.map((m, i) => [i, m]).filter(([i]) => b.merchants[i].host === h);
       const list = moved.map(([i, m]) => `M${i} → ${HOSTS[m.host]} (e=${m.epoch})`).join(', ');
-      say(`<b>${HOSTS[h]} killed.</b> ${list || 'It owned no shards'}. Each moved shard flushed its pending batch and took its segments with it. Σ posted ${fmt(totalPosted(b))} before, ${fmt(totalPosted(r))} after: no acknowledged posting lost · ${inv(r)}.`);
+      say(`<b>${HOSTS[h]} killed.</b> <code>fleet_kernel@1</code> moved its shards: ${list || 'it owned none'}.${checkoutMoved(r, b)} Each moved shard flushed its pending batch and took its segments with it. Σ posted ${fmt(totalPosted(b))} before, ${fmt(totalPosted(r))} after: no acknowledged posting lost · ${inv(r)}.`);
     });
   });
   el.spill.addEventListener('click', () => {
@@ -635,7 +889,69 @@
       say(`<b>M${m} spilled ${n} segment${n === 1 ? '' : 's'} one tier down.</b> Memory ${was.memory}+${was.pending}p → ${now.memory}, NVMe ${was.nvme} → ${now.nvme}, remote ${was.remote} → ${now.remote}. Replays still read through every tier · ${inv(r)}.`);
     });
   });
+
+  // ---- Split controls -----------------------------------------------------------------------
+  // Each split starts from a fresh world, so its numbers read the same every time: M0 pays from
+  // cash, M2 clearing receives the net and M5 reserve the platform fee.
+  function submitSplit(kind, gross, fee, window, lead) {
+    nextRequest = 10001n;
+    el.log.textContent = '';
+    scenario = kind;
+    return act('split', [['init_world', 0], ['submit_split', ORDER, 0, 2, 5, gross, fee, window]], r => {
+      say(`<b>Fresh world, order #41 submitted.</b> ${lead} The checkout on ${HOSTS[r.split.status.host]} (e=${r.split.status.epoch}) asks each leg to reserve first; the deadline is tick ${r.split.status.expires_at} · ${inv(r)}.`);
+    });
+  }
+  async function playSplit(kind, gross, fee, window, lead) {
+    setAuto(false);
+    const r = await submitSplit(kind, gross, fee, window, lead);
+    if (r) setAuto(true);
+  }
+  el.sSplit.addEventListener('click', () => playSplit('split', 1000n, 30n, 50n,
+    'M0 cash pays 1,000; M2 clearing is to receive 970 and M5 reserve the 30 fee.'));
+  el.sOver.addEventListener('click', () => playSplit('over', 10001n, 30n, 50n,
+    'M0 cash is asked for 10,001, one more than it holds.'));
+  el.sExpire.addEventListener('click', () => playSplit('expire', 1000n, 30n, 6n,
+    'The same 1,000 split, with a deadline six ticks away: too close for the checkout to collect every reserve and decide.'));
+
+  // The failover scenario runs its own sequence: tick to the commit decision, kill the checkout's
+  // host and drop M2's commit reply, then tick to the partial cut and stop there.
+  el.sKill.addEventListener('click', async () => {
+    const mine = ++token;
+    setAuto(false);
+    scripted = true;
+    syncButtons();
+    const live = () => token === mine;
+    const finish = () => { if (live()) { scripted = false; cockpit.dataset.busy = 'false'; syncButtons(); } };
+    let r = await submitSplit('kill', 1000n, 30n, 50n, 'M0 cash pays 1,000 to M2 clearing (970) and M5 reserve (30).');
+    for (let i = 0; r && live() && r.split.status.decision.tag === 'Collecting' && i < 20; i++) {
+      await sleep(reduced ? 120 : 420);
+      if (!live()) return;
+      r = await act('split-tick', [['step_tick']], splitTickNarration);
+    }
+    if (!r || !live() || r.split.status.decision.tag !== 'CommitDecided') { finish(); return; }
+    await sleep(reduced ? 200 : 900);
+    if (!live()) return;
+    const h = r.split.status.host;
+    r = await act('split-kill', [['kill_host', h], ['drop_next_phase_reply', ORDER, 1, {tag: 'Commit'}]], (x, b) => {
+      say(`<b>${HOSTS[h]} killed at Commit decided.</b>${checkoutMoved(x, b)} The new checkout reads the decision from its durable record and carries on. M2's next commit reply is armed to drop · ${inv(x)}.`);
+    });
+    for (let i = 0; r && live() && r.merchants[2].clearing !== 5970n && i < 20; i++) {
+      await sleep(reduced ? 120 : 520);
+      if (!live()) return;
+      r = await act('split-tick', [['step_tick']], splitTickNarration);
+    }
+    if (!live()) return;
+    if (r && r.merchants[2].clearing === 5970n) {
+      const c = r.check, m = r.merchants;
+      say(`<b>The partial cut.</b> M0 ${fmt(m[0].cash)} cash, M2 ${fmt(m[2].clearing)} clearing with no acknowledged commit, M5 ${fmt(m[5].reserve)} reserve. M2 posted its +970, but its reply to the checkout was lost. Spendable ${fmt(c.spendable)} and in flight ${fmt(c.inFlight)}: the 30 still owed to M5 is counted, not lost. Press Step or Play to finish.`);
+    }
+    finish();
+  });
+
   el.reset.addEventListener('click', () => {
+    token++;
+    scripted = false;
+    scenario = null;
     nextRequest = 10001n;
     el.log.textContent = '';
     act('reset', [['init_world', 0]], r =>

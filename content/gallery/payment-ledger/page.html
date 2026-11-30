@@ -3,16 +3,28 @@
     <svg class="topo" viewBox="0 0 320 110" aria-hidden="true" fill="none"><path d="M12 104C68 82 114 34 192 26c56-6 92 14 126 30" stroke="currentColor" stroke-width="1"/><path d="M38 106C94 84 134 48 206 42c48-4 82 12 112 28" stroke="currentColor" stroke-width="1"/><path d="M72 108C124 88 158 62 222 58c40-2 68 10 96 26" stroke="currentColor" stroke-width="1"/><path d="M114 108C158 92 186 76 238 74c30-1 54 9 80 22" stroke="currentColor" stroke-width="1"/></svg>
     <p class="eyebrow"><span class="pip" aria-hidden="true"></span><a href="/gallery/">Gallery</a>&nbsp;/&nbsp;<a href="/gallery/#live">Live demos</a></p>
     <h1>Double-entry payment ledger</h1>
-    <p class="lede">The payment ledger is the standard system-design case for running a dozen services: a gateway, queues, an idempotency cache, a sharded database, a lock service, an outbox and reconciliation jobs. This page meets the same requirements with one Hirsel Place per merchant. The stage below runs that Hirsel code as a {{wasm_bytes}}-byte Wasm module with no imports. Retry, fence and kill hosts; after every step the page checks that money is conserved.</p>
-    <nav class="pl-toc" aria-label="On this page"><a href="#req-title"><span>01</span>Requirements</a><a href="#cmp-title"><span>02</span>The usual stack</a><a href="#bound-title"><span>03</span>Limits</a><a href="#src-title"><span>04</span>Source</a></nav>
+    <p class="lede">The payment ledger is the standard system-design case for running a dozen services: a gateway, queues, an idempotency cache, a sharded database, a lock service, an outbox and reconciliation jobs. This page meets the same requirements with one Hirsel Place per merchant, and settles marketplace splits across merchants with explicit holds. The stage below runs that Hirsel code as a {{wasm_bytes}}-byte Wasm module with no imports. Retry, fence, kill hosts and lose a settlement reply; after every step the page checks that money is conserved.</p>
+    <nav class="pl-toc" aria-label="On this page"><a href="#req-title"><span>01</span>Requirements</a><a href="#cmp-title"><span>02</span>The usual stack</a><a href="#bound-title"><span>03</span>Across merchants</a><a href="#src-title"><span>04</span>Source</a></nav>
   </header>
 </div>
 
 <section class="ck pl-wide" id="cockpit" aria-label="Live payment ledger" data-ready="false">
   <div class="ck-in">
     <div class="ck-bar">
-      <span class="ck-id"><b>payment-ledger</b><span class="sep">/</span>compute.wasm <span id="wSize">{{wasm_bytes}} B</span><span class="sep">·</span><span id="wImports">imports —</span><span class="sep sep-x">·</span><span id="wExports">14 exports</span></span>
+      <span class="ck-id"><b>payment-ledger</b><span class="sep">/</span>compute.wasm <span id="wSize">{{wasm_bytes}} B</span><span class="sep">·</span><span id="wImports">imports —</span><span class="sep sep-x">·</span><span id="wExports">19 exports</span></span>
       <span class="ck-status" id="ckStatus" role="status"><i aria-hidden="true"></i><span>loading compute.wasm…</span></span>
+    </div>
+
+    <div class="sp" id="split" hidden aria-label="Cross-merchant split">
+      <div class="sp-head">
+        <span class="sp-k">Order <b id="spId">#41</b></span>
+        <span class="sp-dec" id="spDec" data-d="Collecting">Collecting</span>
+        <span class="sp-f">Checkout <b id="spHost">host-a</b> <span class="sp-ep" id="spEp">e=1</span></span>
+        <span class="sp-f">Held <b id="spHeld">0</b></span>
+        <span class="sp-f">In flight <b id="spFlight">0</b></span>
+        <span class="sp-f sp-dl">Deadline <b id="spDl">tick 50</b></span>
+      </div>
+      <ol class="sp-legs" id="spLegs"></ol>
     </div>
 
     <div class="ck-grid">
@@ -22,7 +34,9 @@
           <div class="inv-txt">
             <span class="inv-k">Conservation</span>
             <span class="inv-v"><b id="invSum">90,000</b> minor units</span>
+            <span class="inv-s">spendable <b id="invSpend">90,000</b><span class="sep">·</span>in flight <b id="invFlight">0</b></span>
             <code class="inv-c">conservation(state) === <b id="invBool">…</b></code>
+            <span class="inv-j" id="invJs">BigInt check: waiting</span>
           </div>
         </div>
         <dl class="ctr">
@@ -58,7 +72,7 @@
           <span><i style="--c:var(--pl-ok)"></i>Booked</span>
           <span><i style="--c:var(--pl-replay)"></i>Replayed</span>
           <span><i style="--c:var(--red)"></i>Fenced / declined / lost</span>
-          <span><i style="--c:var(--pl-move)"></i>Moved</span>
+          <span><i style="--c:var(--pl-move)"></i>Moved / split phase</span>
           <span><i style="--c:var(--pl-nvme)"></i>Flushed / spilled</span>
         </div>
       </div>
@@ -67,9 +81,10 @@
     <div class="ck-ctl">
       <div class="ctl-row">
         <div class="ctl-g ctl-play" role="group" aria-label="Traffic">
-          <button type="button" class="b b-play" id="bAuto" aria-pressed="true" disabled><span class="ico" aria-hidden="true"></span><span class="lbl">Auto traffic</span></button>
-          <button type="button" class="b" id="bBurst" disabled>Burst ×10</button>
-          <button type="button" class="b" id="bStep" disabled>Step tick</button>
+          <button type="button" class="b b-play" id="bAuto" data-on="true" disabled><span class="ico" aria-hidden="true"></span><span class="lbl">Pause</span></button>
+          <button type="button" class="b" id="bStep" disabled>Step</button>
+          <button type="button" class="b" id="bTransfer" disabled>Transfer 100</button>
+          <button type="button" class="b" id="bBurst" disabled>Burst 20</button>
         </div>
         <div class="ctl-g ctl-target" role="group" aria-label="Target merchant">
           <span class="ctl-k">Target</span>
@@ -81,12 +96,21 @@
           <span class="ctl-k">Faults</span>
           <button type="button" class="b b-chaos" id="bDrop" disabled>Drop reply &amp; retry</button>
           <button type="button" class="b b-chaos" id="bMove" disabled>Move shard</button>
-          <button type="button" class="b b-chaos" id="bStale" disabled>Send stale write</button>
+          <button type="button" class="b b-chaos" id="bStale" disabled>Stale-epoch write</button>
           <button type="button" class="b b-chaos b-kill" id="bKill" disabled>Kill host</button>
           <button type="button" class="b b-chaos" id="bSpill" disabled>Spill cold tier</button>
         </div>
         <div class="ctl-g ctl-reset">
           <button type="button" class="b b-reset" id="bReset" disabled>Reset world</button>
+        </div>
+      </div>
+      <div class="ctl-row ctl-split-row">
+        <div class="ctl-g ctl-split" role="group" aria-label="Cross-merchant split" aria-describedby="splitNote">
+          <span class="ctl-k">Split<span class="ctl-note" id="splitNote">M0 cash → M2 clearing 970 + M5 reserve 30</span></span>
+          <button type="button" class="b" id="bSplit" disabled>Split 1,000</button>
+          <button type="button" class="b b-kill" id="bSplitKill" disabled>Kill checkout + drop M2 reply</button>
+          <button type="button" class="b" id="bSplitOver" disabled>Overdraw split</button>
+          <button type="button" class="b" id="bSplitExpire" disabled>Expire split deadline</button>
         </div>
       </div>
     </div>
@@ -100,12 +124,12 @@
     <h2 id="req-title" class="pl-h2">What a payment ledger has to guarantee</h2>
     <p class="pl-lead">These six requirements are what make the conventional design large. Each one names the control on the stage that tests it and the part of the Hirsel program that meets it.</p>
     <ol class="req-grid">
-      <li class="rq"><p class="rq-n">R1<span class="bdg native">native</span></p><h3>Double-entry conservation</h3><p>Every posting debits one account and credits another by the same amount. The total never changes and no balance goes below zero.</p><dl><div><dt>tested by</dt><dd><code>conservation(state)</code> after every step</dd></div><div><dt>met by</dt><dd><code>ledger.decide</code> refuses an overdraft, a self-transfer or an unknown account</dd></div></dl></li>
-      <li class="rq"><p class="rq-n">R2<span class="bdg native">native</span></p><h3>Idempotent retries</h3><p>A retry with the same <code>request_id</code> gets the original receipt back, refusals included. The same id with a different payload is refused. Nothing posts twice.</p><dl><div><dt>tested by</dt><dd>Drop reply &amp; retry</dd></div><div><dt>met by</dt><dd>the <code>receipts</code> table, read and written in the posting's transaction</dd></div></dl></li>
-      <li class="rq"><p class="rq-n">R3<span class="bdg native">native</span></p><h3>An ordered journal that cannot drift</h3><p>Every posting is appended to an ordered journal in the same commit as the balance change, so audit history and live balances never disagree.</p><dl><div><dt>tested by</dt><dd>the event stream; <code>transfer</code> fails if book and journal disagree</dd></div><div><dt>met by</dt><dd><code>store.put_next</code> on the <code>journal</code> SeqTable</dd></div></dl></li>
-      <li class="rq"><p class="rq-n">R4<span class="bdg sim">simulated</span></p><h3>Merchant isolation at scale</h3><p>A hot merchant must not stall the others, and a merchant with no traffic should not cost an always-on service or shard.</p><dl><div><dt>tested by</dt><dd>Burst ×10; idle merchants show as packed</dd></div><div><dt>met by</dt><dd>one Place per merchant, each with its own Store; the native build runs one, the stage models six</dd></div></dl></li>
-      <li class="rq"><p class="rq-n">R5<span class="bdg sim">simulated</span></p><h3>Failover without split-brain</h3><p>Moving a merchant or losing a host must fence writes from the old owner, including one that was paused and wakes up later.</p><dl><div><dt>tested by</dt><dd>Move shard, Send stale write, Kill host</dd></div><div><dt>met by</dt><dd>a per-shard epoch in <code>world.hirsel</code>; a write from an old epoch is fenced</dd></div></dl></li>
-      <li class="rq"><p class="rq-n">R6<span class="bdg sim">simulated</span></p><h3>Tiered storage</h3><p>Recent postings stay in memory; older segments move to local NVMe and then remote object storage, and receipt lookups still find them.</p><dl><div><dt>tested by</dt><dd>Spill cold tier, then retry an old request</dd></div><div><dt>met by</dt><dd><code>spill_cold_tier</code>; the receipt lookup searches every tier</dd></div></dl></li>
+      <li class="rq"><p class="rq-n">R1<span class="bdg native">native</span></p><h3>Double-entry conservation</h3><p>Every posting debits one account and credits another by the same amount. No balance goes below zero. While a split is open, the spendable balances plus the units in flight between merchants always come to 90,000.</p><dl><div><dt>tested by</dt><dd><code>conservation(state)</code> and the page's own BigInt sum after every mutation</dd></div><div><dt>met by</dt><dd><code>ledger.decide</code> refuses an overdraft; <code>reservation@1</code> holds a debit before any credit lands</dd></div></dl></li>
+      <li class="rq"><p class="rq-n">R2<span class="bdg native">native</span></p><h3>Idempotent retries</h3><p>A retry with the same <code>request_id</code> gets the original receipt back, refusals included. The same id with a different payload is refused. A resent split phase gets its original receipt too. Nothing posts twice.</p><dl><div><dt>tested by</dt><dd>Drop reply &amp; retry; Kill checkout + drop M2 reply</dd></div><div><dt>met by</dt><dd>the <code>receipts</code> table, read and written in the posting's transaction; each leg's stored phase receipt</dd></div></dl></li>
+      <li class="rq"><p class="rq-n">R3<span class="bdg native">native</span></p><h3>An ordered journal that cannot drift</h3><p>Every posting is appended to an ordered journal in the same commit as the balance change, so audit history and live balances never disagree.</p><dl><div><dt>tested by</dt><dd>the event stream; <code>transfer</code> fails if book and journal disagree</dd></div><div><dt>met by</dt><dd><code>store.put_next</code> on the <code>journal</code> and <code>leg_postings</code> SeqTables</dd></div></dl></li>
+      <li class="rq"><p class="rq-n">R4<span class="bdg native">native</span></p><h3>Merchant isolation at scale</h3><p>A hot merchant must not stall the others, a merchant with no traffic should not cost an always-on shard, and old postings move to cheaper storage.</p><dl><div><dt>tested by</dt><dd>Burst 20; Spill cold tier; idle merchants show as packed</dd></div><div><dt>met by</dt><dd>one Place and Store per merchant, six separate processes natively; packing and tiers are simulated on the stage</dd></div></dl></li>
+      <li class="rq"><p class="rq-n">R5<span class="bdg kernel">Fleet kernel</span></p><h3>Failover without split-brain</h3><p>Moving a merchant or losing a host must fence writes from the old owner, including one that was paused and wakes up later. The checkout that coordinates splits fails over the same way.</p><dl><div><dt>tested by</dt><dd>Move shard, Stale-epoch write, Kill host, Kill checkout</dd></div><div><dt>met by</dt><dd><code>fleet_kernel@1</code>'s move kernel raises the epoch; its roster and health decide which hosts are live</dd></div></dl></li>
+      <li class="rq"><p class="rq-n">R6<span class="bdg native">native</span></p><h3>Splits across merchants</h3><p>A marketplace payment moves money between merchants that do not share a transaction. Either every leg posts or every hold is released, even if the coordinator crashes after deciding.</p><dl><div><dt>tested by</dt><dd>Split 1,000, Kill checkout + drop M2 reply, Overdraw split, Expire split deadline</dd></div><div><dt>met by</dt><dd><code>reservation@1</code> holds and receipts in each merchant; <code>coordination@1</code> in the checkout</dd></div></dl></li>
     </ol>
   </section>
 
@@ -126,10 +150,10 @@
       <div class="why2-col">
         <h3>Why one Place per merchant</h3>
         <ul class="seams">
-          <li><b>The invariants are per merchant.</b> A merchant's balances only need to serialize against that merchant's own postings, which is why ledgers are commonly partitioned by merchant or account. No global lock is needed.</li>
+          <li><b>The invariants are per merchant.</b> A merchant's balances only need to serialize against that merchant's own postings, which is why ledgers are commonly partitioned by merchant or account. No global lock is needed, even for a split: section 03 shows how holds carry money between merchants.</li>
           <li><b>A Place is cheap enough to give each merchant one.</b> On the usual stack a shard costs a partition, a lease and a cache namespace. A Place carries its own Store, and the packing target for an idle Place is at most 512 B resident.</li>
           <li><b>One transaction covers every seam above.</b> Inside the Place, <code>transfer</code> reads the receipt, applies the double-entry update, appends to the journal and writes the statement row in one Store transaction. Runner registers it with <code>transact_recovered</code> and serves the statement as a live <code>query</code>.</li>
-          <li><b>One core, two targets.</b> {{lines:place}} lines of Place logic sit on {{lines:ledger}} lines of pure ledger core. The same core compiles to the Linux executable and to the Wasm module on this page.</li>
+          <li><b>One core, two targets.</b> 945 lines of Place code sit on 919 lines of pure core. The same core compiles to the Linux executables and to the Wasm module on this page.</li>
         </ul>
       </div>
     </div>
@@ -139,16 +163,16 @@
         <div class="cmp-head"><span class="cmp-k">Conventional payment system</span><span class="cmp-n"><b>13</b> moving parts</span></div>
         <ol class="boxes" id="boxes">
           <li><button type="button" class="box" data-part="runner" data-kind="native" aria-pressed="false"><span class="bx-n">01</span><span class="bx-name">API gateway</span><span class="bx-risk">A gateway adds a hop, plus its own timeouts and retries.</span></button><template>Runner's wire endpoint accepts <code>main.transfer</code> calls directly. The Place's server configuration grants the listening port, so no separate gateway process sits in front of it.</template></li>
-          <li><button type="button" class="box" data-part="world" data-kind="sim" aria-pressed="false"><span class="bx-n">02</span><span class="bx-name">Load balancer</span><span class="bx-risk">It can send a merchant's writes to two nodes at once.</span></button><template>Each merchant shard has exactly one owner host, and the client routes every write to it. <code>world.hirsel</code> models this placement.</template></li>
+          <li><button type="button" class="box" data-part="fleet" data-kind="kernel" aria-pressed="false"><span class="bx-n">02</span><span class="bx-name">Load balancer</span><span class="bx-risk">It can send a merchant's writes to two nodes at once.</span></button><template>Each merchant shard has exactly one owner host. <code>fleet_kernel@1</code>'s advisory state publishes the route for each shard at its current epoch, and the client sends every write to that owner.</template></li>
           <li><button type="button" class="box" data-part="transfer" data-kind="native" aria-pressed="false"><span class="bx-n">03</span><span class="bx-name">Payment service</span><span class="bx-risk">Its request handling is spread across several services.</span></button><template><code>transfer</code> is the whole request handler. It reads the receipt and the statement, decides, and writes back, all inside one Store transaction.</template></li>
-          <li><button type="button" class="box" data-part="runner" data-kind="native" aria-pressed="false"><span class="bx-n">04</span><span class="bx-name">Payment executor</span><span class="bx-risk">Interrupted calls need a separate retry state machine.</span></button><template><code>runner.transact_recovered</code> registers <code>transfer</code>, and Runner recovers a transport call that was interrupted. No separate executor keeps its own retry state.</template></li>
+          <li><button type="button" class="box" data-part="split" data-kind="native" aria-pressed="false"><span class="bx-n">04</span><span class="bx-name">Payment executor</span><span class="bx-risk">Interrupted calls need a separate retry state machine.</span></button><template>Within one merchant, <code>runner.transact_recovered</code> recovers an interrupted call. Across merchants, the checkout keeps a durable order with <code>coordination@1</code> and resends each phase until its receipt is acknowledged, so a lost reply is answered from the stored receipt instead of running again.</template></li>
           <li><button type="button" class="box" data-part="journal" data-kind="native" aria-pressed="false"><span class="bx-n">05</span><span class="bx-name">Kafka</span><span class="bx-risk">The ledger and the event log can disagree.</span></button><template><code>store.put_next</code> appends the posting to the <code>journal</code> SeqTable in the same transaction as the balance change. No second system has to agree with the ledger.</template></li>
-          <li><button type="button" class="box" data-part="decide" data-kind="native" aria-pressed="false"><span class="bx-n">06</span><span class="bx-name">Ledger service</span><span class="bx-risk">Business rules end up copied into several services.</span></button><template><code>ledger.decide</code> is one pure function. The native Place and this page's Wasm module both call it.</template></li>
+          <li><button type="button" class="box" data-part="decide" data-kind="native" aria-pressed="false"><span class="bx-n">06</span><span class="bx-name">Ledger service</span><span class="bx-risk">Business rules end up copied into several services.</span></button><template><code>ledger.decide</code> is one pure function, and so is <code>reservation.transition</code> for split legs. The native Places and this page's Wasm module call the same code.</template></li>
           <li><button type="button" class="box" data-part="store" data-kind="native" aria-pressed="false"><span class="bx-n">07</span><span class="bx-name">Sharded Postgres</span><span class="bx-risk">Its schema migrations and failover are operated separately.</span></button><template>The <code>statement</code> and <code>receipts</code> tables live in the Place's Store, on disk in its working directory. Each merchant's Place is one shard. Spreading the shards over hosts is simulated on this page.</template></li>
           <li><button type="button" class="box" data-part="store" data-kind="native" aria-pressed="false"><span class="bx-n">08</span><span class="bx-name">Redis idempotency cache</span><span class="bx-risk">The cache entry and the posting can split apart.</span></button><template><code>store.fetch(tx, h.receipts, req.request_id)</code> reads any earlier receipt inside the transaction that would post. The idempotency record and the posting commit together or not at all.</template></li>
-          <li><button type="button" class="box" data-part="world" data-kind="sim" aria-pressed="false"><span class="bx-n">09</span><span class="bx-name">Distributed lock / ZooKeeper</span><span class="bx-risk">A paused former owner can still write.</span></button><template>Each shard has one writer. Every move raises its epoch, and <code>write</code> fences any request from an old host or epoch. <code>world.hirsel</code> models this. Press Send stale write to see it.</template></li>
+          <li><button type="button" class="box" data-part="fleet" data-kind="kernel" aria-pressed="false"><span class="bx-n">09</span><span class="bx-name">Distributed lock / ZooKeeper</span><span class="bx-risk">A paused former owner can still write.</span></button><template>Each shard has one writer. <code>fleet_kernel@1</code>'s move kernel claims the shard for a new host at the next epoch, and <code>write</code> fences any request from an old host or epoch. The head register it claims against is simulated. Press Stale-epoch write to see it.</template></li>
           <li><button type="button" class="box" data-part="journal" data-kind="native" aria-pressed="false"><span class="bx-n">10</span><span class="bx-name">Outbox worker</span><span class="bx-risk">It exists only to keep two writes in step.</span></button><template>The receipt, the statement row and the journal entry commit in one transaction, and the <code>statement</code> subscription publishes the result. Nothing is left to relay.</template></li>
-          <li><button type="button" class="box" data-part="decide" data-kind="native" aria-pressed="false"><span class="bx-n">11</span><span class="bx-name">Reconciliation cron</span><span class="bx-risk">It finds drift hours after the fact.</span></button><template><code>transfer</code> fails the transaction if the book's posting count and the journal's next sequence number disagree. This page also calls <code>conservation(state)</code> after every step.</template></li>
+          <li><button type="button" class="box" data-part="decide" data-kind="native" aria-pressed="false"><span class="bx-n">11</span><span class="bx-name">Reconciliation cron</span><span class="bx-risk">It finds drift hours after the fact.</span></button><template><code>transfer</code> fails the transaction if the book's posting count and the journal's next sequence number disagree. Across merchants, <code>reconciliation.hirsel</code> follows all six merchant Stores into one derived Store and checks the 90,000 total. This page also checks conservation after every mutation.</template></li>
           <li><button type="button" class="box" data-part="world" data-kind="sim" aria-pressed="false"><span class="bx-n">12</span><span class="bx-name">S3 archive</span><span class="bx-risk">A separate tiering job has to be correct too.</span></button><template><code>spill_cold_tier</code> moves segments from memory to local NVMe to remote object storage. The tiers are simulated in <code>world.hirsel</code>; the native Store keeps all data on local disk.</template></li>
           <li><button type="button" class="box" data-part="runner" data-kind="native" aria-pressed="false"><span class="bx-n">13</span><span class="bx-name">Monitoring glue</span><span class="bx-risk">Dashboards poll copies of the data.</span></button><template><code>runner.query</code> serves the <code>statement</code> table as a live subscription. It pushes the balances and the eight most recent postings whenever they change.</template></li>
         </ol>
@@ -163,18 +187,20 @@
             <li data-part="decide"><b>ledger.decide</b> double entry, receipts, refusals</li>
             <li data-part="store"><b>Store</b> statement · receipts tables</li>
             <li data-part="journal"><b>SeqTable</b> journal, every posting in order</li>
-            <li data-part="world" class="sim"><b>world.hirsel</b> placement · epochs · tiers <span>simulated</span></li>
+            <li data-part="split"><b>reservation@1 · coordination@1</b> holds, decision, phase receipts</li>
+            <li data-part="fleet"><b>fleet_kernel@1</b> move · roster · health · routes</li>
+            <li data-part="world" class="sim"><b>world.hirsel</b> head register · delivery · tiers <span>simulated</span></li>
           </ul>
           <dl class="pc-facts">
-            <div><dt>{{lines:place}}</dt><dd>lines of Place logic</dd></div>
-            <div><dt>{{lines:ledger}}</dt><dd>lines of shared ledger core</dd></div>
+            <div><dt>945</dt><dd>lines of Place code</dd></div>
+            <div><dt>919</dt><dd>lines of core, shared by both builds</dd></div>
             <div><dt>0</dt><dd>Redis, Kafka, ZooKeeper or outbox workers</dd></div>
-            <div><dt>1</dt><dd>Linux executable, its Store in its working directory</dd></div>
+            <div><dt>7</dt><dd>native processes settle a split: checkout and six merchants</dd></div>
           </dl>
         </div>
         <div class="cmp-why" id="cmpWhy" aria-live="polite">
           <p class="why-k" id="whyK">Select a box</p>
-          <p class="why-v" id="whyV">Each conventional component maps to the part of the Place that replaces it. <span class="bdg native">native</span> parts run in the Linux build. <span class="bdg sim">simulated</span> parts are modelled in <code>world.hirsel</code> and run only on this page.</p>
+          <p class="why-v" id="whyV">Each conventional component maps to the part of the Place that replaces it. <span class="bdg native">native</span> parts run in the Linux build. <span class="bdg kernel">Fleet kernel</span> parts are Hirsel's production placement kernel, compiled into this page's module. <span class="bdg sim">simulated</span> parts are modelled in <code>world.hirsel</code> and run only on this page.</p>
         </div>
       </div>
     </div>
@@ -182,45 +208,83 @@
 
   <section class="bound" aria-labelledby="bound-title">
     <p class="part-no">03</p>
-    <h2 id="bound-title" class="pl-h2">Where one Place stops</h2>
-    <p class="pl-lead">A Place gives you serializable transactions over one merchant's state. These three cases cross that boundary, and Hirsel does not hide them.</p>
+    <h2 id="bound-title" class="pl-h2">How Hirsel crosses Places</h2>
+    <p class="pl-lead">A Place gives you serializable transactions over one merchant's state. A single-merchant transfer stays inside one Place and one transaction. A marketplace split touches three Places, and there is no transaction across them. Hirsel does not pretend there is: the split moves money with explicit holds and counts the units in flight between merchants, with no global lock.</p>
+
+    <div class="flow">
+      <div class="flow-col">
+        <h3>Reserve, decide, settle</h3>
+        <p>The checkout submits a plan with three legs: debit 1,000 from M0 cash, credit 970 to M2 clearing, credit 30 to M5 reserve. Each merchant runs Hirsel's pure <code>reservation@1</code> transition inside its own Store transaction. A debit reserve takes the units out of cash into a hold; a credit reserve only books room. When every leg is prepared, the checkout records <code>CommitDecided</code> before it sends a single commit. It acknowledges the debit before it releases either credit. A refusal or an expired deadline records an abort instead, and every hold is voided.</p>
+      </div>
+      <div class="flow-col">
+        <h3>Seven processes, natively</h3>
+        <p>In the native build the checkout and M0 to M5 are seven separate processes, each with its own Store. <code>coordination@1</code> in the checkout keeps the durable order and delivers each phase to a merchant over authenticated HTTPS, and each merchant accepts only a token signed for its own audience and checks the target, account, unit and coordinator in the command before applying it. A derived Store follows all six merchant Stores through a <code>Follower</code> and reconciles them. The same <code>reservation@1</code> kernel runs in the browser, inside the Wasm module above.</p>
+      </div>
+    </div>
+
+    <h3 class="sub-h">The durable cuts of one split</h3>
+    <p class="cut-lead"><code>scripts/verify-marketplace.py</code> stops the native run at each of these cuts and reads every merchant's Store. In flight means held debits plus posted debits minus posted credits. The stage above reaches the same numbers.</p>
+    <div class="cut-wrap" tabindex="0" role="region" aria-label="Durable cuts table">
+      <table class="cut">
+        <thead><tr><th scope="col">Durable cut</th><th scope="col">M0 cash</th><th scope="col">M2 clearing</th><th scope="col">M5 reserve</th><th scope="col">Held</th><th scope="col">Spendable</th><th scope="col">In flight</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Open</th><td>10,000</td><td>5,000</td><td>0</td><td>0</td><td>90,000</td><td>0</td></tr>
+          <tr><th scope="row">All prepared</th><td>9,000</td><td>5,000</td><td>0</td><td>1,000</td><td>89,000</td><td>1,000</td></tr>
+          <tr><th scope="row">Debit posted</th><td>9,000</td><td>5,000</td><td>0</td><td>0</td><td>89,000</td><td>1,000</td></tr>
+          <tr class="cut-lost"><th scope="row">M2 posted, reply lost</th><td>9,000</td><td>5,970</td><td>0</td><td>0</td><td>89,970</td><td>30</td></tr>
+          <tr><th scope="row">Settled</th><td>9,000</td><td>5,970</td><td>30</td><td>0</td><td>90,000</td><td>0</td></tr>
+          <tr class="cut-void"><th scope="row">Refusal or deadline, after cleanup</th><td>10,000</td><td>5,000</td><td>0</td><td>0</td><td>90,000</td><td>0</td></tr>
+        </tbody>
+      </table>
+    </div>
+
     <div class="bound-grid">
-      <div class="bd"><h3>Transfers between merchants</h3><p>A marketplace split (buyer to merchant A and merchant B) touches several Places, and there is no transaction across Places. You write it as reserve, then settle: the payer's Place holds the funds under a transfer id, each payee's Place credits against that id, and the payer's Place then posts or voids the hold. Every step is an idempotent single-Place transaction. Runner's durable <code>steps</code> record each call to another Place, so a crash resumes the flow instead of sending again. This is the shape of TigerBeetle's pending, post and void transfers. This page does not implement it.</p></div>
-      <div class="bd"><h3>Totals across all merchants</h3><p>A Place answers for its own merchant. A figure like the sum of balances across 50,000 merchants is a read model kept downstream: a <code>store.projector</code> reads each Place's changes through a <code>Follower</code> and folds them into its own Store. It trails the Places by its stepping cadence and never locks them.</p></div>
-      <div class="bd"><h3>Card networks and banks</h3><p>Hirsel removes the glue between your own services, not the edge to Visa, Mastercard, ACH or a PSP. Those calls stay asynchronous: record the intent before calling out, handle a result you never received, and reconcile against the network's settlement files. In Runner a call out is a durable step, and a step that started without a recorded result comes back as <code>InDoubt</code> rather than being sent twice.</p></div>
+      <div class="bd"><h3>Crash after the decision</h3><p>The native fixture holds the debit commit after the checkout records <code>CommitDecided</code>, then kills the checkout with <code>SIGKILL</code> while the merchants stay up. While the debit is held, a local 9,001-unit spend on M0 is refused for insufficient funds. The checkout reopens on the same disk and finishes the order. The TLS fixture then drops M2's commit reply after M2's writer has applied it, which is the partial cut above; the resend gets M2's original receipt back. On the stage, Kill checkout + drop M2 reply runs the same schedule, and Fleet moves the checkout to another host at epoch 2.</p></div>
+      <div class="bd"><h3>Refusal and deadline</h3><p>On the refusal run, M2 and M5 book room for their credits before M0 declines 10,001, and every hold is released. On the deadline run, M0 holds 1,000 while its reserve acknowledgement is delayed past expiry; after the void, a delayed reserve replay returns the original receipt and a late commit gets HTTP 409. Both end with zero holds, zero leg postings and 90,000.</p></div>
+      <div class="bd"><h3>What this does not cover</h3><p>Hirsel removes the glue between your own services, not the edge to card networks, banks or a PSP: those calls stay asynchronous and reconcile against settlement files. The pinned checkout binary at Hirsel <code>289a47a9</code> predates a later change (<code>f7288604</code>) that keeps transactional triggers armed until their obligation settles. The crash, loss, refusal and deadline schedules above converged; recovery under other fault schedules is not yet verified.</p></div>
     </div>
 
     <h3 class="sub-h">What is native and what is simulated</h3>
     <div class="where">
       <div class="where-col">
         <h3>What runs in this tab</h3>
-        <p>The browser loads <code>compute.wasm</code> ({{wasm_bytes}} bytes, no imports). It is built from <code>payment-ledger-core</code>, and the loader refuses it unless its SHA-256 matches the generated SDK. A worker calls the module for every action and every read. That covers the double-entry ledger, idempotent receipts, and the placement, epoch and storage-tier model in <code>world.hirsel</code>. The simulated hosts and tiers exist only in memory.</p>
+        <p>The browser loads <code>compute.wasm</code> ({{wasm_bytes}} bytes, about 1.67 MB, no imports, 19 exports). It is built from <code>payment-ledger-core</code> with Hirsel <code>289a47a9</code>, and the loader refuses it unless its SHA-256 matches the generated SDK (<code title="82b8a6e4af3c716d310dc115d15ee307c5f1e3ba287095d7ca603a395d773459">82b8a6e4…59</code>). A worker calls the module for every action and every read. That covers the double-entry ledger, idempotent receipts, and the production <code>reservation@1</code> transition, order admission and decision functions. Failover, roster membership, explicit-time health and advisory routing run Hirsel's production <code>fleet_kernel@1</code>, compiled into the same module. The head register, packet delivery and the memory, NVMe and remote tiers are simulated in <code>world.hirsel</code>.</p>
       </div>
       <div class="where-col">
         <h3>What runs natively</h3>
-        <p>The repository also builds a Linux server. It runs one merchant Place on Hirsel's durable <code>Store</code>, appends every posting to a <code>SeqTable</code> journal, and serves transfers and a live statement through <code>Runner</code>. Its laws all pass: five pure laws and one disk-backed Runner law. The server was started on <code>127.0.0.1:17700</code>, drained on SIGTERM, and reopened its journal on the next launch.</p>
+        <p>The repository also builds a Linux server. One merchant Place runs on Hirsel's durable <code>Store</code>, appends every posting to a <code>SeqTable</code> journal, and serves transfers and a live statement through <code>Runner</code>; it was started on <code>127.0.0.1:17700</code>, drained on SIGTERM, and reopened its journal on the next launch. The marketplace runs the checkout and six merchants as seven processes with a derived Store. Both packages' laws pass on the Cranelift and LLVM backends: eight core laws and two Place laws.</p>
       </div>
     </div>
-
   </section>
 
   <section class="src" aria-labelledby="src-title">
     <p class="part-no">04</p>
     <h2 id="src-title" class="pl-h2">The Hirsel source, verbatim</h2>
-    <p class="pl-lead">These are the files from <a href="https://github.com/hirsel-lang/systems/commit/{{commit}}">hirsel-lang/systems@{{commit_short}}</a>. <code>ledger.hirsel</code> is the decision function that both builds share. <code>place.hirsel</code> wraps it in a durable Place. <code>world.hirsel</code> is the simulation behind the stage above.</p>
+    <p class="pl-lead">These are the files from <a href="https://github.com/hirsel-lang/systems/tree/{{commit}}">hirsel-lang/systems@{{commit_short}}</a>, pinned to Hirsel <code>289a47a9</code>. The core package is 919 lines of production code (with <code>browser.hirsel</code>, the Wasm entry points); the Place package is 945 (with <code>server.hirsel</code>); laws and manifests add 454. <code>ledger.hirsel</code> is the decision function both builds share, <code>split.hirsel</code> plans and applies split legs, and <code>checkout.hirsel</code> and <code>participant.hirsel</code> run them across processes.</p>
     <div class="code-tabs">
       <div class="ct-bar" role="tablist" aria-label="Source files">
-        <button type="button" role="tab" id="tab-place" aria-controls="panel-place" aria-selected="true">payment-ledger-place/place.hirsel <span>{{lines:place}}</span></button>
-        <button type="button" role="tab" id="tab-ledger" aria-controls="panel-ledger" aria-selected="false" tabindex="-1">payment-ledger-core/ledger.hirsel <span>{{lines:ledger}}</span></button>
-        <button type="button" role="tab" id="tab-world" aria-controls="panel-world" aria-selected="false" tabindex="-1">payment-ledger-core/world.hirsel <span>{{lines:world}}</span></button>
+        <button type="button" role="tab" id="tab-ledger" aria-controls="panel-ledger" aria-selected="true">core/ledger.hirsel <span>{{lines:ledger}}</span></button>
+        <button type="button" role="tab" id="tab-split" aria-controls="panel-split" aria-selected="false" tabindex="-1">core/split.hirsel <span>{{lines:split}}</span></button>
+        <button type="button" role="tab" id="tab-fleet" aria-controls="panel-fleet" aria-selected="false" tabindex="-1">core/fleet.hirsel <span>{{lines:fleet}}</span></button>
+        <button type="button" role="tab" id="tab-world" aria-controls="panel-world" aria-selected="false" tabindex="-1">core/world.hirsel <span>{{lines:world}}</span></button>
+        <button type="button" role="tab" id="tab-place" aria-controls="panel-place" aria-selected="false" tabindex="-1">place/place.hirsel <span>{{lines:place}}</span></button>
+        <button type="button" role="tab" id="tab-checkout" aria-controls="panel-checkout" aria-selected="false" tabindex="-1">place/checkout.hirsel <span>{{lines:checkout}}</span></button>
+        <button type="button" role="tab" id="tab-participant" aria-controls="panel-participant" aria-selected="false" tabindex="-1">place/participant.hirsel <span>{{lines:participant}}</span></button>
+        <button type="button" role="tab" id="tab-reconciliation" aria-controls="panel-reconciliation" aria-selected="false" tabindex="-1">place/reconciliation.hirsel <span>{{lines:reconciliation}}</span></button>
       </div>
-      <div class="ct-panel" role="tabpanel" id="panel-place" aria-labelledby="tab-place" tabindex="0">{{code:place}}</div>
-      <div class="ct-panel" role="tabpanel" id="panel-ledger" aria-labelledby="tab-ledger" tabindex="0" hidden>{{code:ledger}}</div>
+      <div class="ct-panel" role="tabpanel" id="panel-ledger" aria-labelledby="tab-ledger" tabindex="0">{{code:ledger}}</div>
+      <div class="ct-panel" role="tabpanel" id="panel-split" aria-labelledby="tab-split" tabindex="0" hidden>{{code:split}}</div>
+      <div class="ct-panel" role="tabpanel" id="panel-fleet" aria-labelledby="tab-fleet" tabindex="0" hidden>{{code:fleet}}</div>
       <div class="ct-panel" role="tabpanel" id="panel-world" aria-labelledby="tab-world" tabindex="0" hidden>{{code:world}}</div>
+      <div class="ct-panel" role="tabpanel" id="panel-place" aria-labelledby="tab-place" tabindex="0" hidden>{{code:place}}</div>
+      <div class="ct-panel" role="tabpanel" id="panel-checkout" aria-labelledby="tab-checkout" tabindex="0" hidden>{{code:checkout}}</div>
+      <div class="ct-panel" role="tabpanel" id="panel-participant" aria-labelledby="tab-participant" tabindex="0" hidden>{{code:participant}}</div>
+      <div class="ct-panel" role="tabpanel" id="panel-reconciliation" aria-labelledby="tab-reconciliation" tabindex="0" hidden>{{code:reconciliation}}</div>
+      <div class="ct-foot" id="ctFoot"><a href="https://github.com/hirsel-lang/systems/blob/{{commit}}/packages/payment-ledger-core/ledger.hirsel">View on GitHub at {{commit_short}}</a></div>
     </div>
 
     <div class="run">
-      <div class="run-head"><span>Run it yourself</span><a href="https://github.com/hirsel-lang/systems/commit/{{commit}}">hirsel-lang/systems@{{commit_short}}</a></div>
+      <div class="run-head"><span>Run it yourself</span><a href="https://github.com/hirsel-lang/systems/tree/{{commit}}">hirsel-lang/systems@{{commit_short}}</a></div>
 <pre class="pl-code run-code"><code><span class="ln"><span class="c"># with the Hirsel toolchain revision named in HIRSEL-PIN on your PATH</span></span>
 <span class="ln">git clone https://github.com/hirsel-lang/systems</span>
 <span class="ln">cd systems</span>
@@ -228,7 +292,9 @@
 <span class="ln">hirsel test packages/payment-ledger-place</span>
 <span class="ln">mkdir -p build ledger-data</span>
 <span class="ln">hirsel build packages/payment-ledger-place -o build/payment-ledger</span>
-<span class="ln">(cd ledger-data &amp;&amp; exec ../build/payment-ledger)   <span class="c"># listens on 127.0.0.1:17700</span></span>
+<span class="ln">(cd ledger-data &amp;&amp; exec ../build/payment-ledger)   <span class="c"># one merchant on 127.0.0.1:17700</span></span>
+<span class="ln">python3 scripts/marketplace.py build/market       <span class="c"># checkout and M0 to M5, seven processes</span></span>
+<span class="ln">python3 -u scripts/verify-marketplace.py          <span class="c"># the crash, loss, refusal and deadline fixtures</span></span>
 <span class="ln"><span class="c"># rebuild this page's module: scripts/build-wasm &amp;&amp; node scripts/verify-wasm.mjs</span></span></code></pre>
     </div>
   </section>

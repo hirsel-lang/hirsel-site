@@ -4,12 +4,16 @@
 import {load} from './wasm/index.js';
 
 const LIMITS = {bytes: 4194304n, steps: 10000000n};
+const TOTAL = 90000n;
 const MUTATIONS = new Set(['submit_transfer', 'drop_reply_and_retry', 'move_shard', 'send_stale_write',
-  'kill_host', 'spill_cold_tier', 'burst_transfers', 'step_tick']);
+  'kill_host', 'spill_cold_tier', 'burst_transfers', 'step_tick', 'submit_split', 'drop_next_phase_reply']);
 const REPLIES = new Set(['submit_transfer', 'drop_reply_and_retry', 'send_stale_write', 'burst_transfers']);
 
 let browser = null;
 let state = null;
+// The split the page is following. order_status traps on an unknown order, so it is read only after
+// submit_split has admitted it.
+let order = null;
 // A mirror of the module's packet list: only packets the module has not yet reported are read.
 let packets = [];
 let stats = {ms: 0, calls: 0};
@@ -44,39 +48,79 @@ function freshPackets(stepped) {
   return {view, fresh};
 }
 
-function snapshot(view) {
+function readOrder() {
+  if (order === null) return null;
+  const status = call('order_status', state, order);
+  const legs = [];
+  for (let i = 0; i < status.legs; i++) legs.push(call('leg_at', state, order, i));
+  return {id: order, status, legs};
+}
+
+// The page's own conservation check, independent of conservation(state): add the 18 account
+// balances and work out the units in flight from the legs, in BigInt, then compare both with
+// money_totals. A debit leg holds its amount while Prepared and has sent it once Committed; a
+// committed credit has received it. A prepared credit only reserves room.
+function verify(merchants, split) {
+  let spendable = 0n;
+  for (const m of merchants) spendable += m.cash + m.clearing + m.reserve;
+  let held = 0n, outgoing = 0n, incoming = 0n;
+  for (const leg of split ? split.legs : []) {
+    const st = leg.participant_state.tag === 'Some' ? leg.participant_state.value.tag : null;
+    if (leg.terms.side.tag === 'Debit' && st === 'Prepared') held += leg.terms.amount;
+    if (st === 'Committed') {
+      if (leg.terms.side.tag === 'Debit') outgoing += leg.terms.amount;
+      else incoming += leg.terms.amount;
+    }
+  }
+  const inFlight = held + outgoing - incoming;
+  const money = call('money_totals', state);
+  const agrees = money.spendable === spendable && money.in_flight === inFlight && money.held === held
+    && money.outgoing === outgoing && money.incoming === incoming;
+  return {spendable, held, inFlight, total: spendable + inFlight, money, agrees, ok: agrees && spendable + inFlight === TOTAL};
+}
+
+function readAll(view) {
   const merchants = [];
   for (let i = 0; i < view.merchants; i++) merchants.push(call('merchant', state, i));
-  return {
-    overview: view,
-    merchants,
-    conservation: call('conservation', state),
-    reply: call('last_reply', state),
-    bytes: state.byteLength,
-  };
+  const split = readOrder();
+  return {merchants, split, check: verify(merchants, split)};
 }
 
 function run(ops) {
   stats = {ms: 0, calls: 0};
   const steps = [];
-  let view = null;
+  let view = null, read = null, checks = 0, failed = null;
   for (const [name, ...args] of ops) {
     if (name === 'init_world') {
       state = call('init_world', ...args);
       packets = [];
+      order = null;
       steps.push({name, args, fresh: [], reply: {tag: 'NoReply'}});
       view = null;
+      read = null;
       continue;
     }
     if (!MUTATIONS.has(name)) throw new Error(`unknown action ${name}`);
     state = call(name, state, ...args);
-    const read = freshPackets(name === 'step_tick');
-    view = read.view;
+    if (name === 'submit_split') order = args[0];
+    const fresh = freshPackets(name === 'step_tick');
+    view = fresh.view;
     const reply = REPLIES.has(name) ? call('last_reply', state) : null;
-    steps.push({name, args, fresh: read.fresh, reply});
+    steps.push({name, args, fresh: fresh.fresh, reply});
+    // Every mutation is checked, not only the last one of an action.
+    read = readAll(view);
+    checks += 1;
+    if (!read.check.ok && failed === null) failed = {name, check: read.check};
   }
   if (view === null) view = call('overview', state);
-  return {steps, ...snapshot(view), wasm: stats};
+  if (read === null) read = readAll(view);
+  return {
+    steps, overview: view, ...read, checks, failed,
+    conservation: call('conservation', state),
+    reply: call('last_reply', state),
+    bytes: state.byteLength,
+    wasm: stats,
+  };
 }
 
 self.onmessage = ({data}) => {

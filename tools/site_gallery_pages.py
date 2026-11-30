@@ -59,12 +59,12 @@ PAGES = (
         slug="payment-ledger",
         title="Double-entry payment ledger",
         description=(
-            "The textbook payment system as one Hirsel Place per merchant: idempotent receipts, "
-            "double entry and the journal in one transaction, live in the browser as a Wasm module."
+            "The textbook payment system as one Hirsel Place per merchant, with marketplace splits "
+            "across merchants and fleet failover, live in the browser as a Wasm module."
         ),
         repo="hirsel-lang/systems",
-        commit="7782c72f017c12306241820ba8a4f749944f11f4",
-        sources=("place", "ledger", "world"),
+        commit="a200ad771bd113935a887fd4e7313864b7272e1e",
+        sources=("ledger", "split", "fleet", "world", "place", "checkout", "participant", "reconciliation"),
         worker="ledger-worker.js",
     ),
     Page(
