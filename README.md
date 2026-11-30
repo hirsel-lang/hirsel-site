@@ -89,8 +89,9 @@ styles, the trigger button and the script. Run `tools/site_search.py` after chan
 `/search-index.json`: every page, its headings, every spec rule ID (heading or bold paragraph),
 every std module with each operation and its signature (from `core/std` at the release tag), and
 the blog and gallery. It then stamps the index's digest into every page as
-`/search-index.json?v=DIGEST`, so `_headers` can serve the index as immutable for a year. A page
-loads the index on the first open of the palette, or when the pointer or focus reaches the
+`/search-index.json?v=DIGEST`, which gives each build a distinct cache key. The index can be
+cached for 60 seconds and has an ETag for revalidation. A page loads the index on the first
+open of the palette, or when the pointer or focus reaches the
 trigger. `tests/test_site_search.py` checks the built index against its sources (spec rule IDs,
 `API-INDEX.md`, front matter, the ids each page really has); the image build runs it.
 

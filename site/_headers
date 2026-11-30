@@ -14,9 +14,9 @@
 /favicon.*
   Cache-Control: public, max-age=86400, stale-while-revalidate=86400
 
-# pages ask for it as /search-index.json?v=<digest of its bytes> (tools/site_search.py), so a copy never goes stale
+# The same origin path also serves requests without the digest query parameter.
 /search-index.json
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=60, must-revalidate
 
 /*.wasm
   Content-Type: application/wasm

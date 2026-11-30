@@ -32,7 +32,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from release_channels import RECORDS, populate
+from release_channels import RECORDS, etag, populate
 
 ESBUILD = ["npx", "--yes", "esbuild@0.28.2"]
 TOOLS = Path(__file__).resolve().parent
@@ -109,6 +109,20 @@ def minify_html_file(path: Path) -> None:
     path.write_text(html, encoding="utf-8")
 
 
+def write_cache_validators(out: Path) -> None:
+    paths = {
+        "index.html": ("/", "/index.html"),
+        "search-index.json": ("/search-index.json",),
+        ".well-known/hirsel-registry.json": ("/.well-known/hirsel-registry.json",),
+        "install.sh": ("/install.sh",),
+    }
+    with (out / "_headers").open("a", encoding="utf-8") as rules:
+        for name, urls in paths.items():
+            validator = etag((out / name).read_bytes())
+            for url in urls:
+                rules.write(f"\n{url}\n  ETag: {validator}\n")
+
+
 def latest_release_tag(repo: Path) -> str:
     tags = subprocess.run(
         ["git", "tag", "--list", "v*", "--sort=-v:refname"],
@@ -175,6 +189,7 @@ def main() -> None:
     subprocess.run([sys.executable, str(TOOLS / "site_search.py"), "--out-dir", str(out), *tag], check=True)
     for html_path in sorted(out.rglob("*.html")):
         minify_html_file(html_path)
+    write_cache_validators(out)
 
 
 if __name__ == "__main__":
