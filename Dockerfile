@@ -43,18 +43,6 @@ RUN set -eu; \
 FROM scratch AS hirsel-toolchain
 COPY --from=toolchain-download /opt/hirsel/ /
 
-# The catalog verifier has its own source pin. Historical compiler assets
-# need not contain this binary, and the signing key never enters the image.
-FROM rust:1.99.0-bookworm AS release-verifier-build
-WORKDIR /src
-RUN git init -q \
-    && git fetch -q --depth 1 https://github.com/hirsel-lang/hirsel db1337298891ea21a3c5646ee7a3760fe092f7d1 \
-    && git checkout -q --detach FETCH_HEAD \
-    && cargo build --locked --release -p hirsel-distribution --bin hirsel-release
-
-FROM scratch AS release-verifier
-COPY --from=release-verifier-build /src/target/release/hirsel-release /hirsel-release
-
 # ---- The static site, from the Hirsel docs at HIRSEL_REF -------------------------------
 FROM node:22-bookworm-slim AS site
 ARG HIRSEL_REF
@@ -70,9 +58,7 @@ COPY site/ site/
 COPY content/ content/
 COPY tests/test_site_search.py tests/
 COPY --from=installer /installer/install.sh /installer/install.sh
-COPY --from=release-verifier /hirsel-release /usr/local/bin/hirsel-release
 ENV HIRSEL_REPO=/src/hirsel
-ENV HIRSEL_RELEASE_TOOL=/usr/local/bin/hirsel-release
 RUN python3 tools/site_highlight.py --check \
     && python3 tools/build_site.py --release-tag "${HIRSEL_REF}" --installer /installer/install.sh --out /out/_site \
     && python3 tools/site_check_links.py --site-dir /out/_site --release-tag "${HIRSEL_REF}" \

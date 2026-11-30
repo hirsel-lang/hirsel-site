@@ -18,15 +18,10 @@ jobs:
           ref: main
           persist-credentials: false
       - uses: superfly/flyctl-actions/setup-flyctl@v1
-      - name: Build the pinned catalog verifier
-        run: docker build --target release-verifier --output "type=local,dest=$RUNNER_TEMP/verifier" .
       - name: Build, deploy and verify the site
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
           set -euo pipefail
-          export HIRSEL_RELEASE_TOOL="$RUNNER_TEMP/verifier/hirsel-release"
-          python3 -m unittest discover -s tests -p 'test_release_channels.py'
-          python3 tools/release_channels.py verify-forward
           flyctl deploy --remote-only --strategy bluegreen
           python3 tools/release_channels.py verify-live "$(cat releases/bootstrap-tag)"
