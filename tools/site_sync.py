@@ -151,12 +151,16 @@ def rewrite_index_links(index: bytes, ref: str) -> bytes:
 
 
 def readme_catalog(readme_text: str, ref: str) -> str:
-    """The README's package catalog, from its packages heading to its License section."""
-    marker = "\n## Core and toolchain packages\n"
-    if marker not in readme_text:
-        raise ValueError(f"README.md at {ref!r} has no {marker.strip()!r} section")
-    start = readme_text.index(marker)
-    end = readme_text.index("\n## License\n", start)
+    """Read the package catalog from the README at the selected ref."""
+    start_marker = "\n## What's included\n"
+    end_marker = "\n## For agents\n"
+    if start_marker not in readme_text:
+        start_marker = "\n## Core and toolchain packages\n"
+        end_marker = "\n## License\n"
+    if start_marker not in readme_text:
+        raise ValueError(f"README.md at {ref!r} has no package catalog heading")
+    start = readme_text.index(start_marker)
+    end = readme_text.index(end_marker, start)
     return rewrite_github_links(readme_text[start:end], ref)
 
 
