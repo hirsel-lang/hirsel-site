@@ -1,10 +1,10 @@
 +++
-title   = "Datastar over SSE"
+title   = "Datastar SDK"
 group   = "platform"
 order   = 20
 status  = "library"
 kicker  = "library · hirsel.ai/datastar · Server-Sent Events"
-summary = "Turns any Place query into Datastar events over SSE. A complete batch goes out as one `datastar-patch-elements` event and later changes as keyed patches on stable row ids. When a credential expires, a withdrawal empties the region. There is no raw-HTML entry point: `script`, `style` and `template` are refused."
+summary = "Hirsel's Datastar SDK, the counterpart of `datastar-go` and `datastar-rust`. It adapts Runner's framework-agnostic SSE render hook to Datastar's `datastar-patch-elements` and `datastar-patch-signals` events, so stock `datastar.js` can show live Place queries. Runner does the query diffing, `Caller` scoping and auth-expiry withdrawal; the SDK is pure Hirsel with no host authority and builds escaped HTML with no raw-HTML entry point."
 post    = "datastar-over-sse"
 
 [visual]

@@ -1,6 +1,6 @@
 +++
-title     = "Datastar over SSE: live Place queries as server-rendered HTML"
-lede      = "hirsel.ai/datastar plugs into Runner's bounded HTTP render hook to turn reactive Place query diffs straight into Datastar SSE patches, with no client state kernel, no raw-HTML entry point, and automatic DOM withdrawal when a credential expires."
+title     = "A Datastar SDK for Hirsel: live Place queries over SSE"
+lede      = "hirsel.ai/datastar is Hirsel's Datastar SDK, the counterpart of datastar-go and datastar-rust. Runner's generic SSE render hook does the reactive work; the SDK only turns each query batch into Datastar events for stock datastar.js."
 published = 2026-11-30
 kind      = "library"
 tags      = ["datastar", "sse", "runner"]
@@ -46,11 +46,16 @@ href  = "/docs/spec/http/"
 label = "Budgets spec"
 href  = "/docs/spec/budgets/"
 +++
-## Why bridge Place queries straight to SSE
+## What it is, and what it is not
 
-A reactive Hirsel Place query already tracks committed rows, computes incremental diffs per slot, and scopes every result to the authenticated `Caller`. Ordinarily those diffs go to a generated TypeScript or Swift SDK over WebSockets.
+[`hirsel.ai/datastar`](https://github.com/hirsel-lang/datastar) is Hirsel's [Datastar](https://data-star.dev) SDK. It plays the role `datastar-go` and `datastar-rust` play in those languages: server code that writes Datastar's SSE events for the stock `datastar.js` client. It is not a framework, and the browser runs nothing Hirsel-specific.
 
-[`hirsel.ai/datastar`](https://github.com/hirsel-lang/datastar) takes a shorter path for HTML pages. It plugs into Runner's managed HTTP subscription hook (`runner.HttpHandlerRoute.renderer`) and turns each query batch directly into [Datastar](https://data-star.dev) Server-Sent Events.[^pkg] The server owns the state, the browser keeps a DOM, and no client state library, client kernel, or manual pub/sub invalidation sits in between. The page loads `datastar.js` and opens one `GET` stream; on the server, the package depends only on `std`, `store` and `runner`, and reaches no host authority (`authority: []`).
+The work splits across two layers:
+
+- **Runner knows nothing about Datastar.** A managed HTTP route can carry a `runner.HttpRenderer`: a function from `HttpRenderBatch` to SSE bytes. That hook could just as well emit HTMX, Turbo Streams or plain JSON events. Runner supplies everything reactive behind it: Place query diffing, `Caller` scoping, withdrawal when a credential expires, `bound bytes`, `bound steps` and `isolate` around each render call, and durable `Idempotency-Key` command streams that run a retried command once.
+- **`hirsel.ai/datastar` is a thin adapter.** It is pure Hirsel (`authority: []`, depending only on `std`, `store` and `runner`). It maps `HttpRenderBatch` to `datastar-patch-elements` and `datastar-patch-signals` events, keeps the sorted key list a delta needs, and builds escaped HTML with no raw-HTML entry point.[^pkg]
+
+We built it to show that Runner does not tie an app to Hirsel's TypeScript WebSocket client kernel. An off-the-shelf hypermedia client can read Place queries over plain HTTP and SSE.
 
 [^pkg]: Runner's managed HTTP render hook ships in Hirsel `v0.4.2-pre`. See `core/programs/runner/runner-http-render.hirsel` and the [datastar README](https://github.com/hirsel-lang/datastar#readme).
 
@@ -61,14 +66,14 @@ A managed subscription route installs a `runner.HttpRenderer` built by `datastar
 [^batch]: `HttpRenderBatch` holds `{ version: u64, complete: bool, value: Option[View[Bytes]], rows: View[Bytes], events: Option[View[Bytes]] }`. `runner.ctx.rows(batch, visit)` yields each `HttpRenderRow { slot, table, key, value: Option[View[Bytes]] }`.
 
 - **Complete batches (initial load and every repair).** When `batch.complete` is `true`, Runner clears `previous` and `datastar.render` emits **one** `event: datastar-patch-elements` frame containing `<div id="{region}">`, `{region}-value`, and one `{region}-{slot}` container per declared slot with rows in `(slot, key)` order. Datastar morphs by `id`, so absent rows leave the DOM without replay history.
-- **Delta batches (later commits).** When `batch.complete` is `false`, `datastar.render` folds changed rows into `previous` and emits only minimal keyed patches.
+- **Delta batches (later commits).** When `batch.complete` is `false`, `datastar.render` folds changed rows into `previous` and emits one keyed patch per changed row.
 
-Two choices keep deltas small and connection memory flat:
+Two choices keep deltas small and per-connection memory flat:
 
-1. **Elided query values.** `HttpRenderBatch.value` is an `Option[View[Bytes]]`. When a commit changes rows without changing the query's scalar return value, Runner passes `None` and `datastar.render` skips `{region}-value` completely instead of re-sending unchanged state.
+1. **Elided query values.** `HttpRenderBatch.value` is an `Option[View[Bytes]]`. When a commit changes rows without changing the query's scalar return value, Runner passes `None` and `datastar.render` skips `{region}-value`.
 2. **Key-only connection image.** The `image: Bytes` kept between deltas stores only `(slot: u16 LE, key_len: u32 LE, key)` in sorted `(slot, key)` order — never row payloads.
 
-Each row gets a stable ID from `datastar.row_id`: `{region}-{slot}-{lowercase hex of key}`. Because the ID never changes while the row lives, browser focus, selection, and in-progress inputs survive sibling patches. Each `HttpRenderRow` in a delta maps to one patch:
+Each row gets a stable ID from `datastar.row_id`: `{region}-{slot}-{lowercase hex of key}`. The ID is fixed for the row's lifetime, so focus, selection and in-progress input survive patches to sibling rows. Each `HttpRenderRow` in a delta maps to one patch:
 
 | Row change | Action in `image` | Datastar SSE frame |
 | --- | --- | --- |
@@ -76,6 +81,8 @@ Each row gets a stable ID from `datastar.row_id`: `{region}-{slot}-{lowercase he
 | `value: Some` (key present) | Keep key | Default morph on `<div id="{row_id}">` |
 | `value: Some` (new, has predecessor) | Insert in key order | `mode after`, `selector #{prev_row_id}` |
 | `value: Some` (new, first in slot) | Insert at slot head | `mode prepend`, `selector #{region}-{slot}` |
+
+This differs from idiomatic Datastar, where the server often re-renders a whole region and lets the browser morph it, which leaves layout, grouping and sorting free. Runner's `HttpRenderBatch` carries only changed rows and the server caches no row payloads, so delta mode gives up that freedom: rows sit in flat, key-ordered containers (`{region}-{slot}-{hex_key}`) and patch one at a time. Whole-region morphing remains available through the query's `Value` part or an ordinary HTTP route.
 
 If a delta changes nothing drawn, `datastar.render` emits an SSE comment `:\n\n` (Runner refuses empty events). On the wire, a delta that appends one row, prepends another, and updates a third looks like this:
 
@@ -109,7 +116,7 @@ Commands follow the same rule for signals. `datastar.reply(status, signals)` sen
 
 ## Auth revocation equals DOM withdrawal
 
-Before passing a batch to a custom renderer — and again in the writer before flushing bytes — Runner checks the binding's expiry (`expires_at_ms`), its watched revocation guard (probed on every release and at least every 100 ms while idle), and the session release fence.[^runner-spec]
+Runner, not the SDK, enforces this. Before it passes a batch to any renderer, and again before the writer flushes bytes, it checks the binding's expiry (`expires_at_ms`), its watched revocation guard (probed on every release and at least every 100 ms while idle), and the session release fence.[^runner-spec]
 
 [^runner-spec]: See "Managed HTTP subscription rendering" and binding watch rules in `core/programs/runner/RUNNER-SPEC.md`.
 
@@ -120,9 +127,9 @@ event: datastar-patch-elements
 data: elements <div id="board" data-withdrawn=""></div>
 ```
 
-When a credential expires or is revoked, Runner drops the connection's image, delivers `withdraw` under the terminal deadline, and closes the stream. Datastar morphs the empty region onto the page, clearing private HTML automatically; CSS matching `#board[data-withdrawn]::before` shows the signed-out state.
+When a credential expires or is revoked, Runner drops the connection's image, delivers `withdraw` under the terminal deadline, and closes the stream. Datastar morphs the empty region onto the page, which clears the private HTML; CSS matching `#board[data-withdrawn]::before` shows the signed-out state.
 
-Query scoping isolates rows earlier too. In the dispatch board example, a technician's `board` query covers only their own key range of `assigned`, so another technician's tickets never enter their batches, DOM, or raw stream bytes.
+Query scoping keeps rows out before that. In the dispatch board example, a technician's `board` query covers only their own key range of `assigned`, so another technician's tickets never enter their batches, DOM, or raw stream bytes.
 
 ## Bounded rendering inside Runner
 
