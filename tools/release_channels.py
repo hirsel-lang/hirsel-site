@@ -69,7 +69,7 @@ class HttpsRedirect(HTTPRedirectHandler):
 
 
 def fetch(url, limit, headers=None, *, method="GET"):
-    request = Request(url, headers=headers or {}, method=method)
+    request = Request(url, headers={"User-Agent": "Hirsel-Site-Release/1", **(headers or {})}, method=method)
     with build_opener(HttpsRedirect).open(request, timeout=30) as response:
         body = response.read(limit + 1)
         if len(body) > limit:
@@ -235,6 +235,10 @@ def etag(content):
     return f'"{sha(content)}"'
 
 
+def matches_etag(headers, content):
+    return headers.get("ETag", "").removeprefix("W/") == etag(content)
+
+
 def populate(output, records, bootstrap, tool):
     tag_key(bootstrap)
     files, sequence = render(records, Verifier(records, tool))
@@ -261,7 +265,7 @@ def verified_installer(tag):
 def verify_live_file(path, expected, cache, *, sequence=None):
     content, headers = fetch(f"{LIVE}/{quote(path, safe='/')}", len(expected), {"Cache-Control": "no-cache"})
     if (content != expected or headers.get_content_type() != "application/json"
-            or headers.get("ETag") != etag(expected) or headers.get("Cache-Control") != cache
+            or not matches_etag(headers, expected) or headers.get("Cache-Control") != cache
             or sequence is not None and headers.get(SEQUENCE_HEADER) != str(sequence)):
         raise ValueError(f"served /{path} differs from the expected bytes or headers")
 
@@ -269,7 +273,7 @@ def verify_live_file(path, expected, cache, *, sequence=None):
 def verify_forward(records, verifier):
     files, sequence = render(records, verifier)
     try:
-        _, headers = fetch(f"{LIVE}/{CHANNELS}", 0, {"Cache-Control": "no-cache"}, method="HEAD")
+        body, headers = fetch(f"{LIVE}/{CHANNELS}", 1 << 20, {"Cache-Control": "no-cache"})
     except HTTPError as error:
         if error.code == 404 and sequence <= 1:
             return
@@ -280,7 +284,7 @@ def verify_forward(records, verifier):
     live_sequence = int(header)
     if sequence < live_sequence:
         raise ValueError(f"refusing to lower the live pointer sequence {live_sequence} to {sequence}")
-    if sequence == live_sequence and headers.get("ETag") != etag(files[CHANNELS][0]):
+    if sequence == live_sequence and (body != files[CHANNELS][0] or not matches_etag(headers, body)):
         raise ValueError(f"refusing to replace the live pointer snapshot at sequence {live_sequence}")
 
 

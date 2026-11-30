@@ -86,16 +86,18 @@ class ReleaseChannelsTest(unittest.TestCase):
 
     def test_deploy_refuses_an_older_or_reused_live_sequence(self):
         candidate = {channels.CHANNELS: (b"candidate", channels.CACHE_CONTROL)}
-        for sequence, body, refusal in [
-            (16, b"former", "lower"),
-            (17, b"different", "replace"),
-            (17, b"candidate", None),
-            (18, b"candidate", None),
+        for sequence, body, tag, refusal in [
+            (16, b"former", channels.etag(b"former"), "lower"),
+            (17, b"different", channels.etag(b"candidate"), "replace"),
+            (17, b"candidate", channels.etag(b"different"), "replace"),
+            (17, b"candidate", channels.etag(b"candidate"), None),
+            (17, b"candidate", "W/" + channels.etag(b"candidate"), None),
+            (18, b"candidate", channels.etag(b"candidate"), None),
         ]:
-            headers = {channels.SEQUENCE_HEADER: "17", "ETag": channels.etag(body)}
-            with (self.subTest(sequence=sequence, body=body),
+            headers = {channels.SEQUENCE_HEADER: "17", "ETag": tag}
+            with (self.subTest(sequence=sequence, body=body, tag=tag),
                   patch.object(channels, "render", return_value=(candidate, sequence)),
-                  patch.object(channels, "fetch", return_value=(b"", headers))):
+                  patch.object(channels, "fetch", return_value=(body, headers))):
                 if refusal:
                     with self.assertRaisesRegex(ValueError, refusal):
                         channels.verify_forward(Path("."), None)
