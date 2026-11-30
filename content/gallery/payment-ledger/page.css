@@ -1,6 +1,6 @@
 /* /gallery/payment-ledger/: the live stage, the comparison and the source, on hirsel.ai's paper.
    Ink and one red carry the page; the packet colours are print inks, used only for meaning. */
-.read.playable{
+.read.gallery-page{
   --pl-card:var(--card);--pl-grid:rgb(var(--ink-rgb) / .03);--pl-hair:rgb(var(--ink-rgb) / .10);
   --pl-ok:var(--ok);--pl-ok-soft:rgb(var(--ok-rgb) / .09);
   --pl-replay:var(--replay);--pl-replay-soft:rgb(var(--replay-rgb) / .10);

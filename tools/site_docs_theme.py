@@ -676,6 +676,8 @@ CONTENT_CSS = """
 .plate{margin:22px 0 24px}
 .plate .mat{background:var(--paper);border:1px solid var(--rule);border-radius:10px;padding:8px}
 .plate img{display:block;width:100%;height:auto;border-radius:6px;outline:1px solid rgb(var(--ink-rgb) / .08);outline-offset:-1px}
+.plate img.shot-dark,:root[data-theme="dark"] .plate img.shot-light{display:none}
+:root[data-theme="dark"] .plate img.shot-dark{display:block}
 .plate.diagram .mat{padding:18px 16px;color:var(--ink);overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
 .plate.diagram svg{display:block;width:100%;height:auto;min-width:540px;margin:0 auto}
 .plate.diagram svg [fill="#FBF6EC"]{fill:var(--cream)}

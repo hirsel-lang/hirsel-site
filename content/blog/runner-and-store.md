@@ -74,7 +74,7 @@ Schema changes run as transactional migrations, alongside the live subscriptions
 
 Runner puts HTTP/1.1, WebSockets, live diff subscriptions, typed Rooms and scheduled jobs in the same executable as the Store. A subscription sends the client a diff whenever the rows behind it change. `hirsel sdk ts` and `hirsel sdk swift` generate typed clients for the calls and subscriptions a Place exposes.
 
-The [million checkboxes](/gallery/#checkbox) demo in the gallery is built this way. Its convergence law drives 64 Node SDK clients and one browser, then checks every client's image against an XOR fold of the toggles.[^checkbox]
+The [million checkboxes](/gallery/checkboxes/) demo in the gallery is built this way. Its convergence law drives 64 Node SDK clients and one browser, then checks every client's image against an XOR fold of the toggles.[^checkbox]
 
 [^checkbox]: The [checkbox README](https://github.com/hirsel-lang/hirsel/tree/main/core/programs/checkbox): 1,000 toggles per client at 10 per second, with one disconnect per client.
 

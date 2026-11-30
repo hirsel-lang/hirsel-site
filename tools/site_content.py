@@ -193,8 +193,13 @@ def load() -> tuple[Content, list[str]]:
         need(spec, where, ("src", "alt", "caption"))
         if screenshot:
             need(spec, where, ("source",))
-        src = spec.get("src")
+        for key in ("src", "src_dark"):
+            if key == "src" or key in spec:
+                check_image_file(collection, where, spec.get(key))
+
+    def check_image_file(collection: str, where: str, src: object) -> None:
         if not isinstance(src, str):
+            errors.append(f"{where}: an image path must be a string")
             return
         try:
             path = resolve_image(collection, src)
@@ -449,7 +454,7 @@ class Renderer:
         external = href.startswith("http")
         return f'<a href="{esc(href)}">{esc(label)}{ARROW_OUT if external else ""}</a>'
 
-    def img(self, collection: str, src: str, alt: str, *, eager: bool, sizes: str) -> str:
+    def img(self, collection: str, src: str, alt: str, *, eager: bool, sizes: str, cls: str = "") -> str:
         path = resolve_image(collection, src)
         self.used_images.add(path)
         w, h = image_size(path)
@@ -459,9 +464,18 @@ class Renderer:
             hw, _ = image_size(hi)
             srcset = f' srcset="{image_url(path)} {w}w, {image_url(hi)} {hw}w" sizes="{sizes}"'
         loading = 'loading="eager" fetchpriority="high"' if eager else 'loading="lazy"'
+        klass = f' class="{cls}"' if cls else ""
         return (
-            f'<img src="{image_url(path)}"{srcset} width="{w}" height="{h}" alt="{esc(alt)}" '
+            f'<img{klass} src="{image_url(path)}"{srcset} width="{w}" height="{h}" alt="{esc(alt)}" '
             f'{loading} decoding="async">'
+        )
+
+    def shot(self, collection: str, spec: dict, *, eager: bool, sizes: str) -> str:
+        """A screenshot; with `src_dark`, the dark theme shows that capture of it instead."""
+        if "src_dark" not in spec:
+            return self.img(collection, spec["src"], spec["alt"], eager=eager, sizes=sizes)
+        return self.img(collection, spec["src"], spec["alt"], eager=eager, sizes=sizes, cls="shot-light") + self.img(
+            collection, spec["src_dark"], spec["alt"], eager=False, sizes=sizes, cls="shot-dark"
         )
 
     def caption(self, number: int, caption: str, source: str) -> str:
@@ -489,7 +503,7 @@ class Renderer:
         cls = "plate" + (" wide" if wide else "") + (" hero" if hero else "")
         return (
             f'<figure class="{cls}">'
-            + self.mat(self.img(collection, spec["src"], spec["alt"], eager=eager, sizes=sizes), enter)
+            + self.mat(self.shot(collection, spec, eager=eager, sizes=sizes), enter)
             + self.caption(number, spec["caption"], spec.get("source", ""))
             + "</figure>"
         )
@@ -603,7 +617,7 @@ class Renderer:
                     visual_html = ""
                 links_html = "".join(
                     f'<li><a href="{esc(l["href"])}">{esc(l["label"])}{ARROW_ON}</a></li>'
-                    if l.get("post") or (l.get("live") and l["href"].startswith("/"))
+                    if l.get("post") or l["href"].startswith("/")
                     else f"<li>{self.link(l['label'], l['href'])}</li>"
                     for l in rest
                 )

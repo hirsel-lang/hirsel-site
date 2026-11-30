@@ -1,0 +1,186 @@
+<div class="pl-wide">
+  <header class="pl-hero">
+    <svg class="topo" viewBox="0 0 320 110" aria-hidden="true" fill="none"><path d="M12 104C68 82 114 34 192 26c56-6 92 14 126 30" stroke="currentColor" stroke-width="1"/><path d="M38 106C94 84 134 48 206 42c48-4 82 12 112 28" stroke="currentColor" stroke-width="1"/><path d="M72 108C124 88 158 62 222 58c40-2 68 10 96 26" stroke="currentColor" stroke-width="1"/><path d="M114 108C158 92 186 76 238 74c30-1 54 9 80 22" stroke="currentColor" stroke-width="1"/></svg>
+    <p class="eyebrow"><span class="pip" aria-hidden="true"></span><a href="/gallery/">Gallery</a>&nbsp;/&nbsp;<a href="/gallery/#live">Live demos</a></p>
+    <h1>One million checkboxes</h1>
+    <p class="lede">A board of a million checkboxes that anyone can toggle, shared live with everyone who has it open. At checkboxes.hirsel.ai one native Hirsel binary serves the page, the WebSocket calls and the board's durable Store, with no Node process, Redis, separate database or reverse proxy beside it.</p>
+    <div class="cb-actions">
+      <a class="cb-go" href="https://checkboxes.hirsel.ai/">Open checkboxes.hirsel.ai<span aria-hidden="true">&#8599;</span></a>
+      <a class="cb-src" href="https://github.com/hirsel-lang/checkboxes">Source on GitHub<span aria-hidden="true">&#8599;</span></a>
+    </div>
+    <nav class="pl-toc" aria-label="On this page"><a href="#rep-title"><span>01</span>What one Place replaces</a><a href="#bench-title"><span>02</span>Matched benchmark</a><a href="#others-title"><span>03</span>Other stacks</a><a href="#src-title"><span>04</span>Source</a></nav>
+  </header>
+
+  <figure class="cb-fig">
+    <a class="cb-mat" href="https://checkboxes.hirsel.ai/" aria-label="Open the live board at checkboxes.hirsel.ai">
+      <picture class="shot-light"><source media="(max-width:700px)" srcset="/gallery/img/checkboxes/board-phone.webp" width="780" height="1170"><img src="/gallery/img/checkboxes/board.webp" width="1600" height="1000" alt="The One million checkboxes board: rows of rounded checkboxes, some checked in blue, numbered down the left, with a jump-to-checkbox field, an overview of every box and a list of live flips on the right." fetchpriority="high" decoding="async"></picture>
+      <picture class="shot-dark"><source media="(max-width:700px)" srcset="/gallery/img/checkboxes/board-phone-dark.webp" width="780" height="1170"><img src="/gallery/img/checkboxes/board-dark.webp" width="1600" height="1000" alt="The One million checkboxes board in its dark theme: rows of rounded checkboxes, some checked in pale blue, with the jump field, the overview and the live flips on the right." loading="lazy" decoding="async"></picture>
+      <span class="cb-badge" aria-hidden="true">Open live&nbsp;&#8599;</span>
+    </a>
+    <figcaption><span class="fig-no">FIG 1</span>The board's own light and dark themes in a populated local run, with about 20,000 of 1,000,000 boxes checked. The public board holds whatever its visitors have checked. <span class="fig-src">&middot; local run, captured 2026-11-29</span></figcaption>
+  </figure>
+
+  <dl class="cb-facts">
+    <div><dt>1</dt><dd>native executable serves the page, the WebSocket calls and the Store</dd></div>
+    <div><dt>78</dt><dd>lines of Hirsel define the Place, at <a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel#L1-L94">main.hirsel@{{commit_short}}</a></dd></div>
+    <div><dt>0</dt><dd>Node, Python, Redis, separate database or reverse proxy in the <a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/Dockerfile">image</a></dd></div>
+    <div><dt>1</dt><dd>Fly Machine in Frankfurt: 2 shared CPUs, 2 GB RAM, a 1 GB Store volume</dd></div>
+  </dl>
+</div>
+
+<div class="pl-wide pl-body">
+  <section class="rep" aria-labelledby="rep-title">
+    <p class="part-no">01</p>
+    <h2 id="rep-title" class="pl-h2">What one Hirsel Place replaces</h2>
+    <p class="pl-lead">Nolen Royalty's original launched in 2024 with nginx serving the page and forwarding to Flask/gunicorn workers. Redis held the bitset and carried pub/sub events, and clients got periodic full snapshots. The team later added a Redis replica and rewrote the workers in Go. Each of those jobs is a few lines of one Hirsel Place here. The counts below are code lines in <a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel">main.hirsel</a> at <code>{{commit_short}}</code>: nonempty lines, without whole-line comments.</p>
+    <div class="table-wrap">
+      <table class="cb-table rep-table">
+        <thead><tr><th scope="col">Job</th><th scope="col">The original stack</th><th scope="col">The Hirsel Place</th><th scope="col" class="num">Lines</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Hold the board</th><td>A Redis bitset</td><td>The Store table <code>chunks</code>, up to 1,954 chunks of 64 bytes keyed by index&nbsp;÷&nbsp;512, on the Machine's volume. Its schema and the bit arithmetic.</td><td class="num"><a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel#L1-L34">28</a></td></tr>
+          <tr><th scope="row">Accept a toggle</th><td>Flask/gunicorn workers, later Go</td><td><code>toggle</code>: one Store transaction that reads the chunk, flips the bit, stores it and emits a <code>Toggled</code> event.</td><td class="num"><a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel#L36-L61">24</a></td></tr>
+          <tr><th scope="row">Fan out changes</th><td>Redis pub/sub</td><td><code>board_feed</code>: a Runner event feed that answers with the whole <code>chunks</code> table. A new subscriber gets a complete image, then each commit's changes.</td><td class="num"><a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel#L63-L78">13</a></td></tr>
+          <tr><th scope="row">Bring clients up to date</th><td>Periodic full snapshots to clients</td><td>The same feed. Each subscription starts from a complete image of the table.</td><td class="num">&mdash;</td></tr>
+          <tr><th scope="row">Parse the jump box</th><td>Client code</td><td><code>parse_decimal</code>, a compute entry. The browser can run the same parser locally.</td><td class="num"><a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel#L80-L83">4</a></td></tr>
+          <tr><th scope="row">Register and replay</th><td>Process wiring</td><td><code>place</code> registers <code>toggle</code> with <code>runner.transact_emitting_recovered</code>, the feed with <code>runner.event</code> and the parser with <code>runner.compute</code>. <code>replay</code> exposes the Place.</td><td class="num"><a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel#L85-L94">9</a></td></tr>
+          <tr><th scope="row">Serve the page</th><td>nginx</td><td><code>asset</code> maps <code>/</code>, <code>app.js</code> and the generated SDK modules to files in <code>web/</code>, served on the WebSocket's listener.</td><td class="num"><a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel#L96-L151">54</a></td></tr>
+        </tbody>
+        <tfoot><tr><th scope="row" colspan="3">The Place, without asset serving</th><td class="num">78</td></tr></tfoot>
+      </table>
+    </div>
+    <p class="cb-note">The rest of the 299-line file is server lifecycle and checks: CLI and ingress settings (<a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel#L153-L194">41</a>), stop grace, configuration, start and main (<a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel#L196-L240">39</a>), a benchmark entry (<a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel#L242-L271">26</a>) and a bit-addressing law (<a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel#L273-L299">26</a>): 264 code lines in all. <a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/rules/rules.hirsel">rules.hirsel</a> adds 20 for the checked <code>Bit</code> type the server and the browser share. The counts exclude the <code>std</code>, <code>store</code> and <code>runner</code> libraries, the browser code in <code>web/</code> and the generated SDK.</p>
+
+    <div class="why2">
+      <div class="why2-col">
+        <h3>What an acknowledged toggle means</h3>
+        <ul class="seams">
+          <li><b>Durable before it is visible.</b> Runner sends no reply and no feed batch for a commit until that commit is durable on disk (<a href="https://github.com/hirsel-lang/hirsel/blob/d20d0821ddd3c749361a747cdae24ce33b983ef3/core/programs/runner/RUNNER-SPEC.md#0-rules">Runner spec, rule 7</a>).</li>
+          <li><b>A retry does not flip twice.</b> A recovered registration binds a call to its caller, stream position and request digest. After a reconnect or restart, a matching retry returns the stored reply.</li>
+          <li><b>The original promised less.</b> Nolen Royalty's account does not describe a per-toggle disk sync or retry guarantee.</li>
+        </ul>
+      </div>
+      <div class="why2-col">
+        <h3>How it is deployed</h3>
+        <ul class="seams">
+          <li><b>One Fly Machine.</b> The app <code>hirsel-checkboxes</code> runs in Frankfurt on <code>shared-cpu-2x</code> with 2 GB of RAM. An encrypted 1 GB volume at <code>/app/data</code> holds the Store across restarts and releases.</li>
+          <li><b>One image.</b> Ubuntu 24.04, the checkbox executable and <code>web/</code>. The build step runs <code>hirsel sdk ts</code> and <code>hirsel build</code>. Nothing else is installed.</li>
+          <li><b>Fly's edge</b> terminates TLS and forwards HTTP and WebSocket connections to the executable on port 8080.</li>
+        </ul>
+      </div>
+    </div>
+
+    <figure class="cb-fig cb-prod">
+      <div class="cb-mat">
+        <img class="shot-light" src="/gallery/img/checkboxes/prod.webp" width="1440" height="900" alt="checkboxes.hirsel.ai after a jump to checkbox 734,241: an empty stretch of the board with that one box checked, the jump field holding 734241, and the live flips list showing it." loading="lazy" decoding="async">
+        <img class="shot-dark" src="/gallery/img/checkboxes/prod-dark.webp" width="1440" height="900" alt="checkboxes.hirsel.ai in its dark theme after a jump to checkbox 734,241, with that one box checked." loading="lazy" decoding="async">
+      </div>
+      <figcaption><span class="fig-no">FIG 2</span>The public board after a jump to #734,241, with that one box checked. The counter reads 1 of 1,000,000 at capture. <span class="fig-src">&middot; checkboxes.hirsel.ai, captured 2026-11-30</span></figcaption>
+    </figure>
+  </section>
+
+  <section class="bench" aria-labelledby="bench-title">
+    <p class="part-no">02</p>
+    <h2 id="bench-title" class="pl-h2">Matched benchmark: Hirsel and hand-written Rust</h2>
+    <p class="pl-lead">The Goal Board drives two servers with the same <code>wire-load</code> binary and the same checkbox identities: the Hirsel checkbox program and <code>wire-reference</code>, a Rust/Tokio server written by hand for this protocol. These are the recorded figures from the last complete board, 2026-11-25 23:13&nbsp;UTC. Nothing was rerun for this page.</p>
+    <div class="table-wrap">
+      <table class="cb-table">
+        <thead><tr><th scope="col">Same driver, 64 live sessions</th><th scope="col" class="num">Hirsel</th><th scope="col" class="num">Rust / Tokio</th><th scope="col" class="num">Hirsel ÷ Rust</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Throughput: 12,800 returned toggles, including connection, reconnect and convergence</th><td class="num">7,739 /s</td><td class="num win">9,227 /s</td><td class="num">0.8388×</td></tr>
+          <tr><th scope="row">Additional server RSS per <em>subscribed</em> session</th><td class="num win">39,616 B</td><td class="num">213,632 B</td><td class="num">0.1854×</td></tr>
+          <tr><th scope="row">Additional server RSS per <em>unsubscribed</em> session</th><td class="num">33,856 B</td><td class="num win">29,184 B</td><td class="num">1.1601×</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="cb-note">The better figure in each row is marked. Rust completed more toggles per second and used fewer additional bytes per unsubscribed session. For a subscribed session Hirsel used 18.54% of Rust's additional RSS; Rust used 5.39× as many additional bytes.</p>
+    <div class="table-wrap">
+      <table class="cb-table">
+        <thead><tr><th scope="col">Process RSS, from the same samples</th><th scope="col" class="num">Hirsel idle</th><th scope="col" class="num">Hirsel loaded</th><th scope="col" class="num">Rust idle</th><th scope="col" class="num">Rust loaded</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Subscribed</th><td class="num">11,079,680 B</td><td class="num">13,615,104 B</td><td class="num">3,846,144 B</td><td class="num">17,518,592 B</td></tr>
+          <tr><th scope="row">Unsubscribed</th><td class="num">10,973,184 B</td><td class="num">13,139,968 B</td><td class="num">3,985,408 B</td><td class="num">5,853,184 B</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="cb-note">So the 5.39× applies to <em>additional RSS per subscribed session</em>. The subscribed processes themselves occupied 13.62 MB (Hirsel) and 17.52 MB (Rust) at the sample. Idle, Rust's process is about a third of Hirsel's.</p>
+
+    <div class="bound-grid">
+      <div class="bd"><h3>What was measured</h3><p>The board ran the Hirsel checkbox program in the Hirsel repository at commit <code>681605e9</code>, an earlier 188-code-line <code>main.hirsel</code> that registered the toggle with <code>runner.transact</code>. It is not the <code>{{commit_short}}</code> code on this page, and that commit is not in the public history. The November 29 board marks the run stale. A later attempt at <code>635fb3fd</code> was incomplete and recorded no checkbox rows.</p></div>
+      <div class="bd"><h3>How the figures are made</h3><p>Throughput: 200 toggles per client at <code>--pace 1000</code>. Each client reconnects once and resends its outstanding position, and every final image and a fresh subscription are checked against the XOR of the returned calls. The runs took 1.65&nbsp;s and 1.39&nbsp;s. It is a checked short run, not a sustained-capacity measurement. Memory: loaded minus pre-seed idle Linux RSS, divided by 64, after seeding and verifying all 1,954 chunks. That includes seeding and shared process growth. It is not the cost of a 65th client, and it excludes browser memory.</p></div>
+      <div class="bd"><h3>What the Rust peer does</h3><p><a href="https://github.com/hirsel-lang/hirsel/tree/004453cabf916039d0abae0e95916e97e0d9baf0/bench/wire/reference">wire-reference</a> owns a 125,000-byte bitmap, session admission, WebSockets, subscriber output and a file-backed write-ahead log. It replays the log on startup and calls <code>File::sync_data</code> on committed groups before publishing changes or replies. A matching retry of the latest position returns its saved result. Both servers do durable work.</p></div>
+    </div>
+    <p class="cb-note">Size of the peer, by the same code-line rule: 1,188 lines in its three server files at the measured commit (1,164 at the public <code>004453ca</code>), 1,578 with the shared codec and library. It declares 7 direct crates (<code>tokio</code>, <code>tokio-tungstenite</code>, <code>futures-util</code>, <code>sha2</code>, <code>rand</code>, <code>serde_json</code>, <code>libc</code>). Those lines include the wire protocol and the write-ahead log, which the Hirsel program imports from its libraries, so the two counts do not divide into a fair ratio. The <a href="https://github.com/hirsel-lang/hirsel/blob/004453cabf916039d0abae0e95916e97e0d9baf0/bench/wire/README.md">wire benchmark README</a> describes the protocol and the convergence check.</p>
+  </section>
+
+  <section class="others" aria-labelledby="others-title">
+    <p class="part-no">03</p>
+    <h2 id="others-title" class="pl-h2">How other stacks build it</h2>
+    <p class="pl-lead">Five published versions of the board, each read at a pinned commit. Only the two servers above ran the matched workload. None of these sources gives a comparable 64-client RSS or convergence rate. Lines are Tokei 14 code counts for the named files, and their scopes differ: platform code, dependencies, generated clients and frontends are not counted.</p>
+    <div class="table-wrap">
+      <table class="cb-table others-table">
+        <thead><tr><th scope="col">Project</th><th scope="col">What serves and stores the board</th><th scope="col">Durability of a toggle</th><th scope="col">Code counted</th></tr></thead>
+        <tbody>
+          <tr>
+            <th scope="row"><a href="https://github.com/nolenroyalty/one-million-checkboxes/blob/a0ef7fdcd9f16be2916fd1f711eb009eca63b3cc/main.go">Nolen Royalty's original</a><span class="stack">Go · Redis · React</span></th>
+            <td>React with react-window, built with Parcel. At launch nginx served assets and forwarded to two Flask/gunicorn servers, with the bitset and pub/sub in Redis. A Redis replica and Go workers came later. Over 650 million checks in two weeks. The managed Redis instance grew from 2 to 32 GB of provisioned RAM, which is instance capacity.</td>
+            <td>The <a href="https://eieio.games/blog/scaling-one-million-checkboxes/">author's account</a> describes periodic full snapshots to clients. It does not specify a per-toggle disk sync or retry guarantee.</td>
+            <td class="num">770<span class="unit">Go, the final server file</span></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="https://github.com/PJUllrich/twomillioncheckboxes/tree/ba4ffd8e3bf7e518db3e6db0a7048c53af608b46/lib/app">Peter Ullrich's Two Million Checkboxes</a><span class="stack">Phoenix LiveView · ETS · PostgreSQL</span></th>
+            <td>LiveView streams and Phoenix.PubSub. A GenServer flips entries in ETS. Two million boxes. The <a href="https://github.com/PJUllrich/twomillioncheckboxes/blob/ba4ffd8e3bf7e518db3e6db0a7048c53af608b46/README.md">author reports</a> 152 bytes per update after switching to streams, down from about 56 KB when all visible boxes rerendered.</td>
+            <td>A dump every minute writes the checked indices through Ecto to PostgreSQL, and startup reloads them. A crash between dumps can lose changes already broadcast.</td>
+            <td class="num">303<span class="unit">Elixir, eight files in <code>lib/app/</code></span></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="https://github.com/meyer1994/chks/tree/43dafdf4f70959434e43f11bfb416dd471eb80fb">Cloudflare Workers, meyer1994/chks</a><span class="stack">Durable Object · D1 · Vue</span></th>
+            <td>Vue/Vite, Nitro and tRPC. WebSocket clients share a Durable Object. A missing D1 row means unchecked. No matched timing or RSS in the cited sources.</td>
+            <td>A <a href="https://github.com/meyer1994/chks/blob/43dafdf4f70959434e43f11bfb416dd471eb80fb/server/trpc/index.ts">mutation</a> sets an explicit value and awaits a D1 upsert, then emits an in-memory subscription event.</td>
+            <td class="num">193<span class="unit">TypeScript, seven files in <code>server/</code>, 93 of them the WebSocket adapter</span></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="https://github.com/atrakh/one-million-checkboxes/tree/b75f1c3801589f8a1384e90ad78182ec498c59af/convex">Convex, atrakh/one-million-checkboxes</a><span class="stack">Convex · React</span></th>
+            <td>React/Vite with reactive Convex queries and an optimistic mutation. The seed creates 250 indexed documents of 4,000 bits each; the 500 bytes per document are checkbox payload. The demo also schedules background changes. No process-RSS measurement in the cited sources.</td>
+            <td>The mutation sets an explicit checked value in the Convex database. Convex documents <a href="https://docs.convex.dev/functions/mutation-functions#transactions">transactional mutations</a>.</td>
+            <td class="num">143<span class="unit">TypeScript, three backend files: schema, seed, cron</span></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="https://github.com/gillkyle/one-million-checkboxes-spacetime/blob/ab2f516766b68d250cd4533bc9a3cf1d3a1afef0/spacetimedb/src/index.ts">SpacetimeDB, gillkyle/one-million-checkboxes-spacetime</a><span class="stack">SpacetimeDB · React</span></th>
+            <td>React/Vite and a TypeScript SpacetimeDB module. The client subscribes to all 250 rows of 500-byte bit payloads. A reducer accepts the desired state, and a scheduled reducer changes the board every 10 seconds. No matched load or memory measurement.</td>
+            <td>SpacetimeDB documents a <a href="https://spacetimedb.com/docs/reference/internals/commitlog">disk commit log</a> with configurable flushing. The demo does not establish a particular acknowledgment-to-fsync policy.</td>
+            <td class="num">109<span class="unit">TypeScript, the backend module</span></td>
+          </tr>
+          <tr class="hir-row">
+            <th scope="row"><a href="https://github.com/hirsel-lang/checkboxes/tree/{{commit}}">hirsel-lang/checkboxes</a><span class="stack">One Hirsel binary</span></th>
+            <td>One native executable on one Fly Machine serves the page and the SDK modules, accepts WebSocket calls, keeps the board in its Store on a local volume and pushes changes through a Runner feed.</td>
+            <td>Runner releases a toggle's reply and its feed batch only after the commit is durable. A matching retry returns the stored reply.</td>
+            <td class="num">78<span class="unit">Hirsel, the Place; 264 for the whole <code>main.hirsel</code></span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="src" aria-labelledby="src-title">
+    <p class="part-no">04</p>
+    <h2 id="src-title" class="pl-h2">The Hirsel source, verbatim</h2>
+    <p class="pl-lead">These are the files from <a href="https://github.com/hirsel-lang/checkboxes/tree/{{commit}}">hirsel-lang/checkboxes@{{commit_short}}</a>, the revision checkboxes.hirsel.ai was published from. <code>main.hirsel</code> is the whole server. <code>rules.hirsel</code> defines the checked <code>Bit</code> that the toggle takes and the browser's local validator returns.</p>
+    <div class="code-tabs">
+      <div class="ct-bar" role="tablist" aria-label="Source files">
+        <button type="button" role="tab" id="tab-main" aria-controls="panel-main" aria-selected="true">main.hirsel <span>{{lines:main}}</span></button>
+        <button type="button" role="tab" id="tab-rules" aria-controls="panel-rules" aria-selected="false" tabindex="-1">rules/rules.hirsel <span>{{lines:rules}}</span></button>
+      </div>
+      <div class="ct-panel" role="tabpanel" id="panel-main" aria-labelledby="tab-main" tabindex="0">{{code:main}}</div>
+      <div class="ct-panel" role="tabpanel" id="panel-rules" aria-labelledby="tab-rules" tabindex="0" hidden>{{code:rules}}</div>
+    </div>
+
+    <div class="run">
+      <div class="run-head"><span>Run it locally</span><a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/README.md#run-locally">README</a></div>
+<pre class="pl-code run-code"><code><span class="ln"><span class="c"># with a Hirsel toolchain built from the revision in HIRSEL-PIN on your PATH</span></span>
+<span class="ln">git clone https://github.com/hirsel-lang/checkboxes &amp;&amp; cd checkboxes</span>
+<span class="ln">hirsel sdk ts . --locked --output web/sdk</span>
+<span class="ln">hirsel run . --locked   <span class="c"># open http://127.0.0.1:7700/</span></span></code></pre>
+    </div>
+    <p class="cb-note">The program serves <code>web/</code> through its directory grant and keeps its Store in <code>data/</code>. Regenerate <code>web/sdk</code> when the program's exported types or entries change.</p>
+  </section>
+</div>
