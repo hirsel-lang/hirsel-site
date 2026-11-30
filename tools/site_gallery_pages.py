@@ -68,6 +68,18 @@ PAGES = (
         worker="ledger-worker.js",
     ),
     Page(
+        slug="workflow-engine",
+        title="Durable workflow & job engine",
+        description=(
+            "Keyed durable steps, a PSP concurrency quota, fanout with a dead-letter queue and a "
+            "versioned status outbox in one Hirsel Place, live in the browser as a Wasm module."
+        ),
+        repo="hirsel-lang/systems",
+        commit="dfb2e88387083e1339db084359c5d4e77c61b123",
+        sources=("worker", "place", "receiver", "world", "audit", "order", "browser", "schedules"),
+        worker="workflow-worker.js",
+    ),
+    Page(
         slug="checkboxes",
         title="One million checkboxes",
         description=(

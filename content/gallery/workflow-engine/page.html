@@ -1,0 +1,221 @@
+<div class="pl-wide">
+  <header class="pl-hero">
+    <svg class="topo" viewBox="0 0 320 110" aria-hidden="true" fill="none"><path d="M12 104C68 82 114 34 192 26c56-6 92 14 126 30" stroke="currentColor" stroke-width="1"/><path d="M38 106C94 84 134 48 206 42c48-4 82 12 112 28" stroke="currentColor" stroke-width="1"/><path d="M72 108C124 88 158 62 222 58c40-2 68 10 96 26" stroke="currentColor" stroke-width="1"/><path d="M114 108C158 92 186 76 238 74c30-1 54 9 80 22" stroke="currentColor" stroke-width="1"/></svg>
+    <p class="eyebrow"><span class="pip" aria-hidden="true"></span><a href="/gallery/">Gallery</a>&nbsp;/&nbsp;<a href="/gallery/#live">Live demos</a></p>
+    <h1>Durable workflow &amp; job engine</h1>
+    <p class="lede">The card was charged. The worker never got the reply. What should the next worker do? This page answers with one Hirsel Place that runs durable keyed steps, a concurrency quota on the payment provider, fanout with a dead-letter queue, a versioned status outbox and payload-drift fencing, with no workflow cluster, Redis queue or webhook sidecar. The stage below runs that Hirsel code as a {{wasm_bytes}}-byte Wasm module with no imports. Step through order 41, inject a fault, and watch an independent audit check every cut.</p>
+    <dl class="wf-facts">
+      <div><dt>compute.wasm</dt><dd>{{wasm_bytes}} B</dd></div>
+      <div><dt>Wasm imports</dt><dd>0</dd></div>
+      <div><dt>Exported Hirsel functions</dt><dd>10</dd></div>
+      <div><dt>Systems</dt><dd><a href="https://github.com/hirsel-lang/systems/tree/{{commit}}">hirsel-lang/systems@dfb2e883</a></dd></div>
+      <div><dt>Hirsel</dt><dd><code>289a47a9</code></dd></div>
+      <div><dt>SHA-256</dt><dd><code title="b8801e936385fa1caf91391a0f38bc8292a60129bbdf7574705a9cdc5f7ca27f">b8801e93…a27f</code></dd></div>
+    </dl>
+    <nav class="pl-toc" aria-label="On this page"><a href="#req-title"><span>01</span>Requirements</a><a href="#cmp-title"><span>02</span>The usual stack</a><a href="#bound-title"><span>03</span>Native and simulated</a><a href="#src-title"><span>04</span>Source</a></nav>
+  </header>
+</div>
+
+<section class="ck pl-wide" id="stage" aria-label="Live workflow engine" data-ready="false">
+  <div class="ck-in">
+    <div class="ck-bar">
+      <span class="ck-id"><b>workflow-engine</b><span class="sep">/</span>compute.wasm <span id="wSize">{{wasm_bytes}} B</span><span class="sep">·</span><span id="wImports">imports —</span><span class="sep sep-x">·</span><span id="wExports">10 exports</span></span>
+      <span class="ck-status" id="ckStatus" role="status"><i aria-hidden="true"></i><span>loading compute.wasm…</span></span>
+    </div>
+
+    <div class="wf-grid">
+      <div class="wf-rail">
+        <div class="rail-g" role="group" aria-labelledby="playK">
+          <p class="rail-k" id="playK">Playback</p>
+          <div class="rail-play">
+            <button type="button" class="b" id="bStep" disabled>Step</button>
+            <button type="button" class="b b-play" id="bPlay" aria-pressed="false" disabled><span class="ico" aria-hidden="true"></span><span class="lbl">Play</span></button>
+            <button type="button" class="b b-reset" id="bReset" disabled>Reset</button>
+          </div>
+        </div>
+        <div class="rail-g" role="group" aria-labelledby="faultK">
+          <p class="rail-k" id="faultK">Guided faults</p>
+          <ol class="faults" id="faults">
+            <li><button type="button" class="f" data-fault="crash_psp" disabled><span class="f-n">1</span><span class="f-l">Crash worker during PSP charge</span></button><span class="f-r" id="r-crash_psp"></span></li>
+            <li><button type="button" class="f" data-fault="poison_analytics" disabled><span class="f-n">2</span><span class="f-l">Poison analytics target</span></button><span class="f-r" id="r-poison_analytics"></span></li>
+            <li><button type="button" class="f" data-fault="redrive_analytics" disabled><span class="f-n">3</span><span class="f-l">Redrive analytics</span></button><span class="f-r" id="r-redrive_analytics"></span></li>
+            <li><button type="button" class="f" data-fault="deliver_stale_webhook" disabled><span class="f-n">4</span><span class="f-l">Deliver stale webhook</span></button><span class="f-r" id="r-deliver_stale_webhook"></span></li>
+            <li><button type="button" class="f" data-fault="burst_six" disabled><span class="f-n">5</span><span class="f-l">Burst 6 orders</span></button><span class="f-r" id="r-burst_six"></span></li>
+            <li><button type="button" class="f" data-fault="change_payload_on_replay" disabled><span class="f-n">6</span><span class="f-l">Change payload on replay</span></button><span class="f-r" id="r-change_payload_on_replay"></span></li>
+          </ol>
+        </div>
+        <p class="rail-note">Each fault runs ordinary admission, charge and delivery steps inside the module until it reaches its cut, then pauses so you can read the evidence.</p>
+      </div>
+
+      <div class="wf-main">
+        <div class="strip">
+          <dl class="st-nums">
+            <div><dt>Tick</dt><dd id="sTick">—</dd></div>
+            <div><dt>Logical clock</dt><dd id="sNow">—</dd></div>
+            <div><dt>Next due</dt><dd id="sDue">—</dd></div>
+            <div><dt>Example</dt><dd id="sScript">—</dd></div>
+          </dl>
+          <div class="quota" id="quota">
+            <span class="q-k">PSP slots</span>
+            <span class="slots" id="slots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="q-v" id="quotaTxt">— free · — held · — active</span>
+          </div>
+        </div>
+        <ul class="checks" id="checks" aria-label="Audit at this cut">
+          <li data-check="zero_duplicate_effects" data-ok="wait"><span class="c-dot" aria-hidden="true"></span><span class="c-k">Zero duplicate effects</span><span class="c-w" id="wDup">—</span></li>
+          <li data-check="quota_conservation" data-ok="wait"><span class="c-dot" aria-hidden="true"></span><span class="c-k">Quota conservation</span><span class="c-w" id="wQuota">—</span></li>
+          <li data-check="monotone_partner_versions" data-ok="wait"><span class="c-dot" aria-hidden="true"></span><span class="c-k">Monotone partner versions</span><span class="c-w" id="wMono">—</span></li>
+          <li data-check="no_lost_obligations" data-ok="wait"><span class="c-dot" aria-hidden="true"></span><span class="c-k">No lost obligations</span><span class="c-w" id="wLost">—</span></li>
+        </ul>
+        <p class="first-fail" id="firstFail" hidden></p>
+
+        <div class="jobs" id="jobs" role="group" aria-label="Orders" hidden></div>
+        <div class="job" id="job" aria-live="off">
+          <p class="job-empty">The stage loads order 41, a €24.00 field guide, once compute.wasm has passed its SHA-256 check.</p>
+        </div>
+
+        <div class="wf-foot">
+          <p class="narr" id="narr" aria-live="polite"><b>Loading.</b> Fetching compute.wasm and checking its SHA-256 before the first call.</p>
+          <div class="ck-log">
+            <div class="log-head"><span>Recent events</span><span class="log-cols" id="logCount" aria-hidden="true">from stage_view</span></div>
+            <ol class="log" id="log"></ol>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="ck-cost" id="cCost">Wasm calls: —</p>
+  </div>
+</section>
+
+<div class="pl-wide pl-body">
+  <section class="req" aria-labelledby="req-title">
+    <p class="part-no">01</p>
+    <h2 id="req-title" class="pl-h2">What a fulfillment workflow has to guarantee</h2>
+    <p class="pl-lead">One fulfillment desk takes orders against one payment-provider (PSP) account. Each order is admitted, charged, delivered to three downstream targets and published to a partner's webhook. These six requirements are what usually call for a workflow server, a queue, a lock and an outbox worker. Each names the fault on the stage that tests it and the part of the Hirsel program that meets it.</p>
+    <ol class="req-grid">
+      <li class="rq"><p class="rq-n">R1<span class="bdg native">native</span></p><h3>Admit once, respect the three-slot cap</h3><p>A repeated submission gets its first receipt back. Six distinct orders can be accepted while only three hold a PSP slot; the rest wait in order.</p><dl><div><dt>tested by</dt><dd>Burst 6 orders, including a replay of order 41</dd></div><div><dt>met by</dt><dd>submission receipts, a durable FIFO and <code>reservation@1</code>'s quota transition</dd></div></dl></li>
+      <li class="rq"><p class="rq-n">R2<span class="bdg native">native</span></p><h3>Recover the charge without charging again</h3><p>If the worker dies after the PSP commits, the next worker must find the existing charge, not send another one. The slot stays held until the answer is known.</p><dl><div><dt>tested by</dt><dd>Crash worker during PSP charge</dd></div><div><dt>met by</dt><dd><code>runner@1</code>'s <code>steps.keyed</code>, the typed <code>InDoubt</code> hold and <code>resolve_keyed</code></dd></div></dl></li>
+      <li class="rq"><p class="rq-n">R3<span class="bdg native">native</span></p><h3>Settle each target on its own</h3><p>The warehouse, the receipt email and analytics each owe their own receipt for the charged order. One failing target must not hold back or repeat the others.</p><dl><div><dt>tested by</dt><dd>Poison analytics target</dd></div><div><dt>met by</dt><dd><code>coordination@1</code> fanout staged in the charge fold, per-target budgets and an atomic DLQ row</dd></div></dl></li>
+      <li class="rq"><p class="rq-n">R4<span class="bdg native">native</span></p><h3>Redrive only the dead target</h3><p>After the receiver is fixed, an operator redrives the dead row under the generation they saw. It keeps its original key and content; the warehouse is not sent the event again.</p><dl><div><dt>tested by</dt><dd>Redrive analytics</dd></div><div><dt>met by</dt><dd>expected-generation <code>fanout.redrive</code> and generation-fenced acknowledgments</dd></div></dl></li>
+      <li class="rq"><p class="rq-n">R5<span class="bdg native">native</span></p><h3>Keep partner status monotone</h3><p>The partner sees Accepted, Charged, Shipped in that order. A delayed copy of an older status must never overwrite a newer one.</p><dl><div><dt>tested by</dt><dd>Deliver stale webhook</dd></div><div><dt>met by</dt><dd><code>coordination@1</code>'s versioned outbox and the receiver's compare-and-set</dd></div></dl></li>
+      <li class="rq"><p class="rq-n">R6<span class="bdg native">native</span></p><h3>Hold incompatible replays</h3><p>If a replay of a finished step proposes different bytes, the run stops before calling the provider and shows both fingerprints to an operator.</p><dl><div><dt>tested by</dt><dd>Change payload on replay</dd></div><div><dt>met by</dt><dd>Runner's step fingerprint and its <code>Request</code> hold</dd></div></dl></li>
+    </ol>
+  </section>
+
+  <section class="cmp" aria-labelledby="cmp-title">
+    <p class="part-no">02</p>
+    <h2 id="cmp-title" class="pl-h2">Eleven boxes, or one Place</h2>
+    <p class="pl-lead">A conventional deployment meets these requirements with a gateway, a job database, a broker, a worker pool, a Redis deduplication cache, a cron scheduler, a DLQ, a distributed semaphore, a webhook outbox worker, a workflow server and monitoring glue. Not every system runs all eleven, and managed products bundle several. Each one is reasonable on its own. The failures happen between them.</p>
+    <div class="why2">
+      <div class="why2-col">
+        <h3>Where the usual stack breaks</h3>
+        <ul class="seams">
+          <li><b>Queue acknowledgment and the charge.</b> Brokers such as SQS Standard deliver at least once, and Celery or BullMQ can run a job again after a worker is lost. An ack policy cannot tell you whether an unanswered HTTPS charge took effect.</li>
+          <li><b>Workflow history and the outside call.</b> Temporal replays workflow code against its event history, and Restate journals each step. Both still need the provider's idempotency key and receipt for an activity that crashed after a remote write.</li>
+          <li><b>Job row and delivery obligations.</b> The job is marked Charged in one database, and the three delivery messages go to Kafka or a queue in a second write. A crash between them silently loses deliveries; an outbox worker exists to close that gap.</li>
+          <li><b>Semaphore and worker.</b> A Redis semaphore with a lease frees a slot when the worker stops renewing it, even if the charge is still outstanding. Another order then charges past the provider's limit.</li>
+        </ul>
+      </div>
+      <div class="why2-col">
+        <h3>Why one Hirsel Place</h3>
+        <ul class="seams">
+          <li><b>Keyed steps on the local Store.</b> <code>runner@1</code> records <code>Started</code> before it calls the PSP and <code>Finished</code> with the receipt after. A reentered run that finds <code>Started</code> gets a typed <code>InDoubt</code> and looks up the original key instead of sending.</li>
+          <li><b>One fold commits every consequence.</b> The charge fold releases the slot, stages all three deliveries, stages partner status v2 and arms the next queued order in one Store transaction.</li>
+          <li><b>Slots are rows, not leases.</b> <code>reservation@1</code>'s pure quota transition moves a slot from free to held to active in the writer's own transaction. A timeout or restart cannot release an active slot; only a verified PSP outcome can.</li>
+          <li><b>Holds an operator can read.</b> An unresolved charge parks as <code>InDoubt</code>; changed bytes park as <code>Request</code> with both fingerprints. Plain retries never clear either.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="map-wrap" tabindex="0" role="region" aria-label="Conventional responsibilities and where they live in the Place">
+      <table class="map">
+        <thead><tr><th scope="col">Conventional deployment</th><th scope="col">In the fulfillment Place</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><span class="mn">1</span>API gateway <span class="mn">2</span>Job database</th><td>An authenticated Runner entry, recovered submissions, job and receipt rows in the Place's Store. A public edge gateway can still sit in front.</td></tr>
+          <tr><th scope="row"><span class="mn">3</span>Broker <span class="mn">4</span>Worker pool <span class="mn">5</span>Redis dedup</th><td>Durable due triggers, granted attempts and step records. Each receiver protects its own effect under the business key.</td></tr>
+          <tr><th scope="row"><span class="mn">6</span>Cron <span class="mn">7</span>DLQ <span class="mn">8</span>Semaphore</th><td>The due index and wake, per-target terminal dispositions with redrive, and authoritative quota rows.</td></tr>
+          <tr><th scope="row"><span class="mn">9</span>Outbox worker <span class="mn">10</span>Workflow server <span class="mn">11</span>Monitoring glue</th><td>A coalescing outbox drain, Runner's trigger and step tables, and snapshot reads of holds and outcomes. Infrastructure telemetry still belongs with operations.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="cmp-note">The PSP, the three receivers and the partner sink are separate participants on both sides of this comparison. Their own commits, receipts and idempotency are what make recovery possible at all; the Place makes its side of every seam one transaction.</p>
+  </section>
+
+  <section class="bound" aria-labelledby="bound-title">
+    <p class="part-no">03</p>
+    <h2 id="bound-title" class="pl-h2">What is native and what is simulated</h2>
+    <p class="pl-lead">The stage is a deterministic simulation in Wasm. The same business rules also ran natively, as separate Linux processes with their own disk-backed Stores, and each guided fault on the stage was checked against that native run.</p>
+    <div class="where">
+      <div class="where-col">
+        <h3>What runs in this tab</h3>
+        <p>The browser loads <code>compute.wasm</code> ({{wasm_bytes}} bytes, about 1.66 MB, no imports, 10 exported Hirsel functions), built from <code>workflow_engine_core</code> with Hirsel <code>289a47a9</code>. The loader refuses it unless its SHA-256 matches the generated SDK (<code title="b8801e936385fa1caf91391a0f38bc8292a60129bbdf7574705a9cdc5f7ca27f">b8801e93…a27f</code>). The order terms and decisions and <code>reservation@1</code>'s pure quota transition are production code. Runner's journal and holds, the coordination fanout and outbox, the clock, the HTTP calls and the receivers are modelled in <code>world.hirsel</code>. <code>audit.hirsel</code> checks each cut from evidence copies and never calls the workflow reducer. A worker thread calls the module for every action and every read; this page's script only chooses inputs and draws the result.</p>
+      </div>
+      <div class="where-col">
+        <h3>What ran natively</h3>
+        <p>The desk, the PSP, the three delivery targets and the partner each ran with a separate disk-backed Hirsel Store and writer, behind a loopback TLS proxy that gated traffic and kept its own SQLite log (<code>scripts/workflow-fixture/verify.py</code>). Receivers authenticated a scoped claim and applied state through <code>inbox.bind</code>. The fixture killed the desk with <code>SIGKILL</code> while the PSP's reply was gated, reopened the same Store, and drained a charge in flight on <code>SIGTERM</code>. Eleven workflow laws (eight core, three Place) passed under Cranelift, alongside eleven loopback scenarios. An exhaustive evaluator run explored 8,558 states and 9,638 edges with all four oracles on every edge.</p>
+      </div>
+    </div>
+
+    <h3 class="sub-h">Each fault, native and in the browser</h3>
+    <p class="cut-lead">Node called all ten functions and checked all four audit fields after every action, across 244 states. These six checkpoints compare the values the Wasm module returns with disk and transport evidence from the native fixtures. Each native run keeps its original run, receipts, target rows and pending publication.</p>
+    <div class="cut-wrap" tabindex="0" role="region" aria-label="Native and browser evidence for each fault">
+      <table class="cut qual">
+        <thead><tr><th scope="col">Fault</th><th scope="col">Observed native boundary</th><th scope="col">Matching browser evidence</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Worker crash</th><td>After the PSP committed, the controller killed the desk process while the reply was gated. Reopen returned the original admission, run and key. The run held <code>InDoubt</code>, its outcome was absent and its slot stayed active. Operator release performed one status lookup.</td><td>One send, one lookup, one effect.</td></tr>
+          <tr><th scope="row">Poison</th><td>Analytics received three pre-application failures. Warehouse dispatched once. Email lost an applied reply, then replayed under its original key.</td><td>Analytics attempts 3, warehouse sends 1, completed with DLQ.</td></tr>
+          <tr><th scope="row">Redrive</th><td>An expected-generation redrive repaired only analytics, keeping its original key, content and dead-letter history. A repeated redrive left the repaired row intact.</td><td>Analytics sends 4, effects 1. Warehouse sends 1.</td></tr>
+          <tr><th scope="row">Stale webhook</th><td>The proxy kept real v1 bytes, let v2 commit, then delivered the old bytes after the transport key expired. The sink returned its stored v2. The warehouse receipt then allowed v3.</td><td>Last attempted version 1, sink still v2 Charged.</td></tr>
+          <tr><th scope="row">Burst</th><td>Six distinct admission receipts plus a replay of the first. Three simultaneous gated HTTP charge requests and three queued jobs. Draining released all three slots and settled six charges.</td><td>Six jobs, three active and three queued at the peak.</td></tr>
+          <tr><th scope="row">Changed payload</th><td><code>SIGKILL</code> after <code>Finished</code> and before the fold. Reentry under the same image changed the proposed amount. Runner held index 0 before another send.</td><td class="dig">Saved <code>16d341236948ae9a215d77928aeaf4ec169ddd42ba80cb91586878efad927931</code>, proposed <code>1d0308a4d0af3ac6cf94c58abb48d8c5cc5482517d47e917e312acda7bd3138c</code>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="bound-grid">
+      <div class="bd"><h3>The provider owns the charge</h3><p>Recovery here is lookup-first: the PSP binds the original key to the exact command and can report its receipt. With a provider that offers neither a stable key nor a status lookup, a lost reply leaves a real <code>InDoubt</code>. The run stays parked with its slot held until an operator records independent evidence.</p></div>
+      <div class="bd"><h3>The writer owns short transactions</h3><p>A Place serializes one desk's decisions. A transcode or a model inference belongs in a compute worker; the Place reserves capacity, submits a keyed job and records the verified completion, but never waits for it inside a transaction. Desks that share one PSP budget need one quota owner, which crosses a transaction boundary.</p></div>
+      <div class="bd"><h3>What the receipts qualify</h3><p>The native evidence covers a live Runner head on loopback: retry wakes ran on a running head, and the proxy measured 1,012.3 ms and 2,011.9 ms between the failed analytics requests. Idle stop and wake with no live session, a deployment across machines, and arbitrary unbounded failure schedules have separate qualification requirements and are not claimed here.</p></div>
+    </div>
+  </section>
+
+  <section class="src" aria-labelledby="src-title">
+    <p class="part-no">04</p>
+    <h2 id="src-title" class="pl-h2">The Hirsel source, verbatim</h2>
+    <p class="pl-lead">These files are copied from <a href="https://github.com/hirsel-lang/systems/tree/{{commit}}">hirsel-lang/systems@{{commit_short}}</a>, built with Hirsel <code>289a47a9</code>. The core package is 1,158 lines of production code, including <code>browser.hirsel</code>, the Wasm entry points. The Place package is 1,096 lines, and the laws add 548. <code>worker.hirsel</code> holds the keyed charge with its <a href="https://github.com/hirsel-lang/systems/blob/{{commit}}/packages/workflow-engine-place/worker.hirsel#L102-L127">typed doubt and lookup branch</a>, the <a href="https://github.com/hirsel-lang/systems/blob/{{commit}}/packages/workflow-engine-place/worker.hirsel#L243-L288">charge fold</a> that releases the slot and stages fanout, and the <a href="https://github.com/hirsel-lang/systems/blob/{{commit}}/packages/workflow-engine-place/worker.hirsel#L363-L383">generation-fenced redrive</a>. <code>place.hirsel</code> admits orders and <a href="https://github.com/hirsel-lang/systems/blob/{{commit}}/packages/workflow-engine-place/place.hirsel#L128-L167">dispatches them through the quota</a>.</p>
+    <div class="code-tabs">
+      <div class="ct-bar" role="tablist" aria-label="Source files">
+        <button type="button" role="tab" id="tab-worker" aria-controls="panel-worker" aria-selected="true">place/worker.hirsel <span>{{lines:worker}}</span></button>
+        <button type="button" role="tab" id="tab-place" aria-controls="panel-place" aria-selected="false" tabindex="-1">place/place.hirsel <span>{{lines:place}}</span></button>
+        <button type="button" role="tab" id="tab-receiver" aria-controls="panel-receiver" aria-selected="false" tabindex="-1">place/receiver.hirsel <span>{{lines:receiver}}</span></button>
+        <button type="button" role="tab" id="tab-world" aria-controls="panel-world" aria-selected="false" tabindex="-1">core/world.hirsel <span>{{lines:world}}</span></button>
+        <button type="button" role="tab" id="tab-audit" aria-controls="panel-audit" aria-selected="false" tabindex="-1">core/audit.hirsel <span>{{lines:audit}}</span></button>
+        <button type="button" role="tab" id="tab-order" aria-controls="panel-order" aria-selected="false" tabindex="-1">core/order.hirsel <span>{{lines:order}}</span></button>
+        <button type="button" role="tab" id="tab-browser" aria-controls="panel-browser" aria-selected="false" tabindex="-1">core/browser.hirsel <span>{{lines:browser}}</span></button>
+        <button type="button" role="tab" id="tab-schedules" aria-controls="panel-schedules" aria-selected="false" tabindex="-1">core/schedules.hirsel <span>{{lines:schedules}}</span></button>
+      </div>
+      <div class="ct-panel" role="tabpanel" id="panel-worker" aria-labelledby="tab-worker" tabindex="0">{{code:worker}}</div>
+      <div class="ct-panel" role="tabpanel" id="panel-place" aria-labelledby="tab-place" tabindex="0" hidden>{{code:place}}</div>
+      <div class="ct-panel" role="tabpanel" id="panel-receiver" aria-labelledby="tab-receiver" tabindex="0" hidden>{{code:receiver}}</div>
+      <div class="ct-panel" role="tabpanel" id="panel-world" aria-labelledby="tab-world" tabindex="0" hidden>{{code:world}}</div>
+      <div class="ct-panel" role="tabpanel" id="panel-audit" aria-labelledby="tab-audit" tabindex="0" hidden>{{code:audit}}</div>
+      <div class="ct-panel" role="tabpanel" id="panel-order" aria-labelledby="tab-order" tabindex="0" hidden>{{code:order}}</div>
+      <div class="ct-panel" role="tabpanel" id="panel-browser" aria-labelledby="tab-browser" tabindex="0" hidden>{{code:browser}}</div>
+      <div class="ct-panel" role="tabpanel" id="panel-schedules" aria-labelledby="tab-schedules" tabindex="0" hidden>{{code:schedules}}</div>
+      <div class="ct-foot" id="ctFoot"><a href="https://github.com/hirsel-lang/systems/blob/{{commit}}/packages/workflow-engine-place/worker.hirsel">worker.hirsel on GitHub</a></div>
+    </div>
+
+    <div class="run">
+      <div class="run-head"><span>Run it yourself</span><a href="https://github.com/hirsel-lang/systems/tree/{{commit}}">hirsel-lang/systems@{{commit_short}}</a></div>
+<pre class="pl-code run-code"><code><span class="ln"><span class="c"># with the Hirsel toolchain at 289a47a9 on your PATH; Node 25 and Python 3 for the fixture</span></span>
+<span class="ln">git clone https://github.com/hirsel-lang/systems</span>
+<span class="ln">cd systems</span>
+<span class="ln">hirsel test packages/workflow-engine-core --frozen --rerun</span>
+<span class="ln">hirsel test packages/workflow-engine-place --frozen --rerun</span>
+<span class="ln">scripts/build-workflow-wasm                         <span class="c"># this page's module and SDK</span></span>
+<span class="ln">hirsel build packages/workflow-engine-place --frozen -o build/workflow-place</span>
+<span class="ln">scripts/workflow-fixture/build-revision</span>
+<span class="ln">python3 scripts/workflow-fixture/verify.py build/workflow-run --revision-binary build/revision/workflow-place</span>
+<span class="ln">node scripts/verify-workflow.mjs build/workflow-run  <span class="c"># all ten functions, four audit fields per action</span></span></code></pre>
+    </div>
+  </section>
+</div>
