@@ -33,9 +33,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GALLERY = ROOT / "content" / "gallery"
 ORIGIN = "https://hirsel.ai"
-# The generated SDK, published together: the loader pins the module's SHA-256.
+# The generated SDK, published together: the loader pins the module's SHA-256. Every file in
+# wasm/ is published; these are the ones each playable page must have.
 SDK_FILES = ("compute.wasm", "index.js", "index.d.ts", "codec.js", "package.json")
-PLACEHOLDER_RE = re.compile(r"\{\{([a-z_]+)(?::([a-z0-9-]+))?\}\}")
+PLACEHOLDER_RE = re.compile(r"\{\{([a-z_]+)(?::([a-z0-9_-]+))?\}\}")
 ARTIFACT_HASH_RE = re.compile(r'artifactHash = "([0-9a-f]{64})"')
 IMAGE_URL_RE = re.compile(r'/gallery/img/([a-z0-9-]+/[a-z0-9-]+\.(?:webp|png))')
 MAX_IMAGE_BYTES = 450 * 1000
@@ -78,6 +79,18 @@ PAGES = (
         commit="dfb2e88387083e1339db084359c5d4e77c61b123",
         sources=("worker", "place", "receiver", "world", "audit", "order", "browser", "schedules"),
         worker="workflow-worker.js",
+    ),
+    Page(
+        slug="js",
+        title="JavaScript & TypeScript VM",
+        description=(
+            "A JavaScript and TypeScript bytecode VM written in Hirsel, compiled to one Wasm32 "
+            "module with no imports. Run code in your browser under hard step, byte and depth budgets."
+        ),
+        repo="hirsel-lang/js",
+        commit="d5fe58e5041dd6a7db3fc0e11f8a8f3ef74dd88e",
+        sources=("js", "cell_types"),
+        worker="js-worker.js",
     ),
     Page(
         slug="checkboxes",
@@ -252,8 +265,8 @@ def write_site(out_dir: Path, ref: str) -> None:
             continue
         shutil.copyfile(base / page.worker, dest / page.worker)
         (dest / "wasm").mkdir(exist_ok=True)
-        for name in SDK_FILES:
-            shutil.copyfile(base / "wasm" / name, dest / "wasm" / name)
+        for source in sorted((base / "wasm").iterdir()):
+            shutil.copyfile(source, dest / "wasm" / source.name)
 
 
 def main() -> None:
