@@ -11,9 +11,9 @@ pkg_v1.Package(
     dependencies: [
         ("std", Toolchain(package: "std", major: 1, authority: [])),
     ],
+    build: Some(Build(root_limit: Some(268435456))),
     program: Some(Program(
         module: Some("main"),
-        limit: Some(268435456),
         grants: Some([
             Net(Listen(cidr: "0.0.0.0/0", first_port: 1, last_port: 65535)),
             Dir("_site"),
@@ -26,7 +26,7 @@ pkg_v1.Package(
     )),
     tests: Some(Tests(
         sources: [("tests/site_laws.hirsel", "site")],
-        limit: 134217728,
+        root_limit: Some(134217728),
         grants: [
             Clock,
             Tasks,
