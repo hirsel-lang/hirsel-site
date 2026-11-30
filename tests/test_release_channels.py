@@ -69,17 +69,23 @@ class ReleaseChannelsTest(unittest.TestCase):
             release = dict(tag_name=tag, draft=False, published_at="2026-01-01",
                            prerelease=False, assets=assets)
             jobs = dict(zip(channels.TARGETS, (23, 24)))
+            evidence = dict(v=1, tag=tag, managed=True, sums_sha256=checksum(sums),
+                            hosts={host: checksum(payloads[f"hirsel-{tag}-{host}.tar.gz"])
+                                   for host in channels.TARGETS})
             with patch.object(channels, "api", side_effect=lambda path: release if "releases/" in path else {"sha": "a" * 40}), \
-                    patch.object(channels, "release_jobs", return_value=jobs) as validate, \
+                    patch.object(channels, "release_jobs", return_value=(jobs, evidence)) as validate, \
                     patch.object(channels, "release_asset", side_effect=lambda _, name: sums if name == "SHA256SUMS" else script):
                 accepted = channels.record(tag, 20, False)
                 self.assertEqual(accepted["sums_sha256"], checksum(sums))
-                for case in ("draft", "failed host", "unsupported inventory", "bad sums", "unpublished", "wrong designation"):
+                for case in ("draft", "failed host", "unsupported inventory", "bad sums",
+                             "unpublished", "wrong designation", "changed since validation"):
                     release.update(draft=case == "draft",
                                    assets=assets[:-3] + assets[-2:] if case == "unsupported inventory" else assets,
                                    published_at=None if case == "unpublished" else "2026-01-01",
                                    prerelease=case == "wrong designation")
-                    validate.return_value = {channels.TARGETS[0]: 23} if case == "failed host" else jobs
+                    qualified = dict(evidence, sums_sha256="0" * 64) if case == "changed since validation" else evidence
+                    passed = {channels.TARGETS[0]: 23} if case == "failed host" else jobs
+                    validate.return_value = passed, qualified
                     good_sums = sums
                     if case == "bad sums":
                         sums += b"altered\n"

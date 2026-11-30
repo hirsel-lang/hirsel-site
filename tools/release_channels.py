@@ -3,12 +3,14 @@
 
 import argparse
 import hashlib
+import io
 import json
 from pathlib import Path
 import re
 import subprocess
 from urllib.parse import quote
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+from zipfile import ZipFile
 
 REPO = "hirsel-lang/hirsel"
 LIVE = "https://hirsel.ai"
@@ -95,15 +97,28 @@ def release_jobs(tag, commit, run, historical):
         if historical and not any(job["name"] == wanted[TARGETS[0]] for job in jobs):
             wanted = {TARGETS[0]: "smoke (ubuntu:24.04)", TARGETS[1]: "smoke-darwin"}
     elif not historical and workflow == ".github/workflows/release-validate.yml":
-        artifacts = api(f"actions/runs/{run}/artifacts?per_page=100")["artifacts"]
-        if not any(a["name"] == f"qualified-{tag}" and not a["expired"] for a in artifacts):
-            raise ValueError(f"validation run {run} lacks its explicit-tag qualification artifact")
         jobs = api(f"actions/runs/{run}/attempts/{run_data['run_attempt']}/jobs?per_page=100")["jobs"]
         wanted = dict(zip(TARGETS, ("linux", "darwin")))
     else:
         raise ValueError(f"unexpected qualification workflow: {workflow}")
-    return {host: job["id"] for host, name in wanted.items()
-            for job in jobs if job["name"] == name and job["conclusion"] == "success"}
+    passed = {host: job["id"] for host, name in wanted.items()
+              for job in jobs if job["name"] == name and job["conclusion"] == "success"}
+    evidence = None if historical else qualification_artifact(tag, run, run_data["run_attempt"])
+    return passed, evidence
+
+
+def qualification_artifact(tag, run, attempt):
+    name = f"qualified-{tag}-attempt-{attempt}"
+    artifacts = api(f"actions/runs/{run}/artifacts?per_page=100")["artifacts"]
+    matches = [artifact for artifact in artifacts if artifact["name"] == name and not artifact["expired"]]
+    if len(matches) != 1 or matches[0]["size_in_bytes"] > 64 << 10:
+        raise ValueError(f"validation run {run} lacks its exact-tag qualification artifact")
+    endpoint = f"repos/{REPO}/actions/artifacts/{matches[0]['id']}/zip"
+    zipped = subprocess.check_output(["gh", "api", endpoint])
+    with ZipFile(io.BytesIO(zipped)) as archive:
+        if archive.namelist() != ["qualified.json"] or archive.getinfo("qualified.json").file_size > 16 << 10:
+            raise ValueError(f"unexpected qualification artifact inventory for run {run}")
+        return json.loads(archive.read("qualified.json"))
 
 
 def record(tag, run, historical):
@@ -113,7 +128,7 @@ def record(tag, run, historical):
             or release["prerelease"] == key[3]):
         raise ValueError(f"{tag} is not a published release with matching prerelease designation")
     commit = api(f"commits/{quote(tag, safe='')}")["sha"]
-    jobs = release_jobs(tag, commit, run, historical)
+    jobs, evidence = release_jobs(tag, commit, run, historical)
     published = {asset["name"]: asset["digest"] for asset in release["assets"] if asset["state"] == "uploaded"}
     if len(published) != len(release["assets"]):
         raise ValueError(f"{tag} has incomplete or duplicate assets")
@@ -142,6 +157,9 @@ def record(tag, run, historical):
             or profiles and {name.rsplit(".", 1)[1] for name in profiles} != {"profdata", "fdata"}
             or not historical and len(profiles) != 2):
         raise ValueError(f"{tag} has unsupported release inventory")
+    if not historical and evidence != dict(v=1, tag=tag, sums_sha256=sums_hash, managed=True,
+                                           hosts={name: row["archive_sha256"] for name, row in hosts.items()}):
+        raise ValueError(f"{tag} published assets differ from the host validation receipts")
     for name, digest in verified.items():
         if published.get(name) != f"sha256:{digest}":
             raise ValueError(f"{tag} digest disagreement for {name}")
