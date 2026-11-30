@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -26 340 586" width="340" height="586">
+<title>The realtime stack, from UDP up to the selective forwarding unit</title>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="none" stroke="currentColor" stroke-width="1.25">
+<rect x="10" y="10" width="320" height="46" rx="8" fill="#CB271F" stroke="none"/>
+<rect x="10" y="64" width="320" height="38" rx="6"/>
+<rect x="10" y="108" width="320" height="38" rx="6"/>
+<rect x="10" y="152" width="320" height="38" rx="6"/>
+<rect x="10" y="196" width="320" height="38" rx="6"/>
+<rect x="10" y="242" width="320" height="28" rx="6" stroke-dasharray="4 4"/>
+<rect x="10" y="290" width="320" height="46" rx="6"/>
+<rect x="10" y="344" width="320" height="38" rx="6"/>
+<rect x="10" y="388" width="320" height="38" rx="6"/>
+<rect x="10" y="432" width="320" height="38" rx="6"/>
+<rect x="10" y="476" width="320" height="38" rx="6"/>
+<rect x="10" y="522" width="320" height="28" rx="6" stroke-dasharray="4 4"/>
+</g>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="currentColor">
+<text x="24" y="30" fill="#FBF8F1" font-weight="700">webrtc_sfu</text>
+<text x="24" y="48" fill="#FBF8F1">binds store · runner · lease_directory</text>
+<text x="24" y="80"><tspan font-weight="700">rtp</tspan><tspan fill-opacity=".65"> · rtp_jitter</tspan></text>
+<text x="24" y="95" fill-opacity=".65">RTCP, feedback, clock sync</text>
+<text x="24" y="124"><tspan font-weight="700">srtp</tspan><tspan fill-opacity=".65"> · sframe</tspan></text>
+<text x="24" y="139" fill-opacity=".65">media protection, end to end</text>
+<text x="24" y="168"><tspan font-weight="700">dtls</tspan><tspan fill-opacity=".65"></tspan></text>
+<text x="24" y="183" fill-opacity=".65">DTLS 1.2, DTLS-SRTP key exporter</text>
+<text x="24" y="212"><tspan font-weight="700">stun_ice</tspan><tspan fill-opacity=".65"> · turn</tspan></text>
+<text x="24" y="227" fill-opacity=".65">connectivity checks, relay</text>
+<text x="24" y="260" fill-opacity=".65">UDP sockets</text>
+<text x="24" y="310" font-weight="700">media_record</text>
+<text x="24" y="328" fill-opacity=".65">SFU rooms to media files</text>
+<text x="24" y="367"><tspan font-weight="700">media_container</tspan><tspan fill-opacity=".65"> · media_bits</tspan></text>
+<text x="24" y="404"><tspan font-weight="700">moq</tspan><tspan fill-opacity=".65"></tspan></text>
+<text x="24" y="419" fill-opacity=".65">Media over QUIC</text>
+<text x="24" y="448"><tspan font-weight="700">webtransport</tspan><tspan fill-opacity=".65"></tspan></text>
+<text x="24" y="463" fill-opacity=".65">HTTP/3</text>
+<text x="24" y="492"><tspan font-weight="700">quic</tspan><tspan fill-opacity=".65"></tspan></text>
+<text x="24" y="507" fill-opacity=".65">QUIC v1, TLS 1.3</text>
+<text x="24" y="540" fill-opacity=".65">UDP sockets</text>
+</g>
+</svg>

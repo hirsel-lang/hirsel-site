@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -26 340 496" width="340" height="496">
+<title>The h2 engine holds no authority; the conn tasks do the I/O</title>
+<defs><marker id="h2-engine-narrow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="none" stroke="currentColor" stroke-width="1.25">
+<rect x="10" y="10" width="320" height="180" rx="8" stroke-dasharray="4 4"/>
+<rect x="22" y="44" width="140" height="50" rx="6"/>
+<rect x="178" y="44" width="140" height="50" rx="6"/>
+<rect x="80" y="128" width="180" height="50" rx="6"/>
+<path d="M92 94C92 114 130 106 130 126" marker-end="url(#h2-engine-narrow-arrow)"/>
+<path d="M210 128C210 108 248 116 248 96" marker-end="url(#h2-engine-narrow-arrow)"/>
+<rect x="60" y="272" width="220" height="96" rx="8" fill="#CB271F" stroke="none"/>
+<path d="M140 178V270" marker-end="url(#h2-engine-narrow-arrow)"/>
+<path d="M200 272V180" marker-end="url(#h2-engine-narrow-arrow)"/>
+</g>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="currentColor">
+<text x="22" y="30" fill-opacity=".65">conn: reaches Net · Clock · Tasks</text>
+<text x="34" y="66" font-weight="700">reader task</text>
+<text x="34" y="84" fill-opacity=".65">owns ReadHalf</text>
+<text x="190" y="66" font-weight="700">writer task</text>
+<text x="190" y="84" fill-opacity=".65">owns WriteHalf</text>
+<text x="92" y="150" font-weight="700">connection task</text>
+<text x="92" y="168" fill-opacity=".65">timers, streams</text>
+<text x="86" y="118" text-anchor="end" fill-opacity=".65">chunks</text>
+<text x="256" y="118" fill-opacity=".65">out</text>
+<text x="132" y="230" text-anchor="end">receive(bytes)</text>
+<text x="208" y="230">Event + out bytes</text>
+<text x="76" y="300" fill="#FBF8F1" font-weight="700">engine</text>
+<text x="76" y="322" fill="#FBF8F1">no authority</text>
+<text x="76" y="342" fill="#FBF8F1">every byte reserved at new</text>
+<text x="10" y="398" fill-opacity=".65">floods end in</text>
+<text x="10" y="416">ENHANCE_YOUR_CALM</text>
+<text x="10" y="444" fill-opacity=".65">DATA is a range of the</text>
+<text x="10" y="462" fill-opacity=".65">caller's input, not copied</text>
+</g>
+</svg>

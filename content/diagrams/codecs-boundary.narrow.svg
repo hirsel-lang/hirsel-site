@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -26 340 476" width="340" height="476">
+<title>Codec packages: native libraries reached only through Foreign grants</title>
+<defs><marker id="codecs-boundary-narrow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="none" stroke="currentColor" stroke-width="1.25">
+<rect x="10" y="32" width="150" height="30" rx="6"/>
+<rect x="10" y="70" width="150" height="30" rx="6"/>
+<rect x="10" y="108" width="150" height="30" rx="6"/>
+<rect x="192" y="32" width="138" height="106" rx="6" stroke-dasharray="4 4"/>
+<path d="M160 47H174M160 85H174M160 123H174M174 47V160" marker-end="url(#codecs-boundary-narrow-arrow)"/>
+<rect x="10" y="162" width="320" height="36" rx="8" fill="#CB271F" stroke="none"/>
+<path d="M18 198V425"/>
+<rect x="30" y="230" width="110" height="30" rx="6"/>
+<path d="M18 245H28" marker-end="url(#codecs-boundary-narrow-arrow)"/>
+<rect x="30" y="266" width="110" height="30" rx="6"/>
+<path d="M18 281H28" marker-end="url(#codecs-boundary-narrow-arrow)"/>
+<rect x="30" y="302" width="110" height="30" rx="6"/>
+<path d="M18 317H28" marker-end="url(#codecs-boundary-narrow-arrow)"/>
+<rect x="30" y="338" width="110" height="30" rx="6"/>
+<path d="M18 353H28" marker-end="url(#codecs-boundary-narrow-arrow)"/>
+<rect x="30" y="374" width="110" height="30" rx="6"/>
+<path d="M18 389H28" marker-end="url(#codecs-boundary-narrow-arrow)"/>
+<rect x="30" y="410" width="110" height="30" rx="6"/>
+<path d="M18 425H28" marker-end="url(#codecs-boundary-narrow-arrow)"/>
+<path d="M140 245H164M140 281H164M140 317H164M140 353H164M140 389H164M140 425H164" stroke-dasharray="2 3"/>
+</g>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="currentColor">
+<text x="10" y="20" fill-opacity=".65">binds with authority: [Foreign]</text>
+<text x="22" y="52" font-weight="700">image_pipeline</text>
+<text x="22" y="90" font-weight="700">video_thumb</text>
+<text x="22" y="128" font-weight="700">video_transcode</text>
+<text x="204" y="58" fill-opacity=".65">no Foreign:</text>
+<text x="204" y="82">image_core</text>
+<text x="204" y="104">video_packager</text>
+<text x="24" y="185" fill="#FBF8F1"><tspan font-weight="700">Foreign</tspan> grant</text>
+<text x="30" y="220" fill-opacity=".65">package</text>
+<text x="168" y="220" fill-opacity=".65">native library</text>
+<text x="42" y="249" font-weight="700">av1</text>
+<text x="168" y="249">dav1d · SVT-AV1</text>
+<text x="42" y="285" font-weight="700">opus</text>
+<text x="168" y="285">Opus 1.5</text>
+<text x="42" y="321" font-weight="700">h264</text>
+<text x="168" y="321">OpenH264 2.7.0</text>
+<text x="42" y="357" font-weight="700">video_yuv</text>
+<text x="168" y="357">libyuv</text>
+<text x="42" y="393" font-weight="700">image_jpeg</text>
+<text x="168" y="393">libjpeg-turbo 3.2.1</text>
+<text x="42" y="429" font-weight="700">image_webp</text>
+<text x="168" y="429">libwebp 1.6.0</text>
+</g>
+</svg>
