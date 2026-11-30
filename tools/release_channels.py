@@ -14,7 +14,12 @@ from zipfile import ZipFile
 
 REPO = "hirsel-lang/hirsel"
 LIVE = "https://hirsel.ai"
-TARGETS = ("x86_64-unknown-linux-gnu", "aarch64-apple-darwin")
+VALIDATION_JOBS = {
+    "x86_64-unknown-linux-gnu": "linux",
+    "aarch64-apple-darwin": "darwin",
+    "aarch64-unknown-linux-gnu": "linux-arm64",
+}
+TARGETS = tuple(VALIDATION_JOBS)
 CATALOG = "releases/v1/channels.json"
 CACHE_CONTROL = "public, max-age=60, s-maxage=60"
 ROOT = Path(__file__).resolve().parents[1]
@@ -93,12 +98,12 @@ def release_jobs(tag, commit, run, historical):
         if run_data["head_sha"] != commit or run_data["head_branch"] != tag:
             raise ValueError(f"release run {run} refers to a different tag or commit")
         jobs = api(f"actions/runs/{run}/attempts/{run_data['run_attempt']}/jobs?per_page=100")["jobs"]
-        wanted = {"x86_64-unknown-linux-gnu": "validate / linux", "aarch64-apple-darwin": "validate / darwin"}
+        wanted = {host: f"validate / {job}" for host, job in VALIDATION_JOBS.items()}
         if historical and not any(job["name"] == wanted[TARGETS[0]] for job in jobs):
             wanted = {TARGETS[0]: "smoke (ubuntu:24.04)", TARGETS[1]: "smoke-darwin"}
     elif not historical and workflow == ".github/workflows/release-validate.yml":
         jobs = api(f"actions/runs/{run}/attempts/{run_data['run_attempt']}/jobs?per_page=100")["jobs"]
-        wanted = dict(zip(TARGETS, ("linux", "darwin")))
+        wanted = VALIDATION_JOBS
     else:
         raise ValueError(f"unexpected qualification workflow: {workflow}")
     passed = {host: job["id"] for host, name in wanted.items()

@@ -57,7 +57,8 @@ class ReleaseChannelsTest(unittest.TestCase):
             before = channels.catalog(records)
             script = b"#!/bin/sh\n"
             payloads = {"install.sh": script}
-            for host in channels.TARGETS:
+            targets = ("x86_64-unknown-linux-gnu", "aarch64-apple-darwin", "aarch64-unknown-linux-gnu")
+            for host in targets:
                 for name in (f"hirsel-{tag}-{host}.tar.gz", f"hirsel-fixtures-{tag}-{host}.tar.gz",
                              f"hirsel-install-{host}"):
                     payloads[name] = name.encode()
@@ -68,15 +69,18 @@ class ReleaseChannelsTest(unittest.TestCase):
                 assets.append(dict(name=f"{'a' * 64}.{suffix}", digest=f"sha256:{'a' * 64}", state="uploaded"))
             release = dict(tag_name=tag, draft=False, published_at="2026-01-01",
                            prerelease=False, assets=assets)
-            jobs = dict(zip(channels.TARGETS, (23, 24)))
+            jobs = dict(zip(targets, (23, 24, 25)))
             evidence = dict(v=1, tag=tag, managed=True, sums_sha256=checksum(sums),
                             hosts={host: checksum(payloads[f"hirsel-{tag}-{host}.tar.gz"])
-                                   for host in channels.TARGETS})
+                                   for host in targets})
             with patch.object(channels, "api", side_effect=lambda path: release if "releases/" in path else {"sha": "a" * 40}), \
                     patch.object(channels, "release_jobs", return_value=(jobs, evidence)) as validate, \
                     patch.object(channels, "release_asset", side_effect=lambda _, name: sums if name == "SHA256SUMS" else script):
                 accepted = channels.record(tag, 20, False)
                 self.assertEqual(accepted["sums_sha256"], checksum(sums))
+                self.assertEqual(accepted["hosts"]["aarch64-unknown-linux-gnu"],
+                                 {"archive_sha256": evidence["hosts"]["aarch64-unknown-linux-gnu"],
+                                  "validation_job": 25})
                 for case in ("draft", "failed host", "unsupported inventory", "bad sums",
                              "unpublished", "wrong designation", "changed since validation"):
                     release.update(draft=case == "draft",
@@ -84,7 +88,7 @@ class ReleaseChannelsTest(unittest.TestCase):
                                    published_at=None if case == "unpublished" else "2026-01-01",
                                    prerelease=case == "wrong designation")
                     qualified = dict(evidence, sums_sha256="0" * 64) if case == "changed since validation" else evidence
-                    passed = {channels.TARGETS[0]: 23} if case == "failed host" else jobs
+                    passed = {host: jobs[host] for host in targets[:2]} if case == "failed host" else jobs
                     validate.return_value = passed, qualified
                     good_sums = sums
                     if case == "bad sums":
