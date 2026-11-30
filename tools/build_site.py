@@ -128,12 +128,16 @@ def main() -> None:
                         help="checkout of hirsel-lang/hirsel (default: $HIRSEL_REPO)")
     parser.add_argument("--installer", type=Path, required=True, metavar="INSTALL_SH",
                         help="the release's install.sh, already checked against its SHA256SUMS")
+    parser.add_argument("--release-tool", default=os.environ.get("HIRSEL_RELEASE_TOOL"),
+                        help="hirsel-release verifier (default: $HIRSEL_RELEASE_TOOL)")
     parser.add_argument("--out", type=Path, default=Path("_site"))
     parser.add_argument("--release-tag", metavar="TAG",
                         help="align the docs to TAG (default: newest v* tag; `main` for the working tree)")
     args = parser.parse_args()
     if args.hirsel_repo is None:
         parser.error("pass --hirsel-repo or set HIRSEL_REPO")
+    if not args.release_tool:
+        parser.error("pass --release-tool or set HIRSEL_RELEASE_TOOL")
     repo = args.hirsel_repo.resolve()
     os.environ["HIRSEL_REPO"] = str(repo)
     ref = args.release_tag or latest_release_tag(repo)
@@ -161,7 +165,7 @@ def main() -> None:
         shutil.rmtree(out)
     shutil.copytree(SITE, out)
     shutil.copyfile(args.installer, out / "install.sh")
-    populate(out, RECORDS, (RECORDS / "bootstrap-tag").read_text().strip())
+    populate(out, RECORDS, (RECORDS / "bootstrap-tag").read_text().strip(), args.release_tool)
     subprocess.run([sys.executable, str(TOOLS / "site_sync.py"), "--ref", ref, "--out-dir", str(out)], check=True)
     tag = [] if ref == "main" else ["--release-tag", ref]
     subprocess.run([sys.executable, str(TOOLS / "site_docs.py"), "--out-dir", str(out), *tag], check=True)

@@ -18,21 +18,14 @@ jobs:
           ref: main
           persist-credentials: false
       - uses: superfly/flyctl-actions/setup-flyctl@v1
+      - name: Build the pinned catalog verifier
+        run: docker build --target release-verifier --output "type=local,dest=$RUNNER_TEMP/verifier" .
       - name: Build, deploy and verify the site
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
           set -euo pipefail
+          export HIRSEL_RELEASE_TOOL="$RUNNER_TEMP/verifier/hirsel-release"
           python3 -m unittest discover -s tests -p 'test_release_channels.py'
-          previous=$(flyctl image show --json | python3 -c '
-          import json, sys
-          images = {f"{row["Registry"]}/{row["Repository"]}@{row["Digest"]}" for row in json.load(sys.stdin)}
-          if len(images) != 1:
-              raise SystemExit("expected one previous deployed image")
-          print(images.pop())
-          ')
           flyctl deploy --remote-only --strategy bluegreen
-          if ! python3 tools/release_channels.py verify-live "$(cat releases/bootstrap-tag)"; then
-            flyctl deploy --image "$previous" --strategy bluegreen
-            exit 1
-          fi
+          python3 tools/release_channels.py verify-live "$(cat releases/bootstrap-tag)"

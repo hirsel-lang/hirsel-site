@@ -5,94 +5,84 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+from urllib.error import HTTPError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import release_channels as channels
 
 
-def checksum(data):
-    return hashlib.sha256(data).hexdigest()
+def release(directory, tag, published, *, hosts=channels.TARGETS):
+    path = directory / f"{tag}.json"
+    path.write_bytes(f"envelope for {tag}".encode())
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    body = dict(tag=tag, commit=digest[:40], published_at=published, sums_sha256="c" * 64,
+                hosts=[dict(host=host, name=f"hirsel-{tag}-{host}.tar.gz", sha256="d" * 64, size=20,
+                            assets=[]) for host in hosts])
+    body["sums_sha256"] = hashlib.sha256(checksums(body)).hexdigest()
+    return channels.Release(path, body, digest)
+
+
+def checksums(record):
+    return "".join(f"{row['sha256']}  {row['name']}\n" for row in record["hosts"]).encode()
 
 
 class ReleaseChannelsTest(unittest.TestCase):
     def test_promotion_recomputes_semver_pointers_from_all_accepted_records(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            records, output = root / "records", root / "site"
-            output.mkdir()
-            (output / "_headers").write_text("/install.sh\n  Cache-Control: no-cache\n")
-
-            def accept(tag, digest):
-                channels.write_record(records / f"{tag}.json", dict(
-                    tag=tag, commit="a" * 40, sums_sha256=digest * 64, validation_run=10,
-                    hosts={channels.TARGETS[0]: dict(archive_sha256="b" * 64, validation_job=12)},
-                ))
-
-            for tag, digest in [("v1.1.0-rc.10+b", "f"), ("v1.1.0-rc.2", "e"), ("v1.1.0-rc.10+a", "d")]:
-                accept(tag, digest)
-            channels.populate(output, records, "v1.1.0-rc.10+b")
-            first = json.loads((output / channels.CATALOG).read_bytes())
-            self.assertIsNone(first["stable"])
-            self.assertEqual(first["latest"], {"tag": "v1.1.0-rc.10+b", "sums_sha256": "f" * 64})
-            accept("v1.0.0", "c")
-            accept("v0.9.0", "b")
-            channels.populate(output, records, "v1.1.0-rc.10+b")
-            body = (output / channels.CATALOG).read_bytes()
-            after = json.loads(body)
-            self.assertEqual(after["latest"], first["latest"])
-            self.assertEqual(after["stable"], {"tag": "v1.0.0", "sums_sha256": "c" * 64})
-            self.assertIn(f'ETag: "{checksum(body)}"', (output / "_headers").read_text())
-            with self.assertRaisesRegex(ValueError, "refusing to replace"):
-                accept("v1.0.0", "0")
-            self.assertEqual(channels.catalog(records), body)
+            tags = ["v1.1.0-rc.2", "v1.1.0-rc.10+a", "v1.1.0-rc.10+b", "v1.0.0", "v0.9.0"]
+            records = {tag: release(root, tag, i + 1) for i, tag in enumerate(tags)}
+            chosen = channels.select(records, commits=True)
+            self.assertEqual({selector: chosen[selector].record["tag"] for selector in
+                              ("stable", "latest", "pre", "1.0", "0.9")},
+                             dict(stable=tags[3], latest=tags[2], pre=tags[2], **{"1.0": tags[3], "0.9": tags[4]}))
+            commit = records[tags[2]].record["commit"]
+            self.assertEqual(channels.pointer_path(f"commit:{commit}"),
+                             f"releases/v2/commits/{commit[:2]}/{commit}.json")
+            self.assertIsNone(json.loads(channels.catalog({tags[2]: records[tags[2]]}))["stable"])
+            self.assertEqual(json.loads(channels.catalog(records))["latest"],
+                             dict(tag=tags[2], sums_sha256=records[tags[2]].record["sums_sha256"]))
 
     def test_invalid_publication_preserves_the_previous_catalog(self):
-        tag = "v2.0.0"
         with tempfile.TemporaryDirectory() as tmp:
-            records = Path(tmp)
-            good = dict(tag="v1.0.0", commit="a" * 40, sums_sha256="b" * 64, validation_run=10,
-                        hosts={channels.TARGETS[0]: dict(archive_sha256="c" * 64, validation_job=12)})
-            channels.write_record(records / "v1.0.0.json", good)
-            before = channels.catalog(records)
-            script = b"#!/bin/sh\n"
-            payloads = {"install.sh": script}
-            for host in channels.TARGETS:
-                for name in (f"hirsel-{tag}-{host}.tar.gz", f"hirsel-fixtures-{tag}-{host}.tar.gz",
-                             f"hirsel-install-{host}"):
-                    payloads[name] = name.encode()
-            sums = "".join(f"{checksum(data)}  {name}\n" for name, data in payloads.items()).encode()
-            assets = [dict(name=name, digest=f"sha256:{checksum(data)}", state="uploaded")
-                      for name, data in dict(payloads, SHA256SUMS=sums).items()]
-            for suffix in ("profdata", "fdata"):
-                assets.append(dict(name=f"{'a' * 64}.{suffix}", digest=f"sha256:{'a' * 64}", state="uploaded"))
-            release = dict(tag_name=tag, draft=False, published_at="2026-01-01",
-                           prerelease=False, assets=assets)
-            jobs = dict(zip(channels.TARGETS, (23, 24)))
-            evidence = dict(v=1, tag=tag, managed=True, sums_sha256=checksum(sums),
-                            hosts={host: checksum(payloads[f"hirsel-{tag}-{host}.tar.gz"])
-                                   for host in channels.TARGETS})
-            with patch.object(channels, "api", side_effect=lambda path: release if "releases/" in path else {"sha": "a" * 40}), \
-                    patch.object(channels, "release_jobs", return_value=(jobs, evidence)) as validate, \
-                    patch.object(channels, "release_asset", side_effect=lambda _, name: sums if name == "SHA256SUMS" else script):
-                accepted = channels.record(tag, 20, False)
-                self.assertEqual(accepted["sums_sha256"], checksum(sums))
-                for case in ("draft", "failed host", "unsupported inventory", "bad sums",
-                             "unpublished", "wrong designation", "changed since validation"):
-                    release.update(draft=case == "draft",
-                                   assets=assets[:-3] + assets[-2:] if case == "unsupported inventory" else assets,
-                                   published_at=None if case == "unpublished" else "2026-01-01",
-                                   prerelease=case == "wrong designation")
-                    qualified = dict(evidence, sums_sha256="0" * 64) if case == "changed since validation" else evidence
-                    passed = {channels.TARGETS[0]: 23} if case == "failed host" else jobs
-                    validate.return_value = passed, qualified
-                    good_sums = sums
-                    if case == "bad sums":
-                        sums += b"altered\n"
-                    with self.subTest(case=case), self.assertRaises(ValueError):
-                        channels.write_record(records / f"{tag}.json", channels.record(tag, 20, False))
-                    sums = good_sums
-                    self.assertEqual(channels.catalog(records), before)
+            root = Path(tmp)
+            old = release(root, "v1.0.0", 20)
+            good = release(root, "v1.1.0", 30)
+            late = release(root, "v2.0.0", 19)
+            partial = release(root, "v1.2.0", 40, hosts=channels.TARGETS[:1])
+            records = {row.record["tag"]: row for row in (old, good, late, partial)}
+            state = root / channels.STATE
+            previous = b'{"sequence":17}\n'
+            state.write_bytes(previous)
+            checkpoint = dict(sequence=17, issued=100, accepted=[old.record["tag"]], pointers={})
+            refuse = HTTPError("https://github.com/", 404, "upload missing", {}, None)
+            verifier = Mock()
+            verifier.sign.side_effect = ValueError("signing refused")
+            cases = [
+                ("failed build", "v3.0.0", None, "no verified staged record"),
+                ("incomplete host record", "v1.2.0", None, "qualified host"),
+                ("out of order", "v2.0.0", None, "out of order"),
+                ("partial upload", "v1.1.0", refuse, "upload missing"),
+                ("signing failed", "v1.1.0", None, "signing refused"),
+            ]
+            for case, tag, upload_error, reason in cases:
+                def asset_head(url, limit, *, method):
+                    if upload_error and channels.TARGETS[1] in url:
+                        raise upload_error
+                    return b"", {"Content-Length": "20"}
+
+                with (self.subTest(case=case),
+                      patch.object(channels, "load", return_value=(records, checkpoint)),
+                      patch.object(channels, "release_asset", return_value=checksums(good.record)),
+                      patch.object(channels, "fetch", side_effect=asset_head),
+                      patch.object(channels, "verify_live_file"),
+                      self.assertRaisesRegex((ValueError, HTTPError), reason)):
+                    try:
+                        channels.promote(root, verifier, tag, "key-path", False)
+                    finally:
+                        self.assertEqual(state.read_bytes(), previous)
+            verifier.sign.assert_called_once()
 
 
 if __name__ == "__main__":

@@ -35,7 +35,7 @@ mkdir -p /tmp/hirsel-installer && cd /tmp/hirsel-installer
 gh release download v0.4.1-pre --repo hirsel-lang/hirsel -p install.sh -p SHA256SUMS
 grep ' install\.sh$' SHA256SUMS | sha256sum -c --strict - && cd -
 python3 tools/build_site.py --hirsel-repo ../hirsel --installer /tmp/hirsel-installer/install.sh \
-    --release-tag v0.4.1-pre --out _site
+    --release-tag v0.4.1-pre --release-tool /path/to/hirsel-release --out _site
 HIRSEL_REPO=../hirsel python3 tools/site_check_links.py --site-dir _site --release-tag v0.4.1-pre
 ```
 
@@ -160,10 +160,17 @@ Then point the DNS records at the app.
 
 ## Promote a toolchain release
 
-After the tag's Linux and macOS validation jobs succeed, run
-`python3 tools/release_channels.py record <tag> <validation-run-id>`
-with GitHub CLI access. Commit the accepted record under `releases/` on
-`main`. The site deploy generates the full channel catalog from those
-records and checks the deployed catalog and installer over HTTPS.
-`releases/bootstrap-tag` pins the published installer independently of
-the channels and the release used to build the site.
+Follow the [promotion runbook](https://github.com/hirsel-lang/hirsel/blob/main/docs/spec/release-statements.md#promote-v043-pre-and-later-releases).
+The signing host supplies a verified envelope, and the first site deployment publishes the
+exact tag and payload digest URLs. The host then signs the pointer snapshot and publishes it
+in a second deployment. The v1 projection uses the same promoted records. This repo holds
+the public authorization and signed bytes, while the signing key stays on the signing host.
+
+Use `tools/release_channels.py --tool /path/to/hirsel-release` for staging, promotion and HTTPS
+verification. Pointer signatures expire 30 days after issue. Use `promote --renew` with the
+signer path before they expire. Use `--commit-pointers` only with a grant that covers those
+selectors. The site keeps each catalog deployment at one sequence. After it is public, repair
+any deployment discrepancy with a forward update.
+
+`releases/bootstrap-tag` pins the published installer independently of the channels and the
+release used to build the site.

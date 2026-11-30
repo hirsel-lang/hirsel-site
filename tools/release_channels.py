@@ -3,20 +3,32 @@
 
 import argparse
 import hashlib
-import io
+from contextlib import contextmanager
+from dataclasses import dataclass
+import fcntl
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
+from tempfile import NamedTemporaryFile
+import time
 from urllib.parse import quote
 from urllib.request import HTTPRedirectHandler, Request, build_opener
-from zipfile import ZipFile
 
 REPO = "hirsel-lang/hirsel"
 LIVE = "https://hirsel.ai"
 TARGETS = ("x86_64-unknown-linux-gnu", "aarch64-apple-darwin")
 CATALOG = "releases/v1/channels.json"
 CACHE_CONTROL = "public, max-age=60, s-maxage=60"
+IMMUTABLE = "public, max-age=31536000, immutable"
+V2 = "releases/v2"
+KEYS = f"{V2}/keys.json"
+CHANNELS = f"{V2}/channels.json"
+FLOATING = ("stable", "latest", "pre")
+STATE = "pointers.json"
+ENVELOPE_LIMIT = 128 << 10
+POINTER_LIFETIME = 30 * 24 * 60 * 60
 ROOT = Path(__file__).resolve().parents[1]
 RECORDS = ROOT / "releases"
 HEX = r"[0-9a-f]{64}"
@@ -48,11 +60,14 @@ class HttpsRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         if not newurl.startswith("https://"):
             raise ValueError("refusing a redirect away from HTTPS")
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+        followed = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if followed is not None:
+            followed.method = req.get_method()
+        return followed
 
 
-def fetch(url, limit, headers=None):
-    request = Request(url, headers=headers or {})
+def fetch(url, limit, headers=None, *, method="GET"):
+    request = Request(url, headers=headers or {}, method=method)
     with build_opener(HttpsRedirect).open(request, timeout=30) as response:
         body = response.read(limit + 1)
         if len(body) > limit:
@@ -61,15 +76,15 @@ def fetch(url, limit, headers=None):
 
 
 def release_asset(tag, name, limit=1 << 20):
-    return fetch(f"https://github.com/{REPO}/releases/download/{quote(tag, safe='')}/{name}", limit)[0]
+    return fetch(asset_url(tag, name), limit)[0]
+
+
+def asset_url(tag, name):
+    return f"https://github.com/{REPO}/releases/download/{quote(tag, safe='')}/{quote(name, safe='')}"
 
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
-
-
-def api(path):
-    return json.loads(subprocess.check_output(["gh", "api", f"repos/{REPO}/{path}"]))
 
 
 def exact_sums(body):
@@ -84,129 +99,146 @@ def exact_sums(body):
     return assets
 
 
-def release_jobs(tag, commit, run, historical):
-    run_data = api(f"actions/runs/{run}")
-    workflow = run_data["path"].split("@", 1)[0]
-    if run_data["status"] != "completed":
-        raise ValueError(f"validation run {run} is still active")
-    if workflow == ".github/workflows/release.yml":
-        if run_data["head_sha"] != commit or run_data["head_branch"] != tag:
-            raise ValueError(f"release run {run} refers to a different tag or commit")
-        jobs = api(f"actions/runs/{run}/attempts/{run_data['run_attempt']}/jobs?per_page=100")["jobs"]
-        wanted = {"x86_64-unknown-linux-gnu": "validate / linux", "aarch64-apple-darwin": "validate / darwin"}
-        if historical and not any(job["name"] == wanted[TARGETS[0]] for job in jobs):
-            wanted = {TARGETS[0]: "smoke (ubuntu:24.04)", TARGETS[1]: "smoke-darwin"}
-    elif not historical and workflow == ".github/workflows/release-validate.yml":
-        jobs = api(f"actions/runs/{run}/attempts/{run_data['run_attempt']}/jobs?per_page=100")["jobs"]
-        wanted = dict(zip(TARGETS, ("linux", "darwin")))
-    else:
-        raise ValueError(f"unexpected qualification workflow: {workflow}")
-    passed = {host: job["id"] for host, name in wanted.items()
-              for job in jobs if job["name"] == name and job["conclusion"] == "success"}
-    evidence = None if historical else qualification_artifact(tag, run, run_data["run_attempt"])
-    return passed, evidence
+def encode(row):
+    return (json.dumps(row, separators=(",", ":")) + "\n").encode()
 
 
-def qualification_artifact(tag, run, attempt):
-    name = f"qualified-{tag}-attempt-{attempt}"
-    artifacts = api(f"actions/runs/{run}/artifacts?per_page=100")["artifacts"]
-    matches = [artifact for artifact in artifacts if artifact["name"] == name and not artifact["expired"]]
-    if len(matches) != 1 or matches[0]["size_in_bytes"] > 64 << 10:
-        raise ValueError(f"validation run {run} lacks its exact-tag qualification artifact")
-    endpoint = f"repos/{REPO}/actions/artifacts/{matches[0]['id']}/zip"
-    zipped = subprocess.check_output(["gh", "api", endpoint])
-    with ZipFile(io.BytesIO(zipped)) as archive:
-        if archive.namelist() != ["qualified.json"] or archive.getinfo("qualified.json").file_size > 16 << 10:
-            raise ValueError(f"unexpected qualification artifact inventory for run {run}")
-        return json.loads(archive.read("qualified.json"))
+@dataclass(frozen=True)
+class Release:
+    path: Path
+    record: dict
+    digest: str
+
+    def exact_paths(self):
+        return (f"{V2}/tags/{self.record['tag']}.json", f"{V2}/records/{self.digest}.json")
 
 
-def record(tag, run, historical):
-    key = tag_key(tag)
-    release = api(f"releases/tags/{quote(tag, safe='')}")
-    if (release["tag_name"] != tag or release["draft"] or not release["published_at"]
-            or release["prerelease"] == key[3]):
-        raise ValueError(f"{tag} is not a published release with matching prerelease designation")
-    commit = api(f"commits/{quote(tag, safe='')}")["sha"]
-    jobs, evidence = release_jobs(tag, commit, run, historical)
-    published = {asset["name"]: asset["digest"] for asset in release["assets"] if asset["state"] == "uploaded"}
-    if len(published) != len(release["assets"]):
-        raise ValueError(f"{tag} has incomplete or duplicate assets")
-    sums = release_asset(tag, "SHA256SUMS")
-    sums_hash = sha(sums)
-    verified = exact_sums(sums)
-    if published.get("SHA256SUMS") != f"sha256:{sums_hash}":
-        raise ValueError(f"{tag} has invalid sums or a missing installer")
-    expected = {"install.sh"} if not historical or "install.sh" in verified else set()
-    profiles = {name for name in published if re.fullmatch(rf"{HEX}\.(?:profdata|fdata)", name)}
-    hosts = {}
-    for host in TARGETS:
-        archive = f"hirsel-{tag}-{host}.tar.gz"
-        fixture = f"hirsel-fixtures-{tag}-{host}.tar.gz"
-        worker = f"hirsel-install-{host}"
-        if historical and archive not in verified:
-            continue
-        if host not in jobs or archive not in verified:
-            raise ValueError(f"{tag} has no validated archive for {host}")
-        expected.add(archive)
-        hosts[host] = {"archive_sha256": verified[archive], "validation_job": jobs[host]}
-        for name in (fixture, worker):
-            if not historical or name in verified:
-                expected.add(name)
-    if (not hosts or set(verified) != expected or set(published) != expected | profiles | {"SHA256SUMS", "install.sh"}
-            or profiles and {name.rsplit(".", 1)[1] for name in profiles} != {"profdata", "fdata"}
-            or not historical and len(profiles) != 2):
-        raise ValueError(f"{tag} has unsupported release inventory")
-    if not historical and evidence != dict(v=1, tag=tag, sums_sha256=sums_hash, managed=True,
-                                           hosts={name: row["archive_sha256"] for name, row in hosts.items()}):
-        raise ValueError(f"{tag} published assets differ from the host validation receipts")
-    for name, digest in verified.items():
-        if published.get(name) != f"sha256:{digest}":
-            raise ValueError(f"{tag} digest disagreement for {name}")
-    if f"sha256:{sha(release_asset(tag, 'install.sh'))}" != published.get("install.sh"):
-        raise ValueError(f"{tag} installer differs from its checksum")
-    return dict(tag=tag, commit=commit, sums_sha256=sums_hash, hosts=hosts, validation_run=run)
+class Verifier:
+    def __init__(self, records, tool):
+        self.tool = Path(tool).resolve()
+        self.root = records / "trust" / "root.pub"
+        self.keys = records / "trust" / "keys.json"
+
+    def run(self, command, *args):
+        return subprocess.check_output([self.tool, command, self.root, self.keys, *args])
+
+    def record(self, tag, path):
+        result = json.loads(self.run("inspect-record", tag, path))
+        return Release(path, result["record"], result["record_sha256"])
+
+    def pointer(self, selector, issued, previous, envelope, release):
+        with NamedTemporaryFile() as wire:
+            wire.write(envelope.encode())
+            wire.flush()
+            return json.loads(self.run("verify-pointer", selector, str(issued), str(previous), wire.name, release.path))
+
+    def sign(self, selector, issued, previous, release, key):
+        payload = dict(schema=2, sequence=previous + 1, valid_from=issued, expires=issued + POINTER_LIFETIME,
+                       selector=selector, tag=release.record["tag"], record_sha256=release.digest)
+        with NamedTemporaryFile() as wire:
+            wire.write(encode(payload))
+            wire.flush()
+            return self.run("sign-pointer", key, selector, str(issued), str(previous), wire.name, release.path).decode()
 
 
-def write_record(path, data):
-    if path.exists():
-        if json.loads(path.read_text()) != data:
-            raise ValueError(f"refusing to replace accepted release record {path.name}")
-        return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    pending = path.with_suffix(".pending")
-    pending.write_text(json.dumps(data, indent=2) + "\n")
-    pending.replace(path)
+def select(releases, *, commits=False):
+    winners = dict.fromkeys(FLOATING)
+    for tag in sorted(releases, key=tag_key):
+        release = releases[tag]
+        major, minor, _, stable, _, _ = tag_key(tag)
+        winners["latest"] = release
+        winners["stable" if stable else "pre"] = release
+        if stable:
+            winners[f"{major}.{minor}"] = release
+        if commits:
+            winners[f"commit:{release.record['commit']}"] = release
+    return winners
 
 
-def catalog(records):
-    qualified = []
-    for path in records.glob("*.json"):
-        row = json.loads(path.read_text())
-        tag = row["tag"]
-        if (path.stem != tag or not re.fullmatch(HEX, row["sums_sha256"])
-                or not row["hosts"] or not set(row["hosts"]) <= set(TARGETS)
-                or not re.fullmatch(r"[0-9a-f]{40}", row["commit"])
-                or not isinstance(row["validation_run"], int)
-                or any(not re.fullmatch(HEX, host["archive_sha256"])
-                       or not isinstance(host["validation_job"], int) for host in row["hosts"].values())):
-            raise ValueError(f"invalid accepted release record: {path.name}")
-        qualified.append((tag_key(tag), dict(tag=tag, sums_sha256=row["sums_sha256"])))
-    if not qualified:
+def catalog(releases):
+    def projection(release):
+        return None if release is None else {key: release.record[key] for key in ("tag", "sums_sha256")}
+
+    winners = select(releases)
+    if winners["latest"] is None:
         raise ValueError("no qualified releases")
-    stable = max((item for item in qualified if item[0][3]), default=(None, None))[1]
-    return (json.dumps(dict(v=1, stable=stable, latest=max(qualified)[1]), separators=(",", ":")) + "\n").encode()
+    return encode(dict(v=1, stable=projection(winners["stable"]), latest=projection(winners["latest"])))
 
 
-def populate(output, records, bootstrap):
+def pointer_path(selector):
+    if selector.startswith("commit:"):
+        commit = selector.removeprefix("commit:")
+        return f"{V2}/commits/{commit[:2]}/{commit}.json"
+    return f"{V2}/series/{selector}.json"
+
+
+def verify_snapshot(releases, state, verifier):
+    sequence, issued, accepted, pointers = (state[name] for name in ("sequence", "issued", "accepted", "pointers"))
+    promoted = {tag: releases[tag] for tag in accepted}
+    if sequence == 0 and issued == 0 and not pointers:
+        if accepted != ["v0.4.2-pre"]:
+            raise ValueError("only the historical release can initialize the catalog")
+        return
+    if sequence <= 0 or issued <= 0:
+        raise ValueError("invalid pointer checkpoint")
+    chosen = select(promoted, commits=any(selector.startswith("commit:") for selector in pointers))
+    if chosen.keys() != pointers.keys() or not promoted:
+        raise ValueError("pointer selectors differ from accepted records")
+    for selector, release in chosen.items():
+        wire = pointers[selector]
+        if release is None:
+            if wire is not None:
+                raise ValueError(f"{selector} must be null until an eligible release is accepted")
+        elif wire is None:
+            raise ValueError(f"missing signed pointer for {selector}")
+        else:
+            checked = verifier.pointer(selector, issued, sequence - 1, wire, release)
+            if checked["sequence"] != sequence or checked["valid_from"] != issued:
+                raise ValueError(f"{selector} differs from the promotion checkpoint")
+
+
+def load(records, verifier):
+    releases = {}
+    for path in sorted((records / "signed").glob("*.json")):
+        tag_key(path.stem)
+        releases[path.stem] = verifier.record(path.stem, path)
+    state = json.loads((records / STATE).read_bytes())
+    verify_snapshot(releases, state, verifier)
+    return releases, state
+
+
+def render(records, verifier):
+    releases, state = load(records, verifier)
+    files = {CATALOG: (catalog({tag: releases[tag] for tag in state["accepted"]}), CACHE_CONTROL),
+             KEYS: (verifier.keys.read_bytes(), CACHE_CONTROL)}
+    for release in releases.values():
+        tag, digest = release.exact_paths()
+        wire = release.path.read_bytes()
+        files[tag] = wire, CACHE_CONTROL
+        files[digest] = wire, IMMUTABLE
+    pointers = state["pointers"]
+    if pointers:
+        members = [json.dumps(name).encode() + b":" + (pointers[name] or "null").encode() for name in FLOATING]
+        files[CHANNELS] = b"{" + b",".join(members) + b"}\n", CACHE_CONTROL
+        for name in pointers.keys() - set(FLOATING):
+            files[pointer_path(name)] = (pointers[name] + "\n").encode(), CACHE_CONTROL
+    return files
+
+
+def etag(content):
+    return f'"{sha(content)}"'
+
+
+def populate(output, records, bootstrap, tool):
     tag_key(bootstrap)
-    content = catalog(records)
-    channel = output / CATALOG
-    channel.parent.mkdir(parents=True, exist_ok=True)
-    channel.write_bytes(content)
+    files = render(records, Verifier(records, tool))
     with (output / "_headers").open("a") as rules:
-        rules.write(f'\n/{CATALOG}\n  Cache-Control: {CACHE_CONTROL}\n  ETag: "{sha(content)}"\n'
-                    f"\n/install.sh\n  X-Hirsel-Bootstrap-Tag: {bootstrap}\n")
+        for name, (content, cache) in files.items():
+            path = output / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+            rules.write(f"\n/{name}\n  Cache-Control: {cache}\n  ETag: {etag(content)}\n")
+        rules.write(f"\n/install.sh\n  X-Hirsel-Bootstrap-Tag: {bootstrap}\n")
 
 
 def verified_installer(tag):
@@ -218,40 +250,164 @@ def verified_installer(tag):
     return script
 
 
-def verify_live(records, bootstrap):
-    expected = catalog(records)
-    content, headers = fetch(f"{LIVE}/{CATALOG}", 16 << 10, {"Cache-Control": "no-cache"})
+def verify_live_file(path, expected, cache):
+    content, headers = fetch(f"{LIVE}/{quote(path, safe='/')}", len(expected), {"Cache-Control": "no-cache"})
     if (content != expected or headers.get_content_type() != "application/json"
-            or headers.get("ETag") != f'"{sha(content)}"'
-            or headers.get("Cache-Control") != CACHE_CONTROL):
-        raise ValueError("served channel catalog differs from the qualified records or headers")
+            or headers.get("ETag") != etag(expected) or headers.get("Cache-Control") != cache):
+        raise ValueError(f"served /{path} differs from the expected bytes or headers")
+
+
+def verify_live(records, bootstrap, verifier):
+    files = render(records, verifier)
+    for path, (wire, cache) in files.items():
+        verify_live_file(path, wire, cache)
     installed, headers = fetch(f"{LIVE}/install.sh", 1 << 20, {"Cache-Control": "no-cache"})
     if headers.get("X-Hirsel-Bootstrap-Tag") != bootstrap or installed != verified_installer(bootstrap):
         raise ValueError("served installer differs from its pinned bootstrap release")
-    print(f"HTTPS verified /{CATALOG} ({sha(content)}) and /install.sh ({sha(installed)}, {bootstrap})")
+    print(f"HTTPS verified {len(files)} catalog files and /install.sh ({bootstrap})")
+
+
+def verify_assets(release):
+    row = release.record
+    tag = row["tag"]
+    sums = release_asset(tag, "SHA256SUMS")
+    if sha(sums) != row["sums_sha256"]:
+        raise ValueError(f"{tag} published checksums differ from the signed record")
+    inventory = exact_sums(sums)
+    for host in row["hosts"]:
+        for asset in [host, *host["assets"]]:
+            name = asset["name"]
+            if inventory.get(name) != asset["sha256"]:
+                raise ValueError(f"{tag} checksum mismatch for {name}")
+            _, headers = fetch(asset_url(tag, name), 0, method="HEAD")
+            if "size" in asset and headers.get("Content-Length") != str(asset["size"]):
+                raise ValueError(f"{tag} upload is incomplete for {name}")
+
+
+def require_hosts(release):
+    if not set(TARGETS) <= {host["host"] for host in release.record["hosts"]}:
+        raise ValueError(f"{release.record['tag']} lacks a qualified host archive")
+
+
+@contextmanager
+def locked(records):
+    fd = os.open(records, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
+def write_atomic(path, body):
+    with NamedTemporaryFile(dir=path.parent, delete=False) as pending:
+        temp = Path(pending.name)
+        try:
+            pending.write(body)
+            pending.flush()
+            os.fsync(pending.fileno())
+            temp.replace(path)
+            directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(directory)
+            finally:
+                os.close(directory)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
+def stage(records, verifier, tag, source):
+    tag_key(tag)
+    with locked(records):
+        with source.open("rb") as envelope:
+            body = envelope.read(ENVELOPE_LIMIT + 1)
+        if len(body) > ENVELOPE_LIMIT:
+            raise ValueError("release envelope exceeds the verifier limit")
+        with NamedTemporaryFile() as wire:
+            wire.write(body)
+            wire.flush()
+            release = verifier.record(tag, Path(wire.name))
+        require_hosts(release)
+        path = records / "signed" / f"{tag}.json"
+        if path.exists():
+            if path.read_bytes() != body:
+                raise ValueError(f"refusing to replace accepted release record {tag}")
+            return
+        verify_assets(release)
+        write_atomic(path, body)
+
+
+def promote(records, verifier, tag, key, commits):
+    with locked(records):
+        releases, state = load(records, verifier)
+        accepted = {name: releases[name] for name in state["accepted"]}
+        before = state["sequence"]
+        if tag is not None:
+            if tag not in releases:
+                raise ValueError(f"{tag} has no verified staged record")
+            release = releases[tag]
+            require_hosts(release)
+            if before:
+                candidate = accepted | {tag: release}
+                if (release.record["published_at"] <= max(row.record["published_at"] for row in accepted.values())
+                        or release not in select(candidate).values()):
+                    raise ValueError(f"out of order promotion for {tag}")
+                accepted = candidate
+            elif tag not in accepted:
+                raise ValueError("publish the initialized historical channels first")
+            verify_assets(release)
+            exact_tag, digest = release.exact_paths()
+            body = release.path.read_bytes()
+            verify_live_file(exact_tag, body, CACHE_CONTROL)
+            verify_live_file(digest, body, IMMUTABLE)
+        elif before == 0:
+            raise ValueError("publish the initialized historical channels first")
+        issued = int(time.time())
+        commits = commits or any(name.startswith("commit:") for name in state["pointers"])
+        snapshot = dict(sequence=before + 1, issued=issued, accepted=list(accepted), pointers={
+            name: None if release is None else verifier.sign(name, issued, before, release, key)
+            for name, release in select(accepted, commits=commits).items()
+        })
+        verify_snapshot(accepted, snapshot, verifier)
+        write_atomic(records / STATE, encode(snapshot))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--tool", default=os.environ.get("HIRSEL_RELEASE_TOOL"))
     commands = parser.add_subparsers(dest="command", required=True)
-    accept = commands.add_parser("record")
-    accept.add_argument("tag")
-    accept.add_argument("run", type=int)
-    accept.add_argument("--historical", action="store_true")
+    staged = commands.add_parser("stage")
+    staged.add_argument("tag")
+    staged.add_argument("envelope", type=Path)
+    promotion = commands.add_parser("promote")
+    choice = promotion.add_mutually_exclusive_group(required=True)
+    choice.add_argument("tag", nargs="?")
+    choice.add_argument("--renew", action="store_true")
+    promotion.add_argument("--key", type=Path, required=True)
+    promotion.add_argument("--commit-pointers", action="store_true",
+                           help="sign commit shards with a commit-capable pointer grant")
     installer = commands.add_parser("fetch-installer")
     installer.add_argument("bootstrap")
     installer.add_argument("output", type=Path)
     live = commands.add_parser("verify-live")
     live.add_argument("bootstrap")
     args = parser.parse_args()
-    if args.command == "record":
-        tag_key(args.tag)
-        write_record(RECORDS / f"{args.tag}.json", record(args.tag, args.run, args.historical))
-    elif args.command == "fetch-installer":
+    if args.command == "fetch-installer":
         args.output.write_bytes(verified_installer(args.bootstrap))
+        return
+    if not args.tool:
+        parser.error("pass --tool or set HIRSEL_RELEASE_TOOL to the hirsel-release binary")
+    verifier = Verifier(RECORDS, args.tool)
+    if args.command == "stage":
+        stage(RECORDS, verifier, args.tag, args.envelope)
+    elif args.command == "promote":
+        promote(RECORDS, verifier, args.tag, args.key, args.commit_pointers)
     else:
-        verify_live(RECORDS, args.bootstrap)
+        verify_live(RECORDS, args.bootstrap, verifier)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (KeyError, OSError, ValueError, subprocess.CalledProcessError) as error:
+        raise SystemExit(f"release_channels: {error}")
