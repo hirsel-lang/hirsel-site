@@ -178,6 +178,7 @@ def render_sitemap(ref: str, lastmod: str, content: site_content.Content) -> byt
     entries.append(("https://hirsel.ai/gallery/", "weekly", "0.9", gallery_date.isoformat() if gallery_date else lastmod))
     for page in site_gallery_pages.PAGES:
         entries.append((f"https://hirsel.ai/gallery/{page.slug}/", "monthly", "0.8", lastmod))
+    entries.append(("https://hirsel.ai/releases/", "daily", "0.7", lastmod))
     rows = []
     for loc, freq, priority, date in entries:
         rows.append(

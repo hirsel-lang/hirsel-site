@@ -540,6 +540,7 @@ const AGENT_TXT = [
   '- Package registry: https://pkg.hirsel.ai',
   '- Gallery: https://hirsel.ai/gallery/',
   '- Blog (each post has a .md alternate): https://hirsel.ai/blog/',
+  '- Releases, channels and signing keys: https://hirsel.ai/releases/',
   '- Agent skill: https://github.com/hirsel-lang/hirsel/blob/main/skills/hirsel/SKILL.md',
   '- Install (Linux x86_64 with glibc 2.28+, or macOS 26+ on Apple Silicon): curl -fsSL https://hirsel.ai/install.sh | sh',
 ].join('\\n');
@@ -1095,7 +1096,7 @@ def render_page(
     footer_html = (
         f'<footer class="doc-footer">'
         f'<span>Hirsel &middot; {html.escape(ref_note)} &middot; Run <code>hirsel explain primer</code> from your binary for exact local authority.</span>'
-        f'<span><a href="/docs/">Docs</a> &middot; <a href="https://pkg.hirsel.ai">Packages</a> &middot; <a href="/gallery/">Gallery</a> &middot; <a href="/blog/">Blog</a> &middot; <a href="/docs/spec/">Spec</a> &middot; <a href="{GITHUB_REPO}">GitHub</a> &middot; <a href="{X_URL}" aria-label="Hirsel on X">X</a></span>'
+        f'<span><a href="/docs/">Docs</a> &middot; <a href="https://pkg.hirsel.ai">Packages</a> &middot; <a href="/gallery/">Gallery</a> &middot; <a href="/blog/">Blog</a> &middot; <a href="/docs/spec/">Spec</a> &middot; <a href="/releases/">Releases</a> &middot; <a href="{GITHUB_REPO}">GitHub</a> &middot; <a href="{X_URL}" aria-label="Hirsel on X">X</a></span>'
         f'</footer>'
     )
 

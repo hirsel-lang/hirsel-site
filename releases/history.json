@@ -1,0 +1,8 @@
+[
+  {"tag": "v0.4.2-pre", "commit": "5be3f166f2b02e6f37ee98e0c2a0b8f0d1ef5ba7", "published": "2026-11-30T03:58:04Z", "hosts": ["x86_64-unknown-linux-gnu", "aarch64-apple-darwin"], "record": true},
+  {"tag": "v0.4.1-pre", "commit": "4f23031c4c04c51d12253e2f96e03dd9b15eb36c", "published": "2026-11-29T00:16:16Z", "hosts": ["x86_64-unknown-linux-gnu", "aarch64-apple-darwin"], "record": false},
+  {"tag": "v0.4.0-pre", "commit": "9993576bf3603e984b34145ea02c6e81b2b57f82", "published": "2026-11-28T16:24:23Z", "hosts": ["x86_64-unknown-linux-gnu", "aarch64-apple-darwin"], "record": false},
+  {"tag": "v0.3.3-pre", "commit": "ca182fbea489e9bf0fd1a6e73266affcb128863c", "published": "2026-11-26T23:56:04Z", "hosts": ["x86_64-unknown-linux-gnu", "aarch64-apple-darwin"], "record": false},
+  {"tag": "v0.2.0-pre", "commit": "35b708db50f82733003e45e965717e5125eb0f9e", "published": "2026-11-25T23:31:43Z", "hosts": ["x86_64-unknown-linux-gnu"], "record": false},
+  {"tag": "v0.1.0-pre", "commit": "00defeae8a717f4dada3f9d22cd09c3e0b8bad2f", "published": "2026-11-22T22:34:25Z", "hosts": ["x86_64-unknown-linux-gnu"], "record": false}
+]

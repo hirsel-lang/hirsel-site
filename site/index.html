@@ -264,7 +264,9 @@ header .strip button.on::after{transform:scaleX(1);opacity:1}
 .land .in.alt:hover,.land .in.alt:focus-visible{color:var(--ink);border-bottom-color:var(--ink)}
 
 /* Quiet bottom-left install command — no proof strip, no divider across the grass */
-.foot-strip{position:fixed;left:max(48px,var(--sal));bottom:calc(20px + var(--sab));z-index:2;max-width:calc(100% - 96px)}
+.foot-strip{position:fixed;left:max(48px,var(--sal));bottom:calc(20px + var(--sab));z-index:2;max-width:calc(100% - 96px);display:flex;align-items:center;gap:14px}
+.rel-link{font:400 12px/1 var(--mono);color:var(--mute);text-decoration:none;border-bottom:1px solid var(--rule);padding-bottom:2px;white-space:nowrap;transition:color var(--t-state) var(--ease),border-color var(--t-state) var(--ease)}
+.rel-link:hover,.rel-link:focus-visible{color:var(--ink);border-bottom-color:var(--ink)}
 .install-btn{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border:1px solid var(--rule);border-radius:999px;background:rgb(var(--cream-rgb) / .72);font:400 12px/1 var(--mono);color:var(--mute);white-space:nowrap;max-width:100%;transition:color var(--t-state) var(--ease),border-color var(--t-state) var(--ease),background-color var(--t-state) var(--ease),transform var(--t-press) var(--ease)}
 .install-btn:hover,.install-btn:focus-visible{color:var(--ink);border-color:var(--rule-strong);background:rgb(var(--cream-rgb) / .92)}
 .install-btn:active{transform:scale(.98)}
@@ -479,6 +481,7 @@ header .strip button.done::before{content:"";position:absolute;right:-9px;top:50
   .land .in::after{content:"";position:absolute;inset:-8px -8px -6px}
   .foot-strip{left:max(18px,var(--sal));bottom:calc(18px + var(--sab));max-width:calc(100% - 36px)}
   .install-btn{font-size:11px;padding:5px 9px}
+  .rel-link{display:none}
   .install-btn code{overflow:hidden;text-overflow:ellipsis}
   .panel{left:max(16px,var(--sal));right:max(16px,var(--sar));top:auto;bottom:calc(var(--bar) + var(--sab) + 12px);transform:none;width:auto;max-height:52vh;overflow:auto;overscroll-behavior:contain}
   .panel h2{font-size:24px}
@@ -659,6 +662,7 @@ html,body{height:auto;overflow:auto}
       <svg class="ic-ok" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4 6.5 11.7 12.8 4.8"/></svg>
       <span class="cp-done" aria-hidden="true">Copied</span>
     </button>
+    <a class="rel-link" href="/releases/">Releases</a>
   </div>
 </div>
 
@@ -4059,6 +4063,7 @@ $('copyInstall').addEventListener('click', () => {
     A('api-index.md', 'The standard library index as Markdown', '/api-index.md'),
     A('Gallery', 'Systems built in Hirsel', '/gallery/'),
     A('Blog', 'Notes on the language, compiler, runtime and the systems built with it', '/blog/'),
+    A('Releases', 'Toolchain channels, signing keys and every tagged release', '/releases/'),
     A('Switch light or dark theme', 'Toggle the colour theme', '', { run: () => { const b = document.querySelector('.theme-tg'); if (b) b.click(); } }),
     A('Hirsel on GitHub', 'github.com/hirsel-lang/hirsel', 'https://github.com/hirsel-lang/hirsel'),
   ];

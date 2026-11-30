@@ -223,6 +223,7 @@ PLACES = (
     ("/docs/", "Docs", "docs"),
     ("/blog/", "Blog", "blog"),
     ("/gallery/", "Gallery", "gallery"),
+    ("/releases/", "Releases", "docs"),
     ("/", "Home", "home"),
 )
 STD_ROW_RE = re.compile(r'<tr id="([^"]+)" data-mod="([^"]+)"[^>]*>.*?<td class="ops-cell">([^<]*)</td>', re.S)
@@ -491,6 +492,7 @@ SEARCH_JS = r"""
     A('api-index.md', 'The standard library index as Markdown', '/api-index.md'),
     A('Gallery', 'Systems built in Hirsel', '/gallery/'),
     A('Blog', 'Notes on the language, compiler, runtime and the systems built with it', '/blog/'),
+    A('Releases', 'Toolchain channels, signing keys and every tagged release', '/releases/'),
     A('Switch light or dark theme', 'Toggle the colour theme', '', { run: () => { const b = document.querySelector('.theme-tg'); if (b) b.click(); } }),
     A('Hirsel on GitHub', 'github.com/hirsel-lang/hirsel', 'https://github.com/hirsel-lang/hirsel'),
   ];
