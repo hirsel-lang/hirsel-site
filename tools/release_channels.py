@@ -13,6 +13,7 @@ import re
 import subprocess
 from tempfile import NamedTemporaryFile
 import time
+from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -27,6 +28,7 @@ KEYS = f"{V2}/keys.json"
 CHANNELS = f"{V2}/channels.json"
 FLOATING = ("stable", "latest", "pre")
 STATE = "pointers.json"
+SEQUENCE_HEADER = "X-Hirsel-Catalog-Sequence"
 ENVELOPE_LIMIT = 128 << 10
 POINTER_LIFETIME = 30 * 24 * 60 * 60
 ROOT = Path(__file__).resolve().parents[1]
@@ -114,8 +116,9 @@ class Release:
 
 
 class Verifier:
-    def __init__(self, records, tool):
+    def __init__(self, records, tool, signer=None):
         self.tool = Path(tool).resolve()
+        self.signer = signer
         self.root = records / "trust" / "root.pub"
         self.keys = records / "trust" / "keys.json"
 
@@ -138,7 +141,10 @@ class Verifier:
         with NamedTemporaryFile() as wire:
             wire.write(encode(payload))
             wire.flush()
-            return self.run("sign-pointer", key, selector, str(issued), str(previous), wire.name, release.path).decode()
+            return subprocess.check_output([
+                self.signer, "pointer", "--tool", self.tool, "--key", key, "--selector", selector,
+                "--now", str(issued), "--previous", str(previous), "--payload", wire.name, "--record", release.path,
+            ]).decode()
 
 
 def select(releases, *, commits=False):
@@ -222,7 +228,7 @@ def render(records, verifier):
         files[CHANNELS] = b"{" + b",".join(members) + b"}\n", CACHE_CONTROL
         for name in pointers.keys() - set(FLOATING):
             files[pointer_path(name)] = (pointers[name] + "\n").encode(), CACHE_CONTROL
-    return files
+    return files, state["sequence"]
 
 
 def etag(content):
@@ -231,13 +237,15 @@ def etag(content):
 
 def populate(output, records, bootstrap, tool):
     tag_key(bootstrap)
-    files = render(records, Verifier(records, tool))
+    files, sequence = render(records, Verifier(records, tool))
     with (output / "_headers").open("a") as rules:
         for name, (content, cache) in files.items():
             path = output / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content)
             rules.write(f"\n/{name}\n  Cache-Control: {cache}\n  ETag: {etag(content)}\n")
+            if name == CHANNELS:
+                rules.write(f"  {SEQUENCE_HEADER}: {sequence}\n")
         rules.write(f"\n/install.sh\n  X-Hirsel-Bootstrap-Tag: {bootstrap}\n")
 
 
@@ -250,17 +258,36 @@ def verified_installer(tag):
     return script
 
 
-def verify_live_file(path, expected, cache):
+def verify_live_file(path, expected, cache, *, sequence=None):
     content, headers = fetch(f"{LIVE}/{quote(path, safe='/')}", len(expected), {"Cache-Control": "no-cache"})
     if (content != expected or headers.get_content_type() != "application/json"
-            or headers.get("ETag") != etag(expected) or headers.get("Cache-Control") != cache):
+            or headers.get("ETag") != etag(expected) or headers.get("Cache-Control") != cache
+            or sequence is not None and headers.get(SEQUENCE_HEADER) != str(sequence)):
         raise ValueError(f"served /{path} differs from the expected bytes or headers")
 
 
+def verify_forward(records, verifier):
+    files, sequence = render(records, verifier)
+    try:
+        _, headers = fetch(f"{LIVE}/{CHANNELS}", 0, {"Cache-Control": "no-cache"}, method="HEAD")
+    except HTTPError as error:
+        if error.code == 404 and sequence <= 1:
+            return
+        raise
+    header = headers.get(SEQUENCE_HEADER, "")
+    if not re.fullmatch(r"[1-9][0-9]{0,19}", header):
+        raise ValueError("live channel catalog lacks a valid pointer sequence")
+    live_sequence = int(header)
+    if sequence < live_sequence:
+        raise ValueError(f"refusing to lower the live pointer sequence {live_sequence} to {sequence}")
+    if sequence == live_sequence and headers.get("ETag") != etag(files[CHANNELS][0]):
+        raise ValueError(f"refusing to replace the live pointer snapshot at sequence {live_sequence}")
+
+
 def verify_live(records, bootstrap, verifier):
-    files = render(records, verifier)
+    files, sequence = render(records, verifier)
     for path, (wire, cache) in files.items():
-        verify_live_file(path, wire, cache)
+        verify_live_file(path, wire, cache, sequence=sequence if path == CHANNELS else None)
     installed, headers = fetch(f"{LIVE}/install.sh", 1 << 20, {"Cache-Control": "no-cache"})
     if headers.get("X-Hirsel-Bootstrap-Tag") != bootstrap or installed != verified_installer(bootstrap):
         raise ValueError("served installer differs from its pinned bootstrap release")
@@ -363,6 +390,8 @@ def promote(records, verifier, tag, key, commits):
         elif before == 0:
             raise ValueError("publish the initialized historical channels first")
         issued = int(time.time())
+        if issued < state["issued"]:
+            raise ValueError("signing clock precedes the accepted pointer checkpoint")
         commits = commits or any(name.startswith("commit:") for name in state["pointers"])
         snapshot = dict(sequence=before + 1, issued=issued, accepted=list(accepted), pointers={
             name: None if release is None else verifier.sign(name, issued, before, release, key)
@@ -383,12 +412,14 @@ def main():
     choice = promotion.add_mutually_exclusive_group(required=True)
     choice.add_argument("tag", nargs="?")
     choice.add_argument("--renew", action="store_true")
+    promotion.add_argument("--sign-release", type=Path, required=True)
     promotion.add_argument("--key", type=Path, required=True)
     promotion.add_argument("--commit-pointers", action="store_true",
                            help="sign commit shards with a commit-capable pointer grant")
     installer = commands.add_parser("fetch-installer")
     installer.add_argument("bootstrap")
     installer.add_argument("output", type=Path)
+    commands.add_parser("verify-forward")
     live = commands.add_parser("verify-live")
     live.add_argument("bootstrap")
     args = parser.parse_args()
@@ -397,11 +428,13 @@ def main():
         return
     if not args.tool:
         parser.error("pass --tool or set HIRSEL_RELEASE_TOOL to the hirsel-release binary")
-    verifier = Verifier(RECORDS, args.tool)
+    verifier = Verifier(RECORDS, args.tool, getattr(args, "sign_release", None))
     if args.command == "stage":
         stage(RECORDS, verifier, args.tag, args.envelope)
     elif args.command == "promote":
         promote(RECORDS, verifier, args.tag, args.key, args.commit_pointers)
+    elif args.command == "verify-forward":
+        verify_forward(RECORDS, verifier)
     else:
         verify_live(RECORDS, args.bootstrap, verifier)
 
