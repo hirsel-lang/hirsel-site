@@ -2,17 +2,15 @@
   <header class="pl-hero">
     <svg class="topo" viewBox="0 0 320 110" aria-hidden="true" fill="none"><path d="M12 104C68 82 114 34 192 26c56-6 92 14 126 30" stroke="currentColor" stroke-width="1"/><path d="M38 106C94 84 134 48 206 42c48-4 82 12 112 28" stroke="currentColor" stroke-width="1"/><path d="M72 108C124 88 158 62 222 58c40-2 68 10 96 26" stroke="currentColor" stroke-width="1"/><path d="M114 108C158 92 186 76 238 74c30-1 54 9 80 22" stroke="currentColor" stroke-width="1"/></svg>
     <p class="eyebrow"><span class="pip" aria-hidden="true"></span><a href="/gallery/">Gallery</a>&nbsp;/&nbsp;<a href="/gallery/#live">Live demos</a></p>
-    <h1>JavaScript &amp; TypeScript, in a Hirsel sandbox</h1>
-    <p class="lede">A JavaScript and TypeScript bytecode VM written in Hirsel, with its own lexer, parser, compiler and garbage-collected heap, compiled to one {{wasm_bytes}}-byte Wasm32 module that imports nothing. It has no clock, no network and no files. It has hard budgets on steps, bytes and call depth. Write code below, or pick a preset that tries to spin, grow or recurse forever. Each run ends with a JSON value or a typed refusal, and the same input always costs the same number of steps.</p>
+    <h1>JavaScript &amp; TypeScript VM</h1>
+    <p class="lede">A pure Hirsel bytecode VM built for agent Code Mode. Run short JS or TypeScript scripts under hard step, memory, and call-depth limits with no ambient I/O. Compiled to one {{wasm_bytes}}-byte Wasm32 module with zero imports, running live in a browser worker below.</p>
     <dl class="wf-facts">
       <div><dt>compute.wasm</dt><dd>{{wasm_bytes}} B</dd></div>
       <div><dt>Wasm imports</dt><dd>0</dd></div>
       <div><dt>VM source</dt><dd>21,066 lines of Hirsel</dd></div>
       <div><dt>Package</dt><dd><a href="https://github.com/hirsel-lang/js/tree/{{commit}}">hirsel-lang/js@{{commit_short}}</a></dd></div>
-      <div><dt>Hirsel</dt><dd><code>3dd63a7c</code></dd></div>
-      <div><dt>SHA-256</dt><dd><code title="4ada1f91ea9e116ca68bfe8dbf66d3a3ab05fa57af598d2f043ba83b8e669f36">4ada1f91…9f36</code></dd></div>
     </dl>
-    <nav class="pl-toc" aria-label="On this page"><a href="#play-title"><span>00</span>Playground</a><a href="#run-title"><span>01</span>What runs in this tab</a><a href="#src-title"><span>02</span>Source</a></nav>
+    <nav class="pl-toc" aria-label="On this page"><a href="#why-title"><span>01</span>Why Code Mode</a><a href="#run-title"><span>02</span>How it runs</a><a href="#src-title"><span>03</span>Source</a></nav>
   </header>
 </div>
 
@@ -20,26 +18,26 @@
   <h2 id="play-title" class="sr-only">Playground</h2>
   <div class="ck-in">
     <div class="ck-bar">
-      <span class="ck-id"><b>js.evaluate</b><span class="sep">/</span>compute.wasm <span>{{wasm_bytes}} B</span><span class="sep">·</span><span>0 imports</span></span>
-      <span class="ck-status" id="ckStatus" role="status"><i aria-hidden="true"></i><span>waiting to load compute.wasm</span></span>
+      <span class="ck-id"><b>js.evaluate</b></span>
+      <span class="ck-status" id="ckStatus" role="status"><i aria-hidden="true"></i><span>Loading compute.wasm…</span></span>
     </div>
     <div class="jp-load" id="jpLoad" aria-hidden="true"><i id="jpLoadBar"></i></div>
 
     <div class="jp-presets" role="group" aria-label="Presets">
       <div class="jp-pg">
-        <p class="jp-pk">Language</p>
+        <span class="jp-pk">Examples</span>
         <div class="jp-pl">
-          <button type="button" class="jp-p" data-preset="closures" aria-pressed="true"><span class="n">1</span>Closures</button>
-          <button type="button" class="jp-p" data-preset="typescript" aria-pressed="false"><span class="n">2</span>TypeScript</button>
-          <button type="button" class="jp-p" data-preset="pipeline" aria-pressed="false"><span class="n">3</span>JSON pipeline</button>
+          <button type="button" class="jp-p" data-preset="closures" aria-pressed="true">Closures</button>
+          <button type="button" class="jp-p" data-preset="typescript" aria-pressed="false">TypeScript</button>
+          <button type="button" class="jp-p" data-preset="pipeline" aria-pressed="false">JSON pipeline</button>
         </div>
       </div>
-      <div class="jp-pg">
-        <p class="jp-pk">Try to escape the budget</p>
+      <div class="jp-pg jp-pg-x">
+        <span class="jp-pk">Hit a budget</span>
         <div class="jp-pl">
-          <button type="button" class="jp-p jp-p-x" data-preset="loop" aria-pressed="false"><span class="n">4</span>Infinite loop</button>
-          <button type="button" class="jp-p jp-p-x" data-preset="memory" aria-pressed="false"><span class="n">5</span>Memory bomb</button>
-          <button type="button" class="jp-p jp-p-x" data-preset="recursion" aria-pressed="false"><span class="n">6</span>Deep recursion</button>
+          <button type="button" class="jp-p jp-p-x" data-preset="loop" aria-pressed="false">Infinite loop</button>
+          <button type="button" class="jp-p jp-p-x" data-preset="memory" aria-pressed="false">Memory bomb</button>
+          <button type="button" class="jp-p jp-p-x" data-preset="recursion" aria-pressed="false">Deep recursion</button>
         </div>
       </div>
     </div>
@@ -53,25 +51,20 @@
         <div class="jp-act">
           <button type="button" class="b b-run" id="bRun" disabled><span class="ico" aria-hidden="true"></span>Run</button>
           <button type="button" class="b b-stop" id="bStop" hidden>Stop</button>
-          <span class="jp-keys" id="jpKeys"><kbd class="mod">Ctrl</kbd><kbd>Enter</kbd> runs · <kbd>Tab</kbd> indents · <kbd>Esc</kbd> then <kbd>Tab</kbd> leaves</span>
+          <span class="jp-keys" id="jpKeys"><kbd class="mod">Ctrl</kbd><kbd>Enter</kbd> to run</span>
           <span class="jp-bytes" id="jpBytes">0 / 8,192 B</span>
         </div>
       </div>
 
       <div class="jp-out" id="jpOut" aria-live="polite" aria-busy="false">
         <div class="jp-empty" id="jpEmpty">
-          <p class="jp-ek">Two budgets bound every run</p>
-          <dl>
-            <div><dt>The VM's own limits</dt><dd>Steps, charged bytes and call depth are charged inside the Hirsel program. A run that spends one stops with a <code>LimitError</code> that names it.</dd></div>
-            <div><dt>Hirsel's invocation limits</dt><dd>Wasm work and memory for the whole call are bounded by the Hirsel compute ABI. Spending them ends the call with a typed failure, <code>OutOfTime</code> or <code>Capacity</code>.</dd></div>
-          </dl>
-          <p class="jp-eh">Pick a preset or write your own, then press Run.</p>
+          <p class="jp-eh" id="jpEmptyMsg">Loading compute.wasm and running the first preset…</p>
         </div>
         <div class="jp-res" id="jpRes" hidden>
           <div class="jp-verdict"><span class="jp-v" id="jpV"></span><span class="jp-ms" id="jpMs"></span></div>
           <div class="jp-meters">
             <div class="jp-m" id="mSteps"><div class="jp-mh"><span>Steps</span><b></b></div><div class="jp-mb"><i></i></div></div>
-            <div class="jp-m" id="mBytes"><div class="jp-mh"><span>Peak charged bytes</span><b></b></div><div class="jp-mb"><i></i></div></div>
+            <div class="jp-m" id="mBytes"><div class="jp-mh"><span>Peak memory</span><b></b></div><div class="jp-mb"><i></i></div></div>
           </div>
           <div class="jp-blk" id="jpErr" hidden><p class="jp-bk">Error</p><div class="jp-err" id="jpErrBody"></div></div>
           <div class="jp-blk" id="jpVal" hidden><p class="jp-bk">Value <span id="jpValN"></span></p><pre class="jp-json" id="jpValBody"></pre></div>
@@ -82,46 +75,137 @@
     </div>
 
     <div class="jp-budget" role="group" aria-labelledby="budK">
-      <div class="jp-bh"><p class="jp-pk" id="budK">Budgets</p><button type="button" class="b b-reset" id="bDefaults">Restore defaults</button></div>
-      <div class="jp-bg">
-        <fieldset class="jp-fs">
-          <legend>JS VM limits <code>cellLimits</code></legend>
-          <label class="jp-sl"><span class="jp-sk">steps</span><input type="range" id="sSteps" min="0" max="11" step="1"><output for="sSteps" id="oSteps"></output></label>
-          <label class="jp-sl"><span class="jp-sk">charged_bytes</span><input type="range" id="sBytes" min="0" max="6" step="1"><output for="sBytes" id="oBytes"></output></label>
-          <label class="jp-sl"><span class="jp-sk">depth</span><input type="range" id="sDepth" min="1" max="64" step="1"><output for="sDepth" id="oDepth"></output></label>
-        </fieldset>
-        <fieldset class="jp-fs">
-          <legend>Hirsel invocation limits <code>invocationLimits</code></legend>
-          <label class="jp-sl"><span class="jp-sk">steps</span><input type="range" id="sHSteps" min="0" max="10" step="1"><output for="sHSteps" id="oHSteps"></output></label>
-          <label class="jp-sl"><span class="jp-sk">bytes</span><input type="range" id="sHBytes" min="0" max="12" step="1"><output for="sHBytes" id="oHBytes"></output></label>
-          <p class="jp-fn">Lower these below what a preset needs and the Hirsel compute ABI ends the call before the VM's own limits are reached.</p>
-        </fieldset>
+      <div class="jp-bh">
+        <span class="jp-pk" id="budK">VM budgets</span>
+        <button type="button" class="b b-reset" id="bDefaults">Reset</button>
       </div>
+      <div class="jp-vm-row">
+        <label class="jp-sl">
+          <span class="jp-sl-h"><span class="jp-sk">Steps</span><output for="sSteps" id="oSteps"></output></span>
+          <input type="range" id="sSteps" min="0" max="11" step="1">
+        </label>
+        <label class="jp-sl">
+          <span class="jp-sl-h"><span class="jp-sk">Memory</span><output for="sBytes" id="oBytes"></output></span>
+          <input type="range" id="sBytes" min="0" max="6" step="1">
+        </label>
+        <label class="jp-sl">
+          <span class="jp-sl-h"><span class="jp-sk">Call depth</span><output for="sDepth" id="oDepth"></output></span>
+          <input type="range" id="sDepth" min="1" max="64" step="1">
+        </label>
+      </div>
+      <details class="jp-adv" id="jpAdv">
+        <summary><span>Host invocation limits</span><span class="jp-adv-hint" id="jpAdvHint">2B steps · 64 MiB</span></summary>
+        <div class="jp-adv-body">
+          <div class="jp-adv-grid">
+            <label class="jp-sl">
+              <span class="jp-sl-h"><span class="jp-sk">Host steps</span><output for="sHSteps" id="oHSteps"></output></span>
+              <input type="range" id="sHSteps" min="0" max="10" step="1">
+            </label>
+            <label class="jp-sl">
+              <span class="jp-sl-h"><span class="jp-sk">Host memory</span><output for="sHBytes" id="oHBytes"></output></span>
+              <input type="range" id="sHBytes" min="0" max="12" step="1">
+            </label>
+          </div>
+          <p class="jp-fn">Outer bounds enforced by Hirsel's compute ABI. Lower them below what a script needs to trigger <code>OutOfTime</code> or <code>Capacity</code> before the VM's own limits fire.</p>
+        </div>
+      </details>
     </div>
   </div>
 </section>
 
 <div class="pl-wide pl-body">
-  <section class="where-sec" aria-labelledby="run-title">
+  <section class="why-sec" aria-labelledby="why-title">
     <p class="part-no">01</p>
-    <h2 id="run-title" class="pl-h2">What runs in this tab</h2>
-    <p class="pl-lead">This page's script never runs your code. It posts the source and the budgets to a Web Worker, and the worker makes one call to <code>js.evaluate</code> in the Wasm module. A run that never ends blocks only the worker. Stop terminates the worker and loads a fresh one.</p>
-    <div class="where">
-      <div class="where-col">
-        <h3>The VM</h3>
-        <p><a href="https://github.com/hirsel-lang/js/tree/{{commit}}"><code>hirsel.ai/js@1</code></a> is 21,066 lines of Hirsel in 39 files that depend only on <code>std@1</code>. It parses JavaScript and the erasable parts of TypeScript: annotations, interfaces, generics, enums, parameter properties, <code>as</code> and <code>satisfies</code>. It compiles to bytecode and runs closures, classes and accessors, generators, async functions and Promises, UTF-16 strings, BigInt, JSON, RegExp and the common collections. Imports, <code>with</code> and decorators are syntax errors. Its laws, 1,219 more lines, are in <code>laws.hirsel</code>.</p>
+    <h2 id="why-title" class="pl-h2">Why a JS/TS VM in Hirsel</h2>
+    <p class="pl-lead">When an LLM agent fetches several records, filters rows, and branches on the results, ordinary tool calling burns 10 to 20 sequential model turns and floods context with raw payloads. Code Mode flips that loop: the model writes one short TypeScript or JavaScript body that orchestrates host tool calls in one shot and returns plain JSON.</p>
+
+    <div class="cm-snip">
+      <div class="cm-snip-head"><span>Example Code Mode body</span><span>hirsel.ai/lash-codemode@1</span></div>
+<pre class="pl-code cm-code"><code><span class="ln">const ids: number[] = [17, 29];</span>
+<span class="ln">const rows = await Promise.all(ids.map((id) =&gt; tools["read_note"]({ id })));</span>
+<span class="ln">console.info("notes read", rows.length);</span>
+<span class="ln">return rows.map((row) =&gt; row.title);</span></code></pre>
+    </div>
+
+    <p class="cm-prose">Each run starts fresh inside <code>hirsel.ai/js@1</code> with only the bindings placed on <code>tools</code> and no filesystem, network, clock, or environment. When a script awaits a tool, <code>codemode_poll</code> yields the requested intents and parks the VM cleanly. The host checks permissions, runs any human approvals or sibling tools, then resumes execution via <code>codemode_deliver</code>.</p>
+
+    <div class="table-wrap">
+      <table class="cb-table cmp-table">
+        <thead>
+          <tr>
+            <th scope="col">Axis</th>
+            <th scope="col">hirsel.ai/js@1</th>
+            <th scope="col">QuickJS</th>
+            <th scope="col">Pi Code Mode</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Runtime &amp; boundary</th>
+            <td class="hir-cell">Pure Hirsel on <code>std@1</code>; zero C, zero FFI, 0 Wasm imports</td>
+            <td>C engine embedded via FFI, or compiled to Wasm with a WASI shim</td>
+            <td><code>quickjs-wasi</code> in a worker thread per run on Node/Bun, or a remote Durable Object on Cloudflare</td>
+          </tr>
+          <tr>
+            <th scope="row">TypeScript</th>
+            <td class="hir-cell">Parsed natively with parse-time type erasure; no transpiler</td>
+            <td>JavaScript only; requires a separate transpiler or fork</td>
+            <td>JavaScript only; caller transpiles outside if needed</td>
+          </tr>
+          <tr>
+            <th scope="row">Resource limits</th>
+            <td class="hir-cell">Deterministic instruction steps, pre-allocation byte charges, and call depth, wrapped in outer compute ABI limits</td>
+            <td>Heap cap via <code>JS_SetMemoryLimit</code> plus periodic <code>JS_SetInterruptHandler</code> callbacks</td>
+            <td><code>memoryLimitBytes</code> plus wall-clock <code>timeoutMs</code> and worker <code>terminate()</code></td>
+          </tr>
+          <tr>
+            <th scope="row">Replay &amp; suspension</th>
+            <td class="hir-cell">Seeded RNG, virtual clock, identical step/byte charge on replay; yields on <code>await</code> without holding a thread</td>
+            <td>Wall-clock interrupts vary by host speed; long C builtins may skip interrupt polls</td>
+            <td>Journals tool results and virtual time for replay; long C builtins on Bun can outlive <code>terminate()</code></td>
+          </tr>
+          <tr>
+            <th scope="row">Startup &amp; capabilities</th>
+            <td class="hir-cell">In-process inside a Place or browser Wasm module; microsecond startup; explicit <code>tools</code> only</td>
+            <td>Fast embeddable C runtime; host wires sandboxing and capabilities</td>
+            <td>Fresh worker or remote sandbox per call; injected <code>tools</code> with no <code>fetch</code>, timers, or <code>process</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="why2">
+      <div class="why2-col">
+        <h3>Compared with QuickJS</h3>
+        <p>QuickJS is mature, small, and covers far more of modern ECMAScript than <code>hirsel.ai/js@1</code> does today. We built a native VM for the embedding boundary and deterministic metering. Pulling QuickJS into a Place means shipping C across FFI or carrying a WASI shim, adding a separate transpiler for TypeScript, and halting runaway loops via wall-clock interrupts or OOM errors. Writing the VM in pure Hirsel eliminates C and Wasm imports, parses TypeScript directly, and bills every step and allocation ahead of time so the same script hits identical costs in a Place or a browser tab.</p>
       </div>
-      <div class="where-col">
-        <h3>The boundary</h3>
-        <p><code>hirsel sdk ts --target wasm32</code> turned the package's single compute export into <code>compute.wasm</code> and a typed loader. The loader refuses the module unless its SHA-256 matches the SDK's pin and it imports nothing, so the VM has no host functions to call. Each run starts with seed zero and logical time zero, so the same source under the same budgets returns the same value and charges the same steps, byte for byte. A result must be plain JSON of at most 16 KiB. The console keeps up to 64 entries, and the source may be up to 8 KiB.</p>
+      <div class="why2-col">
+        <h3>Compared with Pi's Code Mode and external sandboxes</h3>
+        <p><a href="https://github.com/earendil-works/pi/tree/main/packages/codemode"><code>@earendil-works/pi-codemode</code></a> isolates agent scripts well: it injects only approved tools into <code>quickjs-wasi</code> without <code>fetch</code>, timers, or <code>process</code>. To contain execution, it spawns a worker thread per run on Node/Bun or dispatches to a remote Durable Object on Cloudflare under a wall-clock timeout; other setups spin up V8 isolates or containers. Our VM runs in-process with microsecond startup and no worker-per-call or container hop. Awaiting a tool returns control directly to the Place so approvals, capability checks, and durable journaling happen in regular Hirsel code.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="where-sec" aria-labelledby="run-title">
+    <p class="part-no">02</p>
+    <h2 id="run-title" class="pl-h2">How it runs in this tab</h2>
+    <p class="pl-lead">The page never evaluates your code on the main thread. It sends source and limits to a Web Worker that calls <code>js.evaluate</code> in <code>compute.wasm</code>. A runaway script blocks only the worker; Stop kills it and starts a fresh one.</p>
+    <div class="why2">
+      <div class="why2-col">
+        <h3>What the VM supports</h3>
+        <p><a href="https://github.com/hirsel-lang/js/tree/{{commit}}"><code>hirsel.ai/js@1</code></a> spans 21,066 lines across 39 files on top of <code>std@1</code>, verified by 1,219 lines of laws in <code>laws.hirsel</code>. It parses JavaScript alongside erasable TypeScript syntax—type annotations, interfaces, generics, string enums, parameter properties, <code>as</code>, and <code>satisfies</code>—and executes closures, classes, generators, <code>async</code>/<code>await</code>, Promises, UTF-16 strings, BigInt, JSON, RegExp, and standard collections. Modules, <code>with</code>, and decorators fail at parse time.</p>
+      </div>
+      <div class="why2-col">
+        <h3>The browser boundary</h3>
+        <p><code>hirsel sdk ts --target wasm32</code> compiled the single compute export into <code>compute.wasm</code> and a typed loader. Before instantiating, the loader checks the pinned SHA-256 and rejects any module declaring Wasm imports. Each run begins at seed 0 and logical time 0, accepts up to 8 KiB of source, keeps up to 64 console entries within 8 KiB, and returns plain JSON up to 16 KiB.</p>
       </div>
     </div>
   </section>
 
   <section class="src" aria-labelledby="src-title">
-    <p class="part-no">02</p>
-    <h2 id="src-title" class="pl-h2">The Hirsel source, verbatim</h2>
-    <p class="pl-lead">These two files are the package's public face, copied from <a href="https://github.com/hirsel-lang/js/tree/{{commit}}">hirsel-lang/js@{{commit_short}}</a>. <code>js.hirsel</code> checks the limits and compiles the cell. It ends with <a href="https://github.com/hirsel-lang/js/blob/{{commit}}/js.hirsel#L187-L205"><code>evaluate</code></a>, the function this page calls. <code>cell_types.hirsel</code> declares the limits, the usage and the typed errors you see in the output.</p>
+    <p class="part-no">03</p>
+    <h2 id="src-title" class="pl-h2">Source</h2>
+    <p class="pl-lead">Copied verbatim from <a href="https://github.com/hirsel-lang/js/tree/{{commit}}">hirsel-lang/js@{{commit_short}}</a>, built with compiler <code>3dd63a7c</code> and <code>compute.wasm</code> SHA-256 <code title="4ada1f91ea9e116ca68bfe8dbf66d3a3ab05fa57af598d2f043ba83b8e669f36">4ada1f91…9f36</code>. <code>js.hirsel</code> validates budgets, compiles the cell, and exports <a href="https://github.com/hirsel-lang/js/blob/{{commit}}/js.hirsel#L187-L205"><code>evaluate</code></a>; <code>cell_types.hirsel</code> declares the budget and error types.</p>
     <div class="code-tabs">
       <div class="ct-bar" role="tablist" aria-label="Source files">
         <button type="button" role="tab" id="tab-js" aria-controls="panel-js" aria-selected="true">js.hirsel <span>{{lines:js}}</span></button>

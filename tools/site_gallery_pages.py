@@ -84,8 +84,9 @@ PAGES = (
         slug="js",
         title="JavaScript & TypeScript VM",
         description=(
-            "A JavaScript and TypeScript bytecode VM written in Hirsel, compiled to one Wasm32 "
-            "module with no imports. Run code in your browser under hard step, byte and depth budgets."
+            "A deterministic JavaScript and TypeScript VM written in Hirsel for agent Code Mode, "
+            "compiled to one zero-import Wasm32 module. Run scripts in your browser under hard step, "
+            "memory, and depth budgets."
         ),
         repo="hirsel-lang/js",
         commit="d5fe58e5041dd6a7db3fc0e11f8a8f3ef74dd88e",

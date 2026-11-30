@@ -3,8 +3,8 @@ title   = "JavaScript & TypeScript VM"
 group   = "live"
 order   = 17
 status  = "live"
-kicker  = "live · runs in your browser · hirsel-lang/js"
-summary = "A JavaScript and TypeScript bytecode VM written in 21,066 lines of Hirsel: lexer, parser, compiler and garbage-collected heap. `hirsel sdk ts --target wasm32` compiles it to a 7,496,096-byte Wasm module with no imports, and the playground runs it in a Web Worker. Write closures, generics or a JSON pipeline, or try an infinite loop, a memory bomb or unbounded recursion. Each run returns JSON or a typed LimitError for steps, bytes or depth, and the same run always charges the same steps."
+kicker  = "live · Code Mode VM · hirsel-lang/js"
+summary = "Built for agent Code Mode: instead of burning a dozen sequential tool calls, a model runs one short JS or TypeScript script in a sandboxed VM and returns plain JSON. Written in 21,066 lines of pure Hirsel and compiled to a single 7,496,096-byte Wasm32 module with zero imports, every run executes deterministically under hard step, memory, and call-depth budgets."
 
 [visual]
 kind    = "code"
@@ -17,7 +17,7 @@ for (;;) {
 }
 // → LimitError · ChargedBytes, before memory is spent
 """
-caption = "The memory-bomb preset. The VM charges every allocation against the byte budget before making it."
+caption = "Memory-bomb preset: the VM bills every allocation against the byte budget before allocating."
 
 [[proof]]
 value  = "7,496,096 B"

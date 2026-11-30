@@ -35,11 +35,11 @@
   if (!stage) return;
   const PRESETS = [
     {id: "closures", source: "// Closures keep their own environment; functions are ordinary values.\nconst counter = (start = 0) => {\n  let n = start;\n  return { next: () => ++n, peek: () => n };\n};\nconst compose = (...fns) => (x) => fns.reduceRight((v, f) => f(v), x);\n\nconst ids = counter(100);\nconst tag = compose((s) => `#${s}`, (n) => n.toString(16));\nconst issued = [ids.next(), ids.next(), ids.next()].map(tag);\n\nconsole.log(\"issued\", ids.peek() - 100, \"ids\");\nissued\n"},
-    {id: "typescript", source: "// TypeScript runs directly: types are checked for syntax, then erased.\nenum Tier { Free = \"free\", Pro = \"pro\", Team = \"team\" }\ninterface Account { id: string; balance: number; tier: Tier }\ntype Result<T, E = string> = { ok: true; value: T } | { ok: false; error: E };\n\nfunction withdraw<A extends Account>(acct: A, amount: number): Result<A> {\n  if (amount <= 0) return { ok: false, error: \"amount must be positive\" };\n  if (acct.balance < amount) return { ok: false, error: `insufficient funds in ${acct.id}` };\n  return { ok: true, value: { ...acct, balance: acct.balance - amount } };\n}\n\nclass Ledger<T extends Account> {\n  private rows: T[] = [];\n  constructor(public readonly name: string) {}\n  add(row: T): this { this.rows.push(row); return this; }\n  total(): number { return this.rows.reduce((sum, r) => sum + r.balance, 0); }\n}\n\nconst acct: Account = { id: \"acct_1\", balance: 120, tier: Tier.Pro };\nconst attempts = [withdraw(acct, 50), withdraw(acct, 500), withdraw(acct, -1)];\nconst ledger = new Ledger(\"main\");\nfor (const r of attempts) if (r.ok) ledger.add(r.value);\n\n({\n  ledger: ledger.name,\n  total: ledger.total(),\n  tier: acct.tier,\n  errors: attempts.filter((r) => !r.ok).map((r) => (r as { error: string }).error),\n})\n"},
-    {id: "pipeline", source: "// Parse, reshape, group and serialize: plain data in, plain JSON out.\nconst raw = `[\n  {\"city\": \"Lisbon\",    \"temps\": [14, 17, 21, 19]},\n  {\"city\": \"Oslo\",      \"temps\": [-3, 2, 6, 1]},\n  {\"city\": \"Singapore\", \"temps\": [27, 28, 31, 29]},\n  {\"city\": \"Denver\",    \"temps\": [2, 11, 19, 8]},\n  {\"city\": \"Cape Town\", \"temps\": [16, 21, 25, 18]}\n]`;\n\nconst rows = JSON.parse(raw).map(({ city, temps }) => ({\n  city,\n  mean: Math.round((temps.reduce((a, b) => a + b, 0) / temps.length) * 10) / 10,\n  range: Math.max(...temps) - Math.min(...temps),\n}));\n\nconst ranked = rows.toSorted((a, b) => b.mean - a.mean);\nconst bands = Object.groupBy(ranked, (r) => (r.mean >= 20 ? \"warm\" : r.mean >= 10 ? \"mild\" : \"cold\"));\n\nconsole.log(`${rows.length} cities, widest range: ${ranked.toSorted((a, b) => b.range - a.range)[0].city}`);\nObject.fromEntries(Object.entries(bands).map(([band, list]) => [band, list.map((r) => r.city)]))\n"},
-    {id: "loop", source: "// No watchdog thread and no timeout: the VM charges every instruction\n// to the step budget and stops the run with a typed LimitError.\nlet spins = 0;\nwhile (true) {\n  spins++;\n}\n"},
-    {id: "memory", source: "// Every turn doubles the string. The VM charges each allocation to the\n// byte budget before making it, so the run stops before memory is spent.\nlet s = \"hirsel\";\nfor (;;) {\n  s = s + s;\n  console.log(s.length, \"chars\");\n}\n"},
-    {id: "recursion", source: "// The depth budget counts frames: the script itself plus every call.\n// At depth 64, depth(62) is 63 calls deep and fits. depth(63) does not.\nfunction depth(n) {\n  return n === 0 ? 0 : 1 + depth(n - 1);\n}\n\nconsole.log(\"depth(62) =\", depth(62));\ndepth(63)\n"},
+    {id: "typescript", source: "// TypeScript runs directly: types are parsed and erased, no transpiler.\nenum Tier { Free = \"free\", Pro = \"pro\", Team = \"team\" }\ninterface Account { id: string; balance: number; tier: Tier }\ntype Result<T, E = string> = { ok: true; value: T } | { ok: false; error: E };\n\nfunction withdraw<A extends Account>(acct: A, amount: number): Result<A> {\n  if (amount <= 0) return { ok: false, error: \"amount must be positive\" };\n  if (acct.balance < amount) return { ok: false, error: `insufficient funds in ${acct.id}` };\n  return { ok: true, value: { ...acct, balance: acct.balance - amount } };\n}\n\nclass Ledger<T extends Account> {\n  private rows: T[] = [];\n  constructor(public readonly name: string) {}\n  add(row: T): this { this.rows.push(row); return this; }\n  total(): number { return this.rows.reduce((sum, r) => sum + r.balance, 0); }\n}\n\nconst acct: Account = { id: \"acct_1\", balance: 120, tier: Tier.Pro };\nconst attempts = [withdraw(acct, 50), withdraw(acct, 500), withdraw(acct, -1)];\nconst ledger = new Ledger(\"main\");\nfor (const r of attempts) if (r.ok) ledger.add(r.value);\n\n({\n  ledger: ledger.name,\n  total: ledger.total(),\n  tier: acct.tier,\n  errors: attempts.filter((r) => !r.ok).map((r) => (r as { error: string }).error),\n})\n"},
+    {id: "pipeline", source: "// Parse, reshape, group, and serialize: plain data in, plain JSON out.\nconst raw = `[\n  {\"city\": \"Lisbon\",    \"temps\": [14, 17, 21, 19]},\n  {\"city\": \"Oslo\",      \"temps\": [-3, 2, 6, 1]},\n  {\"city\": \"Singapore\", \"temps\": [27, 28, 31, 29]},\n  {\"city\": \"Denver\",    \"temps\": [2, 11, 19, 8]},\n  {\"city\": \"Cape Town\", \"temps\": [16, 21, 25, 18]}\n]`;\n\nconst rows = JSON.parse(raw).map(({ city, temps }) => ({\n  city,\n  mean: Math.round((temps.reduce((a, b) => a + b, 0) / temps.length) * 10) / 10,\n  range: Math.max(...temps) - Math.min(...temps),\n}));\n\nconst ranked = rows.toSorted((a, b) => b.mean - a.mean);\nconst bands = Object.groupBy(ranked, (r) => (r.mean >= 20 ? \"warm\" : r.mean >= 10 ? \"mild\" : \"cold\"));\n\nconsole.log(`${rows.length} cities, widest range: ${ranked.toSorted((a, b) => b.range - a.range)[0].city}`);\nObject.fromEntries(Object.entries(bands).map(([band, list]) => [band, list.map((r) => r.city)]))\n"},
+    {id: "loop", source: "// No watchdog thread or timer: the VM bills every instruction\n// and stops at the step budget with a typed LimitError.\nlet spins = 0;\nwhile (true) {\n  spins++;\n}\n"},
+    {id: "memory", source: "// Each turn doubles the string. Allocations are charged before\n// they happen, so the run stops before memory is spent.\nlet s = \"hirsel\";\nfor (;;) {\n  s = s + s;\n  console.log(s.length, \"chars\");\n}\n"},
+    {id: "recursion", source: "// Depth counts frames: the script plus each call.\n// At 64, depth(62) fits (63 calls); depth(63) exceeds the limit.\nfunction depth(n) {\n  return n === 0 ? 0 : 1 + depth(n - 1);\n}\n\nconsole.log(\"depth(62) =\", depth(62));\ndepth(63)\n"},
   ];
   const WASM_BYTES = 7496096;
   const SOURCE_MAX = 8192;
@@ -59,10 +59,11 @@
   const el = {
     status: $('#ckStatus span'), bar: $('#jpLoadBar'),
     src: $('#jpSrc'), gut: $('#jpGut'), bytes: $('#jpBytes'), run: $('#bRun'), stop: $('#bStop'),
-    out: $('#jpOut'), empty: $('#jpEmpty'), res: $('#jpRes'), v: $('#jpV'), ms: $('#jpMs'),
+    out: $('#jpOut'), empty: $('#jpEmpty'), emptyMsg: $('#jpEmptyMsg'), res: $('#jpRes'), v: $('#jpV'), ms: $('#jpMs'),
     mSteps: $('#mSteps'), mBytes: $('#mBytes'),
     err: $('#jpErr'), errBody: $('#jpErrBody'), val: $('#jpVal'), valN: $('#jpValN'), valBody: $('#jpValBody'),
     log: $('#jpLog'), logN: $('#jpLogN'), logBody: $('#jpLogBody'), det: $('#jpDet'), defaults: $('#bDefaults'),
+    advHint: $('#jpAdvHint'),
   };
   const sliders = {
     steps: [$('#sSteps'), $('#oSteps')], bytes: [$('#sBytes'), $('#oBytes')], depth: [$('#sDepth'), $('#oDepth')],
@@ -86,6 +87,12 @@
     const [input] = sliders[key];
     return key === 'depth' ? Number(input.value) : LADDER[key][Number(input.value)];
   }
+  function paintHostHint() {
+    if (!el.advHint) return;
+    const hs = sliderValue('hsteps'), hb = sliderValue('hbytes');
+    el.advHint.textContent = `${short(hs)} steps · ${bytesLabel(hb)}`;
+    el.advHint.classList.toggle('changed', hs !== DEFAULTS.hsteps || hb !== DEFAULTS.hbytes);
+  }
   function paintSlider(key) {
     const [input, output] = sliders[key];
     const value = sliderValue(key);
@@ -93,6 +100,7 @@
     input.setAttribute('aria-valuetext', output.textContent);
     const span = Number(input.max) - Number(input.min);
     input.style.setProperty('--fill', `${((Number(input.value) - Number(input.min)) / span) * 100}%`);
+    if (key === 'hsteps' || key === 'hbytes') paintHostHint();
   }
   function setSlider(key, value) {
     const [input] = sliders[key];
@@ -112,7 +120,7 @@
   el.defaults.addEventListener('click', () => { for (const key of Object.keys(sliders)) setSlider(key, DEFAULTS[key]); });
 
   // ---- Editor -------------------------------------------------------------------------------
-  let badLine = 0;
+  let badLine = 0, userActed = false, autoRan = false;
   function paintGutter() {
     const lines = el.src.value.split('\n').length;
     let html = '';
@@ -123,7 +131,7 @@
     el.bytes.textContent = `${fmt(n)} / ${fmt(SOURCE_MAX)} B`;
     el.bytes.classList.toggle('over', n > SOURCE_MAX);
   }
-  el.src.addEventListener('input', () => { badLine = 0; paintGutter(); for (const b of presetBtns) b.setAttribute('aria-pressed', 'false'); });
+  el.src.addEventListener('input', () => { userActed = true; badLine = 0; paintGutter(); for (const b of presetBtns) b.setAttribute('aria-pressed', 'false'); });
   el.src.addEventListener('scroll', () => { el.gut.scrollTop = el.src.scrollTop; });
 
   // Tab indents (Shift+Tab dedents) so code can be typed; Esc releases the next Tab to move focus.
@@ -137,7 +145,7 @@
     el.src.dispatchEvent(new Event('input'));
   }
   el.src.addEventListener('keydown', e => {
-    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); run(); return; }
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); userActed = true; run(); return; }
     if (e.key === 'Escape') { tabEscapes = true; return; }
     if (e.key !== 'Tab' || tabEscapes || e.altKey || e.ctrlKey || e.metaKey) { tabEscapes = false; return; }
     e.preventDefault();
@@ -164,11 +172,11 @@
     paintGutter();
   }
   for (const b of presetBtns) {
-    b.addEventListener('click', () => { loadPreset(b.dataset.preset); if (ready && !running) run(); });
+    b.addEventListener('click', () => { userActed = true; loadPreset(b.dataset.preset); if (ready && !running) run(); else if (!ready) { pending = true; startWorker(); } });
   }
 
   // ---- Worker -------------------------------------------------------------------------------
-  let worker = null, ready = false, running = null, nextId = 1, loadStarted = 0;
+  let worker = null, ready = false, running = null, nextId = 1;
   const history = new Map();
 
   function setStatus(state, text) {
@@ -178,7 +186,6 @@
   function startWorker() {
     if (worker) return;
     ready = false;
-    loadStarted = performance.now();
     el.run.disabled = true;
     el.bar.style.width = '0%';
     setStatus('loading', 'loading compute.wasm…');
@@ -191,10 +198,20 @@
         ready = true;
         el.bar.style.width = '100%';
         el.run.disabled = false;
-        setStatus('true', `ready · ${fmt(data.size)} B, ${data.imports} imports · loaded in ${fmt(Math.round(data.loadMs))} ms`);
-        if (pending) { pending = false; run(); }
+        setStatus('true', `ready · loaded in ${fmt(Math.round(data.loadMs))} ms`);
+        if (pending) {
+          pending = false;
+          autoRan = true;
+          run();
+        } else if (!autoRan && !userActed) {
+          autoRan = true;
+          run();
+        } else if (el.emptyMsg) {
+          el.emptyMsg.textContent = 'Press Run or pick a preset.';
+        }
       } else if (data.kind === 'fatal') {
         setStatus('fatal', `compute.wasm failed to load: ${data.message}`);
+        if (el.emptyMsg) el.emptyMsg.textContent = `Could not load compute.wasm: ${data.message}`;
       } else if (running && data.id === running.id) {
         finish(data);
       }
@@ -218,11 +235,11 @@
     worker.postMessage({kind: 'run', id: running.id, source, ...b});
     el.run.disabled = true;
     el.out.setAttribute('aria-busy', 'true');
-    setStatus('running', 'running in the worker…');
+    setStatus('running', 'running…');
     // A run that is still going after a moment can be stopped by terminating the worker.
     stopTimer = setTimeout(() => { if (running) el.stop.hidden = false; }, 250);
   }
-  el.run.addEventListener('click', run);
+  el.run.addEventListener('click', () => { userActed = true; run(); });
   el.stop.addEventListener('click', () => {
     if (!running) return;
     const elapsed = performance.now() - running.started;
@@ -239,15 +256,15 @@
     el.out.setAttribute('aria-busy', 'false');
     if (ready) {
       el.run.disabled = false;
-      setStatus('true', `ready · last run ${fmt(Math.round(data.ms))} ms`);
+      setStatus('true', `ready · ${fmt(Math.round(data.ms))} ms`);
     }
     render(job, data);
   }
 
-  function meter(node, used, budget, on) {
+  function meter(node, used, budget, on, format) {
     node.classList.toggle('off', !on);
     node.classList.toggle('full', on && used >= budget);
-    node.querySelector('b').textContent = on ? `${fmt(used)} / ${fmt(budget)}` : '—';
+    node.querySelector('b').textContent = on ? `${format(used)} / ${format(budget)}` : '—';
     node.querySelector('i').style.width = on ? `${Math.min(100, (used / budget) * 100)}%` : '0';
   }
 
@@ -260,11 +277,11 @@
   }
 
   const LIMIT_TEXT = {
-    Steps: 'The run spent its whole step budget. The VM charges each instruction before it runs, so the loop stopped at the boundary.',
-    ChargedBytes: 'The next allocation would have passed the byte budget. The VM charges every string, array and object before it makes it.',
-    Depth: 'The next call would have passed the depth budget. Frames are counted before they are pushed.',
-    ResultBytes: 'The final value serializes to more than 16 KiB of JSON.',
-    Source: 'The source is longer than 8 KiB.',
+    Steps: 'Spent the step budget. Every instruction is charged before it runs.',
+    ChargedBytes: 'Next allocation exceeds the memory budget. Strings, arrays, and objects are billed before allocation.',
+    Depth: 'Next call exceeds the call-depth budget. Frames are counted before they push.',
+    ResultBytes: 'Return value exceeds the 16 KiB JSON limit.',
+    Source: 'Source exceeds the 8 KiB limit.',
   };
   function jumpTo(site) {
     el.src.focus();
@@ -287,27 +304,27 @@
     el.empty.hidden = true;
     el.res.hidden = false;
     const cell = job.budgets.cell, inv = job.budgets.invocation;
-    el.ms.textContent = `${fmt(Math.round(data.ms))} ms in the worker`;
+    el.ms.textContent = `${fmt(Math.round(data.ms))} ms`;
     el.err.hidden = el.val.hidden = el.log.hidden = true;
     el.errBody.innerHTML = el.valBody.innerHTML = el.logBody.innerHTML = '';
     badLine = 0;
 
     if (data.stopped) {
       el.v.dataset.kind = 'stopped';
-      el.v.textContent = 'Stopped by you';
-      meter(el.mSteps, 0, Number(cell.steps), false);
-      meter(el.mBytes, 0, Number(cell.charged_bytes), false);
-      el.det.innerHTML = 'The worker was terminated mid-run and a fresh one is loading. The page itself never stalled.';
+      el.v.textContent = 'Stopped';
+      meter(el.mSteps, 0, Number(cell.steps), false, fmt);
+      meter(el.mBytes, 0, Number(cell.charged_bytes), false, bytesLabel);
+      el.det.innerHTML = 'Worker terminated mid-run; loading a fresh one. The page stayed responsive.';
       paintGutter();
       return;
     }
     if (data.kind === 'fault') {
       el.v.dataset.kind = 'refused';
-      el.v.textContent = 'The loader refused the call';
+      el.v.textContent = 'Loader refused call';
       el.err.hidden = false;
       el.errBody.innerHTML = `<div class="msg">${esc(data.message)}</div>`;
-      meter(el.mSteps, 0, Number(cell.steps), false);
-      meter(el.mBytes, 0, Number(cell.charged_bytes), false);
+      meter(el.mSteps, 0, Number(cell.steps), false, fmt);
+      meter(el.mBytes, 0, Number(cell.charged_bytes), false, bytesLabel);
       el.det.textContent = '';
       paintGutter();
       return;
@@ -316,20 +333,20 @@
       // The Hirsel compute ABI ended the call: invocationLimits, not the VM's cellLimits.
       const h = data.host;
       el.v.dataset.kind = 'refused';
-      meter(el.mSteps, 0, Number(cell.steps), false);
-      meter(el.mBytes, 0, Number(cell.charged_bytes), false);
+      meter(el.mSteps, 0, Number(cell.steps), false, fmt);
+      meter(el.mBytes, 0, Number(cell.charged_bytes), false, bytesLabel);
       el.err.hidden = false;
       if (h.tag === 'Failed') {
         const c = h.causes[0] || {};
-        el.v.innerHTML = `Hirsel ended the call <code>${esc(c.kind || 'Failed')}</code>`;
+        el.v.innerHTML = `Host limit <code>${esc(c.kind || 'Failed')}</code>`;
         const why = c.kind === 'OutOfTime'
-          ? `The whole call spent its ${fmt(inv.steps)} invocation steps before the VM reached a result or its own step limit.`
+          ? `Call spent all ${fmt(inv.steps)} host steps before reaching a result or the VM step budget.`
           : c.kind === 'Capacity'
-            ? `The call asked for ${fmt(c.requested)} more bytes with ${fmt(c.available)} left of its ${bytesLabel(Number(inv.bytes))} invocation budget.`
-            : 'The Hirsel compute ABI stopped the call.';
-        el.errBody.innerHTML = `<div class="nm">invocationLimits · ${esc(c.kind || h.tag)}</div><p>${esc(why)} Raise the Hirsel invocation limits to let the VM's own budgets decide.</p>`;
+            ? `Call requested ${fmt(c.requested)} B with ${fmt(c.available)} B left of its ${bytesLabel(Number(inv.bytes))} host budget.`
+            : 'Hirsel compute ABI stopped the call.';
+        el.errBody.innerHTML = `<div class="nm">invocationLimits · ${esc(c.kind || h.tag)}</div><p>${esc(why)} Raise host invocation limits to let VM budgets decide.</p>`;
       } else {
-        el.v.innerHTML = `Hirsel ended the call <code>${esc(h.tag)}</code>`;
+        el.v.innerHTML = `Host limit <code>${esc(h.tag)}</code>`;
         el.errBody.innerHTML = `<div class="msg">${esc(JSON.stringify(h))}</div>`;
       }
       el.det.textContent = '';
@@ -339,8 +356,8 @@
 
     const usage = data.usage;
     const err = data.error;
-    meter(el.mSteps, Number(usage.steps), Number(cell.steps), true);
-    meter(el.mBytes, Number(usage.peak_bytes), Number(cell.charged_bytes), true);
+    meter(el.mSteps, Number(usage.steps), Number(cell.steps), true, fmt);
+    meter(el.mBytes, Number(usage.peak_bytes), Number(cell.charged_bytes), true, bytesLabel);
     if (!err) {
       el.v.dataset.kind = 'ok';
       el.v.textContent = 'Returned';
@@ -385,7 +402,7 @@
       el.log.hidden = false;
       el.logN.textContent = String(data.logs.length);
       el.logBody.innerHTML = data.logs.map(l => `<li class="${esc(l.level)}"><span class="lv">${esc(l.level)}</span><span class="tx">${esc(l.text)}</span></li>`).join('')
-        + (data.truncation && data.truncation.logs ? '<li class="more">Further output was dropped at the 64-entry, 8 KiB console limit.</li>' : '');
+        + (data.truncation && data.truncation.logs ? '<li class="more">Output truncated at 64 entries / 8 KiB.</li>' : '');
     }
 
     // Determinism: the same source under the same budgets must charge exactly the same.
@@ -393,12 +410,12 @@
     const now = `${usage.steps}/${usage.peak_bytes}`;
     const before = history.get(key);
     history.set(key, now);
-    el.det.innerHTML = `Charged <b>${fmt(usage.steps)}</b> steps and peaked at <b>${bytesLabel(Number(usage.peak_bytes))}</b> of VM heap. `
+    el.det.innerHTML = `<b>${fmt(usage.steps)}</b> steps · <b>${fmt(usage.peak_bytes)} B</b> peak heap. `
       + (before === undefined
-        ? 'Run it again: same source, same budgets, same charge.'
+        ? 'Run again to confirm identical cost.'
         : before === now
-          ? '<span class="same">Identical to the previous run of this source under these budgets.</span>'
-          : `Differs from the previous run (${esc(before)}).`);
+          ? '<span class="same">Identical to previous run.</span>'
+          : `Differs from previous run (${esc(before)}).`);
     paintGutter();
   }
 

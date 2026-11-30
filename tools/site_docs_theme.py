@@ -733,6 +733,7 @@ CONTENT_CSS = """
 """
 
 GALLERY_CSS = """
+html{scroll-behavior:auto}
 .side-page.active{color:var(--ink);background:var(--paper);box-shadow:inset 2px 0 0 var(--red)}
 .side-tags{display:inline-flex;align-items:center;gap:7px;flex:none}
 .side-page .wu{width:10px;font:400 10px/1 var(--mono);color:var(--red);text-align:center}
