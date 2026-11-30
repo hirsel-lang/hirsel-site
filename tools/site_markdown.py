@@ -75,6 +75,8 @@ HEADING_RE = re.compile(r"^(#{1,4})\s+(.*)$")
 BULLET_RE = re.compile(r"^- (.*)$")
 ORDERED_RE = re.compile(r"^(\d+)\. (.*)$")
 TABLE_SEP_RE = re.compile(r"^\|?[\s:-]+\|[\s|:-]*$")
+# a spec rule stated as a paragraph, "**GIT-1. The binding.** ...": it gets an anchor like a rule heading's
+RULE_PARA_RE = re.compile(r"^\*\*([A-Z][A-Z0-9]*-\d+[a-z]?\. [^*]+?)\.?\*\*")
 INLINE_RE = re.compile(
     r"(`[^`]+`|\*\*[^*]+\*\*|\*[^*\n]+\*|\[\^[A-Za-z0-9-]+\](?!:)|\[[^\]]+\]\([^)]+\))"
 )
@@ -579,8 +581,11 @@ def render_markdown(
             para.append(lines[idx].strip())
             idx += 1
         text = " ".join(para)
+        rule = RULE_PARA_RE.match(text)
         if text == "Outcome: success.":
             out.append('<p class="outcome-note">Outcome: success.</p>')
+        elif rule:
+            out.append(f'<p class="rule" id="{next_id(rule.group(1))}">{inline(text)}</p>')
         else:
             out.append(f"<p>{inline(text)}</p>")
         prev_was_runnable = False

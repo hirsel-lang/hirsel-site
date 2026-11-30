@@ -11,6 +11,7 @@ import html
 import json
 
 from site_checks import CHECK_CSS, CHECK_JS, DOCS_CHECK_CSS, DOCS_CHECK_JS
+from site_search import SEARCH_CSS, SEARCH_JS, SEARCH_TRIGGER_HTML
 from site_theme import THEME_BOOT_JS, THEME_COLOR, THEME_CSS, THEME_TOGGLE_HTML, THEME_TOGGLE_JS
 
 ORIGIN = "https://hirsel.ai"
@@ -307,6 +308,10 @@ main.doc .part-lead{font-size:16.5px;line-height:1.6;color:var(--body);margin-bo
   margin:22px 0 8px;font:600 15.5px/1.35 var(--sans);color:var(--ink);
   scroll-margin-top:78px;
 }
+/* a spec rule stated as a paragraph carries its own anchor; the one linked to is marked */
+main.doc p.rule{scroll-margin-top:78px}
+main.doc :is(h2,h3,h4,p.rule):target{animation:target-flash 2.4s var(--ease)}
+@keyframes target-flash{from,30%{background:rgb(var(--red-rgb) / .1);box-shadow:-10px 0 0 rgb(var(--red-rgb) / .1),10px 0 0 rgb(var(--red-rgb) / .1)}}
 .spec-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 28px}
 .spec-card{
   display:flex;flex-direction:column;gap:3px;padding:12px 15px;border-radius:9px;
@@ -445,6 +450,9 @@ td code{white-space:nowrap}
 }
 .ops-cell{font:400 12.5px/1.6 var(--mono);color:var(--body);word-break:break-word}
 .ops-num{font:500 13px/1.4 var(--mono);color:var(--mute);text-align:right;white-space:nowrap}
+#stdTable tr[id]{scroll-margin-top:78px}
+#stdTable tr:target td{background:rgb(var(--red-rgb) / .07)}
+#stdTable tr:target td:first-child{box-shadow:inset 2px 0 0 var(--red)}
 
 /* Install page cards & source drawer */
 .info-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0 28px}
@@ -510,11 +518,14 @@ td code{white-space:nowrap}
   .code-block pre code{padding:0 14px}
   .code-block .ln.no{width:calc(100% + 28px);margin:0 -14px;padding:0 14px 0 11px}
 }
+/* with the search in the bar, X steps out of the docs header on the narrowest phones; it stays in the footer */
+@media (max-width:374px){header.top .right .gh.x{display:none}}
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   aside.sidebar,.pill-copy,.nav-card,header.top .nav a::after{transition:none}
+  main.doc :is(h2,h3,h4,p.rule):target{animation:none}
 }
-""" + CHECK_CSS + DOCS_CHECK_CSS
+""" + CHECK_CSS + DOCS_CHECK_CSS + SEARCH_CSS
 
 DOCS_JS = THEME_TOGGLE_JS + """
 const AGENT_TXT = [
@@ -661,14 +672,18 @@ if (stdInput) {
     btns.forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
     apply();
   }));
-  document.addEventListener('keydown', e => {
-    if (e.key === '/' && document.activeElement !== stdInput && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) {
-      e.preventDefault();
-      stdInput.focus();
+  // a module linked to (the site search names /docs/std/#std-<module>) is never filtered away
+  const reveal = () => {
+    const row = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (row && row.hidden && rows.includes(row)) {
+      stdInput.value = ''; mode = 'all';
+      btns.forEach(x => x.setAttribute('aria-pressed', x.dataset.filter === 'all' ? 'true' : 'false'));
+      apply(); row.scrollIntoView();
     }
-  });
+  };
+  addEventListener('hashchange', reveal);
 }
-""" + CHECK_JS + DOCS_CHECK_JS
+""" + CHECK_JS + DOCS_CHECK_JS + SEARCH_JS
 
 
 # Shared by /gallery/ and /blog/: figure plates, proof strips, callouts and the links row.
@@ -847,10 +862,10 @@ main.doc.read{display:block;max-width:none;margin:0;padding:0 0 88px}
   .row-title{font-size:22px}
   .prose{font-size:16.5px}
 }
-/* The bar keeps its four links on one line down to 360px; X stays in the footer. */
+/* The bar keeps its four links and the search on one line down to 360px; X and GitHub stay in the footer. */
 @media (max-width:420px){
   body.reading header.top .nav{gap:14px}
-  body.reading header.top .right .gh.x{display:none}
+  body.reading header.top .right .gh{display:none}
 }
 @media (prefers-reduced-motion:reduce){
   .row-title,.row-arrow{transition:none}
@@ -1139,6 +1154,7 @@ def render_page(
             f'  <a class="brand" href="/" aria-label="Hirsel home">{RAM_MARK_SVG}<span class="wm wmfont">hirsel</span></a>',
             f'  <nav class="nav" aria-label="{"Documentation" if nav == "docs" else "Site"}">{top_nav_html}</nav>',
             '  <div class="right">',
+            f"    {SEARCH_TRIGGER_HTML}",
             f'    <button class="pill-copy" id="copyAgent" type="button" title="Copy Hirsel docs and install links for coding agents" aria-live="polite">{COPY_ICON}{OK_ICON}<span class="lbl"><span class="idle">Copy for agents</span><span class="done" aria-hidden="true">Copied</span></span></button>',
             f'    <a class="gh x" href="{X_URL}" aria-label="Hirsel on X" title="Hirsel on X">{X_ICON}</a>',
             f'    <a class="gh" href="{GITHUB_REPO}" aria-label="Source on GitHub" title="Source on GitHub">{GITHUB_ICON}</a>',

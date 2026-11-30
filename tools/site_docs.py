@@ -445,7 +445,7 @@ def build_std_page(api_index_md: str, ref: str, parser, query, groups) -> str:
         search_blob = html.escape(f"{mod} {ops}".lower(), quote=True)
         ext_html = '<span class="ext-badge">extends core</span>' if is_ext else ""
         rows_html.append(
-            f'<tr data-mod="{html.escape(mod, quote=True)}" '
+            f'<tr id="std-{html.escape(mod, quote=True)}" data-mod="{html.escape(mod, quote=True)}" '
             f'data-ext="{"yes" if is_ext else "no"}" data-search="{search_blob}">'
             f'<td><a class="mod-link" href="{html.escape(href, quote=True)}">{html.escape(mod)}</a></td>'
             f"<td>{ext_html}</td>"
@@ -478,7 +478,7 @@ def build_std_page(api_index_md: str, ref: str, parser, query, groups) -> str:
             'Modules marked <strong>extends core</strong> merge into their core module name (for example, <code>list.sort</code>). '
             f'Read the <a href="{html.escape(overview_url, quote=True)}">API overview on GitHub</a> or click any module for its full contract.</p>',
             '<div class="std-controls">',
-            f'  <input class="std-search" id="stdSearch" type="search" placeholder="Filter {total_modules} modules or {total_ops:,} operations (press /)" aria-label="Filter standard library modules and operations">',
+            f'  <input class="std-search" id="stdSearch" type="search" placeholder="Filter {total_modules} modules or {total_ops:,} operations" aria-label="Filter standard library modules and operations">',
             '  <div class="std-filters" role="group" aria-label="Module filter">',
             f'    <button class="pill-btn" type="button" data-filter="all" aria-pressed="true">All ({total_modules})</button>',
             f'    <button class="pill-btn" type="button" data-filter="ext" aria-pressed="false">Extends core ({total_extends})</button>',

@@ -17,10 +17,11 @@ The toolchain is ad-hoc signed, not notarized; `curl | sh` installs it on macOS 
 | --- | --- |
 | `site/` | Hand-written pages and assets: the landing page, fonts, `_headers` |
 | `content/` | The gallery and blog: one Markdown file per gallery entry (`content/gallery/`) and per post (`content/blog/`), their WebP images, the diagrams (`content/diagrams/`), and each gallery page (`content/gallery/<slug>/`: its page, Hirsel sources and, for a playable one, its Wasm module). `tools/site_content.py --check` and `tools/site_gallery_pages.py --check` run their laws |
-| `tools/` | Python generators that turn a Hirsel checkout's docs into `/docs/`, `/docs/std/`, `/docs/spec/`, `primer.md`, `cookbook.md`, `api-index.md`, `llms.txt`, `llms-full.txt` and `sitemap.xml`, and `content/` into `/gallery/` (with its own pages), `/blog/` and the Atom feed |
+| `tools/` | Python generators that turn a Hirsel checkout's docs into `/docs/`, `/docs/std/`, `/docs/spec/`, `primer.md`, `cookbook.md`, `api-index.md`, `llms.txt`, `llms-full.txt`, `sitemap.xml` and `search-index.json`, and `content/` into `/gallery/` (with its own pages), `/blog/` and the Atom feed |
 | `src/main.hirsel` | The server's entry: settings, listener, graceful stop |
 | `src/site.hirsel` | Loading the built site, clean-URL resolution, `_headers` rules, the route table |
 | `tests/site_laws.hirsel` | The server's laws (`hirsel test`) |
+| `tests/test_site_search.py` | The search index's laws, checked against the built site and its sources |
 | `hirsel.hcfg` | The package, with the server's limit and grants in `program` |
 | `Dockerfile`, `fly.toml`, `.github/workflows/deploy.yml` | The image and its deployment |
 
@@ -76,6 +77,22 @@ it), then `localStorage["hirsel-theme"]`, then the system preference, and sets
 `<html data-theme>`. The switch writes both and fires a `hirsel:theme` event; the homepage hill
 and the payment ledger repaint their canvases on it. Without script the site stays light and the
 switch is hidden.
+
+## Search
+
+`tools/site_search.py` holds the site search: the index builder, the header trigger and the
+`⌘K` / `Ctrl+K` / `/` palette (its styles and script). The docs shell imports the palette. The
+homepage is hand-written, so the tool writes three marked regions into `site/index.html`: the
+styles, the trigger button and the script. Run `tools/site_search.py` after changing the palette.
+`tools/build_site.py` runs `tools/site_search.py --check`, then, once every page is generated,
+`tools/site_search.py --out-dir`. That step reads the built pages and writes
+`/search-index.json`: every page, its headings, every spec rule ID (heading or bold paragraph),
+every std module with each operation and its signature (from `core/std` at the release tag), and
+the blog and gallery. It then stamps the index's digest into every page as
+`/search-index.json?v=DIGEST`, so `_headers` can serve the index as immutable for a year. A page
+loads the index on the first open of the palette, or when the pointer or focus reaches the
+trigger. `tests/test_site_search.py` checks the built index against its sources (spec rule IDs,
+`API-INDEX.md`, front matter, the ids each page really has); the image build runs it.
 
 ## The server
 

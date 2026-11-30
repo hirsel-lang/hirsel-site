@@ -56,11 +56,13 @@ COPY tools/ tools/
 COPY releases/ releases/
 COPY site/ site/
 COPY content/ content/
+COPY tests/test_site_search.py tests/
 COPY --from=installer /installer/install.sh /installer/install.sh
 ENV HIRSEL_REPO=/src/hirsel
 RUN python3 tools/site_highlight.py --check \
     && python3 tools/build_site.py --release-tag "${HIRSEL_REF}" --installer /installer/install.sh --out /out/_site \
-    && python3 tools/site_check_links.py --site-dir /out/_site --release-tag "${HIRSEL_REF}"
+    && python3 tools/site_check_links.py --site-dir /out/_site --release-tag "${HIRSEL_REF}" \
+    && SITE_DIR=/out/_site RELEASE_TAG="${HIRSEL_REF}" python3 -m unittest tests/test_site_search.py
 
 # ---- The server: laws, then a release build ---------------------------------------------
 FROM debian:bookworm-slim AS server
