@@ -4,7 +4,9 @@
 content/gallery/<slug>.md is one gallery entry (TOML front matter between `+++` lines, no body);
 content/blog/<slug>.md is one post (front matter, then Markdown). Images live under
 content/<collection>/img/<slug>/ and diagrams in content/diagrams/<name>.svg. One generator reads both
-collections, so the cross-links between them resolve in one place.
+collections, so the cross-links between them resolve in one place. A diagram too wide to read on a
+phone may have a portrait variant, content/diagrams/<name>.narrow.svg, which plates show at 640px and
+below in place of the wide one.
 
   site_content.py --check
       Run the content laws and exit non-zero on any breach. Needs no Hirsel checkout.
@@ -164,6 +166,10 @@ def retina_variant(path: Path) -> Path | None:
 
 def diagram_path(name: str) -> Path:
     return CONTENT / "diagrams" / f"{name}.svg"
+
+
+def narrow_diagram_path(name: str) -> Path:
+    return CONTENT / "diagrams" / f"{name}.narrow.svg"
 
 
 def diagram_title(svg: str) -> str:
@@ -387,9 +393,11 @@ def load() -> tuple[Content, list[str]]:
         if (target := post.meta.get("gallery")) is not None and target not in entry_slugs:
             errors.append(f"content/blog/{post.slug}.md: gallery {target!r} has no content/gallery/{target}.md")
 
-    for name in sorted(diagrams):
-        svg = diagram_path(name).read_text(encoding="utf-8")
-        where = f"content/diagrams/{name}.svg"
+    variants = [(name, name, diagram_path(name)) for name in sorted(diagrams)]
+    variants += [(name, f"{name}-narrow", narrow_diagram_path(name)) for name in sorted(diagrams) if narrow_diagram_path(name).is_file()]
+    for name, id_prefix, path in variants:
+        svg = path.read_text(encoding="utf-8")
+        where = f"content/diagrams/{path.name}"
         if "viewBox=" not in svg:
             errors.append(f"{where}: needs a viewBox")
         if not diagram_title(svg):
@@ -399,8 +407,8 @@ def load() -> tuple[Content, list[str]]:
         if re.search(r"<(linearGradient|radialGradient|filter)\b", svg):
             errors.append(f"{where}: no gradients or filters")
         for marker_id in re.findall(r'\bid="([^"]+)"', svg):
-            if not marker_id.startswith(f"{name}-"):
-                errors.append(f"{where}: id {marker_id!r} must start with {name}- so ids stay unique on a page")
+            if not marker_id.startswith(f"{id_prefix}-"):
+                errors.append(f"{where}: id {marker_id!r} must start with {id_prefix}- so ids stay unique on a page")
 
     content.entries.sort(key=lambda e: (list(GROUPS).index(e.meta.get("group", "live")) if e.meta.get("group") in GROUPS else 9, e.meta.get("order", 0)))
     content.posts.sort(key=lambda p: (-p.published.toordinal(), str(p.meta.get("title", "")).casefold()))
@@ -484,10 +492,16 @@ class Renderer:
 
     def diagram_svg(self, name: str) -> str:
         self.used_diagrams.add(name)
-        svg = diagram_path(name).read_text(encoding="utf-8")
-        svg = re.sub(r"<\?xml[^>]*>\s*", "", svg).strip()
-        title = diagram_title(svg)
-        return svg.replace("<svg ", f'<svg role="img" aria-label="{esc(title)}" ', 1)
+
+        def inline(path: Path, cls: str) -> str:
+            svg = re.sub(r"<\?xml[^>]*>\s*", "", path.read_text(encoding="utf-8")).strip()
+            attrs = f'role="img" aria-label="{esc(diagram_title(svg))}" ' + (f'class="{cls}" ' if cls else "")
+            return svg.replace("<svg ", f"<svg {attrs}", 1)
+
+        narrow = narrow_diagram_path(name)
+        if not narrow.is_file():
+            return inline(diagram_path(name), "")
+        return inline(diagram_path(name), "dg-wide") + inline(narrow, "dg-narrow")
 
     @staticmethod
     def mat(inner: str, enter: dict | None) -> str:

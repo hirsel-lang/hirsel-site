@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -26 340 446" width="340" height="446">
+<title>Order 41 at the fulfillment desk: the provider holds a receipt for the charge, the step journal says Started with no result, and the run waits in doubt with its PSP slot held</title>
+<defs>
+<marker id="workflow-engine-narrow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<pattern id="workflow-engine-narrow-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V6" stroke="currentColor" stroke-width="1.2" stroke-opacity=".5"/></pattern>
+</defs>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="none" stroke="currentColor" stroke-width="1.25">
+<rect x="10" y="14" width="140" height="56" rx="6"/>
+<path d="M80 70V94" marker-end="url(#workflow-engine-narrow-arrow)"/>
+<rect x="174" y="10" width="156" height="66" rx="6"/>
+<rect x="10" y="96" width="320" height="230" rx="10"/>
+<path d="M200 132V78" marker-end="url(#workflow-engine-narrow-arrow)"/>
+<path d="M226 78V132" stroke-dasharray="3 4" stroke-opacity=".55"/>
+<path d="M221 82l10 10M231 82l-10 10" stroke-width="1.6"/>
+<rect x="24" y="132" width="292" height="44" rx="6" fill="#CB271F" stroke="none"/>
+<rect x="24" y="188" width="22" height="14" rx="3" fill="url(#workflow-engine-narrow-hatch)"/>
+<rect x="52" y="188" width="22" height="14" rx="3"/>
+<rect x="80" y="188" width="22" height="14" rx="3"/>
+<rect x="24" y="236" width="84" height="26" rx="13"/>
+<rect x="116" y="236" width="70" height="26" rx="13"/>
+<rect x="194" y="236" width="122" height="26" rx="13" stroke-dasharray="4 3"/>
+<rect x="24" y="274" width="292" height="36" rx="6"/>
+<path d="M170 310V346" marker-end="url(#workflow-engine-narrow-arrow)"/>
+<rect x="90" y="348" width="160" height="62" rx="6"/>
+</g>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="currentColor">
+<text x="22" y="38" font-weight="700">order 41</text>
+<text x="22" y="56" fill-opacity=".65">€24 field guide</text>
+<text x="186" y="32" font-weight="700">PSP</text>
+<text x="186" y="50" fill-opacity=".65">receipt: charged</text>
+<text x="186" y="66" fill-opacity=".65">original key</text>
+<text x="194" y="90" text-anchor="end" font-size="10" fill-opacity=".75">charge</text>
+<text x="24" y="118" font-weight="700">fulfillment desk</text>
+<text x="316" y="118" text-anchor="end" fill-opacity=".65">one Place</text>
+<text x="36" y="151" font-weight="700" fill="#FBF8F1">step 0 · Started, no result</text>
+<text x="36" y="168" fill="#FBF8F1">In doubt: reply missing</text>
+<text x="112" y="199" fill-opacity=".65">PSP slots: 1 active, 2 free</text>
+<text x="24" y="228" font-size="10" fill-opacity=".65">fanout after the charge fold</text>
+<text x="66" y="253" text-anchor="middle">warehouse</text>
+<text x="151" y="253" text-anchor="middle">email</text>
+<text x="255" y="253" text-anchor="middle" fill-opacity=".7">analytics DLQ</text>
+<text x="36" y="296" fill-opacity=".8">status outbox · v2 Charged</text>
+<text x="102" y="370" font-weight="700">partner sink</text>
+<text x="102" y="388" fill-opacity=".65">v2 · Charged</text>
+<text x="102" y="402" font-size="10" fill-opacity=".55">late v1 refused</text>
+</g>
+</svg>

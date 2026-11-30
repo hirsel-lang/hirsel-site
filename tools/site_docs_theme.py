@@ -681,6 +681,7 @@ CONTENT_CSS = """
 .plate.diagram .mat{padding:18px 16px;color:var(--ink);overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
 .plate.diagram svg{display:block;width:100%;height:auto;min-width:540px;margin:0 auto}
 .plate.diagram svg [fill="#FBF6EC"]{fill:var(--cream)}
+.plate.diagram svg.dg-narrow{display:none;min-width:0;max-width:420px}
 .plate figcaption{margin:10px 2px 0;font-size:13.5px;line-height:1.5;color:var(--mute);text-wrap:pretty}
 .fig-no{margin-right:8px;font:600 11.5px/1 var(--mono);letter-spacing:.06em;color:var(--red);white-space:nowrap}
 .fig-src{font:400 12px/1.5 var(--mono);color:var(--mute)}
@@ -711,6 +712,8 @@ CONTENT_CSS = """
   .proof>div:last-child:nth-child(odd){grid-column:1/-1}
   .plate .mat{padding:6px}
   .plate.diagram .mat{padding:14px 12px}
+  .plate.diagram svg.dg-wide{display:none}
+  .plate.diagram svg.dg-narrow{display:block}
 }
 """
 
