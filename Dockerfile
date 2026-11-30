@@ -48,7 +48,7 @@ COPY --from=toolchain-download /opt/hirsel/ /
 FROM rust:1.99.0-bookworm AS release-verifier-build
 WORKDIR /src
 RUN git init -q \
-    && git fetch -q --depth 1 https://github.com/hirsel-lang/hirsel a9cadcf491d43866dd8708123cb491f87fa81579 \
+    && git fetch -q --depth 1 https://github.com/hirsel-lang/hirsel db1337298891ea21a3c5646ee7a3760fe092f7d1 \
     && git checkout -q --detach FETCH_HEAD \
     && cargo build --locked --release -p hirsel-distribution --bin hirsel-release
 
