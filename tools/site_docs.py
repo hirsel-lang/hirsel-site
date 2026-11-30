@@ -330,10 +330,10 @@ def install_part_html(install_sh: str, ref: str, parser, query) -> str:
     options = card(
         [
             "# Pin a specific release tag",
-            f"HIRSEL_VERSION={tag_example} curl -fsSL https://hirsel.ai/install.sh | sh",
+            f"curl -fsSL https://hirsel.ai/install.sh | env HIRSEL_VERSION={tag_example} sh",
             "",
             "# Custom install directory (default: $HOME/.hirsel)",
-            "HIRSEL_INSTALL_DIR=/opt/hirsel curl -fsSL https://hirsel.ai/install.sh | sh",
+            'curl -fsSL https://hirsel.ai/install.sh | env HIRSEL_INSTALL_DIR="$HOME/my hirsel" sh',
             "",
             "# Skip editing shell rc files (.bashrc / .zshrc / fish)",
             "curl -fsSL https://hirsel.ai/install.sh | sh -s -- --no-modify-path",
@@ -341,8 +341,11 @@ def install_part_html(install_sh: str, ref: str, parser, query) -> str:
         "sh",
         "install-options",
     )
+    maintenance = " --quiesced" if "\n# bootstrap_tag=" in install_sh else ""
     uninstall = card(
-        ["curl -fsSL https://hirsel.ai/install.sh | sh -s -- --uninstall"], "sh", "install-uninstall"
+        [f"curl -fsSL https://hirsel.ai/install.sh | sh -s -- --uninstall{maintenance}"],
+        "sh",
+        "install-uninstall",
     )
     source = card(install_sh.splitlines(), "sh", "install-sh-source")
     install_lines = len(install_sh.splitlines())
@@ -388,7 +391,8 @@ def install_part_html(install_sh: str, ref: str, parser, query) -> str:
             heading("h2", "options", "Pin a version or uninstall"),
             "<p>Pin a release, choose an install prefix, or leave your shell rc files alone:</p>",
             options,
-            "<p>Remove every installed version and its PATH entries:</p>",
+            ("<p>Stop Hirsel processes before removing owned versions and PATH entries.</p>"
+             if maintenance else "<p>Remove installed versions and installer PATH entries.</p>"),
             uninstall,
             heading("h2", "source", "Read the installer"),
             "<p>The installer served at <code class=\"w\">https://hirsel.ai/install.sh</code> is shown verbatim below.</p>",

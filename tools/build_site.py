@@ -31,6 +31,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from release_channels import RECORDS, populate
+
 ESBUILD = ["npx", "--yes", "esbuild@0.28.2"]
 TOOLS = Path(__file__).resolve().parent
 SITE = TOOLS.parent / "site"
@@ -156,6 +158,7 @@ def main() -> None:
         shutil.rmtree(out)
     shutil.copytree(SITE, out)
     shutil.copyfile(args.installer, out / "install.sh")
+    populate(out, RECORDS, (RECORDS / "bootstrap-tag").read_text().strip())
     subprocess.run([sys.executable, str(TOOLS / "site_sync.py"), "--ref", ref, "--out-dir", str(out)], check=True)
     tag = [] if ref == "main" else ["--release-tag", ref]
     subprocess.run([sys.executable, str(TOOLS / "site_docs.py"), "--out-dir", str(out), *tag], check=True)

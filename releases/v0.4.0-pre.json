@@ -1,0 +1,16 @@
+{
+  "tag": "v0.4.0-pre",
+  "commit": "9993576bf3603e984b34145ea02c6e81b2b57f82",
+  "sums_sha256": "6bcd1b2de5b401bced9571aeb91140c4b354f8bb3d5e685b706ee6e654fe76a8",
+  "hosts": {
+    "x86_64-unknown-linux-gnu": {
+      "archive_sha256": "f55c94f7089c8ee80e4be72e56b2bd5ce746c0623057b4f8aaea37624f62fb7b",
+      "validation_job": 141040407866
+    },
+    "aarch64-apple-darwin": {
+      "archive_sha256": "87fed5caa53ad68f772dac7f24dbe87d49706f2733b9436eb6e40ff1e37565f9",
+      "validation_job": 141040684271
+    }
+  },
+  "validation_run": 46153784341
+}

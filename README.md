@@ -140,3 +140,13 @@ fly certs add www.hirsel.ai
 ```
 
 Then point the DNS records at the app.
+
+## Promote a toolchain release
+
+After the tag's Linux and macOS validation jobs succeed, run
+`python3 tools/release_channels.py record <tag> <validation-run-id>`
+with GitHub CLI access. Commit the accepted record under `releases/` on
+`main`. The site deploy generates the full channel catalog from those
+records and checks the deployed catalog and installer over HTTPS.
+`releases/bootstrap-tag` pins the published installer independently of
+the channels and the release used to build the site.
