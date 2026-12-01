@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate /releases/: the toolchain channels, the release trust, and the tagged releases.
+"""Generate /releases/: the install command, the latest release and its archives, every tagged release, and the release trust.
 
 The page is rendered at build time from releases/history.json (the tagged releases, newest
 first), so it reads in full without script. In the browser it then reads the signed catalog
@@ -81,8 +81,22 @@ def load_history() -> list[dict]:
     return rows
 
 
-def when(at: datetime) -> str:
-    return f'<time datetime="{at.strftime("%Y-%m-%dT%H:%M:%SZ")}">{at.strftime("%Y-%m-%d %H:%M")} UTC</time>'
+INSTALL = "curl -fsSL https://hirsel.ai/install.sh | sh"
+# docs/spec/release-statements.md, "Records": asset URLs are the class's fixed base, the tag, the basename.
+TAGGED_BASE = f"{GITHUB_REPO}/releases/download/"
+CLASS_LABELS = {"stable": "Stable", "pre": "Prerelease", "nightly": "Nightly build of main", "canary": "Canary build of main"}
+CHEVRON = (
+    '<svg class="chev" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" '
+    'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg>'
+)
+DOWNLOAD_ICON = (
+    '<svg class="dl-ic" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" '
+    'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg>'
+)
+
+
+def day(at: datetime) -> str:
+    return f'<time datetime="{at.strftime("%Y-%m-%dT%H:%M:%SZ")}" title="{at.strftime("%Y-%m-%d %H:%M")} UTC">{at.strftime("%Y-%m-%d")}</time>'
 
 
 def hosts_text(hosts: list[str]) -> str:
@@ -93,122 +107,213 @@ def commit_link(sha: str) -> str:
     return f'<a class="sha" data-f="commit" href="{GITHUB_REPO}/commit/{sha}">{sha[:7]}</a>'
 
 
-def command_block(label: str, command: str, slot: str = 'data-f="cmd"') -> str:
+def one_line(command: str, label: str, slot: str = "") -> str:
+    """A single command with its copy button: no title bar, one line."""
     return (
-        '<div class="code-block cmd">'
-        f'<div class="code-bar"><span class="code-meta"><span class="code-lang" data-f="cmdlabel">{esc(label)}</span></span>'
-        f'<button class="code-copy" type="button" aria-label="Copy command">{COPY_ICON}{OK_ICON}<span class="txt">Copy</span></button></div>'
-        f"<pre><code {slot}>{esc(command)}</code></pre></div>"
+        '<div class="code-block one">'
+        f"<pre><code{slot}>{esc(command)}</code></pre>"
+        f'<button class="code-copy" type="button" aria-label="Copy {esc(label)}">{COPY_ICON}{OK_ICON}<span class="txt">Copy</span></button>'
+        "</div>"
     )
 
 
-def channel_card(selector: str, what: str, builder: str, release: dict | None) -> str:
-    """One channel. At build time only `pre` is known (the newest tagged prerelease in the history)."""
-    live = release is not None
-    if selector == "stable":
-        empty = "No stable release yet. Hirsel is in prerelease."
-    else:
-        empty = "No build published yet."
-    if selector in ("canary", "nightly"):
-        label, command = "Follow", f"hirsel upgrade --channel {selector}"
-    elif live:
-        label, command = "Install or upgrade", f"hirsel upgrade --version {release['tag']}"
-    else:
-        label, command = "Follow", f"hirsel upgrade --channel {selector}"
+def upgrade_command(selector: str, tag: str) -> str:
+    # Toolchains up to LAST_WITHOUT_CHANNEL_FLAG have --version but not --channel.
+    return f"hirsel upgrade --version {tag}" if selector in ("stable", "pre") else f"hirsel upgrade --channel {selector}"
 
-    def row(key: str, term: str, value: str, shown: bool) -> str:
-        return f'<div data-row="{key}"{"" if shown else " hidden"}><dt>{term}</dt><dd>{value}</dd></div>'
 
+def archive_rows(tag: str, hosts: list[str]) -> str:
+    rows = []
+    for host in hosts:
+        name = f"hirsel-{tag}-{host}.tar.gz"
+        rows.append(
+            f'<tr><th scope="row"><a class="plat" href="{TAGGED_BASE}{esc(tag)}/{esc(name)}" download>'
+            f"{DOWNLOAD_ICON}{esc(HOST_NAMES.get(host, host))}</a></th>"
+            f'<td class="fn">{esc(name)}</td><td class="sz"></td></tr>'
+        )
+    return "".join(rows)
+
+
+def details(key: str, summary: str, body: str) -> str:
     return (
-        f'<article class="ch" id="ch-{selector}" data-ch="{selector}" data-state="{"live" if live else "empty"}" aria-labelledby="ch-{selector}-name">'
-        f'<div class="ch-head"><h3 class="ch-name" id="ch-{selector}-name">{selector}</h3>'
-        f'<span class="ch-state" data-f="state">{"Published" if live else "Empty"}</span></div>'
-        f'<p class="ch-what">{esc(what)} <span class="ch-by">{esc(builder)}</span></p>'
-        f'<p class="ch-tag" data-f="tag"{"" if live else " hidden"}>{esc(release["tag"]) if live else ""}</p>'
-        f'<p class="ch-empty" data-f="empty"{" hidden" if live else ""}>{esc(empty)}</p>'
-        '<dl class="ch-facts">'
-        + row("commit", "Commit", commit_link(release["commit"]) if live else '<a class="sha" data-f="commit" href="#"></a>', live)
-        + row("published", "Published", f'<span data-f="published">{when(release["at"]) if live else ""}</span>', live)
-        + row("hosts", "Hosts", f'<span data-f="hosts">{esc(hosts_text(release["hosts"])) if live else ""}</span>', live)
-        + row("pointer", "Pointer", '<span data-f="pointer"></span>', False)
-        + "</dl>"
-        + command_block(label, command)
-        + "</article>"
+        f'<details class="more" id="{key}"><summary>{CHEVRON}<span>{summary}</span></summary>'
+        f'<div class="more-body">{body}</div></details>'
     )
+
+
+def channel_rows(known: dict) -> str:
+    rows = []
+    for selector, what, builder in CHANNELS:
+        rec = known[selector]
+        state = esc(rec["tag"]) if rec else ("No stable release yet" if selector == "stable" else "Nothing published yet")
+        rows.append(
+            f'<div class="chan" data-ch="{selector}"><dt><code>{selector}</code></dt>'
+            f'<dd><span class="chan-what">{esc(what)} <span class="chan-by">{esc(builder)}</span></span>'
+            f'<span class="chan-now" data-f="now"{"" if rec else " data-empty"}>{state}</span></dd></div>'
+        )
+    return "".join(rows)
 
 
 RELEASES_CSS = """
-.read .rel{padding-top:56px}
-.rel .hero-doc{margin-bottom:8px}
-.rel .lead code{font-size:.84em}
-.live-line{display:flex;align-items:center;gap:8px;margin:14px 0 0!important;font:500 12px/1.4 var(--mono);color:var(--mute)}
-.live-dot{width:7px;height:7px;border-radius:50%;background:var(--tick);flex:none;transition:background-color var(--t-state) var(--ease)}
-.live-line[data-state="live"] .live-dot{background:var(--ok);box-shadow:0 0 0 3px rgb(var(--ok-rgb) / .16)}
-.live-line[data-state="error"] .live-dot{background:var(--red)}
-.rel h2{margin-top:56px}
-.rel .install{margin:0 0 6px}
-.ch-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:20px 0 12px}
-.ch{display:flex;flex-direction:column;min-width:0;padding:18px 18px 16px;border:1px solid var(--rule);border-radius:12px;background:var(--cream)}
-.ch[data-state="live"]{background:var(--paper)}
-.ch-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
-main.doc .ch-name{margin:0;font:600 13px/1 var(--mono);letter-spacing:.04em;color:var(--ink)}
-.ch-name::before{content:"";display:inline-block;width:7px;height:7px;margin-right:8px;border-radius:50%;background:var(--tick);vertical-align:1px}
-.ch[data-state="live"] .ch-name::before{background:var(--red)}
-.ch-state{padding:3px 8px;border:1px solid var(--rule);border-radius:999px;font:500 11px/1.2 var(--mono);color:var(--mute);white-space:nowrap}
-.ch[data-state="live"] .ch-state{border-color:rgb(var(--ok-rgb) / .35);color:var(--ok)}
-main.doc .ch-what{margin:10px 0 0;font-size:14px;line-height:1.5;color:var(--mute)}
-.ch-by{display:block;margin-top:2px;font:400 11.5px/1.4 var(--mono);color:var(--faint)}
-main.doc .ch-tag{margin:16px 0 0;font:600 21px/1.2 var(--mono);letter-spacing:-.02em;color:var(--ink);overflow-wrap:anywhere}
-main.doc .ch-empty{margin:16px 0 0;font-size:15px;line-height:1.5;color:var(--body)}
-.ch-facts{display:grid;gap:6px;margin:14px 0 16px;font-size:13.5px}
-.ch-facts>div{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;align-items:baseline}
-.ch-facts dt{font:500 11px/1.5 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
-.ch-facts dd{margin:0;color:var(--body);overflow-wrap:anywhere}
-.ch-facts .rel-time{color:var(--mute)}
-main.doc a.sha{font-family:var(--mono);font-size:13px}
-.ch .cmd{margin:auto 0 0}
-.code-block.cmd pre{padding:11px 0;font-size:13px}
-.latest-note{margin:0 0 8px!important;font-size:14px;color:var(--mute)}
-.keys-wrap{margin-top:18px}
-.keys td:first-child{white-space:nowrap}
-.keys .fp{font:500 12.5px/1.4 var(--mono);color:var(--ink)}
-.keys .grants{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none;max-width:none}
-.keys .grants li{margin:0;padding:2px 8px;border:1px solid var(--rule);border-radius:999px;font:500 11.5px/1.4 var(--mono);color:var(--body);white-space:nowrap}
-.keys .grants li b{font-weight:600;color:var(--mute)}
-.keys-meta{margin:10px 0 0!important;font:500 12px/1.5 var(--mono);color:var(--mute)}
-main.doc .fp-root{display:block;white-space:normal;margin:0 0 15px;max-width:var(--measure);padding:10px 14px;border:1px solid var(--rule);border-radius:8px;background:var(--paper);font:500 12.5px/1.5 var(--mono);color:var(--ink);overflow-wrap:anywhere}
-.fp-root span{display:block;font:500 11px/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
-.rel .links-row{display:flex;flex-wrap:wrap;gap:8px 22px;margin:16px 0 22px;padding:0;max-width:none;list-style:none;font-size:14.5px;font-weight:600}
-.rel .links-row li{margin:0}
-.rel .links-row a{white-space:nowrap}
-.hist td{white-space:nowrap}
-.hist td.h{white-space:normal;color:var(--mute)}
-.hist .tagc{font:600 13.5px/1.4 var(--mono);color:var(--ink)}
-.hist .mark{margin-left:8px;padding:1px 6px;border-radius:999px;background:var(--red-soft);font:500 10.5px/1.4 var(--mono);color:var(--red)}
-.hist-foot{margin-top:12px!important;font-size:14.5px}
-@media (max-width:720px){
-  .ch-grid{grid-template-columns:minmax(0,1fr)}
-}
+.read .rel{padding-top:60px}
+.rel .hero-doc{margin-bottom:0;padding-bottom:8px;border-bottom:0}
+.rel .hero-doc h1{margin-bottom:10px}
+.rel .hero-doc .lead{margin-bottom:22px}
+.code-block.one{display:flex;align-items:center;gap:8px;margin:0;padding-right:8px;max-width:640px}
+.code-block.one pre{flex:1;min-width:0;padding:13px 0;font-size:14px}
+.code-block.one .code-copy{flex:none}
+.hero-doc .req{max-width:none!important;margin:12px 0 0;font-size:13.5px;color:var(--mute)}
+.hero-doc .req code{font-size:12px}
+
+.sec{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;margin:64px 0 0;padding-bottom:12px;border-bottom:1px solid var(--rule)}
+main.doc .sec h2{margin:0;padding:0;border:0}
+.sec.first{margin-top:48px}
+.sec-aside{font:500 12px/1.4 var(--mono);color:var(--mute)}
+
+.chs{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--rule);border-radius:999px;background:var(--paper)}
+.chs button{padding:5px 12px;border-radius:999px;font:500 12.5px/1.2 var(--mono);color:var(--mute);transition:color var(--t-state) var(--ease),background-color var(--t-state) var(--ease)}
+.chs button:hover{color:var(--ink)}
+.chs button[aria-pressed="true"]{background:var(--cream);color:var(--ink);box-shadow:0 1px 2px rgb(var(--shade-rgb) / .12),inset 0 0 0 1px var(--rule)}
+
+.cur-tag{margin:22px 0 0!important;font:600 30px/1.1 var(--mono);letter-spacing:-.025em;color:var(--ink);overflow-wrap:anywhere}
+.cur-meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 0;margin:10px 0 0!important;font-size:14px;color:var(--mute)}
+.cur-meta>*+*::before{content:"·";display:inline-block;margin:0 9px;color:var(--faint)}
+main.doc .cur-meta a{color:var(--mute);text-decoration-color:transparent}
+main.doc .cur-meta a:hover{color:var(--red);text-decoration-color:var(--red)}
+main.doc .cur-meta a.sha{font-family:var(--mono);font-size:13px}
+
+main.doc table.arch{margin:20px 0 0;font-size:14.5px}
+.arch th,.arch td{padding:15px 0;border-top:1px solid var(--rule);background:none;text-align:left;vertical-align:baseline;white-space:nowrap;line-height:1.4}
+.arch tr:first-child th,.arch tr:first-child td{border-top:1px solid var(--rule)}
+.arch tr:last-child th,.arch tr:last-child td{border-bottom:1px solid var(--rule)}
+.arch tbody tr:hover{background:none}
+.arch th{width:1%;padding-right:28px;font-weight:600}
+main.doc a.plat{color:var(--ink);text-decoration:none}
+main.doc a.plat:hover{color:var(--red)}
+.dl-ic{display:inline-block;width:15px;height:15px;margin-right:9px;vertical-align:-2px;color:var(--mute);transition:color var(--t-state) var(--ease),transform var(--t-state) var(--ease)}
+a.plat:hover .dl-ic{color:var(--red);transform:translateY(1px)}
+.arch .fn{font:400 12.5px/1.4 var(--mono);color:var(--mute);overflow:hidden;text-overflow:ellipsis;max-width:0;width:100%}
+.arch .sz{padding-left:20px;text-align:right;font:500 12.5px/1.4 var(--mono);color:var(--mute);font-variant-numeric:tabular-nums}
+
+.upg{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;margin:20px 0 8px}
+.upg>span{font-size:14px;color:var(--mute)}
+.upg .code-block.one{flex:1 1 320px;max-width:none}
+.upg .code-block.one pre{padding:9px 0;font-size:13px}
+
+.more{border-bottom:1px solid var(--rule)}
+.more summary{display:flex;align-items:center;gap:10px;padding:13px 0;list-style:none;cursor:pointer;font-size:14.5px;font-weight:500;color:var(--body);transition:color var(--t-state) var(--ease)}
+.more summary::-webkit-details-marker{display:none}
+.more summary:hover{color:var(--ink)}
+.more summary:focus-visible{outline-offset:4px;border-radius:4px}
+.chev{width:12px;height:12px;flex:none;color:var(--mute);transition:transform var(--t-state) var(--ease)}
+.more[open] .chev{transform:rotate(90deg)}
+.more-body{padding:2px 0 20px 22px;font-size:14.5px}
+.more-body>:last-child{margin-bottom:0!important}
+.more-body p{font-size:14.5px}
+.more-body .code-block{margin:12px 0 0}
+
+.sums{display:grid;gap:12px;margin:0 0 14px}
+.sums div{display:grid;grid-template-columns:minmax(0,max-content) auto;justify-content:start;gap:2px 10px;align-items:center}
+.sums dt{grid-column:1/-1;font-size:13.5px;color:var(--mute)}
+.sums dd{margin:0;font:400 12.5px/1.5 var(--mono);color:var(--ink);overflow-wrap:anywhere}
+.cp{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:6px;color:var(--mute);transition:color var(--t-state) var(--ease),background-color var(--t-state) var(--ease)}
+.cp:hover,.cp:focus-visible{color:var(--ink);background:rgb(var(--ink-rgb) / .06)}
+.cp svg{width:13px;height:13px}
+.cp .ic-ok,.cp.ok .ic-copy{display:none}
+.cp.ok .ic-ok{display:block}
+.more-body .facts,.more-body .keys-meta{font-size:12px;max-width:none}
+.facts{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 0;margin:0 0 4px!important;font:500 12px/1.6 var(--mono);color:var(--mute)}
+.facts>*+*::before{content:"·";display:inline-block;margin:0 8px;color:var(--faint)}
+
+.chans{display:grid;gap:0;margin:0 0 14px}
+.chan{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:4px 16px;align-items:baseline;padding:10px 0;border-top:1px solid var(--rule)}
+.chan:first-child{border-top:0;padding-top:0}
+.chan dt code{font-size:12.5px!important}
+.chan dd{display:contents}
+.chan-what{color:var(--body)}
+.chan-by{display:block;color:var(--mute);font-size:13px}
+.chan-now{font:500 12.5px/1.6 var(--mono);color:var(--ink);white-space:nowrap;text-align:right}
+.chan-now[data-empty]{color:var(--mute);font-weight:400}
+
+.live{display:flex;align-items:center;gap:8px;max-width:none!important;margin:18px 0 0!important;font:500 11.5px/1.4 var(--mono);color:var(--mute)}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--tick);flex:none;transition:background-color var(--t-state) var(--ease)}
+.live[data-state="live"] .live-dot{background:var(--ok)}
+.live[data-state="error"] .live-dot{background:var(--red)}
+
+main.doc table.hist{margin:8px 0 0;font-size:14.5px}
+.hist thead th{padding:0 18px 8px 0;background:none;border:0;font:500 11.5px/1.4 var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
+.hist td{padding:11px 18px 11px 0;border-top:1px solid var(--rule);white-space:nowrap;color:var(--mute);vertical-align:baseline}
+.hist tbody tr:first-child td{border-top:1px solid var(--rule)}
+.hist tbody tr:hover{background:none}
+.hist td:last-child,.hist th:last-child{padding-right:0}
+main.doc .hist a.tagc{font:600 13.5px/1.4 var(--mono);color:var(--ink);text-decoration:none}
+main.doc .hist a.tagc:hover{color:var(--red)}
+.hist time{font-variant-numeric:tabular-nums}
+main.doc .hist a.sha{font:400 12.5px/1.4 var(--mono);color:var(--mute);text-decoration-color:transparent}
+main.doc .hist a.sha:hover{color:var(--red);text-decoration-color:var(--red)}
+main.doc .hist a.rec{margin-left:10px;font:500 11px/1.4 var(--mono);color:var(--mute);text-decoration:none}
+main.doc .hist a.rec:hover{color:var(--red)}
+.hist .new{margin-left:10px;font:500 11px/1.4 var(--mono);color:var(--red)}
+.hist-wrap{overflow-x:auto}
+.hist-foot{margin:14px 0 0!important;font-size:14px;color:var(--mute)}
+
+.root{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;margin:4px 0 18px;padding:12px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.root .k{font-size:13.5px;color:var(--mute)}
+.root code{flex:1;min-width:0;font:500 12.5px/1.5 var(--mono);color:var(--ink);overflow-wrap:anywhere;background:none!important;border:0!important;padding:0!important;white-space:normal!important}
+.verify-p{margin-top:16px!important}
+.keys{margin:0 0 10px}
+.keys td{padding:8px 16px 8px 0;border-top:1px solid var(--rule);background:none;vertical-align:baseline}
+.keys tr:first-child td{border-top:0}
+.keys tbody tr:hover{background:none}
+.keys .fp{font:500 12.5px/1.4 var(--mono);color:var(--ink);background:none!important;border:0!important;padding:0!important}
+.keys .grants{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;padding:0;list-style:none;max-width:none;font:400 12.5px/1.5 var(--mono);color:var(--body)}
+.keys .grants li{margin:0}
+.keys .grants b{font-weight:500;color:var(--mute)}
+.keys-meta{margin:0!important;font:500 12px/1.5 var(--mono);color:var(--mute)}
+.links{display:flex;flex-wrap:wrap;gap:6px 22px;margin:22px 0 0!important;padding:0!important;list-style:none;font-size:14px}
+.links li{margin:0}
+
 @media (max-width:640px){
   .read .rel{padding-top:36px}
-  .ch{padding:16px 14px 14px}
-  .ch-facts>div{grid-template-columns:70px minmax(0,1fr)}
+  .rel .hero-doc{padding-bottom:28px}
+  .code-block.one pre{font-size:12.5px}
+  .code-block.one pre,.code-block.one pre code{white-space:pre-wrap;overflow-wrap:anywhere}
+  .code-block.one pre code{padding:0 12px}
+  .code-block.one .code-copy .txt{display:none}
+  .cur-tag{font-size:25px}
+  .cur-meta{font-size:13px}
+  .cur-meta>*+*::before{margin:0 7px}
+  .facts{display:grid;gap:2px}
+  .facts>*+*::before{content:none}
+  .root{display:block}
+  .root .k{display:block;margin-bottom:2px}
+  .arch .fn{display:none}
+  .arch th{width:auto}
+  .more-body{padding-left:0}
+  .chan{grid-template-columns:72px minmax(0,1fr)}
+  .chan-now{grid-column:2;text-align:left}
   .hist .hc,.hist .h{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .chev,.dl-ic,.chs button{transition:none}
 }
 """
 
-# The browser half: read the catalog and fill the server-rendered slots in place.
+# The browser half: read the signed catalog, then fill and re-render the server-rendered slots.
 RELEASES_JS = r"""
 (() => {
   const root = document.querySelector('.rel');
   if (!root || !window.fetch || !window.crypto || !crypto.subtle) return;
   const BASE = '/releases/v2/';
   const REPO = 'https://github.com/hirsel-lang/hirsel';
+  const TAGGED = REPO + '/releases/download/';
+  const ROLLING = 'https://dl.hirsel.ai/assets/';
   const HOSTS = HOST_NAMES_JSON;
-  const NOFLAG = 'LAST_WITHOUT_CHANNEL_FLAG_VALUE';
+  const LABELS = CLASS_LABELS_JSON;
+  const ORDER = ['stable', 'pre', 'nightly', 'canary'];
+  const COPY = COPY_SVG;
   const line = document.getElementById('liveLine');
-  const lineText = line && line.querySelector('[data-f="live"]');
-  const say = (state, text) => { if (line) { line.dataset.state = state; lineText.textContent = text; } };
+  const say = (state, text) => { if (line) { line.dataset.state = state; line.querySelector('[data-f="live"]').textContent = text; } };
 
   const hex = buf => Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
   const bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
@@ -228,73 +333,85 @@ RELEASES_JS = r"""
       const env = await r.json();
       const raw = bytes(env.payload);
       if (hex(await crypto.subtle.digest('SHA-256', raw)) !== digest) throw new Error('record digest mismatch');
-      return JSON.parse(new TextDecoder().decode(raw));
+      return { rec: JSON.parse(new TextDecoder().decode(raw)), keyId: env.key_id || '' };
     })());
     return records.get(digest);
   };
 
   const pad = n => String(n).padStart(2, '0');
-  const utc = d => d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()) + ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ' UTC';
+  const ymd = d => d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  const hm = d => pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes());
   const iso = d => d.toISOString().replace(/\.\d{3}Z$/, 'Z');
-  const ago = d => {
-    const s = Math.round((Date.now() - d.getTime()) / 1000);
-    if (s < 90) return 'just now';
-    const m = Math.round(s / 60); if (m < 90) return m + ' min ago';
-    const h = Math.round(m / 60); if (h < 36) return h + ' h ago';
-    return Math.round(h / 24) + ' days ago';
+  const el = (tag, props, ...kids) => { const e = document.createElement(tag); Object.assign(e, props || {}); e.append(...kids); return e; };
+  const day = d => el('time', { dateTime: iso(d), title: ymd(d) + ' ' + hm(d) + ' UTC', textContent: ymd(d) });
+  const link = (href, text, cls) => el('a', { href, textContent: text, className: cls || '' });
+  const mb = n => (n >= 1e9 ? (n / 1e9).toFixed(2) + ' GB' : Math.round(n / 1e6) + ' MB');
+  const rank = h => { const i = Object.keys(HOSTS).indexOf(h.host); return i < 0 ? 99 : i; };
+  const sorted = hosts => hosts.slice().sort((a, b) => rank(a) - rank(b));
+  const assetURL = (rec, name) => (rec.class === 'stable' || rec.class === 'pre' ? TAGGED : ROLLING) + encodeURIComponent(rec.tag) + '/' + encodeURIComponent(name);
+  const copyBtn = (text, label) => {
+    const b = el('button', { type: 'button', className: 'cp', title: 'Copy' });
+    b.setAttribute('aria-label', 'Copy ' + label); b.insertAdjacentHTML('beforeend', COPY);
+    b.addEventListener('click', () => window.writeClip && writeClip(text, () => { b.classList.add('ok'); setTimeout(() => b.classList.remove('ok'), 1600); }));
+    return b;
   };
-  const timeEl = (d, rel) => {
-    const frag = document.createDocumentFragment();
-    const t = document.createElement('time');
-    t.dateTime = iso(d); t.textContent = utc(d); frag.append(t);
-    if (rel) { const r = document.createElement('span'); r.className = 'rel-time'; r.textContent = ' · ' + ago(d); frag.append(r); }
-    return frag;
-  };
-  const ORDER = Object.keys(HOSTS);
-  const rank = h => { const i = ORDER.indexOf(h.host); return i < 0 ? ORDER.length : i; };
-  const hostNames = hosts => hosts.slice().sort((a, b) => rank(a) - rank(b)).map(h => HOSTS[h.host] || h.host).join(' · ');
 
-  function fill(selector, ptr, rec) {
-    const card = document.getElementById('ch-' + selector);
-    if (!card) return;
-    const f = k => card.querySelector('[data-f="' + k + '"]');
-    const show = (k, on) => { const r = card.querySelector('[data-row="' + k + '"]'); if (r) r.hidden = !on; };
-    const live = !!(ptr && rec);
-    card.dataset.state = live ? 'live' : 'empty';
-    f('state').textContent = live ? 'Published' : 'Empty';
-    f('tag').hidden = !live; f('empty').hidden = live;
-    ['commit', 'published', 'hosts', 'pointer'].forEach(k => show(k, live));
-    if (!live) return;
-    f('tag').textContent = rec.tag;
-    const c = f('commit'); c.href = REPO + '/commit/' + rec.commit; c.textContent = rec.commit.slice(0, 7);
-    f('published').replaceChildren(timeEl(new Date(rec.published_at * 1000), true));
-    const hs = f('hosts'); hs.textContent = hostNames(rec.hosts);
-    hs.title = rec.hosts.map(h => h.host + ': ' + h.targets.join(', ')).join('\n');
-    const p = f('pointer'); p.replaceChildren('#' + ptr.sequence + ' · expires ');
-    p.append(timeEl(new Date(ptr.expires * 1000), false));
-    if (selector === 'stable' || selector === 'pre') {
-      f('cmdlabel').textContent = 'Install or upgrade';
-      f('cmd').textContent = 'hirsel upgrade --version ' + rec.tag;
-    }
+  const live = {};
+
+  function show(sel) {
+    const it = live[sel];
+    if (!it) return;
+    const { ptr, rec, keyId } = it;
+    const f = k => root.querySelector('[data-f="' + k + '"]');
+    document.querySelectorAll('#chs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ch === sel)));
+    f('tag').textContent = rec.tag; f('tag').dataset.ch = sel;
+    const when = new Date(rec.published_at * 1000);
+    const meta = [el('span', { textContent: LABELS[rec.class] || rec.class }), el('span', {}, day(when)), link(REPO + '/commit/' + rec.commit, rec.commit.slice(0, 7), 'sha')];
+    if (rec.class === 'stable' || rec.class === 'pre') meta.push(link(REPO + '/releases/tag/' + encodeURIComponent(rec.tag), 'Release notes'));
+    f('meta').replaceChildren(...meta);
+    const hosts = sorted(rec.hosts);
+    f('arch').replaceChildren(...hosts.map(h => {
+      const a = el('a', { className: 'plat', href: assetURL(rec, h.name) }, HOSTS[h.host] || h.host);
+      a.setAttribute('download', ''); a.insertAdjacentHTML('afterbegin', DL_SVG);
+      const th = el('th', { scope: 'row', title: 'Targets: ' + h.targets.join(', ') }, a);
+      return el('tr', {}, th, el('td', { className: 'fn', textContent: h.name }), el('td', { className: 'sz', textContent: mb(h.size) }));
+    }));
+    f('cmd').textContent = (sel === 'stable' || sel === 'pre') ? 'hirsel upgrade --version ' + rec.tag : 'hirsel upgrade --channel ' + sel;
+    f('sums').replaceChildren(
+      ...hosts.map(h => el('div', {}, el('dt', { textContent: h.name }), el('dd', { textContent: h.sha256 }), copyBtn(h.sha256, 'SHA-256 of ' + h.name))),
+      el('div', {}, el('dt', { textContent: 'SHA256SUMS' }), el('dd', { textContent: rec.sums_sha256 }), copyBtn(rec.sums_sha256, 'SHA-256 of SHA256SUMS')),
+    );
+    f('facts').replaceChildren(
+      link(BASE + 'tags/' + encodeURIComponent(rec.tag) + '.json', 'Signed record'),
+      el('span', { textContent: 'signed by key ' + keyId.slice(0, 16) }),
+      el('span', { textContent: sel + ' pointer #' + ptr.sequence + ' · expires ' + ymd(new Date(ptr.expires * 1000)) }),
+    );
+    f('sumsnote').hidden = true;
   }
 
-  function fillLatest(ptr) {
-    const el = document.querySelector('[data-f="latest"]');
-    if (el && ptr) el.textContent = ptr.tag;
+  function tabs() {
+    const sels = ORDER.filter(s => live[s]);
+    const box = document.getElementById('chs');
+    if (!box) return;
+    box.replaceChildren(...sels.map(s => {
+      const b = el('button', { type: 'button', textContent: s });
+      b.dataset.ch = s; b.addEventListener('click', () => show(s));
+      return b;
+    }));
+    box.hidden = sels.length < 2;
+    const shown = root.querySelector('[data-f="tag"]').dataset.ch;
+    show(live[shown] ? shown : sels[0]);
   }
 
   function addHistory(rec) {
     const body = document.getElementById('histBody');
     if (!body || body.querySelector('tr[data-tag="' + CSS.escape(rec.tag) + '"]')) return;
-    const tr = document.createElement('tr'); tr.dataset.tag = rec.tag;
-    const td = (cls, ...kids) => { const c = document.createElement('td'); if (cls) c.className = cls; c.append(...kids); tr.append(c); return c; };
-    const a = (href, text, cls) => { const e = document.createElement('a'); e.href = href; e.textContent = text; if (cls) e.className = cls; return e; };
-    const tag = a(REPO + '/releases/tag/' + encodeURIComponent(rec.tag), rec.tag, 'tagc');
-    const mark = document.createElement('span'); mark.className = 'mark'; mark.textContent = 'new';
-    td('', tag, mark);
-    td('', timeEl(new Date(rec.published_at * 1000), false));
-    td('hc', a(REPO + '/commit/' + rec.commit, rec.commit.slice(0, 7), 'sha'));
-    td('h', hostNames(rec.hosts));
+    const tr = el('tr', {},
+      el('td', {}, link(REPO + '/releases/tag/' + encodeURIComponent(rec.tag), rec.tag, 'tagc'), el('span', { className: 'new', textContent: 'new' })),
+      el('td', {}, day(new Date(rec.published_at * 1000))),
+      el('td', { className: 'hc' }, link(REPO + '/commit/' + rec.commit, rec.commit.slice(0, 7), 'sha')),
+      el('td', { className: 'h', textContent: sorted(rec.hosts).map(h => HOSTS[h.host] || h.host).join(' · ') }));
+    tr.dataset.tag = rec.tag;
     body.prepend(tr);
   }
 
@@ -311,23 +428,14 @@ RELEASES_JS = r"""
     const rows = [];
     for (const [pub, grants] of byKey) {
       const id = hex(await crypto.subtle.digest('SHA-256', bytes(pub)));
-      const tr = document.createElement('tr');
-      const a = document.createElement('td');
-      const fp = document.createElement('code'); fp.className = 'fp'; fp.textContent = id.slice(0, 16); fp.title = id + '\n' + pub;
-      a.append(fp);
-      const b = document.createElement('td');
-      const ul = document.createElement('ul'); ul.className = 'grants';
-      for (const g of grants) {
-        const li = document.createElement('li');
-        const role = document.createElement('b'); role.textContent = g.role + ' ';
-        li.append(role, g.scope); ul.append(li);
-      }
-      b.append(ul); tr.append(a, b); rows.push(tr);
+      const fp = el('code', { className: 'fp', textContent: id.slice(0, 16), title: id + '\n' + pub });
+      const ul = el('ul', { className: 'grants' }, ...grants.map(g => el('li', {}, el('b', { textContent: g.role + ' ' }), g.scope)));
+      rows.push(el('tr', {}, el('td', {}, fp), el('td', {}, ul)));
     }
     body.replaceChildren(...rows);
     document.getElementById('keysWrap').hidden = false;
-    const meta = document.querySelector('[data-f="keysmeta"]');
-    if (meta) meta.textContent = 'Authorization #' + auth.sequence + ' · signed by root ' + env.key_id.slice(0, 16) + ' · ' + auth.keys.length + ' grants over ' + byKey.size + ' keys';
+    document.getElementById('keysNote').hidden = true;
+    root.querySelector('[data-f="keysmeta"]').textContent = 'Authorization #' + auth.sequence + ' · signed by root ' + env.key_id.slice(0, 16) + ' · ' + auth.keys.length + ' grants over ' + byKey.size + ' keys';
   }
 
   async function channels() {
@@ -338,17 +446,25 @@ RELEASES_JS = r"""
     await Promise.all(Object.entries(pointers).map(async ([sel, env]) => {
       const ptr = env ? payload(env) : null;
       if (ptr && ptr.selector !== sel) throw new Error(sel + ' pointer names ' + ptr.selector);
-      if (sel === 'latest') return fillLatest(ptr);
-      const rec = ptr ? await record(ptr.record_sha256) : null;
-      if (rec && rec.tag !== ptr.tag) throw new Error(sel + ' record tag differs from its pointer');
-      fill(sel, ptr, rec);
-      if (rec && (sel === 'stable' || sel === 'pre')) addHistory(rec);
+      if (sel === 'latest') { const l = root.querySelector('[data-f="latest"]'); if (l && ptr) l.textContent = ptr.tag; return; }
+      const got = ptr ? await record(ptr.record_sha256) : null;
+      if (got && got.rec.tag !== ptr.tag) throw new Error(sel + ' record tag differs from its pointer');
+      const now = root.querySelector('.chan[data-ch="' + sel + '"] [data-f="now"]');
+      if (got) {
+        live[sel] = { ptr, rec: got.rec, keyId: got.keyId };
+        if (now) { now.textContent = got.rec.tag; now.removeAttribute('data-empty'); }
+        if (sel === 'stable' || sel === 'pre') addHistory(got.rec);
+      } else if (now) {
+        now.textContent = sel === 'stable' ? 'No stable release yet' : 'Nothing published yet';
+        now.setAttribute('data-empty', '');
+      }
     }));
+    tabs();
   }
 
-  say('loading', 'Reading the catalog…');
+  say('loading', 'Reading the signed catalog…');
   Promise.all([channels(), keys()]).then(
-    () => say('live', 'Live from /releases/v2/ · read ' + utc(new Date())),
+    () => say('live', 'Live from the signed catalog at /releases/v2/ · read ' + hm(new Date()) + ' UTC'),
     err => say('error', 'Could not read the catalog (' + err.message + '). Showing the site build.'),
   );
 })();
@@ -361,21 +477,21 @@ def render(ref: str) -> str:
     newest_stable = next((r for r in history if "-" not in r["tag"]), None)
     latest = history[0]
     known = {"stable": newest_stable, "pre": newest_pre, "nightly": None, "canary": None}
-    cards = "".join(channel_card(sel, what, by, known[sel]) for sel, what, by in CHANNELS)
+    shown_sel = "stable" if newest_stable else "pre"
+    shown = known[shown_sel]
+    tag = shown["tag"]
 
     hist_rows = "".join(
         f'<tr data-tag="{esc(r["tag"])}">'
         f'<td><a class="tagc" href="{GITHUB_REPO}/releases/tag/{esc(r["tag"])}">{esc(r["tag"])}</a>'
-        + (f'<a class="mark" href="{ORIGIN}/releases/v2/tags/{esc(r["tag"])}.json" title="Signed release record">signed</a>' if r["record"] else "")
-        + f'</td><td>{when(r["at"])}</td>'
+        + (f'<a class="rec" href="{ORIGIN}/releases/v2/tags/{esc(r["tag"])}.json" title="Signed release record">signed</a>' if r["record"] else "")
+        + f'</td><td>{day(r["at"])}</td>'
         f'<td class="hc"><a class="sha" href="{GITHUB_REPO}/commit/{r["commit"]}">{r["commit"][:7]}</a></td>'
         f'<td class="h">{esc(hosts_text(r["hosts"]))}</td></tr>'
         for r in history
     )
 
-    install = "curl -fsSL https://hirsel.ai/install.sh | sh"
-    pin = f"curl -fsSL https://hirsel.ai/install.sh | HIRSEL_VERSION={latest['tag']} sh"
-    verify = "\n".join([
+    verify_by_hand = "\n".join([
         f"tag={latest['tag']}",
         "base=https://github.com/hirsel-lang/hirsel/releases/download/$tag",
         'curl -fsSLO "$base/SHA256SUMS"',
@@ -384,66 +500,100 @@ def render(ref: str) -> str:
         "sha256sum -c --ignore-missing SHA256SUMS",
     ])
 
+    sums_body = (
+        '<dl class="sums" data-f="sums"></dl>'
+        f'<p class="sumsnote" data-f="sumsnote">Each archive’s SHA-256 is in the release’s '
+        f'<a href="{TAGGED_BASE}{esc(tag)}/SHA256SUMS">SHA256SUMS</a>.</p>'
+        '<p class="facts" data-f="facts">'
+        + (f'<a href="{ORIGIN}/releases/v2/tags/{esc(tag)}.json">Signed record</a>' if shown["record"] else "")
+        + "</p>"
+    )
+    channels_body = (
+        f'<dl class="chans">{channel_rows(known)}</dl>'
+        "<p><code>stable</code> and <code>pre</code> follow Git tags; <code>nightly</code> and <code>canary</code> "
+        "are rolling builds of main, served from <code>dl.hirsel.ai</code>. "
+        f'<code>latest</code> is the newest tagged release, stable or pre: <code data-f="latest">{esc(latest["tag"])}</code>.</p>'
+        f"<p>Toolchains after {esc(LAST_WITHOUT_CHANNEL_FLAG)} follow a channel with <code>hirsel upgrade --channel NAME</code>; "
+        f'{esc(LAST_WITHOUT_CHANNEL_FLAG)} itself has <code>--prerelease</code>, which follows <code>latest</code> '
+        f'(<a href="{CLI_SPEC}">CLI reference</a>).</p>'
+    )
+    verify_body = (
+        "<p>Compare an archive with the release’s <code>SHA256SUMS</code>. "
+        "The SHA-256 of that file is the <code>sums_sha256</code> field of the signed record.</p>"
+        f'<div class="code-block"><div class="code-bar"><span class="code-meta"><span class="code-lang">shell</span></span>'
+        f'<button class="code-copy" type="button" aria-label="Copy commands">{COPY_ICON}{OK_ICON}<span class="txt">Copy</span></button></div>'
+        f"<pre><code>{esc(verify_by_hand)}</code></pre></div>"
+    )
+    keys_body = (
+        "<p>The root signs <code>keys.json</code>, which grants each signing key a role and a scope.</p>"
+        f'<p id="keysNote">Read the grants in <a href="{ORIGIN}/releases/v2/keys.json">keys.json</a>.</p>'
+        '<div id="keysWrap" hidden><table class="keys"><tbody id="keysBody"></tbody></table>'
+        '<p class="keys-meta" data-f="keysmeta"></p></div>'
+    )
+
     body = (
         '<div class="col rel">'
         '<div class="hero-doc">'
         f"{TOPO_ACCENT_SVG}"
-        '<p class="eyebrow"><span class="pip" aria-hidden="true"></span>Releases</p>'
         "<h1>Releases</h1>"
-        '<p class="lead">Every Hirsel toolchain build, by channel. The page reads the signed catalog at '
-        "<code>/releases/v2/</code> when it opens, so a new build shows here as soon as it is published.</p>"
-        '<p class="live-line" id="liveLine" data-state="static" role="status" aria-live="polite">'
+        f'<p class="lead">Every Hirsel toolchain, signed. The installer fetches the newest release, currently <code>{esc(latest["tag"])}</code>, and checks it before it unpacks anything.</p>'
+        + one_line(INSTALL, "install command")
+        + '<p class="req">Runs on Linux x86_64 (glibc 2.28+) and macOS 26+ on Apple Silicon. '
+        'Set <code>HIRSEL_VERSION</code> to pin a release.</p>'
+        "</div>"
+
+        '<section aria-labelledby="latest">'
+        '<div class="sec first"><h2 id="latest">Latest release</h2>'
+        '<div class="chs" id="chs" role="group" aria-label="Channel" hidden></div></div>'
+        f'<p class="cur-tag" data-f="tag" data-ch="{shown_sel}">{esc(tag)}</p>'
+        '<p class="cur-meta" data-f="meta">'
+        f'<span>{CLASS_LABELS[shown_sel]}</span><span>{day(shown["at"])}</span>{commit_link(shown["commit"])}'
+        f'<a href="{GITHUB_REPO}/releases/tag/{esc(tag)}">Release notes</a></p>'
+        '<table class="arch" aria-label="Archives">'
+        f'<tbody data-f="arch">{archive_rows(tag, shown["hosts"])}</tbody></table>'
+        '<div class="upg"><span>Upgrade an installed toolchain</span>'
+        + one_line(upgrade_command(shown_sel, tag), "upgrade command", ' data-f="cmd"')
+        + "</div>"
+        + details("checksums", "Checksums and signature", sums_body)
+        + details("channels", "Channels", channels_body)
+        + '<p class="live" id="liveLine" data-state="static" role="status" aria-live="polite">'
         '<span class="live-dot" aria-hidden="true"></span>'
         '<span data-f="live">Showing the releases known at the last site build</span></p>'
-        "</div>"
-        '<h2 id="install">Install</h2>'
-        "<p>The installer picks the highest tagged release on GitHub, prereleases included, "
-        "and checks the archive against that release’s <code>SHA256SUMS</code>. "
-        "It runs on Linux x86_64 with glibc 2.28 or later and on macOS 26 or later on Apple Silicon.</p>"
-        + command_block("shell", install, 'class="install"')
-        + "<p>To install one release, name it in <code>HIRSEL_VERSION</code>:</p>"
-        + command_block("shell", pin, 'class="install"')
-        + '<h2 id="channels">Channels</h2>'
-        "<p>A channel is a signed pointer to one release record. <code>stable</code> and <code>pre</code> "
-        "follow Git tags. <code>nightly</code> and <code>canary</code> are rolling builds of main: "
-        "their archives are served from <code>dl.hirsel.ai</code>, not GitHub. "
-        f'Toolchains after {esc(LAST_WITHOUT_CHANNEL_FLAG)} follow any channel with <code>hirsel upgrade --channel NAME</code>; '
-        f'{esc(LAST_WITHOUT_CHANNEL_FLAG)} itself has <code>--prerelease</code>, which follows <code>latest</code> '
-        f'(<a href="{CLI_SPEC}">CLI reference</a>).</p>'
-        f'<div class="ch-grid">{cards}</div>'
-        f'<p class="latest-note"><code>latest</code> points to the newest tagged release, stable or pre: '
-        f'<code data-f="latest">{esc(latest["tag"])}</code>.</p>'
-        '<h2 id="verify">Verify</h2>'
-        "<p>Every channel pointer and release record is signed with Ed25519 by a key that the offline release root authorizes. "
-        "The installer and <code>hirsel upgrade</code> check that chain before they unpack anything. The root key’s fingerprint is:</p>"
-        f'<code class="fp-root"><span>Release root · SHA-256</span>{ROOT_FINGERPRINT}</code>'
-        "<p>The root signs <code>keys.json</code>, which grants each signing key a role and a scope. "
-        "The grants below are read from it when the page opens.</p>"
-        '<div class="keys-wrap" id="keysWrap" hidden><div class="table-wrap"><table class="keys">'
-        "<thead><tr><th>Key</th><th>Grants</th></tr></thead>"
-        '<tbody id="keysBody"></tbody></table></div>'
-        '<p class="keys-meta" data-f="keysmeta"></p></div>'
-        '<ul class="links-row">'
+        "</section>"
+
+        '<section aria-labelledby="history">'
+        f'<div class="sec"><h2 id="history">All releases</h2></div>'
+        '<div class="hist-wrap"><table class="hist">'
+        '<thead><tr><th>Version</th><th>Released</th><th class="hc">Commit</th><th class="h">Platforms</th></tr></thead>'
+        f'<tbody id="histBody">{hist_rows}</tbody></table></div>'
+        f'<p class="hist-foot">Release notes, archives and checksums for every tag are on <a href="{GITHUB_REPO}/releases">GitHub</a>.</p>'
+        "</section>"
+
+        '<section aria-labelledby="verify">'
+        '<div class="sec"><h2 id="verify">Verify</h2></div>'
+        '<p class="verify-p">Every channel pointer and release record is signed with Ed25519 by a key that the offline release root authorizes. '
+        "The installer and <code>hirsel upgrade</code> check that chain before they unpack anything.</p>"
+        f'<div class="root"><span class="k">Release root SHA-256</span><code>{ROOT_FINGERPRINT}</code></div>'
+        + details("keys", "Signing keys", keys_body)
+        + details("by-hand", "Check an archive by hand", verify_body)
+        + '<ul class="links">'
         f'<li><a href="{ORIGIN}/releases/v2/channels.json">channels.json</a></li>'
         f'<li><a href="{ORIGIN}/releases/v2/keys.json">keys.json</a></li>'
-        f'<li><a href="{ORIGIN}/releases/v2/tags/{esc(latest["tag"])}.json">{esc(latest["tag"])} record</a></li>'
         f'<li><a href="{SPEC}">Signed release statements</a></li>'
         "</ul>"
-        "<p>To check an archive by hand, compare it with the release’s <code>SHA256SUMS</code>. "
-        "The SHA-256 of that file is the <code>sums_sha256</code> field of the signed record.</p>"
-        + command_block("shell", verify, "")
-        + '<h2 id="history">Tagged releases</h2>'
-        '<div class="table-wrap"><table class="hist">'
-        '<thead><tr><th>Tag</th><th>Published</th><th class="hc">Commit</th><th class="h">Hosts</th></tr></thead>'
-        f'<tbody id="histBody">{hist_rows}</tbody></table></div>'
-        f'<p class="hist-foot">Release notes, archives and checksums for each tag are on <a href="{GITHUB_REPO}/releases">GitHub</a>.</p>'
+        "</section>"
         "</div>"
-        f"<script>{RELEASES_JS.replace('HOST_NAMES_JSON', json.dumps(HOST_NAMES)).replace('LAST_WITHOUT_CHANNEL_FLAG_VALUE', LAST_WITHOUT_CHANNEL_FLAG)}</script>"
+        "<script>"
+        + RELEASES_JS.replace("HOST_NAMES_JSON", json.dumps(HOST_NAMES))
+        .replace("CLASS_LABELS_JSON", json.dumps(CLASS_LABELS))
+        .replace("COPY_SVG", json.dumps(COPY_ICON + OK_ICON))
+        .replace("DL_SVG", json.dumps(DOWNLOAD_ICON))
+        + "</script>"
     )
     return render_page(
         slug="/releases/",
         title="Releases — Hirsel",
-        description="Hirsel toolchain channels (stable, pre, nightly, canary), the signing keys that authorize them, and every tagged release.",
+        description="Install the Hirsel toolchain, download the latest release for Linux and macOS, and verify it against the signed release catalog.",
         eyebrow="",
         heading="",
         lead="",

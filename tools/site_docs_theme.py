@@ -69,6 +69,7 @@ SITE_NAV = (
     ("docs", "/docs/", "Docs"),
     ("packages", "https://pkg.hirsel.ai", "Packages"),
     ("gallery", "/gallery/", "Gallery"),
+    ("releases", "/releases/", "Releases"),
     ("blog", "/blog/", "Blog"),
 )
 X_ICON = (
@@ -163,6 +164,7 @@ header.top .nav a:hover::after,header.top .nav a:focus-visible::after{transform:
 header.top .nav a[aria-current="page"]{color:var(--ink)}
 header.top .nav a[aria-current="page"]::after{transform:scaleX(1);opacity:1;background:var(--red)}
 header.top .right{margin-left:auto;display:flex;align-items:center;gap:10px;flex:none}
+@media (max-width:1120px){header.top .pill-copy{display:none}}
 .pill-copy{
   position:relative;display:inline-flex;align-items:center;gap:6px;
   font-size:13px;font-weight:500;line-height:1;color:var(--mute);
@@ -852,22 +854,21 @@ main.doc.read{display:block;max-width:none;margin:0;padding:0 0 88px}
   .sn-ref[aria-expanded="true"]{background:var(--red);color:var(--cream)}
 }
 @media (max-width:960px){body.reading header.top .nav{display:flex}}
-@media (max-width:640px){
-  body.reading header.top .brand .wm{display:none}
-  body.reading header.top .nav{gap:14px}
+/* A phone or small tablet takes the bar in two rows: the brand and the icons, then all five links across the width. */
+@media (max-width:720px){
+  body.reading header.top{flex-wrap:wrap;height:auto;padding:0 16px;column-gap:12px;row-gap:0}
+  body.reading header.top .brand{height:50px}
+  body.reading header.top .nav{order:3;flex:1 0 100%;justify-content:space-between;gap:12px;height:40px;margin-top:-4px}
   body.reading header.top .nav a{font-size:13.5px}
-  body.reading .pill-copy{display:none}
+  body.reading main.doc :is(h2,h3,section){scroll-margin-top:104px}
+}
+@media (max-width:640px){
   .read .col{padding:0 16px}
   .read .blog-index{padding-top:36px}
   .post-head{padding:34px 0 24px;margin-bottom:26px}
   .post-head .lede{font-size:17.5px}
   .row-title{font-size:22px}
   .prose{font-size:16.5px}
-}
-/* The bar keeps its four links and the search on one line down to 360px; X and GitHub stay in the footer. */
-@media (max-width:420px){
-  body.reading header.top .nav{gap:14px}
-  body.reading header.top .right .gh{display:none}
 }
 @media (prefers-reduced-motion:reduce){
   .row-title,.row-arrow{transition:none}
@@ -927,6 +928,7 @@ def render_sidebar(
     spec_entry = f'<li><a class="side-page" href="/docs/spec/"{spec_cur}><span>Spec reference</span><span class="tag">spec</span></a></li>'
     packages_entry = '<li><a class="side-page" href="https://pkg.hirsel.ai"><span>Packages</span><span class="tag">pkg</span></a></li>'
     gallery_entry = '<li><a class="side-page" href="/gallery/"><span>Gallery</span><span class="tag">built</span></a></li>'
+    gallery_entry += '<li><a class="side-page" href="/releases/"><span>Releases</span><span class="tag">dl</span></a></li>'
     gallery_entry += '<li><a class="side-page" href="/blog/"><span>Blog</span><span class="tag">posts</span></a></li>'
 
     spec_group = ""
@@ -981,7 +983,7 @@ def _gallery_sidebar(groups: list[tuple[str, str, list[tuple[str, str, str, bool
         f'<button class="drawer-close" id="drawerClose" type="button" aria-label="Close navigation">{CLOSE_ICON}</button></div>'
         + "".join(parts)
         + '<div class="side-foot side-more"><a href="/blog/"><span>Blog</span></a><a href="/docs/"><span>Docs</span></a>'
-        '<a href="/docs/spec/"><span>Spec</span></a><a href="https://pkg.hirsel.ai"><span>Packages</span><span class="sub">pkg</span></a></div>'
+        '<a href="/docs/spec/"><span>Spec</span></a><a href="https://pkg.hirsel.ai"><span>Packages</span><span class="sub">pkg</span></a><a href="/releases/"><span>Releases</span></a></div>'
         '<div class="side-foot"><a href="/"><span>&larr; Home</span><span class="sub">hirsel.ai</span></a></div>'
         "</aside>"
     )
@@ -1063,6 +1065,7 @@ def render_page(
             ("spec", "/docs/spec/", "Spec"),
             ("packages", "https://pkg.hirsel.ai", "Packages"),
             ("gallery", "/gallery/", "Gallery"),
+            ("releases", "/releases/", "Releases"),
             ("blog", "/blog/", "Blog"),
         )
     ) if nav == "docs" else "".join(

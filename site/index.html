@@ -498,8 +498,11 @@ header .strip button.done::before{content:"";position:absolute;right:-9px;top:50
   .walk{display:none}
   .handoff{display:flex}
 }
-/* the search joins the bar: the site links close up so all six still fit a 390px phone, and X steps out below 375px */
+/* the search joins the bar: on a phone GitHub steps out (every other page keeps it in its bar) and the
+   site links close up so the rest still fit a 390px phone, and X steps out below 375px */
+@media (max-width:480px){header .ov-nav a[href="https://github.com/hirsel-lang/hirsel"]{display:none}}
 @media (max-width:420px){header .ov-nav{gap:12px;font-size:13px}}
+@media (max-width:389px){header .ov-nav{gap:9px}}
 @media (max-width:374px){header .ov-nav a[href^="https://x.com/"]{display:none}}
 @media (max-width:340px){.deep .tally{display:none}}
 /* a phone walks the hill from the bottom, under the thumb: back, where you are (which opens the
@@ -627,6 +630,7 @@ html,body{height:auto;overflow:auto}
     <a href="/docs/">Docs</a>
     <a href="https://pkg.hirsel.ai">Packages</a>
     <a href="/gallery/">Gallery</a>
+    <a href="/releases/">Releases</a>
     <a href="/blog/">Blog</a>
     <a href="https://github.com/hirsel-lang/hirsel">GitHub</a>
     <a href="https://x.com/hirselai" aria-label="Hirsel on X">X</a>
