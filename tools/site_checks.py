@@ -34,6 +34,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from site_paths import SITE
+from site_typography import smart_quotes, smart_quotes_md
 
 HTML = SITE / "index.html"
 
@@ -1220,9 +1221,12 @@ def qid(surface: str, key: str, q: Q) -> str:
 
 
 def inline_html(s: str) -> str:
+    parts = s.split("`")
     return "".join(
-        f"<code>{html.escape(part, quote=False)}</code>" if j % 2 else html.escape(part, quote=False)
-        for j, part in enumerate(s.split("`"))
+        f"<code>{html.escape(part, quote=False)}</code>"
+        if j % 2
+        else html.escape(smart_quotes(part, "`" if j else "", "`" if j < len(parts) - 1 else ""), quote=False)
+        for j, part in enumerate(parts)
     )
 
 
@@ -1302,7 +1306,7 @@ def home_data(trails: dict[str, list[str]]) -> str:
     for t in trails:
         for stop in trails[t]:
             q = HOME[stop]
-            d = {"id": qid("home", stop, q), "c": q.c, "q": q.q, "o": [list(x) for x in q.o]}
+            d = {"id": qid("home", stop, q), "c": q.c, "q": smart_quotes_md(q.q), "o": [[smart_quotes_md(t) for t in x] for x in q.o]}
             rows.append(f"  {stop}: " + json.dumps(d, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/") + ",\n")
     return "const CHECKS = {\n" + "".join(rows) + "};\n"
 

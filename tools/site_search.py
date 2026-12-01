@@ -503,12 +503,14 @@ SEARCH_JS = r"""
   const RULE = /^([A-Z][A-Z0-9]*-\d+[a-z]?)[:.]\s/;
   const SEP = ' › ';
   const sq = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
+  // the site sets robot\u2019s and \u201cquoted\u201d; a typed robot's or "quoted" still matches them
+  const low = s => s.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"');
   const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   // "HTTP/2", "std.json" and "OWN-8" also read as "http2", "stdjson" and "own8"
   const loose = s => s.replace(/([a-z0-9])[\/.\-]+(?=[a-z0-9])/g, '$1');
   const prep = o => {
-    o.tl = o.t.toLowerCase(); o.tq = loose(o.tl); o.ts = sq(o.t); o.xl = (o.x || '').toLowerCase(); o.cl = (o.c || '').toLowerCase();
-    o.wl = (o.w || '').toLowerCase(); o.ul = (o.u || '').toLowerCase(); o.r = o.r || ''; return o;
+    o.tl = low(o.t); o.tq = loose(o.tl); o.ts = sq(o.t); o.xl = low(o.x || ''); o.cl = low(o.c || '');
+    o.wl = low(o.w || ''); o.ul = (o.u || '').toLowerCase(); o.r = o.r || ''; return o;
   };
   ACTS.forEach(prep);
 
@@ -582,7 +584,7 @@ SEARCH_JS = r"""
     return s - it.t.length * .02;
   }
   function search(q) {
-    const ql = q.toLowerCase().trim(), words = ql.split(/\s+/).map(t => t.replace(/^std\./, '')).filter(Boolean);
+    const ql = low(q).trim(), words = ql.split(/\s+/).map(t => t.replace(/^std\./, '')).filter(Boolean);
     const terms = words.map(t => ({ t, ts: sq(t) })), qs = sq(ql), qq = loose(ql);
     const rule = /^[a-z][a-z0-9]*[\s_-]+\d/.test(ql);
     const pool = items ? ACTS.concat(items) : ACTS, res = [], n = { all: 0, docs: 0, std: 0, blog: 0, gallery: 0, act: 0 };
@@ -595,7 +597,7 @@ SEARCH_JS = r"""
   }
 
   // a term as a pattern that also matches across the separators loose() drops ("http2" marks "HTTP/2")
-  const pattern = t => new RegExp([...t].map(c => c.replace(/[\\^$.*+?()[\]{}|\/-]/g, '\\$&')).join('[\\/.\\-]?'), 'g');
+  const pattern = t => new RegExp([...t].map(c => c === "'" ? "['\u2018\u2019]" : c === '"' ? '["\u201c\u201d]' : c.replace(/[\\^$.*+?()[\]{}|\/-]/g, '\\$&')).join('[\\/.\\-]?'), 'g');
   // highlight the patterns in s (escaped); with clip, a window that starts near the first one
   function mark(s, rx, clip) {
     const l = s.toLowerCase(), R = [];

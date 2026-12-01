@@ -458,6 +458,10 @@ class Renderer:
     def inline(self, text: str) -> str:
         return self.md.render_inline(text, self.ref, keep_href)
 
+    def text(self, text: str) -> str:
+        """Plain front-matter copy (a title, a lede) as escaped text with typeset quotes."""
+        return esc(self.md.smart_quotes(text))
+
     def link(self, label: str, href: str) -> str:
         external = href.startswith("http")
         return f'<a href="{esc(href)}">{esc(label)}{ARROW_OUT if external else ""}</a>'
@@ -559,7 +563,7 @@ class Renderer:
         parts = []
         if slug := post.meta.get("gallery"):
             entry = self.entries[slug]
-            parts.append(f'<a href="/gallery/#{slug}">{esc(entry.meta["title"])}{ARROW_ON}</a>')
+            parts.append(f'<a href="/gallery/#{slug}">{self.text(entry.meta["title"])}{ARROW_ON}</a>')
             if live := self.live_link(entry):
                 parts.append(self.link(live["label"], live["href"]))
             label = "From the gallery"
@@ -636,7 +640,7 @@ class Renderer:
                     for l in rest
                 )
                 kicker = f'<p class="kicker">{self.inline(m["kicker"])}</p>' if m.get("kicker") else ""
-                title = esc(m["title"])
+                title = self.text(m["title"])
                 if enter is not None:
                     title = f'<a class="entry-title" href="{esc(enter["href"])}">{title}</a>'
                 sections.append(
@@ -687,7 +691,7 @@ class Renderer:
     # blog -------------------------------------------------------------------------------
 
     def blog_index(self) -> str:
-        from site_docs_theme import READING_CSS, TOPO_ACCENT_SVG, render_page
+        from site_docs_theme import READING_CSS, TOPO_ACCENT_SVG, eyebrow_html, render_page
 
         rows = []
         for post in self.content.posts:
@@ -698,24 +702,24 @@ class Renderer:
                 f'<li><a class="post-row" href="/blog/{post.slug}/">'
                 f'<span class="row-meta"><span><time datetime="{post.published.isoformat()}">{post.published.isoformat()}</time>'
                 f" &middot; {post.minutes} min read</span>{chip}</span>"
-                f'<span class="row-title">{esc(m["title"])}</span>'
-                f'<span class="row-lede">{esc(m["lede"])}</span>'
+                f'<span class="row-title">{self.text(m["title"])}</span>'
+                f'<span class="row-lede">{self.text(m["lede"])}</span>'
                 f'<span class="row-foot"><ul class="tags" aria-label="Tags">{tags}</ul><span class="row-arrow" aria-hidden="true">&rarr;</span></span>'
                 "</a></li>"
             )
         body = (
             '<div class="col blog-index"><div class="hero-doc">'
             f"{TOPO_ACCENT_SVG}"
-            '<p class="eyebrow"><span class="pip" aria-hidden="true"></span>Blog</p>'
+            f'{eyebrow_html("Blog")}'
             "<h1>Writing</h1>"
-            "<p class=\"lead\">Notes on Hirsel's language, compiler, runtime, and the systems built with it. "
+            "<p class=\"lead\">Notes on Hirsel&rsquo;s language, compiler, runtime, and the systems built with it. "
             f'<a href="/blog/feed.xml">Atom feed{ARROW_OUT}</a></p></div>'
             f'<ol class="post-list">{"".join(rows)}</ol></div>'
         )
         return render_page(
             slug="/blog/",
             title="Blog — Hirsel",
-            description="Notes on Hirsel's language, compiler, runtime, and the systems built with it.",
+            description="Notes on Hirsel’s language, compiler, runtime, and the systems built with it.",
             eyebrow="",
             heading="",
             lead="",
@@ -735,7 +739,7 @@ class Renderer:
         )
 
     def post_page(self, post: Post, older: Post | None, newer: Post | None) -> str:
-        from site_docs_theme import CONTENT_CSS, READING_CSS, render_page
+        from site_docs_theme import CONTENT_CSS, READING_CSS, eyebrow_html, render_page
 
         m = post.meta
         figure = 0
@@ -815,8 +819,8 @@ class Renderer:
             dates += f' &middot; Updated <time datetime="{post.updated.isoformat()}">{post.updated.isoformat()}</time>'
         head = (
             '<header class="post-head"><div class="col">'
-            f'<p class="eyebrow"><span class="pip" aria-hidden="true"></span>Hirsel blog &middot; {esc(m["kind"])}</p>'
-            f'<h1>{esc(m["title"])}</h1>'
+            f"{eyebrow_html('Hirsel blog · ' + m['kind'])}"
+            f'<h1>{self.text(m["title"])}</h1>'
             f'<p class="lede">{self.inline(m["lede"])}</p>'
             f'<div class="post-meta"><span>{dates} &middot; {post.minutes} min read</span>'
             f'<ul class="tags" aria-label="Tags">{tags}</ul></div>'
@@ -846,18 +850,18 @@ class Renderer:
         ]
         return render_page(
             slug=f"/blog/{post.slug}/",
-            title=f"{m['title']} — Hirsel blog",
+            title=f"{self.md.smart_quotes(m['title'])} — Hirsel blog",
             description=m["lede"],
             eyebrow="",
-            heading=m["title"],
+            heading=self.md.smart_quotes(m["title"]),
             lead="",
             body_html=f'<article class="post">{head}{prose}</article>',
             nav_key="blog",
             nav="site",
             sidebar_html="",
             pager=(
-                (f"/blog/{older.slug}/", older.meta["title"]) if older else None,
-                (f"/blog/{newer.slug}/", newer.meta["title"]) if newer else None,
+                (f"/blog/{older.slug}/", self.md.smart_quotes(older.meta["title"])) if older else None,
+                (f"/blog/{newer.slug}/", self.md.smart_quotes(newer.meta["title"])) if newer else None,
             ),
             ref=self.ref,
             markdown_alternates=[f"/blog/{post.slug}.md"],
@@ -931,7 +935,7 @@ class Renderer:
             '<?xml version="1.0" encoding="utf-8"?>\n'
             '<feed xmlns="http://www.w3.org/2005/Atom">\n'
             "  <title>Hirsel blog</title>\n"
-            "  <subtitle>Notes on Hirsel's language, compiler, runtime, and the systems built with it.</subtitle>\n"
+            "  <subtitle>Notes on Hirsel’s language, compiler, runtime, and the systems built with it.</subtitle>\n"
             f'  <link rel="self" type="application/atom+xml" href="{ORIGIN}/blog/feed.xml"/>\n'
             f'  <link rel="alternate" type="text/html" href="{ORIGIN}/blog/"/>\n'
             f"  <id>{ORIGIN}/blog/</id>\n"

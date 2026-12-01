@@ -38,6 +38,11 @@ def front_title(path):
     return re.search(r'^title\s*=\s*"(.*)"\s*$', path.read_text(encoding="utf-8"), re.M).group(1)
 
 
+def untypeset(text):
+    """Text with the site's typeset quotes (robot\u2019s, \u201cx\u201d) back as the straight ones the source has."""
+    return re.sub("[\u2018\u2019]", "'", re.sub("[\u201c\u201d]", '"', text or ""))
+
+
 def ids_of(url):
     page = SITE / url.strip("/") / "index.html" if url != "/" else SITE / "index.html"
     return set(re.findall(r'\sid="([^"]+)"', page.read_text(encoding="utf-8")))
@@ -103,12 +108,12 @@ class SearchIndexLaws(unittest.TestCase):
         for post in sorted((ROOT / "content" / "blog").glob("*.md")):
             with self.subTest(post=post.stem):
                 page = self.by_url[f"/blog/{post.stem}/"]
-                self.assertEqual(page[1], front_title(post))
+                self.assertEqual(untypeset(page[1]), front_title(post))
                 self.assertEqual(page[3], "blog")
         gallery = {anchor: title for url, anchor, title, *_ in self.secs if url == "/gallery/"}
         for entry in sorted((ROOT / "content" / "gallery").glob("*.md")):
             with self.subTest(entry=entry.stem):
-                self.assertEqual(gallery.get(entry.stem), front_title(entry))
+                self.assertEqual(untypeset(gallery.get(entry.stem)), front_title(entry))
                 if (ROOT / "content" / "gallery" / entry.stem / "page.html").is_file():
                     self.assertEqual(self.by_url[f"/gallery/{entry.stem}/"][3], "gallery")
 

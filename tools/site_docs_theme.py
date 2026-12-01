@@ -112,12 +112,15 @@ TOPO_ACCENT_SVG = (
 DOCS_CSS = THEME_CSS + """
 @font-face{font-family:'Archivo Black';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/archivo-black-latin.woff2) format('woff2')}
 @font-face{font-family:'Inter';font-style:normal;font-weight:400 600;font-display:swap;src:url(/fonts/inter-latin.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400 700;font-display:swap;src:url(/fonts/jetbrains-mono-latin.woff2) format('woff2')}
+/* Arial (or its metric twin) sized to Inter's width and line box, so text does not rewrap when Inter arrives */
+@font-face{font-family:'Inter Fallback';src:local('Arial'),local('Liberation Sans'),local('Arimo'),local('Helvetica');size-adjust:106.59%;ascent-override:90.89%;descent-override:22.63%;line-gap-override:0%}
 :root{
   --ease:cubic-bezier(.16,1,.3,1);--t-press:110ms;--t-state:220ms;
-  --top:58px;--side:272px;--measure:68ch;
-  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono","Liberation Mono",monospace;
+  --top:58px;--side:272px;--measure:35em;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono","Liberation Mono",monospace;
   --display:"Archivo Black","Arial Black",Inter,system-ui,sans-serif;
-  --sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --sans:Inter,"Inter Fallback",system-ui,-apple-system,"Segoe UI",sans-serif;
 }
 ::selection{background:rgb(var(--red-rgb) / .2);color:var(--ink)}
 *{box-sizing:border-box}
@@ -264,10 +267,12 @@ main.doc{
   position:absolute;right:-16px;top:-12px;width:280px;height:auto;
   color:rgb(var(--ink-rgb) / .08);pointer-events:none;
 }
+/* the label is set in capitals; what follows it (a path, a version, a count) keeps its own case */
 .eyebrow{
   display:inline-flex;align-items:center;gap:8px;margin:0 0 12px;
-  font:500 12px/1 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--mute);
+  font:500 12px/1 var(--mono);letter-spacing:.01em;color:var(--mute);
 }
+.eyebrow .lab{letter-spacing:.07em;text-transform:uppercase}
 .eyebrow .pip{width:7px;height:7px;border-radius:50%;background:var(--red);flex:none}
 .hero-doc h1{
   margin:0 0 12px;font-family:var(--display);font-weight:400;font-synthesis:none;
@@ -414,7 +419,8 @@ code.w{white-space:normal;overflow-wrap:anywhere}
   margin:18px 0 24px;overflow-x:auto;
   border:1px solid var(--rule);border-radius:10px;background:var(--cream);
 }
-table{width:100%;border-collapse:collapse;font-size:14.5px;line-height:1.5}
+table{width:100%;border-collapse:collapse;font-size:14.5px;line-height:1.5;font-variant-numeric:tabular-nums}
+:is(th,td).num{text-align:right}
 thead th{
   background:var(--ground);color:var(--ink);font-weight:600;font-size:13px;
   text-align:left;padding:10px 14px;border-bottom:1px solid var(--rule);white-space:nowrap;
@@ -830,7 +836,7 @@ main.doc.read{display:block;max-width:none;margin:0;padding:0 0 88px}
 .prose{font-size:17px}
 .prose>*{max-width:44rem}
 .prose>.wide,.prose>.plate.wide{max-width:none}
-.prose p{max-width:44rem}
+.prose p,.prose>:is(ul,ol,blockquote){max-width:36em}
 .prose>.plate.hero{margin-top:0}
 .prose .newthought{font-weight:600;color:var(--ink);letter-spacing:.02em}
 .prose>h2:first-child{margin-top:8px}
@@ -989,6 +995,18 @@ def _gallery_sidebar(groups: list[tuple[str, str, list[tuple[str, str, str, bool
     )
 
 
+def eyebrow_html(text: str) -> str:
+    """The line above a page title: "Spec · docs/spec/capabilities.md · v0.4.2-pre".
+
+    The first part is the label, set in capitals by CSS; the rest is data and keeps its case."""
+    label, sep, rest = text.partition(" · ")
+    tail = f" &middot; {html.escape(rest).replace(' · ', ' &middot; ')}" if sep else ""
+    return (
+        f'<p class="eyebrow"><span class="pip" aria-hidden="true"></span>'
+        f'<span class="lab">{html.escape(label)}</span>{tail}</p>'
+    )
+
+
 def render_page(
     *,
     slug: str,
@@ -1143,6 +1161,7 @@ def render_page(
             "  </script>",
             '  <link rel="preload" href="/fonts/archivo-black-latin.woff2" as="font" type="font/woff2" crossorigin>',
             '  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>',
+            '  <link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>',
             f"<script>{THEME_BOOT_JS}</script>",
             "<style>",
             DOCS_CSS.strip(),
@@ -1176,7 +1195,7 @@ def render_page(
                     '<main class="doc">',
                     '  <div class="hero-doc">',
                     f"    {TOPO_ACCENT_SVG}",
-                    f'    <p class="eyebrow"><span class="pip" aria-hidden="true"></span>{html.escape(eyebrow)}</p>',
+                    f"    {eyebrow_html(eyebrow)}",
                     f'    <h1 id="{html.escape(heading_id, quote=True)}">{html.escape(heading)}</h1>' if heading_id else f"    <h1>{html.escape(heading)}</h1>",
                     f'    <p class="lead">{lead}</p>',
                     "  </div>",

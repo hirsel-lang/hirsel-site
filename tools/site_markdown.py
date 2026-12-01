@@ -25,6 +25,7 @@ from typing import Callable
 
 from site_docs_theme import COPY_ICON, GITHUB_REPO, OK_ICON
 from site_grammar import tokenize_lines
+from site_typography import smart_quotes
 
 
 @dataclass(frozen=True)
@@ -77,10 +78,10 @@ ORDERED_RE = re.compile(r"^(\d+)\. (.*)$")
 TABLE_SEP_RE = re.compile(r"^\|?[\s:-]+\|[\s|:-]*$")
 # a spec rule stated as a paragraph, "**GIT-1. The binding.** ...": it gets an anchor like a rule heading's
 RULE_PARA_RE = re.compile(r"^\*\*([A-Z][A-Z0-9]*-\d+[a-z]?\. [^*]+?)\.?\*\*")
+# a link label may hold a code span with brackets in it: [`Foreign[I]`](foreign.md#...)
 INLINE_RE = re.compile(
-    r"(`[^`]+`|\*\*[^*]+\*\*|\*[^*\n]+\*|\[\^[A-Za-z0-9-]+\](?!:)|\[[^\]]+\]\([^)]+\))"
+    r"(`[^`]+`|\*\*[^*]+\*\*|\*[^*\n]+\*|\[\^[A-Za-z0-9-]+\](?!:)|\[(?:`[^`]+`|[^\]`])+\]\([^)]+\))"
 )
-
 def slugify(text: str) -> str:
     plain = re.sub(r"`([^`]+)`", r"\1", text)
     plain = re.sub(r"[^a-zA-Z0-9]+", "-", plain).strip("-").lower()
@@ -136,7 +137,7 @@ def render_inline(text: str, ref: str, href_rewriter=rewrite_human_href, sidenot
     pos = 0
     for m in INLINE_RE.finditer(text):
         if m.start() > pos:
-            parts.append(html.escape(text[pos : m.start()], quote=False))
+            parts.append(html.escape(smart_quotes(text[pos : m.start()], text[pos - 1 : pos] if pos else "", text[m.start() : m.start() + 1]), quote=False))
         tok = m.group(0)
         if tok.startswith("`"):
             body = tok[1:-1]
@@ -159,7 +160,7 @@ def render_inline(text: str, ref: str, href_rewriter=rewrite_human_href, sidenot
             )
         pos = m.end()
     if pos < len(text):
-        parts.append(html.escape(text[pos:], quote=False))
+        parts.append(html.escape(smart_quotes(text[pos:], text[pos - 1 : pos] if pos else ""), quote=False))
     return "".join(parts)
 
 
@@ -289,6 +290,22 @@ def render_code_card(
         f'<span class="code-lang">{html.escape(lang_label)}</span>{badge}</span>{copy_btn}</div>'
         f"<pre><code>{inner}</code></pre></div>"
     )
+
+
+# a figure: 42, 1,682, 3.5, -7, ~4.2x, 12 ms, 99.9%, 618 MB (bold or code marks allowed round it)
+NUMERIC_CELL_RE = re.compile(
+    r"^[*`]*[~≈<>≤≥±+\-\u2212]?\s*\d[\d,._]*(?:\s*(?:%|×|x|ms|µs|us|ns|s|B|KB|KiB|MB|MiB|GB|GiB|/s|k|M))?[*`]*$"
+)
+
+
+def numeric_columns(width: int, rows: list[list[str]]) -> set[int]:
+    """The columns whose every filled body cell is a figure; they are set flush right."""
+    out = set()
+    for j in range(width):
+        cells = [r[j].strip() for r in rows if j < len(r) and r[j].strip() not in ("", "-", "\u2014")]
+        if cells and all(NUMERIC_CELL_RE.match(c) for c in cells):
+            out.add(j)
+    return out
 
 
 def parse_table_row(line: str) -> list[str]:
@@ -488,9 +505,11 @@ def render_markdown(
             while idx < n and lines[idx].lstrip().startswith("|"):
                 rows.append(parse_table_row(lines[idx]))
                 idx += 1
-            ths = "".join(f"<th>{inline(h)}</th>" for h in headers)
+            num = numeric_columns(len(headers), rows)
+            cell = lambda tag, j, text: f"<{tag} class=\"num\">{inline(text)}</{tag}>" if j in num else f"<{tag}>{inline(text)}</{tag}>"
+            ths = "".join(cell("th", j, h) for j, h in enumerate(headers))
             trs = "".join(
-                "<tr>" + "".join(f"<td>{inline(c)}</td>" for c in r) + "</tr>"
+                "<tr>" + "".join(cell("td", j, c) for j, c in enumerate(r)) + "</tr>"
                 for r in rows
             )
             out.append(

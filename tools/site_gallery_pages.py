@@ -222,6 +222,7 @@ def write_site(out_dir: Path, ref: str) -> None:
     check_or_exit()
     from site_docs_theme import READING_CSS, render_page
     from site_grammar import ensure_binding, load_grammar
+    from site_typography import smart_quotes_html
 
     ensure_binding(__file__)
     pages: dict[str, str] = {}
@@ -229,7 +230,7 @@ def write_site(out_dir: Path, ref: str) -> None:
         _grammar, parser, query = load_grammar(temp)
         for page in PAGES:
             base = GALLERY / page.slug
-            body = fill(base.joinpath("page.html").read_text(encoding="utf-8"), page, parser, query)
+            body = fill(smart_quotes_html(base.joinpath("page.html").read_text(encoding="utf-8")), page, parser, query)
             script = base.joinpath("page.js").read_text(encoding="utf-8")
             pages[f"gallery/{page.slug}/index.html"] = render_page(
                 slug=f"/gallery/{page.slug}/",
