@@ -1,7 +1,6 @@
 <div class="pl-wide">
   <header class="pl-hero">
     <svg class="topo" viewBox="0 0 320 110" aria-hidden="true" fill="none"><path d="M12 104C68 82 114 34 192 26c56-6 92 14 126 30" stroke="currentColor" stroke-width="1"/><path d="M38 106C94 84 134 48 206 42c48-4 82 12 112 28" stroke="currentColor" stroke-width="1"/><path d="M72 108C124 88 158 62 222 58c40-2 68 10 96 26" stroke="currentColor" stroke-width="1"/><path d="M114 108C158 92 186 76 238 74c30-1 54 9 80 22" stroke="currentColor" stroke-width="1"/></svg>
-    <p class="eyebrow"><span class="pip" aria-hidden="true"></span><a href="/gallery/">Gallery</a>&nbsp;/&nbsp;<a href="/gallery/#live">Live demos</a></p>
     <h1>Double-entry payment ledger</h1>
     <p class="lede">The payment ledger is the standard system-design case for running a dozen services: a gateway, queues, an idempotency cache, a sharded database, a lock service, an outbox and reconciliation jobs. This page meets the same requirements with one Hirsel Place per merchant, and settles marketplace splits across merchants with explicit holds. The stage below runs that Hirsel code as a {{wasm_bytes}}-byte Wasm module with no imports. Retry, fence, kill hosts and lose a settlement reply; after every step the page checks that money is conserved.</p>
     <nav class="pl-toc" aria-label="On this page"><a href="#req-title"><span>01</span>Requirements</a><a href="#cmp-title"><span>02</span>The usual stack</a><a href="#bound-title"><span>03</span>Across merchants</a><a href="#src-title"><span>04</span>Source</a></nav>

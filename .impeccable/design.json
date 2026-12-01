@@ -1,0 +1,596 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T13:23:41+00:00",
+  "title": "Design System: hirsel.ai",
+  "extensions": {
+    "colorMeta": {
+      "red": {
+        "role": "primary",
+        "displayName": "Hirsel Vermilion",
+        "tonalRamp": [
+          "oklch(15% 0.102 28.7)",
+          "oklch(26% 0.154 28.7)",
+          "oklch(38% 0.188 28.7)",
+          "oklch(50% 0.200 28.7)",
+          "oklch(62% 0.188 28.7)",
+          "oklch(74% 0.154 28.7)",
+          "oklch(86% 0.096 28.7)",
+          "oklch(95% 0.038 28.7)"
+        ]
+      },
+      "red-fill": {
+        "role": "primary",
+        "displayName": "Vermilion Fill",
+        "tonalRamp": [
+          "oklch(15% 0.102 28.7)",
+          "oklch(26% 0.154 28.7)",
+          "oklch(38% 0.188 28.7)",
+          "oklch(50% 0.200 28.7)",
+          "oklch(62% 0.188 28.7)",
+          "oklch(74% 0.154 28.7)",
+          "oklch(86% 0.096 28.7)",
+          "oklch(95% 0.038 28.7)"
+        ]
+      },
+      "on-red": {
+        "role": "neutral",
+        "displayName": "Type on Vermilion",
+        "tonalRamp": [
+          "oklch(15% 0.005 87.5)",
+          "oklch(26% 0.008 87.5)",
+          "oklch(38% 0.009 87.5)",
+          "oklch(50% 0.010 87.5)",
+          "oklch(62% 0.009 87.5)",
+          "oklch(74% 0.008 87.5)",
+          "oklch(86% 0.005 87.5)",
+          "oklch(95% 0.002 87.5)"
+        ]
+      },
+      "umber": {
+        "role": "secondary",
+        "displayName": "Umber",
+        "tonalRamp": [
+          "oklch(15% 0.042 63.7)",
+          "oklch(26% 0.063 63.7)",
+          "oklch(38% 0.077 63.7)",
+          "oklch(50% 0.082 63.7)",
+          "oklch(62% 0.077 63.7)",
+          "oklch(74% 0.063 63.7)",
+          "oklch(86% 0.039 63.7)",
+          "oklch(95% 0.016 63.7)"
+        ]
+      },
+      "moss": {
+        "role": "secondary",
+        "displayName": "Moss",
+        "tonalRamp": [
+          "oklch(15% 0.047 129.4)",
+          "oklch(26% 0.071 129.4)",
+          "oklch(38% 0.087 129.4)",
+          "oklch(50% 0.092 129.4)",
+          "oklch(62% 0.087 129.4)",
+          "oklch(74% 0.071 129.4)",
+          "oklch(86% 0.044 129.4)",
+          "oklch(95% 0.018 129.4)"
+        ]
+      },
+      "ok": {
+        "role": "tertiary",
+        "displayName": "Ledger Green",
+        "tonalRamp": [
+          "oklch(15% 0.041 157.5)",
+          "oklch(26% 0.063 157.5)",
+          "oklch(38% 0.077 157.5)",
+          "oklch(50% 0.081 157.5)",
+          "oklch(62% 0.077 157.5)",
+          "oklch(74% 0.063 157.5)",
+          "oklch(86% 0.039 157.5)",
+          "oklch(95% 0.015 157.5)"
+        ]
+      },
+      "replay": {
+        "role": "tertiary",
+        "displayName": "Replay Ochre",
+        "tonalRamp": [
+          "oklch(15% 0.054 76.3)",
+          "oklch(26% 0.081 76.3)",
+          "oklch(38% 0.099 76.3)",
+          "oklch(50% 0.106 76.3)",
+          "oklch(62% 0.099 76.3)",
+          "oklch(74% 0.081 76.3)",
+          "oklch(86% 0.051 76.3)",
+          "oklch(95% 0.020 76.3)"
+        ]
+      },
+      "move": {
+        "role": "tertiary",
+        "displayName": "Woke Violet",
+        "tonalRamp": [
+          "oklch(15% 0.045 293.5)",
+          "oklch(26% 0.068 293.5)",
+          "oklch(38% 0.083 293.5)",
+          "oklch(50% 0.088 293.5)",
+          "oklch(62% 0.083 293.5)",
+          "oklch(74% 0.068 293.5)",
+          "oklch(86% 0.042 293.5)",
+          "oklch(95% 0.017 293.5)"
+        ]
+      },
+      "nvme": {
+        "role": "tertiary",
+        "displayName": "Local Slate",
+        "tonalRamp": [
+          "oklch(15% 0.030 249.0)",
+          "oklch(26% 0.046 249.0)",
+          "oklch(38% 0.056 249.0)",
+          "oklch(50% 0.059 249.0)",
+          "oklch(62% 0.056 249.0)",
+          "oklch(74% 0.046 249.0)",
+          "oklch(86% 0.029 249.0)",
+          "oklch(95% 0.011 249.0)"
+        ]
+      },
+      "remote": {
+        "role": "tertiary",
+        "displayName": "Remote Navy",
+        "tonalRamp": [
+          "oklch(15% 0.032 252.0)",
+          "oklch(26% 0.049 252.0)",
+          "oklch(38% 0.059 252.0)",
+          "oklch(50% 0.063 252.0)",
+          "oklch(62% 0.059 252.0)",
+          "oklch(74% 0.049 252.0)",
+          "oklch(86% 0.030 252.0)",
+          "oklch(95% 0.012 252.0)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "tonalRamp": [
+          "oklch(15% 0.002 106.8)",
+          "oklch(26% 0.003 106.8)",
+          "oklch(38% 0.004 106.8)",
+          "oklch(50% 0.004 106.8)",
+          "oklch(62% 0.004 106.8)",
+          "oklch(74% 0.003 106.8)",
+          "oklch(86% 0.002 106.8)",
+          "oklch(95% 0.001 106.8)"
+        ]
+      },
+      "body": {
+        "role": "neutral",
+        "displayName": "Body",
+        "tonalRamp": [
+          "oklch(15% 0.004 95.3)",
+          "oklch(26% 0.006 95.3)",
+          "oklch(38% 0.007 95.3)",
+          "oklch(50% 0.007 95.3)",
+          "oklch(62% 0.007 95.3)",
+          "oklch(74% 0.006 95.3)",
+          "oklch(86% 0.004 95.3)",
+          "oklch(95% 0.001 95.3)"
+        ]
+      },
+      "body-soft": {
+        "role": "neutral",
+        "displayName": "Soft Body",
+        "tonalRamp": [
+          "oklch(15% 0.005 91.6)",
+          "oklch(26% 0.008 91.6)",
+          "oklch(38% 0.010 91.6)",
+          "oklch(50% 0.011 91.6)",
+          "oklch(62% 0.010 91.6)",
+          "oklch(74% 0.008 91.6)",
+          "oklch(86% 0.005 91.6)",
+          "oklch(95% 0.002 91.6)"
+        ]
+      },
+      "mute": {
+        "role": "neutral",
+        "displayName": "Mute",
+        "tonalRamp": [
+          "oklch(15% 0.008 88.8)",
+          "oklch(26% 0.013 88.8)",
+          "oklch(38% 0.016 88.8)",
+          "oklch(50% 0.017 88.8)",
+          "oklch(62% 0.016 88.8)",
+          "oklch(74% 0.013 88.8)",
+          "oklch(86% 0.008 88.8)",
+          "oklch(95% 0.003 88.8)"
+        ]
+      },
+      "cream": {
+        "role": "neutral",
+        "displayName": "Cream Page",
+        "tonalRamp": [
+          "oklch(15% 0.007 84.6)",
+          "oklch(26% 0.011 84.6)",
+          "oklch(38% 0.013 84.6)",
+          "oklch(50% 0.014 84.6)",
+          "oklch(62% 0.013 84.6)",
+          "oklch(74% 0.011 84.6)",
+          "oklch(86% 0.007 84.6)",
+          "oklch(95% 0.003 84.6)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "tonalRamp": [
+          "oklch(15% 0.010 83.1)",
+          "oklch(26% 0.015 83.1)",
+          "oklch(38% 0.018 83.1)",
+          "oklch(50% 0.019 83.1)",
+          "oklch(62% 0.018 83.1)",
+          "oklch(74% 0.015 83.1)",
+          "oklch(86% 0.009 83.1)",
+          "oklch(95% 0.004 83.1)"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "tonalRamp": [
+          "oklch(15% 0.014 86.6)",
+          "oklch(26% 0.022 86.6)",
+          "oklch(38% 0.027 86.6)",
+          "oklch(50% 0.028 86.6)",
+          "oklch(62% 0.027 86.6)",
+          "oklch(74% 0.022 86.6)",
+          "oklch(86% 0.014 86.6)",
+          "oklch(95% 0.005 86.6)"
+        ]
+      },
+      "code-bg": {
+        "role": "neutral",
+        "displayName": "Code Bed",
+        "tonalRamp": [
+          "oklch(15% 0.013 89.2)",
+          "oklch(26% 0.019 89.2)",
+          "oklch(38% 0.024 89.2)",
+          "oklch(50% 0.025 89.2)",
+          "oklch(62% 0.024 89.2)",
+          "oklch(74% 0.019 89.2)",
+          "oklch(86% 0.012 89.2)",
+          "oklch(95% 0.005 89.2)"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Card",
+        "tonalRamp": [
+          "oklch(15% 0.004 88.6)",
+          "oklch(26% 0.005 88.6)",
+          "oklch(38% 0.007 88.6)",
+          "oklch(50% 0.007 88.6)",
+          "oklch(62% 0.007 88.6)",
+          "oklch(74% 0.005 88.6)",
+          "oklch(86% 0.003 88.6)",
+          "oklch(95% 0.001 88.6)"
+        ]
+      },
+      "blush": {
+        "role": "neutral",
+        "displayName": "Refusal Blush",
+        "tonalRamp": [
+          "oklch(15% 0.009 50.4)",
+          "oklch(26% 0.013 50.4)",
+          "oklch(38% 0.016 50.4)",
+          "oklch(50% 0.017 50.4)",
+          "oklch(62% 0.016 50.4)",
+          "oklch(74% 0.013 50.4)",
+          "oklch(86% 0.008 50.4)",
+          "oklch(95% 0.003 50.4)"
+        ]
+      },
+      "red-dark": {
+        "role": "primary",
+        "displayName": "Hirsel Vermilion (dark)",
+        "tonalRamp": [
+          "oklch(15% 0.095 32.6)",
+          "oklch(26% 0.143 32.6)",
+          "oklch(38% 0.175 32.6)",
+          "oklch(50% 0.186 32.6)",
+          "oklch(62% 0.175 32.6)",
+          "oklch(74% 0.143 32.6)",
+          "oklch(86% 0.089 32.6)",
+          "oklch(95% 0.035 32.6)"
+        ]
+      },
+      "ink-dark": {
+        "role": "neutral",
+        "displayName": "Ink (dark)",
+        "tonalRamp": [
+          "oklch(15% 0.008 80.7)",
+          "oklch(26% 0.011 80.7)",
+          "oklch(38% 0.014 80.7)",
+          "oklch(50% 0.015 80.7)",
+          "oklch(62% 0.014 80.7)",
+          "oklch(74% 0.011 80.7)",
+          "oklch(86% 0.007 80.7)",
+          "oklch(95% 0.003 80.7)"
+        ]
+      },
+      "body-dark": {
+        "role": "neutral",
+        "displayName": "Body (dark)",
+        "tonalRamp": [
+          "oklch(15% 0.010 80.1)",
+          "oklch(26% 0.015 80.1)",
+          "oklch(38% 0.019 80.1)",
+          "oklch(50% 0.020 80.1)",
+          "oklch(62% 0.019 80.1)",
+          "oklch(74% 0.015 80.1)",
+          "oklch(86% 0.010 80.1)",
+          "oklch(95% 0.004 80.1)"
+        ]
+      },
+      "mute-dark": {
+        "role": "neutral",
+        "displayName": "Mute (dark)",
+        "tonalRamp": [
+          "oklch(15% 0.011 77.3)",
+          "oklch(26% 0.016 77.3)",
+          "oklch(38% 0.020 77.3)",
+          "oklch(50% 0.021 77.3)",
+          "oklch(62% 0.020 77.3)",
+          "oklch(74% 0.016 77.3)",
+          "oklch(86% 0.010 77.3)",
+          "oklch(95% 0.004 77.3)"
+        ]
+      },
+      "cream-dark": {
+        "role": "neutral",
+        "displayName": "Cream Page (dark)",
+        "tonalRamp": [
+          "oklch(15% 0.002 84.6)",
+          "oklch(26% 0.003 84.6)",
+          "oklch(38% 0.004 84.6)",
+          "oklch(50% 0.004 84.6)",
+          "oklch(62% 0.004 84.6)",
+          "oklch(74% 0.003 84.6)",
+          "oklch(86% 0.002 84.6)",
+          "oklch(95% 0.001 84.6)"
+        ]
+      },
+      "paper-dark": {
+        "role": "neutral",
+        "displayName": "Paper (dark)",
+        "tonalRamp": [
+          "oklch(15% 0.003 78.2)",
+          "oklch(26% 0.005 78.2)",
+          "oklch(38% 0.006 78.2)",
+          "oklch(50% 0.007 78.2)",
+          "oklch(62% 0.006 78.2)",
+          "oklch(74% 0.005 78.2)",
+          "oklch(86% 0.003 78.2)",
+          "oklch(95% 0.001 78.2)"
+        ]
+      },
+      "ground-dark": {
+        "role": "neutral",
+        "displayName": "Ground (dark)",
+        "tonalRamp": [
+          "oklch(15% 0.004 75.2)",
+          "oklch(26% 0.007 75.2)",
+          "oklch(38% 0.008 75.2)",
+          "oklch(50% 0.009 75.2)",
+          "oklch(62% 0.008 75.2)",
+          "oklch(74% 0.007 75.2)",
+          "oklch(86% 0.004 75.2)",
+          "oklch(95% 0.002 75.2)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page titles and the wordmark; scales with the viewport."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section heads (h2) with a hairline rule beneath."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Sub-sections (h3)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text on docs and UI pages."
+      },
+      "prose": {
+        "displayName": "Prose",
+        "purpose": "Long-form reading: blog posts and reading mode."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Meta lines, figure numbers, badges; data, never mood."
+      }
+    },
+    "shadows": [
+      {
+        "name": "lift",
+        "value": "0 10px 26px -16px rgb(var(--shade-rgb) / .5)",
+        "purpose": "Interactive card or figure under the pointer, with a 2px rise."
+      },
+      {
+        "name": "press",
+        "value": "0 1px 2px rgb(var(--shade-rgb) / .14)",
+        "purpose": "Filled buttons and floating badges at rest."
+      },
+      {
+        "name": "overlay",
+        "value": "0 1px 0 rgb(var(--ink-rgb) / .04),0 24px 64px -12px rgb(var(--shade-rgb) / .34),0 8px 20px -8px rgb(var(--shade-rgb) / .18)",
+        "purpose": "Command palette and dialogs."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(.16,1,.3,1)",
+        "purpose": "Every state transition (expo-out)."
+      },
+      {
+        "name": "t-press",
+        "value": "110ms",
+        "purpose": "Press feedback."
+      },
+      {
+        "name": "t-state",
+        "value": "220ms",
+        "purpose": "Hover, focus and colour changes."
+      },
+      {
+        "name": "t-arrive",
+        "value": "640ms",
+        "purpose": "Elements arriving on the homepage walk."
+      },
+      {
+        "name": "scroll",
+        "value": "instant",
+        "purpose": "Section jumps never animate; a 1.2s highlight marks the target."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "wide",
+        "value": "1240px"
+      },
+      {
+        "name": "rail",
+        "value": "1100px"
+      },
+      {
+        "name": "sidebar",
+        "value": "1060px"
+      },
+      {
+        "name": "tablet",
+        "value": "900px"
+      },
+      {
+        "name": "phone",
+        "value": "700px"
+      },
+      {
+        "name": "phone-sm",
+        "value": "640px"
+      },
+      {
+        "name": "narrow",
+        "value": "420px"
+      },
+      {
+        "name": "tiny",
+        "value": "374px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one filled call to action: open the live demo, install.",
+      "html": "<a class=\"ds-btn-primary\" href=\"#\">Open the live board <span aria-hidden=\"true\">&#8599;</span></a>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;gap:9px;padding:11px 18px 11px 20px;border-radius:999px;background:var(--red-fill);color:var(--on-red);font:600 var(--fs-aside)/1.2 var(--sans);text-decoration:none;box-shadow:0 1px 2px rgb(var(--shade-rgb) / .14);transition:background-color var(--t-state) var(--ease),transform var(--t-state) var(--ease),box-shadow var(--t-state) var(--ease)}.ds-btn-primary:hover,.ds-btn-primary:focus-visible{background:color-mix(in srgb,var(--red-fill) 86%,#000);transform:translateY(-1px);box-shadow:0 8px 20px -12px rgb(var(--shade-rgb) / .55)}.ds-btn-primary:focus-visible{outline:2px solid var(--ink);outline-offset:3px}"
+    },
+    {
+      "name": "Pill Button",
+      "kind": "button",
+      "refersTo": "button-pill",
+      "description": "Secondary actions and filters; pressed state for toggles.",
+      "html": "<button class=\"ds-pill\" type=\"button\">Language</button> <button class=\"ds-pill\" type=\"button\" aria-pressed=\"true\">Std</button>",
+      "css": ".ds-pill{padding:7px 12px;border-radius:999px;border:1px solid var(--rule);background:transparent;font:500 var(--fs-small)/1.2 var(--sans);color:var(--mute);cursor:pointer;transition:color var(--t-state) var(--ease),background-color var(--t-state) var(--ease),border-color var(--t-state) var(--ease)}.ds-pill:hover{color:var(--ink);border-color:var(--rule-strong)}.ds-pill[aria-pressed=\"true\"]{color:var(--ink);background:var(--ground);border-color:var(--ink)}.ds-pill:focus-visible{outline:2px solid var(--ink);outline-offset:2px}"
+    },
+    {
+      "name": "Refusal Chip",
+      "kind": "chip",
+      "refersTo": "chip-refusal",
+      "description": "Marks a code listing the checker refuses; the one filled chip.",
+      "html": "<span class=\"ds-chip-refusal\">refused by checker</span>",
+      "css": ".ds-chip-refusal{font:500 var(--fs-micro)/1 var(--mono);padding:3px 7px;border-radius:999px;background:var(--red-fill);color:var(--on-red);white-space:nowrap}"
+    },
+    {
+      "name": "Nav Card",
+      "kind": "card",
+      "refersTo": "card-nav",
+      "description": "Previous/next page links at the foot of docs and spec chapters.",
+      "html": "<a class=\"ds-nav-card\" href=\"#\"><span class=\"ds-dir\">Next</span><span class=\"ds-title\">Capabilities</span></a>",
+      "css": ".ds-nav-card{display:flex;flex-direction:column;gap:4px;padding:15px 18px;border-radius:10px;border:1px solid var(--rule);background:var(--paper);text-decoration:none;transition:border-color var(--t-state) var(--ease)}.ds-nav-card:hover,.ds-nav-card:focus-visible{border-color:var(--ink)}.ds-nav-card:focus-visible{outline:2px solid var(--ink);outline-offset:2px}.ds-dir{font:500 var(--fs-meta)/1 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}.ds-title{font:600 var(--fs-aside)/1.3 var(--sans);color:var(--ink)}"
+    },
+    {
+      "name": "Note Callout",
+      "kind": "custom",
+      "refersTo": "callout",
+      "description": "An aside in docs and posts; its kind is a coloured mono label, never a side stripe.",
+      "html": "<div class=\"ds-note\"><p>Codecs are a different matter: they wrap native libraries behind explicit Foreign grants.</p></div>",
+      "css": ".ds-note{padding:12px 16px;max-width:35em;background:var(--paper);border:1px solid var(--rule);border-radius:8px;font:400 var(--fs-aside)/1.6 var(--sans);color:var(--body)}.ds-note::before{content:\"Note\";display:block;margin:2px 0 6px;font:600 var(--fs-micro)/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--red)}.ds-note p{margin:0}"
+    },
+    {
+      "name": "Contents Rail",
+      "kind": "nav",
+      "description": "The on-page contents list: a 1px track with a vermilion marker on the active section.",
+      "html": "<ul class=\"ds-rail\"><li><a href=\"#\">Grants</a></li><li><a class=\"on\" href=\"#\">Budgets</a></li><li><a href=\"#\">Replay</a></li></ul>",
+      "css": ".ds-rail{list-style:none;margin:0;padding:0 0 0 10px;border-left:1px solid var(--rule)}.ds-rail a{display:block;padding:4px 8px 4px 12px;margin-left:-11px;border-left:2px solid transparent;font:400 var(--fs-small)/1.38 var(--sans);color:var(--mute);text-decoration:none}.ds-rail a:hover,.ds-rail a:focus-visible{color:var(--ink)}.ds-rail a.on{color:var(--ink);font-weight:600;border-left-color:var(--red)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Surveyor's Field Notebook",
+    "overview": "Warm archival paper in light, warm sumi in dark: the site reads like a well-kept field notebook.\nIt has topographic contour lines, trail stops on the homepage walk, and numbered figures with\ndated captions. One vermilion mark is reserved for the thing that matters: a boundary, a refusal,\nthe current place. The density is calm and editorial: a single reading column, generous measure,\nand structure carried by rules, type and the occasional figure instead of boxes and shadows.\n\nThe world is flat and tonal. Depth comes from paper layered on cream, with hairline ink rules.\nLift appears only on interactive surfaces under the pointer. The display face is a heavy grotesque\nused sparingly against a quiet sans, and mono appears only for code, data and measurement.",
+    "keyCharacteristics": [
+      "Cream page, paper panels, ink type; one vermilion accent.",
+      "Heavy display headings (Archivo Black) over Inter running text, JetBrains Mono for code and data.",
+      "Flat surfaces with 1px ink-tinted rules; shadows only on hover lift, overlays and the command palette.",
+      "One reading column with a sticky sidebar and an on-page contents rail on docs.",
+      "Every figure is numbered and captioned with its source and date."
+    ],
+    "rules": [
+      {
+        "name": "The One Mark Rule",
+        "body": "Vermilion marks one thing per region: the refusal, the boundary or the current place. It is never a background wash or a decorative stripe. _(inferred)_",
+        "section": "colors"
+      },
+      {
+        "name": "The Faint Rule",
+        "body": "Faint ink marks only what nobody reads: separators, gutter line numbers, code punctuation and placeholders. Anything a reader reads is Mute or darker, so it holds 4.5:1 on every surface.",
+        "section": "colors"
+      },
+      {
+        "name": "The Channel Rule",
+        "body": "Every tint is `rgb(var(--X-rgb) / a)` over a channel token, never a hard-coded rgba, so overlays invert with the theme.",
+        "section": "colors"
+      },
+      {
+        "name": "The Eleven Sizes Rule",
+        "body": "Every font size is one of the eleven `--fs-*` tokens (11, 12, 13, 14, 15, 16, 17, 18, 22, 26, 30px), plus inline code at .875em of its parent. Display headings that scale with the viewport are the one exception.",
+        "section": "typography"
+      },
+      {
+        "name": "The Outline Rule",
+        "body": "Heading tags follow the document outline. A heading that must look like a different level keeps the tag and takes the `as-hN` class.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-At-Rest Rule",
+        "body": "Nothing floats unless it is an overlay or under the pointer.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** take every colour and size from `tools/site_theme.py` tokens (`--fs-*`, palette, channels).",
+      "**Do** give every claim on a figure a numbered caption with its source and date.",
+      "**Do** keep tints on channel tokens so both themes stay correct.",
+      "**Do** keep red text on a tint at 4.5:1 or better. On paper or code beds, use the solid vermilion chip instead of a tint."
+    ],
+    "donts": [
+      "**Don't** add kickers or eyebrow labels above headings; the heading carries itself.",
+      "**Don't** put coloured stripes wider than 1px on the side of a card, callout, row or list item.",
+      "**Don't** animate scrolling; jumps are instant.",
+      "**Don't** use mono for mood; it is for code, data and measurement.",
+      "**Don't** add a font size outside the `--fs-*` scale."
+    ]
+  }
+}

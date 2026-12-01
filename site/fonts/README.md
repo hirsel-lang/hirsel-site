@@ -47,7 +47,17 @@ cut("ArchivoBlack-Regular.ttf", "archivo-black-latin.woff2")
 cut("JetBrainsMono[wght].ttf", "jetbrains-mono-latin.woff2", {"wght": (400, 700)}, ("ccmp", "locl", "mark", "mkmk"))
 ```
 
-`Inter Fallback` in the CSS is Arial (or Liberation Sans, its metric twin) scaled to Inter:
-`size-adjust` is the ratio of their mean advance over the site's own prose, and the ascent and
-descent overrides are Inter's `hhea` values divided by it. Recompute them if Inter is re-cut from a
-different version.
+The faces, their fallbacks, the family stacks and the size scale are declared once, in
+`tools/site_theme.py` (`TYPE_CSS`), which every generated page and the homepage share.
+
+Each fallback face scales a local font to the web font's width and line box, so text does not
+rewrap or jump when the web font arrives. `size-adjust` is the ratio of their mean advance over the
+site's own text (prose for Inter, the h1 and h2 headings for Archivo Black), and the ascent and
+descent overrides are the web font's `hhea` values divided by it:
+
+- `Inter Fallback`: Arial, or Liberation Sans, its metric twin. `size-adjust:106.59%`.
+- `Archivo Black Fallback`: Arial Black (`AriBlk.TTF` from Microsoft's core fonts). Their mean
+  advances agree to 0.01%, so `size-adjust:100%` and only the vertical metrics are overridden.
+  Linux has no Arial Black, and there the stack falls through to Inter.
+
+Recompute them if a face is re-cut from a different version.

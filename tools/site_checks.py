@@ -928,11 +928,11 @@ CHAPTERS = {
 CHECK_CSS = r"""
 .opts{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .opt{position:relative;display:grid;grid-template-columns:auto 1fr 20px;align-items:center;gap:10px;width:100%;
-  min-height:38px;padding:7px 10px 8px 12px;border-radius:10px;text-align:left;font-size:14.5px;line-height:1.35;color:var(--ink);
+  min-height:38px;padding:7px 10px 8px 12px;border-radius:10px;text-align:left;font-size:var(--fs-ui);line-height:1.35;color:var(--ink);
   box-shadow:inset 0 0 0 1px var(--rule-strong);
   transition:box-shadow var(--t-press) var(--ease),background-color 260ms var(--ease),opacity 260ms var(--ease),color var(--t-press) var(--ease),transform var(--t-press) var(--ease)}
-.opt .k{font:500 11.5px/1 var(--mono);color:var(--mute);font-variant-numeric:tabular-nums}
-.opt code,.fb code,.qq code{font-family:var(--mono);font-size:.875em;color:var(--ink);overflow-wrap:anywhere}
+.opt .k{font:500 var(--fs-meta)/1 var(--mono);color:var(--mute);font-variant-numeric:tabular-nums}
+.opt code,.fb code,.qq code{font-family:var(--mono);font-size:var(--fs-code-in);color:var(--ink);overflow-wrap:anywhere}
 .opt:focus-visible{outline-offset:2px}
 .opt:not([aria-disabled]):hover{box-shadow:inset 0 0 0 1px var(--ink)}
 .opt:not([aria-disabled]):active{box-shadow:inset 0 0 0 1px var(--ink);transform:translateY(1px)}
@@ -949,13 +949,13 @@ CHECK_CSS = r"""
 .opt.no.now{animation:ck-nudge 240ms var(--ease)}
 .ck-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 /* the feedback line is as tall as the longest thing it can say, so an answer moves nothing */
-.fb{display:grid;margin:12px 0 0;min-height:3em;font-size:14px;line-height:1.5;color:var(--body,#2b2a26);text-wrap:pretty}
+.fb{display:grid;margin:12px 0 0;min-height:3em;font-size:var(--fs-ui);line-height:1.5;color:var(--body,#2b2a26);text-wrap:pretty}
 .fb>*{grid-area:1/1;min-width:0}
 .fb .fbs{visibility:hidden}
 .fb b{font-weight:600;color:var(--ink)}
 .fb.no .fbm b{color:var(--red)}
 .fb .fbm.now{animation:ck-fb 200ms var(--ease) 60ms both}
-.fb .again{display:inline-block;line-height:inherit;margin-left:8px;font-size:13px;color:var(--mute);border-bottom:1px solid var(--rule);padding-bottom:1px}
+.fb .again{display:inline-block;line-height:inherit;margin-left:8px;font-size:var(--fs-small);color:var(--mute);border-bottom:1px solid var(--rule);padding-bottom:1px}
 .fb button.again:hover,.fb button.again:focus-visible{color:var(--ink);border-bottom-color:var(--ink)}
 @keyframes ck-stamp{0%{opacity:0;transform:rotate(var(--rot)) scale(1.32)}55%{opacity:1;transform:rotate(var(--rot)) scale(.94)}100%{opacity:1;transform:rotate(var(--rot)) scale(1)}}
 @keyframes ck-press{35%{transform:translateY(1.5px)}}
@@ -969,7 +969,7 @@ CHECK_CSS = r"""
   .opt::before{content:"";position:absolute;inset:-2px 0}
   .opts li:first-child .opt{border-radius:10px 10px 0 0}.opts li:last-child .opt{border-radius:0 0 10px 10px}
   .opts .opt.ok{box-shadow:inset 0 0 0 1px var(--ink)}
-  .fb{font-size:13.5px}
+  .fb{font-size:var(--fs-small)}
 }
 @media (prefers-reduced-motion:reduce){
   .opt,.opt .t{transition:none}
@@ -1015,7 +1015,7 @@ const CK = (() => {
     for (let sc = el.parentElement; sc && sc !== document.body; sc = sc.parentElement) {
       if (!/auto|scroll/.test(getComputedStyle(sc).overflowY) || sc.scrollHeight <= sc.clientHeight) continue;
       const over = el.getBoundingClientRect().bottom - sc.getBoundingClientRect().bottom;
-      if (over > 0) sc.scrollBy({ top: Math.ceil(over) + 2, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      if (over > 0) sc.scrollBy(0, Math.ceil(over) + 2);
       return;
     }
   };
@@ -1113,8 +1113,8 @@ DOCS_CHECK_CSS = r"""
 .check{margin:44px 0 0;max-width:var(--measure);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
 .check-head{display:flex;align-items:center;gap:12px;min-height:52px;cursor:pointer;list-style:none}
 .check-head::-webkit-details-marker{display:none}
-.check-title{font:600 15.5px/1.3 var(--sans);color:var(--ink)}
-.check-count{margin-left:auto;font:500 12px/1 var(--mono);color:var(--mute);font-variant-numeric:tabular-nums}
+.check-title{font:600 var(--fs-aside)/1.3 var(--sans);color:var(--ink)}
+.check-count{margin-left:auto;font:500 var(--fs-meta)/1 var(--mono);color:var(--mute);font-variant-numeric:tabular-nums}
 .check-count.all::before{content:"";display:inline-block;width:8px;height:4px;margin-right:6px;vertical-align:2px;background:var(--moss);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
 .check .chev{width:12px;height:12px;flex:none;color:var(--mute);transition:transform var(--t-state) var(--ease)}
 .check[open] .chev{transform:rotate(180deg)}
@@ -1122,13 +1122,13 @@ DOCS_CHECK_CSS = r"""
 .check .q{margin:0;padding:0;border:0;min-width:0}
 .check .q+.q{margin-top:22px}
 .check.on .q+.q{margin-top:0}
-.check .qq{float:left;width:100%;padding:0;margin:0 0 12px;font:600 15.5px/1.45 var(--sans);color:var(--ink);text-wrap:pretty}
+.check .qq{float:left;width:100%;padding:0;margin:0 0 12px;font:600 var(--fs-aside)/1.45 var(--sans);color:var(--ink);text-wrap:pretty}
 .check .qq+*{clear:both}
 :where(main.doc) .check ol.opts{padding-left:0;margin:0;max-width:none}
 :where(main.doc) .check ol.opts li{margin:0}
-.check:not(.on) ol.opts{list-style:decimal;padding-left:22px;font-size:15px}
+.check:not(.on) ol.opts{list-style:decimal;padding-left:22px;font-size:var(--fs-aside)}
 .check:not(.on) ol.opts li+li{margin-top:4px}
-.check .ans{margin-top:10px;font-size:14.5px}
+.check .ans{margin-top:10px;font-size:var(--fs-ui)}
 .check .ans summary{cursor:pointer;color:var(--mute);font-weight:500}
 .check .ans p{margin:8px 0 0}
 .check-foot{display:flex;align-items:center;justify-content:space-between;margin-top:14px}
@@ -1137,7 +1137,7 @@ DOCS_CHECK_CSS = r"""
 .pat::before{content:"";width:12px;height:6px;background:var(--tick);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
 .pat.done::before{background:var(--moss)}
 .pat[aria-current]::before{background:var(--ink)}
-.check .next{font-size:14px;font-weight:500;color:var(--ink);padding:3px 0 4px;border-bottom:1.5px solid var(--ink)}
+.check .next{font-size:var(--fs-ui);font-weight:500;color:var(--ink);padding:3px 0 4px;border-bottom:1.5px solid var(--ink)}
 .check .next .ar{display:inline-block;transition:transform var(--t-state) var(--ease)}
 .check .next:hover .ar,.check .next:focus-visible .ar{transform:translateX(4px)}
 a.side-label.done::after{content:"";display:inline-block;width:7px;height:3.5px;margin-left:7px;vertical-align:2px;background:var(--moss);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
@@ -1149,10 +1149,10 @@ a.side-label.done::after{content:"";display:inline-block;width:7px;height:3.5px;
     max-height:calc(100vh - var(--top) - 56px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
     margin:0;max-width:none;border:0;padding-top:4px}
   .has-check>.check .check-head{min-height:0;padding:0 0 10px;margin-bottom:14px;border-bottom:1px solid var(--rule)}
-  .has-check>.check .check-title{font:500 11.5px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
-  .has-check>.check .qq{font-size:14.5px}
-  .has-check>.check .opt{font-size:13.5px}
-  .has-check>.check .fb{font-size:13.5px}
+  .has-check>.check .check-title{font:500 var(--fs-meta)/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+  .has-check>.check .qq{font-size:var(--fs-ui)}
+  .has-check>.check .opt{font-size:var(--fs-small)}
+  .has-check>.check .fb{font-size:var(--fs-small)}
 }
 @media (max-width:640px){ .check-body{padding-bottom:18px} }
 @media (prefers-reduced-motion:reduce){ .check .chev,.check .next .ar{transition:none} }

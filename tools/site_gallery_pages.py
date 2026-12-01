@@ -236,7 +236,6 @@ def write_site(out_dir: Path, ref: str) -> None:
                 slug=f"/gallery/{page.slug}/",
                 title=f"{page.title} — Hirsel gallery",
                 description=page.description,
-                eyebrow="",
                 heading="",
                 lead="",
                 body_html=f"{body}\n<script>\n{script}\n</script>",

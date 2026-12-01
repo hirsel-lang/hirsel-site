@@ -3,7 +3,7 @@ title     = "Runner and Store: the backend and its database in one binary"
 lede      = "HTTP, WebSockets, live subscriptions, Rooms, scheduled jobs and a durable Store in one executable, with one fenced writer per Place."
 published = 2026-11-29
 kind      = "platform"
-tags      = ["store", "runner", "platform"]
+tags      = ["store", "runner"]
 gallery   = "runner-store"
 
 [hero]

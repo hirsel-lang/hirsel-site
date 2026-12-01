@@ -229,18 +229,18 @@
     const dupCharge = j.psp_charges > 1n;
 
     let html = `<div class="jd-head">
-      <h3>Order ${j.id}</h3><span class="jd-st" data-s="${esc(j.status)}">${esc(j.status)}</span>
+      <h2>Order ${j.id}</h2><span class="jd-st" data-s="${esc(j.status)}">${esc(j.status)}</span>
       <p class="jd-terms">${esc(txt(t.product))} · ${money(t)} · account <code>${esc(txt(t.account))}</code> · queue position ${o.ordinal} · slot <b>${esc(o.slot)}</b> · next work <code>${esc(o.work.tag)}</code></p>
     </div>
     <div class="jd-cols">
-      <div class="jd-col"><h4>Runner step journal</h4><dl class="kv">
+      <div class="jd-col"><h3>Runner step journal</h3><dl class="kv">
         <div><dt>Step</dt><dd>${sid ? esc(stepId(sid)) : '<span class="mute">not scheduled</span>'}</dd></div>
         <div><dt>Attempt</dt><dd>${o.attempt}</dd></div>
         <div><dt>Journal</dt><dd>${journal}</dd></div>
         <div><dt>Hold</dt><dd>${holdTxt}</dd></div>
         <div><dt>Outcome</dt><dd>${out ? esc(out) : '<span class="mute">none yet</span>'}</dd></div>
       </dl></div>
-      <div class="jd-col"><h4>Payment provider</h4><dl class="kv">
+      <div class="jd-col"><h3>Payment provider</h3><dl class="kv">
         <div><dt>Receipt</dt><dd>${receipt ? `<b>${receipt.approved ? 'charged' : 'declined'}</b> under the original key` : '<span class="mute">none</span>'}</dd></div>
         <div><dt>Charge requests</dt><dd data-n="sends">${o.sends}</dd></div>
         <div><dt>Status lookups</dt><dd data-n="lookups">${o.lookups}</dd></div>
@@ -252,7 +252,7 @@
       html += `<div class="drift"><p><b>Runner held step ${hold.values[1]} before another send.</b> The saved fingerprint and the replay's proposed fingerprint differ.</p>
         <dl class="kv"><div><dt>Saved</dt><dd><code class="dg">${hex(hold.values[2])}</code></dd></div><div><dt>Proposed</dt><dd><code class="dg">${hex(hold.values[3])}</code></dd></div></dl></div>`;
     }
-    html += '<h4 class="jd-h">Deliveries</h4>';
+    html += '<h3 class="jd-h">Deliveries</h3>';
     if (o.targets.length) {
       html += `<div class="tg-wrap"><table class="tg"><thead><tr><th scope="col">Target</th><th scope="col">State</th><th scope="col">Gen</th><th scope="col">Sends</th><th scope="col">Attempts</th><th scope="col">Effects</th><th scope="col">Note</th></tr></thead><tbody>`;
       for (const r of o.targets) {
@@ -270,7 +270,7 @@
       html += '<p class="jd-none">None staged yet. The charge fold stages all three in the same transaction that releases the slot.</p>';
     }
     const p = o.partner;
-    html += `<h4 class="jd-h">Partner status webhook</h4>
+    html += `<h3 class="jd-h">Partner status webhook</h3>
     <div class="pt">
       <dl class="kv pt-col"><div><dt>Producer high water</dt><dd>v${p.high_water}</dd></div><div><dt>Pending</dt><dd>${ver(some(p.pending))}</dd></div><div><dt>In flight</dt><dd>${ver(some(p.flight))}</dd></div><div><dt>Delayed copy</dt><dd class="${some(p.delayed) ? 'warn' : ''}">${ver(some(p.delayed))}</dd></div></dl>
       <dl class="kv pt-col"><div><dt>Last attempted</dt><dd>${ver(some(p.last_attempt))}</dd></div><div><dt>Stored at sink</dt><dd><b>${ver(some(p.sink))}</b></dd></div><div><dt>Result</dt><dd><span class="pdsp" data-d="${esc(p.disposition.tag)}">${esc(p.disposition.tag)}</span></dd></div><div><dt>Attempted vs stored</dt><dd>${p.comparisons.length} attempted · ${p.writes.length} stored</dd></div></dl>

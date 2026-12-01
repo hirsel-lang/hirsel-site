@@ -501,15 +501,11 @@ def build_std_page(api_index_md: str, ref: str, parser, query, groups) -> str:
         ("related", "Related contracts"),
         ("inspect", "CLI inspection"),
     ]
-    eyebrow = f"Standard library · {total_modules} modules · {total_ops:,} ops"
-    if ref != "main":
-        eyebrow += f" · {ref}"
     body_html = with_check(body_html, page_check("std", "std"))
     return render_page(
         slug="/docs/std/",
         title="Hirsel Standard Library — Module & Operation Index",
         description=f"Browse all {total_modules} Hirsel standard library modules and {total_ops:,} operations with instant filtering and links to every module contract.",
-        eyebrow=eyebrow,
         heading="Standard library",
         lead=(
             f"Every <code>std</code> module and operation in Hirsel ({total_modules} modules, "
@@ -588,7 +584,6 @@ def build_docs_pages(
             "cookbook recipes, and audit signed packages from https://pkg.hirsel.ai. Continuous integration checks every "
             "code block on this page."
         ),
-        eyebrow=f"Docs · {ref}" if ref != "main" else "Docs",
         heading="Hirsel docs",
         lead=prose(
             "Install the toolchain, see how one compiled binary unifies your backend and database, work through checked "

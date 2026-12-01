@@ -384,6 +384,9 @@ def render_markdown(
 
     out: list[str] = []
     toc: list[tuple[str, str]] = []
+    # the page title is the h1; a heading's tag follows the outline, so it never skips a level
+    # (a chapter whose rules start at ### gets h2s), and its look keeps the level the author wrote
+    outline = 1
     prev_was_runnable = False
 
     def next_id(raw: str) -> str:
@@ -454,9 +457,12 @@ def render_markdown(
             raw = hm.group(2).strip()
             hid = next_id(raw)
             rendered = inline(raw)
-            tag = f"h{min(level, 4)}"
+            look = max(2, min(level, 4))
+            outline = min(look, outline + 1)
+            tag = f"h{outline}"
+            cls = f' class="as-h{look}"' if look != outline else ""
             out.append(
-                f'<{tag} id="{hid}">{rendered}'
+                f'<{tag} id="{hid}"{cls}>{rendered}'
                 f'<a class="anchor" href="#{hid}" aria-label="Link to section">#</a></{tag}>'
             )
             if level == 2:

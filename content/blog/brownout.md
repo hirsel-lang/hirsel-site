@@ -3,7 +3,7 @@ title     = "Brownout: a robot's brain on a step budget"
 lede      = "A multiplayer robot arena where every bot's code runs inside the server process on a step and byte budget, with no containers or Wasm."
 published = 2026-11-29
 kind      = "live demo"
-tags      = ["live demo", "runtime limits", "simulation"]
+tags      = ["runtime limits", "simulation"]
 gallery   = "brownout"
 
 [hero]

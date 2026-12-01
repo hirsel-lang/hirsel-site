@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""The site's two themes: warm archival paper (light) and warm sumi (dark), and the switch.
+"""The site's two themes: warm archival paper (light) and warm sumi (dark), its type, and the switch.
 
-This file is the single source of every colour token, the boot script that picks a theme before
+This file is the single source of every colour and type token (the faces, their fallbacks, the
+family stacks and the size scale), the boot script that picks a theme before
 the first paint, the top-right toggle (markup, styles, script) and the cross-subdomain contract
 that pkg.hirsel.ai shares:
 
@@ -12,6 +13,10 @@ that pkg.hirsel.ai shares:
   - The theme is <html data-theme="dark|light">; color-scheme follows it. Without scripts the
     attribute is absent, the page stays light and the toggle hides.
   - A change dispatches `hirsel:theme` on window (detail: the theme), so canvases repaint.
+
+Type is one role scale: every font size on the site is one of the --fs-* tokens below (display
+headings scale with the viewport and are the one exception). See site/fonts/README.md for the
+faces and how the fallback metrics were measured.
 
 Colours are tokens on :root. Overlays tinted with ink, cream, red or shadow use the channel
 tokens (--ink-rgb, ...) as rgb(var(--ink-rgb) / a), so they invert with the theme.
@@ -70,7 +75,7 @@ CHANNELS: dict[str, tuple[str, str]] = {
     "umber-rgb": ("128 85 42", "212 160 106"),
 }
 DERIVED = {
-    "red-soft": "rgb(var(--red-rgb) / .08)",
+    "red-soft": "rgb(var(--red-rgb) / .06)",
     "rule": "rgb(var(--ink-rgb) / .14)",
     "rule-strong": "rgb(var(--ink-rgb) / .26)",
     "faint": "rgb(var(--ink-rgb) / .48)",
@@ -100,8 +105,31 @@ THEME_TOGGLE_HTML = (
     f'title="Switch to dark theme">{MOON_SVG}{SUN_SVG}</button>'
 )
 
+# Each fallback face is a local font scaled to the web font's width and line box, so text does not
+# rewrap or jump when the web font arrives. Arial Black matches Archivo Black's mean advance over the
+# site's headings to 0.01%; only its vertical metrics need overriding.
+TYPE_CSS = """@font-face{font-family:'Archivo Black';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/archivo-black-latin.woff2) format('woff2')}
+@font-face{font-family:'Inter';font-style:normal;font-weight:400 600;font-display:swap;src:url(/fonts/inter-latin.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400 700;font-display:swap;src:url(/fonts/jetbrains-mono-latin.woff2) format('woff2')}
+@font-face{font-family:'Archivo Black Fallback';src:local('Arial Black'),local('Arial-Black');size-adjust:100%;ascent-override:87.8%;descent-override:21%;line-gap-override:0%}
+@font-face{font-family:'Inter Fallback';src:local('Arial'),local('Liberation Sans'),local('Arimo'),local('Helvetica');size-adjust:106.59%;ascent-override:90.89%;descent-override:22.63%;line-gap-override:0%}
+:root{
+  --display:"Archivo Black","Archivo Black Fallback",Inter,system-ui,sans-serif;
+  --sans:Inter,"Inter Fallback",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono","Liberation Mono",monospace;
+  /* the role scale: counters and keys, metadata, secondary UI, controls, asides, body, long-form
+     prose, leads, subheads, heads, titles; and code set inside running text */
+  --fs-micro:11px;--fs-meta:12px;--fs-small:13px;--fs-ui:14px;--fs-aside:15px;--fs-body:16px;
+  --fs-prose:17px;--fs-lead:18px;--fs-subhead:22px;--fs-head:26px;--fs-title:30px;--fs-code-in:.875em;
+}
+/* light type on a dark ground reads tighter and heavier-set: open the tracking a touch (weight stays,
+   since grayscale antialiasing already keeps light strokes from blooming) */
+:root[data-theme="dark"] body{letter-spacing:.008em}
+"""
+
 THEME_CSS = (
-    f":root{{{_block(0, DERIVED)};color-scheme:light}}\n"
+    TYPE_CSS
+    + f":root{{{_block(0, DERIVED)};color-scheme:light}}\n"
     f':root[data-theme="dark"]{{{_block(1, DERIVED_DARK)};color-scheme:dark}}\n'
     """.theme-tg{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;width:34px;height:34px;border-radius:50%;color:var(--ink);opacity:.82;
   transition:opacity var(--t-state) var(--ease),background-color var(--t-state) var(--ease),transform var(--t-press) var(--ease)}

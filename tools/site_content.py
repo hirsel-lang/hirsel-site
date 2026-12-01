@@ -334,6 +334,8 @@ def load() -> tuple[Content, list[str]]:
         tags = meta.get("tags")
         if not isinstance(tags, list) or not all(isinstance(t, str) and t for t in tags):
             errors.append(f"{where}: tags must be a list of strings")
+        elif meta.get("kind") in tags:
+            errors.append(f"{where}: tag {meta['kind']!r} repeats the kind shown beside the tags")
         deny(where, meta.get("title"), meta.get("lede"))
         if "hero" in meta:
             hero = meta["hero"]
@@ -669,7 +671,6 @@ class Renderer:
                 "Services, protocols and libraries written in Hirsel: the Brownout robot arena, the "
                 "pkg.hirsel.ai registry, Runner and Store, HTTP/2, real-time media, codecs and hirsel.ai itself."
             ),
-            eyebrow="Gallery",
             heading="Built in Hirsel",
             lead=(
                 "Services, protocols and libraries written in Hirsel. Each one runs with the capabilities its "
@@ -691,7 +692,7 @@ class Renderer:
     # blog -------------------------------------------------------------------------------
 
     def blog_index(self) -> str:
-        from site_docs_theme import READING_CSS, TOPO_ACCENT_SVG, eyebrow_html, render_page
+        from site_docs_theme import READING_CSS, TOPO_ACCENT_SVG, render_page
 
         rows = []
         for post in self.content.posts:
@@ -700,7 +701,7 @@ class Renderer:
             tags = "".join(f"<li>{esc(t)}</li>" for t in m["tags"])
             rows.append(
                 f'<li><a class="post-row" href="/blog/{post.slug}/">'
-                f'<span class="row-meta"><span><time datetime="{post.published.isoformat()}">{post.published.isoformat()}</time>'
+                f'<span class="row-meta"><span>{esc(m["kind"].capitalize())} &middot; <time datetime="{post.published.isoformat()}">{post.published.isoformat()}</time>'
                 f" &middot; {post.minutes} min read</span>{chip}</span>"
                 f'<span class="row-title">{self.text(m["title"])}</span>'
                 f'<span class="row-lede">{self.text(m["lede"])}</span>'
@@ -710,7 +711,6 @@ class Renderer:
         body = (
             '<div class="col blog-index"><div class="hero-doc">'
             f"{TOPO_ACCENT_SVG}"
-            f'{eyebrow_html("Blog")}'
             "<h1>Writing</h1>"
             "<p class=\"lead\">Notes on Hirsel&rsquo;s language, compiler, runtime, and the systems built with it. "
             f'<a href="/blog/feed.xml">Atom feed{ARROW_OUT}</a></p></div>'
@@ -720,7 +720,6 @@ class Renderer:
             slug="/blog/",
             title="Blog — Hirsel",
             description="Notes on Hirsel’s language, compiler, runtime, and the systems built with it.",
-            eyebrow="",
             heading="",
             lead="",
             body_html=body,
@@ -739,7 +738,7 @@ class Renderer:
         )
 
     def post_page(self, post: Post, older: Post | None, newer: Post | None) -> str:
-        from site_docs_theme import CONTENT_CSS, READING_CSS, eyebrow_html, render_page
+        from site_docs_theme import CONTENT_CSS, READING_CSS, render_page
 
         m = post.meta
         figure = 0
@@ -819,10 +818,9 @@ class Renderer:
             dates += f' &middot; Updated <time datetime="{post.updated.isoformat()}">{post.updated.isoformat()}</time>'
         head = (
             '<header class="post-head"><div class="col">'
-            f"{eyebrow_html('Hirsel blog · ' + m['kind'])}"
             f'<h1>{self.text(m["title"])}</h1>'
             f'<p class="lede">{self.inline(m["lede"])}</p>'
-            f'<div class="post-meta"><span>{dates} &middot; {post.minutes} min read</span>'
+            f'<div class="post-meta"><span>{esc(m["kind"].capitalize())} &middot; {dates} &middot; {post.minutes} min read</span>'
             f'<ul class="tags" aria-label="Tags">{tags}</ul></div>'
             f"{strip}"
             "</div></header>"
@@ -852,7 +850,6 @@ class Renderer:
             slug=f"/blog/{post.slug}/",
             title=f"{self.md.smart_quotes(m['title'])} — Hirsel blog",
             description=m["lede"],
-            eyebrow="",
             heading=self.md.smart_quotes(m["title"]),
             lead="",
             body_html=f'<article class="post">{head}{prose}</article>',
