@@ -100,6 +100,11 @@ def main() -> None:
         "--gallery-cache", str(args.gallery_cache),
     ], check=True)
     write_cache_validators(out)
+    subprocess.run([
+        sys.executable, str(TOOLS / "site_checks.py"),
+        "--check-built", str(out),
+        "--hirsel-repo", str(repo),
+    ], check=True)
 
 
 if __name__ == "__main__":

@@ -58,7 +58,7 @@ pub type ThemeToggleProps {
 }
 
 pub fn theme_toggle_component() -> datastar.Component[ThemeToggleProps] {
-    let fields: List[datastar.Field[ThemeToggleProps]] =[
+    let fields: List[datastar.Field[ThemeToggleProps]] = [
         datastar.field("lightColor", datastar.string_prop(), fn(p: ThemeToggleProps) -> String {
             string.from(p.light_color)
         }),
@@ -116,7 +116,7 @@ pub type CopyButtonProps {
 }
 
 pub fn copy_button_component() -> datastar.Component[CopyButtonProps] {
-    let fields: List[datastar.Field[CopyButtonProps]] =[
+    let fields: List[datastar.Field[CopyButtonProps]] = [
         datastar.field("copyText", datastar.string_prop(), fn(p: CopyButtonProps) -> String {
             string.from(p.copy_text)
         }),
@@ -129,7 +129,7 @@ pub fn copy_button_component() -> datastar.Component[CopyButtonProps] {
         datastar.field("fromCode", datastar.bool_prop(), fn(p: CopyButtonProps) -> bool {
             p.from_code
         }),
-        datastar.field("variant", datastar.one_of(datastar.string_prop(),["pill", "code",
+        datastar.field("variant", datastar.one_of(datastar.string_prop(), ["pill", "code",
             "install"]), fn(p: CopyButtonProps) -> String {
             string.from(p.variant)
         }),
@@ -213,7 +213,7 @@ pub type MobileNavProps {
 }
 
 pub fn mobile_nav_component() -> datastar.Component[MobileNavProps] {
-    let fields: List[datastar.Field[MobileNavProps]] =[
+    let fields: List[datastar.Field[MobileNavProps]] = [
         datastar.field("heading", datastar.string_prop(), fn(p: MobileNavProps) -> String {
             string.from(p.heading)
         }),
@@ -286,7 +286,7 @@ pub type SearchPaletteProps {
 }
 
 pub fn search_palette_component() -> datastar.Component[SearchPaletteProps] {
-    let fields: List[datastar.Field[SearchPaletteProps]] =[
+    let fields: List[datastar.Field[SearchPaletteProps]] = [
         datastar.field("placeholder", datastar.string_prop(), fn(p: SearchPaletteProps) -> String {
             string.from(p.placeholder)
         }),
@@ -352,8 +352,8 @@ pub fn declare_search_palette(mut h: html.Writer) {
                         html.input_type(mut a, Search)
                         html.role(mut a, ROLE_COMBOBOX)
                         html.toggle(mut a, AriaExpanded, true)
-                        html.idref(mut a, AriaControls, option.unwrap(html.id(string.from(
-                            "cmdk-list"))))
+                        html.idref(mut a, AriaControls,
+                            option.unwrap(html.id(string.from("cmdk-list"))))
                         html.aria(mut a, ARIA_AUTOCOMPLETE, "list")
                         html.aria(mut a, ARIA_LABEL, "Search docs, spec, std, blog and gallery")
                         html.attr(mut a, Autocomplete, "off")
@@ -468,7 +468,7 @@ pub type CodeTabsProps {
 }
 
 pub fn code_tabs_component() -> datastar.Component[CodeTabsProps] {
-    let fields: List[datastar.Field[CodeTabsProps]] =[
+    let fields: List[datastar.Field[CodeTabsProps]] = [
         datastar.field("initial", datastar.string_prop(), fn(p: CodeTabsProps) -> String {
             string.from(p.initial)
         }),
@@ -593,7 +593,7 @@ pub type ReadingCheckProps {
 }
 
 pub fn reading_check_component() -> datastar.Component[ReadingCheckProps] {
-    let fields: List[datastar.Field[ReadingCheckProps]] =[
+    let fields: List[datastar.Field[ReadingCheckProps]] = [
         datastar.field("part", datastar.string_prop(), fn(p: ReadingCheckProps) -> String {
             string.from(p.part)
         }),
@@ -716,8 +716,8 @@ pub fn render_reading_check(mut h: html.Writer, group: model.CheckGroup, render_
                                 html.button(mut g, fn(mut a) {
                                     html.class(mut a, "pat")
                                     html.button_type(mut a, Button)
-                                    datastar.ds_key(mut a, Attr, option.unwrap(html.name(
-                                        "aria-current")), Local, fn(mut e) {
+                                    datastar.ds_key(mut a, Attr,
+                                        option.unwrap(html.name("aria-current")), Local, fn(mut e) {
                                         datastar.scoped_signal(mut e, active_sig)
                                         html.js(mut e, b" === ")
                                         html.js_u64(mut e, qi)
@@ -761,7 +761,7 @@ pub type SidenoteProps {
 }
 
 pub fn sidenote_component() -> datastar.Component[SidenoteProps] {
-    let fields: List[datastar.Field[SidenoteProps]] =[
+    let fields: List[datastar.Field[SidenoteProps]] = [
         datastar.field("num", datastar.number_prop(), fn(p: SidenoteProps) -> f64 {
             p.num
         }),

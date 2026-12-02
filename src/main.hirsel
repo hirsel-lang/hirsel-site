@@ -98,8 +98,8 @@ pub fn main(n: Net, root: Dir, c: Clock, tasks: Tasks, e: Env, a: Args, process:
     }
     say(errors, line)
     let (take to, take from): (Sender[u64], Receiver[u64]) = channel.new(1u64)
-    let mut watcher = task.spawn(tasks, bytes 4096u64, StopWatch(process: process, clock: c,
-        to: take to), watch_stop)
+    let mut watcher = task.spawn(tasks, bytes 4096u64,
+        StopWatch(process: process, clock: c, to: take to), watch_stop)
     let mut listeners: List[Listener] = list.new()
     list.push(mut listeners, take listener)
     let served = std.http.serve_with_stop(Listeners(take listeners), c, tasks, errors,

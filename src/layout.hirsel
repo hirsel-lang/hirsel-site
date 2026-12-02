@@ -27,7 +27,7 @@ const AGENT_TXT: String =
     "Hirsel docs and install for coding agents:\nAuthority rule: Always run `hirsel explain primer` from your installed binary as the exact authority for your installed version.\n- Index: https://hirsel.ai/llms.txt\n- Full single-file bundle: https://hirsel.ai/llms-full.txt\n- Primer: https://hirsel.ai/primer.md\n- Cookbook: https://hirsel.ai/cookbook.md\n- Standard library index: https://hirsel.ai/api-index.md\n- Specification reference: https://hirsel.ai/docs/spec/\n- Package registry: https://pkg.hirsel.ai\n- Gallery: https://hirsel.ai/gallery/\n- Blog: https://hirsel.ai/blog/\n- Releases: https://hirsel.ai/releases/\n- Install: curl -fsSL https://hirsel.ai/install.sh | sh"
 
 // Single-line theme boot script run in <head> before stylesheets so dark theme never flashes.
-const THEME_BOOT_JS: FrozenBytes =
+pub const THEME_BOOT_JS: FrozenBytes =
     b"(function(){var d=document.documentElement,t=null;try{var m=document.cookie.match(/(?:^|;\\s*)hirsel_theme=(dark|light)(?:;|$)/);t=m?m[1]:localStorage.getItem('hirsel-theme')}catch(e){}if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';d.dataset.theme=t;d.style.colorScheme=t;var c=document.querySelector('meta[name=\"theme-color\"]');if(c)c.content=t==='dark'?'#141311':'#FBF6EC'})();"
 
 pub type PagerLink {
@@ -59,15 +59,15 @@ pub fn write_head(mut h: html.Writer, description: String, extra_css: String, ex
     html.script(mut h, THEME_BOOT_JS)
     html.link(mut h, Stylesheet, option.unwrap(html.asset(b"/site.css")))
     if string.byte_len(extra_css) > 0 {
-        if let Some(take css_url) = html.asset(bytebuf.freeze(std.http.copy_bytes(string.as_bytes(
-            extra_css)))) {
+        if let Some(take css_url) = html.asset(
+            bytebuf.freeze(std.http.copy_bytes(string.as_bytes(extra_css)))) {
             html.link(mut h, Stylesheet, take css_url)
         }
     }
     datastar.mount(mut h, option.unwrap(html.asset(b"/datastar/register.js")))
     if string.byte_len(extra_js) > 0 {
-        if let Some(take js_url) = html.asset(bytebuf.freeze(std.http.copy_bytes(string.as_bytes(
-            extra_js)))) {
+        if let Some(take js_url) = html.asset(
+            bytebuf.freeze(std.http.copy_bytes(string.as_bytes(extra_js)))) {
             html.script_src(mut h, take js_url, Defer)
         }
     }

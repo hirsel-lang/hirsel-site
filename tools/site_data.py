@@ -744,12 +744,13 @@ def slugify_github(text: str) -> str:
 
 
 def rewrite_human_href(url: str, ref: str, spec_files: set[str] | None = None) -> str:
-    if url in ("PRIMER.md", "https://hirsel.ai/primer.md", "/primer.md"):
-        return "/docs/#language"
-    if url in ("COOKBOOK.md", "https://hirsel.ai/cookbook.md", "/cookbook.md"):
-        return "/docs/#cookbook"
-    if url in ("https://hirsel.ai/api-index.md", "/api-index.md"):
-        return "/docs/std/"
+    base, has_hash, frag = url.partition("#")
+    if base in ("PRIMER.md", "https://hirsel.ai/primer.md", "/primer.md"):
+        return f"/docs/#{frag}" if has_hash and frag else "/docs/#language"
+    if base in ("COOKBOOK.md", "https://hirsel.ai/cookbook.md", "/cookbook.md"):
+        return f"/docs/#{frag}" if has_hash and frag else "/docs/#cookbook"
+    if base in ("https://hirsel.ai/api-index.md", "/api-index.md"):
+        return f"/docs/std/#{frag}" if has_hash and frag else "/docs/std/"
     if url in ("https://hirsel.ai/install.sh", "/install.sh"):
         return "/docs/#install"
     gh_spec = re.match(r"^https://github\.com/hirsel-lang/hirsel/blob/[^/]+/docs/spec/([a-z0-9_-]+\.md)(#.*)?$", url)
@@ -1242,7 +1243,7 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
             "deterministic-simulation-and-replay", "fast-output-and-hard-caps",
             "first-place", "first-project", "options", "source",
             "hirsel-explain", "hirsel-prof", "record-and-replay", "aarch64-cross-compiling",
-            "browsing-and-adding", "preview-trust", "auditing-authority", "enrolling-and-publishing",
+            "browsing-and-adding", "auditing-authority", "enrolling-and-publishing",
         }
         primer_lead, primer_blocks, primer_toc, primer_banner, primer_secs = parse_markdown_blocks(
             primer_md, parser=ts_parser, query=ts_query, ref=ref, label="docs/PRIMER.md",
@@ -1330,16 +1331,14 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
         ]
         packages_blocks = [
             h2("browsing-and-adding", "Browsing and adding packages"),
-            p_blk("Inspect any library in the browser at `https://pkg.hirsel.ai/p/<name>@<major>`, or search at [`https://pkg.hirsel.ai/search`](https://pkg.hirsel.ai/search)."),
+            p_blk("Inspect any library in the browser at `https://pkg.hirsel.ai/p/<name>@<major>`, or search at [`https://pkg.hirsel.ai/search`](https://pkg.hirsel.ai/search). No configuration is needed: Hirsel's built-in registry route already points at `https://pkg.hirsel.ai`."),
             card(["hirsel add hirsel.ai/archive@1", "hirsel update"], "sh", "packages-add"),
-            h2("preview-trust", "Preview trust configuration"),
-            p_blk("While `https://pkg.hirsel.ai` runs as a single-operator preview with quorum 0, named adds require an explicit `Preview` entry with pinned keys in `~/.config/hirsel/config.hcfg`."),
             h2("auditing-authority", "Auditing package authority"),
             p_blk("Every package row in `hirsel.hcfg` declares an `authority` list. Pure libraries work with `authority: []`. Run `hirsel audit` to check the entire closure against its declared ceilings."),
             card(["hirsel audit", "hirsel audit --json"], "sh", "packages-audit"),
             h2("enrolling-and-publishing", "Enrolling a scope and publishing"),
             p_blk("Once enrolled, publish a single member or a full workspace in dependency order. Read the [registry specification](/docs/spec/registry/) and [packages specification](/docs/spec/packages/)."),
-            card(["hirsel registry publish", "hirsel registry publish --workspace"], "sh", "packages-publish"),
+            card(["hirsel publish", "hirsel publish --workspace"], "sh", "packages-publish"),
         ]
 
         docs_parts = [
@@ -1358,7 +1357,7 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
             {"label": "Language", "part_id": "language", "items": primer_toc},
             {"label": "Cookbook", "part_id": "cookbook", "items": cook_toc},
             {"label": "Tooling", "part_id": "tooling", "items": mk_toc([("hirsel-explain", "`hirsel explain`"), ("hirsel-prof", "`hirsel prof`"), ("record-and-replay", "Record & replay"), ("aarch64-cross-compiling", "AArch64 cross-compiling")])},
-            {"label": "Packages", "part_id": "packages", "items": mk_toc([("browsing-and-adding", "Browsing and adding packages"), ("preview-trust", "Preview trust configuration"), ("auditing-authority", "Auditing package authority"), ("enrolling-and-publishing", "Enrolling a scope and publishing")])},
+            {"label": "Packages", "part_id": "packages", "items": mk_toc([("browsing-and-adding", "Browsing and adding packages"), ("auditing-authority", "Auditing package authority"), ("enrolling-and-publishing", "Enrolling a scope and publishing")])},
         ]
 
         # ---- 2. Std page --------------------------------------------------------------------

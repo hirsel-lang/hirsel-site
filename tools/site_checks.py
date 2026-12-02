@@ -10,9 +10,18 @@ Usage: tools/site_checks.py --check
 
 from __future__ import annotations
 
+import argparse
+import base64
 import hashlib
+import json
+import os
+import re
+import shlex
 import sys
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
 
 HOME_TRAILS = {
     "stack": ["handler", "places", "store", "reactive", "durable", "packing", "fleet", "simulation", "packages"],
@@ -978,13 +987,312 @@ def laws(trails: dict[str, list[str]] | None = None) -> list[str]:
     return errs
 
 
+# ---------- CLI command table, release catalog & internal-link gates ----------
+
+ROOT = Path(__file__).resolve().parents[1]
+LIVE_ROUTES = frozenset({
+    "/healthz",
+    "/datastar/datastar-rocket.js",
+    "/datastar/register.js",
+    "/_ds/search",
+    "/_ds/std",
+    "/_ds/check",
+    "/_ds/release",
+    "/_ds/theme",
+})
+SHELL_LANGS = frozenset({"sh", "bash", "shell", "zsh", "console", ""})
+CLI_ENTRY_RE = re.compile(
+    r'"([a-z0-9][a-z0-9 -]*)"\s*,\s*"(?:\\.|[^"\\])*"\s*,\s*"(?:\\.|[^"\\])*"\s*;\s*([^;]+);',
+    re.S,
+)
+PLACEHOLDER_RE = re.compile(r"^(?:<.*>|\.\.\.|…|[A-Z][A-Z0-9_-]*|\$[A-Za-z_][A-Za-z0-9_]*)$")
+
+
+def load_cli_commands(hirsel_repo: Path) -> tuple[set[tuple[str, ...]], set[tuple[str, ...]]]:
+    cli_rs = hirsel_repo / "crates" / "hirsel-cli-args" / "src" / "lib.rs"
+    if not cli_rs.is_file():
+        raise ValueError(f"missing CLI command table: {cli_rs}")
+    text = cli_rs.read_text(encoding="utf-8")
+    start = text.find("commands! {")
+    if start == -1:
+        raise ValueError(f"{cli_rs}: missing `commands! {{` block")
+    end = text.find("\n}", start)
+    if end == -1:
+        raise ValueError(f"{cli_rs}: unterminated `commands! {{` block")
+    block = text[start:end]
+    valid: set[tuple[str, ...]] = set()
+    namespaces: set[tuple[str, ...]] = set()
+    for match in CLI_ENTRY_RE.finditer(block):
+        path = tuple(match.group(1).split())
+        body = match.group(2)
+        if re.search(r"\bNamespace\s*:", body):
+            namespaces.add(path)
+        else:
+            valid.add(path)
+    if not valid:
+        raise ValueError(f"{cli_rs}: parsed zero CLI commands")
+    return valid, namespaces
+
+
+def _split_shell_segments(line: str) -> list[str]:
+    out: list[str] = []
+    cur: list[str] = []
+    quote: str | None = None
+    i = 0
+    n = len(line)
+    while i < n:
+        ch = line[i]
+        if quote:
+            cur.append(ch)
+            if ch == "\\" and quote == '"' and i + 1 < n:
+                cur.append(line[i + 1])
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
+            i += 1
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            cur.append(ch)
+            i += 1
+            continue
+        if ch == "#" and (i == 0 or line[i - 1].isspace()):
+            break
+        if ch in (";", "|") or (ch == "&" and i + 1 < n and line[i + 1] == "&"):
+            out.append("".join(cur).strip())
+            cur = []
+            i += 2 if (ch in ("|", "&") and i + 1 < n and line[i + 1] == ch) else 1
+            continue
+        cur.append(ch)
+        i += 1
+    tail = "".join(cur).strip()
+    if tail:
+        out.append(tail)
+    return out
+
+
+def _validate_hirsel_invocation(
+    where: str,
+    raw: str,
+    valid: set[tuple[str, ...]],
+    namespaces: set[tuple[str, ...]],
+) -> str | None:
+    try:
+        tokens = shlex.split(raw)
+    except ValueError:
+        tokens = raw.split()
+    while tokens and tokens[0] in ("$", "env") or (tokens and "=" in tokens[0] and not tokens[0].startswith("-")):
+        tokens.pop(0)
+    if not tokens or tokens[0] != "hirsel":
+        return None
+    rest = tokens[1:]
+    if not rest:
+        return None
+    first = rest[0]
+    if first.startswith("-") or first.endswith(":") or PLACEHOLDER_RE.match(first):
+        return None
+    all_paths = valid | namespaces
+    matched: tuple[str, ...] | None = None
+    for k in range(min(3, len(rest)), 0, -1):
+        cand = tuple(rest[:k])
+        if cand in all_paths:
+            matched = cand
+            break
+    if matched is None:
+        return f"{where}: unknown hirsel command {raw!r}"
+    if matched in namespaces:
+        if len(rest) == len(matched):
+            return None
+        nxt = rest[len(matched)]
+        if nxt.startswith("-") or PLACEHOLDER_RE.match(nxt) or "|" in nxt:
+            return None
+        return f"{where}: invalid subcommand {(' '.join(rest[:len(matched) + 1]))!r} in {raw!r}"
+    return None
+
+
+def check_site_cli_commands(site_data: dict[str, Any], hirsel_repo: Path) -> list[str]:
+    valid, namespaces = load_cli_commands(hirsel_repo)
+    errs: list[str] = []
+
+    def check_shell_line(where: str, line: str) -> None:
+        for seg in _split_shell_segments(line):
+            err = _validate_hirsel_invocation(where, seg, valid, namespaces)
+            if err:
+                errs.append(err)
+
+    def walk(node: Any, path: str) -> None:
+        if isinstance(node, dict):
+            if "lang_label" in node and isinstance(node.get("lines"), list):
+                lang = str(node.get("lang_label", "")).lower()
+                if lang in SHELL_LANGS:
+                    for idx, ln in enumerate(node["lines"]):
+                        if isinstance(ln, dict) and isinstance(ln.get("spans"), list):
+                            text = "".join(str(sp.get("text", "")) for sp in ln["spans"] if isinstance(sp, dict))
+                            check_shell_line(f"{path}[{idx}]", text)
+            elif node.get("kind") == "code" and isinstance(node.get("text"), str):
+                # Check inline `hirsel ...` commands in all site-authored content (skipping
+                # upstream spec_index inline prose, which includes wire domain strings and
+                # historical/planned references outside this repo; shell code blocks everywhere
+                # are still checked above).
+                if not path.startswith("site_data.spec_index"):
+                    txt = node["text"].strip()
+                    if txt.startswith("hirsel "):
+                        check_shell_line(path, txt)
+            for k, v in node.items():
+                walk(v, f"{path}.{k}")
+        elif isinstance(node, list):
+            for idx, item in enumerate(node):
+                walk(item, f"{path}[{idx}]")
+
+    walk(site_data, "site_data")
+    return errs
+
+
+def check_internal_hrefs(out_dir: Path, site_data: dict[str, Any]) -> list[str]:
+    valid_paths: set[str] = {
+        "/",
+        "/docs/",
+        "/docs/std/",
+        "/docs/spec/",
+        "/gallery/",
+        "/blog/",
+        "/releases/",
+        *LIVE_ROUTES,
+        "/releases/v2/channels.json",
+        "/releases/v2/keys.json",
+    }
+    for ch in site_data.get("spec_index", {}).get("chapters", []):
+        valid_paths.add(f"/docs/spec/{ch['stem']}/")
+    for gp in site_data.get("gallery_pages", []):
+        valid_paths.add(f"/gallery/{gp['slug']}/")
+    for bp in site_data.get("blog_posts", []):
+        valid_paths.add(f"/blog/{bp['slug']}/")
+    for row in site_data.get("releases", {}).get("rows", []):
+        if row.get("has_record"):
+            valid_paths.add(f"/releases/v2/tags/{row['tag']}.json")
+    for fp in out_dir.rglob("*"):
+        if not fp.is_file():
+            continue
+        rel = fp.relative_to(out_dir).as_posix()
+        if rel in ("_headers", "data/site-data.json"):
+            continue
+        valid_paths.add("/" + rel)
+
+    errs: list[str] = []
+
+    def check_url(where: str, raw: str) -> None:
+        if not raw or raw.startswith("#") or raw.startswith("mailto:") or raw.startswith("//"):
+            return
+        parsed = urlsplit(raw)
+        if parsed.scheme in ("http", "https"):
+            if parsed.netloc not in ("hirsel.ai", "www.hirsel.ai"):
+                return
+            target = parsed.path or "/"
+        elif parsed.scheme:
+            return
+        elif raw.startswith("/"):
+            target = parsed.path or "/"
+        else:
+            errs.append(f"{where}: non-root-relative internal href {raw!r}")
+            return
+        if target not in valid_paths:
+            errs.append(f"{where}: unresolved internal href {raw!r} (path {target!r})")
+
+    def walk(node: Any, path: str) -> None:
+        if isinstance(node, dict):
+            for key in ("href", "url", "enter_href", "demo_href", "css_href", "js_href", "src", "src_dark"):
+                val = node.get(key)
+                if isinstance(val, str) and val:
+                    check_url(f"{path}.{key}", val)
+            if node.get("name") == "href" and isinstance(node.get("value"), str):
+                check_url(f"{path}.href", node["value"])
+            for k, v in node.items():
+                walk(v, f"{path}.{k}")
+        elif isinstance(node, list):
+            for idx, item in enumerate(node):
+                walk(item, f"{path}[{idx}]")
+
+    walk(site_data, "site_data")
+    return errs
+
+
+def check_release_catalog_consistency() -> list[str]:
+    errs: list[str] = []
+    hist_path = ROOT / "releases" / "history.json"
+    v1_path = ROOT / "site" / "releases" / "v1" / "channels.json"
+    if not hist_path.is_file() or not v1_path.is_file():
+        return errs
+    history = json.loads(hist_path.read_text(encoding="utf-8"))
+    v1 = json.loads(v1_path.read_text(encoding="utf-8"))
+    if not history:
+        errs.append("releases/history.json is empty")
+        return errs
+    hist_tag = history[0].get("tag")
+    v1_tag = (v1.get("latest") or {}).get("tag")
+    if hist_tag != v1_tag:
+        errs.append(
+            f"release catalog mismatch: releases/history.json[0].tag={hist_tag!r} != site/releases/v1/channels.json latest.tag={v1_tag!r}"
+        )
+    return errs
+
+
+def check_headers_csp() -> list[str]:
+    errs: list[str] = []
+    headers_path = ROOT / "site" / "_headers"
+    if not headers_path.is_file():
+        return ["missing site/_headers"]
+    csp_line = ""
+    for line in headers_path.read_text(encoding="utf-8").splitlines():
+        if line.strip().lower().startswith("content-security-policy:"):
+            csp_line = line.split(":", 1)[1].strip()
+            break
+    if not csp_line:
+        return ["site/_headers missing Content-Security-Policy"]
+    for required in ("default-src 'none'", "script-src 'self'", "worker-src 'self'", "frame-ancestors 'none'"):
+        if required not in csp_line:
+            errs.append(f"site/_headers CSP missing {required!r}")
+    if "http://" in csp_line or "https://" in csp_line:
+        errs.append("site/_headers CSP must not allow external origins")
+    layout_path = ROOT / "src" / "layout.hirsel"
+    if layout_path.is_file():
+        m = re.search(r'THEME_BOOT_JS:\s*FrozenBytes\s*=\s*\n?\s*b"((?:\\.|[^"\\])*)"', layout_path.read_text(encoding="utf-8"))
+        if m:
+            raw = m.group(1).encode("utf-8").decode("unicode_escape").encode("utf-8")
+            want_hash = "'sha256-" + base64.b64encode(hashlib.sha256(raw).digest()).decode("ascii") + "'"
+            if want_hash not in csp_line:
+                errs.append(f"site/_headers CSP missing THEME_BOOT_JS hash {want_hash}")
+    return errs
+
+
+def check_built_site(out_dir: Path, hirsel_repo: Path) -> list[str]:
+    data_path = out_dir / "data" / "site-data.json"
+    if not data_path.is_file():
+        return [f"missing built site data: {data_path}"]
+    site_data = json.loads(data_path.read_text(encoding="utf-8"))
+    errs: list[str] = []
+    errs.extend(check_release_catalog_consistency())
+    errs.extend(check_headers_csp())
+    errs.extend(check_internal_hrefs(out_dir, site_data))
+    errs.extend(check_site_cli_commands(site_data, hirsel_repo))
+    return errs
+
+
 def main() -> None:
-    if sys.argv[1:] not in ([], ["--check"]):
-        sys.exit("usage: site_checks.py [--check]")
-    errs = laws()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="check reading questions, CSP headers, and release catalog consistency")
+    parser.add_argument("--check-built", type=Path, metavar="OUT_DIR", help="verify internal hrefs and hirsel CLI commands in a built site directory")
+    parser.add_argument("--hirsel-repo", type=Path, default=Path(os.environ["HIRSEL_REPO"]) if os.environ.get("HIRSEL_REPO") else None, help="path to hirsel-lang/hirsel checkout (for CLI command table)")
+    args = parser.parse_args()
+    errs = laws() + check_release_catalog_consistency() + check_headers_csp()
+    if args.check_built is not None:
+        if args.hirsel_repo is None:
+            sys.exit("site_checks: --check-built requires --hirsel-repo or HIRSEL_REPO")
+        errs.extend(check_built_site(args.check_built, args.hirsel_repo.resolve()))
     if errs:
         sys.exit("site_checks:\n  " + "\n  ".join(errs))
-    print(f"site_checks: ok ({len(HOME)} home + {sum(len(v) for v in DOCS.values()) + len(STD) + len(SPEC_INDEX) + sum(len(v) for v in CHAPTERS.values())} docs questions)")
+    extra = f", built site {args.check_built} verified (internal hrefs + CLI commands)" if args.check_built else ""
+    print(f"site_checks: ok ({len(HOME)} home + {sum(len(v) for v in DOCS.values()) + len(STD) + len(SPEC_INDEX) + sum(len(v) for v in CHAPTERS.values())} docs questions{extra})")
 
 
 if __name__ == "__main__":

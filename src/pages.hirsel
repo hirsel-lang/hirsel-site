@@ -287,8 +287,8 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                         html.button_type(mut a, Button)
                         html.data(mut a, option.unwrap(html.name("r")), "words")
                         html.toggle(mut a, AriaPressed, true)
-                        html.idref(mut a, AriaControls, option.unwrap(html.id(string.from(
-                            "pBody"))))
+                        html.idref(mut a, AriaControls,
+                            option.unwrap(html.id(string.from("pBody"))))
                     }, "In words")
                     html.button_text(mut dp, fn(mut a) {
                         blocks.set_id_safe(mut a, "codeBtn")
@@ -1702,7 +1702,9 @@ pub fn render_releases_page(mut out: Bytes, data: model.SiteData) -> Result[(), 
                     html.class(mut a, "verify-p")
                 }, fn(mut p) {
                     html.text(mut p,
-                        "Every channel pointer and release record is signed with Ed25519 by a key that the offline release root authorizes. The installer and ")
+                        "Every channel pointer and release record is signed with Ed25519 by a key that the offline release root authorizes and served from the v2 release catalog at ")
+                    html.code_text(mut p, html.plain, "hirsel.ai/releases/v2/")
+                    html.text(mut p, ". The installer and ")
                     html.code_text(mut p, html.plain, "hirsel upgrade")
                     html.text(mut p, " check that chain before they unpack anything.")
                 })
@@ -1721,12 +1723,12 @@ pub fn render_releases_page(mut out: Bytes, data: model.SiteData) -> Result[(), 
                         html.a_text(mut li, fn(mut a) {
                             blocks.set_href_safe(mut a,
                                 "https://hirsel.ai/releases/v2/channels.json")
-                        }, "channels.json")
+                        }, "releases/v2/channels.json")
                     })
                     html.li(mut ul, html.plain, fn(mut li) {
                         html.a_text(mut li, fn(mut a) {
                             blocks.set_href_safe(mut a, "https://hirsel.ai/releases/v2/keys.json")
-                        }, "keys.json")
+                        }, "releases/v2/keys.json")
                     })
                     html.li(mut ul, html.plain, fn(mut li) {
                         html.a_text(mut li, fn(mut a) {

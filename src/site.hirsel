@@ -6,6 +6,24 @@
 /// The cache policy of a file no `_headers` rule gives one: revalidate on every use.
 pub const DEFAULT_CACHE: String = "public, max-age=0, must-revalidate"
 
+/// Tight Content-Security-Policy for non-HTML helper/SSE endpoints.
+pub const API_CSP: String = "default-src 'none'; frame-ancestors 'none'"
+
+/// Builds the tight site Content-Security-Policy, pinning the exact SHA-256 of the single
+/// inline theme-boot script (`layout.THEME_BOOT_JS`) with zero external CDN origins.
+pub fn default_csp() -> String {
+    let digest = sha256.hash(bytebuf.as_bytes(layout.THEME_BOOT_JS))
+    let mut digest_bytes: Bytes = list.with_capacity(32)
+    for i in 0u64 .. 32u64 {
+        list.push(mut digest_bytes, digest[i])
+    }
+    let mut s = string.from("default-src 'none'; script-src 'self' 'sha256-")
+    std.base64.encode(mut s, digest_bytes)
+    string.push(mut s,
+        "' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+    take s
+}
+
 /// The rules file. It configures the server and is never served.
 pub const HEADERS_FILE: String = "_headers"
 
@@ -46,7 +64,7 @@ pub fn media_type(path: String) -> String {
     let Some(ext) = std.path.extension(path) else {
         return string.from("application/octet-stream")
     }
-    let types =[
+    let types = [
         ("html", "text/html; charset=utf-8"),
         ("css", "text/css; charset=utf-8"),
         ("js", "text/javascript; charset=utf-8"),
@@ -126,8 +144,8 @@ pub fn parse_rules(source: String) -> Result[List[Rule], String] {
         if n == 0 {
             return Error(problem(number, "a field before any path pattern"))
         }
-        let added = Field(name: string.from(string.trim_ascii(name)), value: string.from(
-            string.trim_ascii(value)))
+        let added = Field(name: string.from(string.trim_ascii(name)),
+            value: string.from(string.trim_ascii(value)))
         list.push(mut rules[n - 1].fields, take added)
     }
     Ok(take rules)
@@ -391,8 +409,8 @@ pub fn url_of(segments: List[String], trailing: bool) -> String {
 
 fn set_field(mut reply: std.http.Response, name: String, value: String) -> Result[(),
     std.http.HandlerError] {
-    std.http.header(mut reply, std.http.copy_bytes(string.as_bytes(name)), std.http.copy_bytes(
-        string.as_bytes(value)))
+    std.http.header(mut reply, std.http.copy_bytes(string.as_bytes(name)),
+        std.http.copy_bytes(string.as_bytes(value)))
 }
 
 fn plain(status: u16, body: String) -> Result[std.http.Response, std.http.HandlerError] {
@@ -459,6 +477,9 @@ pub fn respond(req: std.http.Request, s: Site) -> Result[std.http.Response, std.
             set_field(mut reply, f.name, f.value)?
         }
     }
+    if field_value(found, "Content-Security-Policy") == None {
+        set_field(mut reply, "Content-Security-Policy", default_csp())?
+    }
     Ok(take reply)
 }
 
@@ -471,6 +492,8 @@ fn health(req: std.http.Request, scratch: Region, mut out: std.http.Responder, s
     std.http.Outcome, std.http.HandlerError] {
     let mut reply = plain(200, "ok\n")?
     set_field(mut reply, "Cache-Control", "no-store")?
+    set_field(mut reply, "X-Content-Type-Options", "nosniff")?
+    set_field(mut reply, "Content-Security-Policy", API_CSP)?
     Ok(Reply(take reply))
 }
 
@@ -479,6 +502,7 @@ fn ds_runtime(req: std.http.Request, scratch: Region, mut out: std.http.Responde
     let mut reply = datastar.module_reply(Runtime)?
     set_field(mut reply, "Cache-Control", "public, max-age=31536000, immutable")?
     set_field(mut reply, "X-Content-Type-Options", "nosniff")?
+    set_field(mut reply, "Content-Security-Policy", API_CSP)?
     Ok(Reply(take reply))
 }
 
@@ -487,6 +511,7 @@ fn ds_register(req: std.http.Request, scratch: Region, mut out: std.http.Respond
     let mut reply = datastar.module_reply(Registration)?
     set_field(mut reply, "Cache-Control", "public, max-age=31536000, immutable")?
     set_field(mut reply, "X-Content-Type-Options", "nosniff")?
+    set_field(mut reply, "Content-Security-Policy", API_CSP)?
     Ok(Reply(take reply))
 }
 
@@ -494,7 +519,7 @@ fn ds_search(req: std.http.Request, scratch: Region, mut out: std.http.Responder
     Result[std.http.Outcome, std.http.HandlerError] {
     let q = get_query_param(req, "q")
     let cat = get_query_param(req, "cat")
-    let reply = match s.data {
+    let mut reply = match s.data {
         Some(d) => {
             datastar.elements_reply(200u16, datastar.patch_options(), fn(mut h) {
                 search.render_results(mut h, d.search_entries, q, cat)
@@ -507,6 +532,8 @@ fn ds_search(req: std.http.Request, scratch: Region, mut out: std.http.Responder
             }) ?=> map_patch_err
         },
     }
+    set_field(mut reply, "X-Content-Type-Options", "nosniff")?
+    set_field(mut reply, "Content-Security-Policy", API_CSP)?
     Ok(Reply(take reply))
 }
 
@@ -516,9 +543,11 @@ fn ds_std(req: std.http.Request, scratch: Region, mut out: std.http.Responder, s
     let flt = get_query_param(req, "filter")
     match s.data {
         Some(d) => {
-            let reply = datastar.elements_reply(200u16, datastar.patch_options(), fn(mut h) {
+            let mut reply = datastar.elements_reply(200u16, datastar.patch_options(), fn(mut h) {
                 pages.render_std_results(mut h, d.std_page, q, flt)
             }) ?=> map_patch_err
+            set_field(mut reply, "X-Content-Type-Options", "nosniff")?
+            set_field(mut reply, "Content-Security-Policy", API_CSP)?
             Ok(Reply(take reply))
         },
         None => Ok(Reply(plain(404, "no site data\n")?)),
@@ -536,9 +565,11 @@ fn ds_check(req: std.http.Request, scratch: Region, mut out: std.http.Responder,
     }
     match s.data {
         Some(d) => {
-            let reply = datastar.elements_reply(200u16, datastar.patch_options(), fn(mut h) {
+            let mut reply = datastar.elements_reply(200u16, datastar.patch_options(), fn(mut h) {
                 pages.render_check_feedback(mut h, d, qid, choice)
             }) ?=> map_patch_err
+            set_field(mut reply, "X-Content-Type-Options", "nosniff")?
+            set_field(mut reply, "Content-Security-Policy", API_CSP)?
             Ok(Reply(take reply))
         },
         None => Ok(Reply(plain(404, "no site data\n")?)),
@@ -550,9 +581,11 @@ fn ds_release(req: std.http.Request, scratch: Region, mut out: std.http.Responde
     let ch = get_query_param(req, "ch")
     match s.data {
         Some(d) => {
-            let reply = datastar.elements_reply(200u16, datastar.patch_options(), fn(mut h) {
+            let mut reply = datastar.elements_reply(200u16, datastar.patch_options(), fn(mut h) {
                 pages.render_release_panel(mut h, d.releases, ch)
             }) ?=> map_patch_err
+            set_field(mut reply, "X-Content-Type-Options", "nosniff")?
+            set_field(mut reply, "Content-Security-Policy", API_CSP)?
             Ok(Reply(take reply))
         },
         None => Ok(Reply(plain(404, "no site data\n")?)),
@@ -569,7 +602,9 @@ fn ds_theme(req: std.http.Request, scratch: Region, mut out: std.http.Responder,
     }
     let mut sigs = datastar.signals()
     datastar.set_text(mut sigs, "theme", theme)
-    let reply = datastar.signals_reply(200u16, take sigs, false)?
+    let mut reply = datastar.signals_reply(200u16, take sigs, false)?
+    set_field(mut reply, "X-Content-Type-Options", "nosniff")?
+    set_field(mut reply, "Content-Security-Policy", API_CSP)?
     Ok(Reply(take reply))
 }
 
@@ -580,12 +615,12 @@ pub fn routes() -> Option[std.router.Router[Site]] {
     if let Error(_) = std.router.add(mut b, "GET", "/healthz", std.router.raw(health)) {
         return None
     }
-    if let Error(_) = std.router.add(mut b, "GET", "/datastar/datastar-rocket.js", std.router.raw(
-        ds_runtime)) {
+    if let Error(_) = std.router.add(mut b, "GET", "/datastar/datastar-rocket.js",
+        std.router.raw(ds_runtime)) {
         return None
     }
-    if let Error(_) = std.router.add(mut b, "GET", "/datastar/register.js", std.router.raw(
-        ds_register)) {
+    if let Error(_) = std.router.add(mut b, "GET", "/datastar/register.js",
+        std.router.raw(ds_register)) {
         return None
     }
     if let Error(_) = std.router.add(mut b, "GET", "/_ds/search", std.router.raw(ds_search)) {
