@@ -96,7 +96,11 @@ DOWNLOAD_ICON = (
 
 
 def day(at: datetime) -> str:
-    return f'<time datetime="{at.strftime("%Y-%m-%dT%H:%M:%SZ")}" title="{at.strftime("%Y-%m-%d %H:%M")} UTC">{at.strftime("%Y-%m-%d")}</time>'
+    return (
+        f'<time class="rel-ts" datetime="{at.strftime("%Y-%m-%dT%H:%M:%SZ")}" '
+        f'title="{at.strftime("%Y-%m-%d %H:%M:%S")} UTC">'
+        f'{at.strftime("%Y-%m-%d")} <span class="tm">{at.strftime("%H:%M")} UTC</span></time>'
+    )
 
 
 def hosts_text(hosts: list[str]) -> str:
@@ -248,7 +252,8 @@ main.doc table.hist{margin:8px 0 0;font-size:var(--fs-ui)}
 .hist td:last-child,.hist th:last-child{padding-right:0}
 main.doc .hist a.tagc{font:600 var(--fs-small)/1.4 var(--mono);color:var(--ink);text-decoration:none}
 main.doc .hist a.tagc:hover{color:var(--red)}
-.hist time{font-variant-numeric:tabular-nums}
+.rel-ts{font-variant-numeric:tabular-nums;white-space:nowrap}
+.rel-ts .tm{margin-left:3px;font:400 var(--fs-meta)/1.4 var(--mono);color:var(--faint);font-variant-numeric:tabular-nums}
 main.doc .hist a.sha{font:400 var(--fs-meta)/1.4 var(--mono);color:var(--mute);text-decoration-color:transparent}
 main.doc .hist a.sha:hover{color:var(--red);text-decoration-color:var(--red)}
 main.doc .hist a.rec{margin-left:10px;font:500 var(--fs-micro)/1.4 var(--mono);color:var(--mute);text-decoration:none}
@@ -341,9 +346,21 @@ RELEASES_JS = r"""
   const pad = n => String(n).padStart(2, '0');
   const ymd = d => d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
   const hm = d => pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes());
+  const hms = d => hm(d) + ':' + pad(d.getUTCSeconds());
   const iso = d => d.toISOString().replace(/\.\d{3}Z$/, 'Z');
   const el = (tag, props, ...kids) => { const e = document.createElement(tag); Object.assign(e, props || {}); e.append(...kids); return e; };
-  const day = d => el('time', { dateTime: iso(d), title: ymd(d) + ' ' + hm(d) + ' UTC', textContent: ymd(d) });
+  const localTitle = d => {
+    const utc = ymd(d) + ' ' + hms(d) + ' UTC';
+    try {
+      const loc = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' }).format(d);
+      return loc ? utc + ' (' + loc + ' local)' : utc;
+    } catch { return utc; }
+  };
+  const day = d => el('time', { className: 'rel-ts', dateTime: iso(d), title: localTitle(d) }, ymd(d) + ' ', el('span', { className: 'tm', textContent: hm(d) + ' UTC' }));
+  root.querySelectorAll('time.rel-ts[datetime]').forEach(t => {
+    const d = new Date(t.dateTime);
+    if (!Number.isNaN(d.getTime())) t.title = localTitle(d);
+  });
   const link = (href, text, cls) => el('a', { href, textContent: text, className: cls || '' });
   const mb = n => (n >= 1e9 ? (n / 1e9).toFixed(2) + ' GB' : Math.round(n / 1e6) + ' MB');
   const rank = h => { const i = Object.keys(HOSTS).indexOf(h.host); return i < 0 ? 99 : i; };
