@@ -5,30 +5,6 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
-  // ---- Source tabs --------------------------------------------------------------------------
-  const tabs = $$('.ct-bar [role="tab"]');
-  const foot = $('#ctFoot a');
-  function selectTab(tab, focus) {
-    for (const t of tabs) {
-      const on = t === tab;
-      t.setAttribute('aria-selected', String(on));
-      t.tabIndex = on ? 0 : -1;
-      document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
-    }
-    if (foot) {
-      const file = tab.firstChild.textContent.trim();
-      foot.href = foot.href.replace(/(\/blob\/[0-9a-f]+\/).*$/, `$1${file}`);
-      foot.textContent = `${file} on GitHub`;
-    }
-    if (focus) tab.focus();
-  }
-  tabs.forEach((tab, i) => {
-    tab.addEventListener('click', () => selectTab(tab, false));
-    tab.addEventListener('keydown', e => {
-      const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-      if (step) { e.preventDefault(); selectTab(tabs[(i + step + tabs.length) % tabs.length], true); }
-    });
-  });
 
   // ---- The playground -----------------------------------------------------------------------
   const stage = $('#stage');

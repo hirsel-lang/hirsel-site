@@ -1,0 +1,770 @@
+// Typed hirsel.ai/html block, inline, code-card, table, figure, diagram, and DOM renderers.
+const ARIA_LABEL: html.Name = option.unwrap(html.name("label"))
+
+const ROLE_IMG: html.Name = option.unwrap(html.name("img"))
+
+const ROLE_REGION: html.Name = option.unwrap(html.name("region"))
+
+const ROLE_GROUP: html.Name = option.unwrap(html.name("group"))
+
+const ROLE_STATUS: html.Name = option.unwrap(html.name("status"))
+
+const ARIA_LIVE: html.Name = option.unwrap(html.name("live"))
+
+pub fn set_id_safe(mut a: html.Attrs, raw: String) {
+    if let Some(take id) = html.id(string.from(raw)) {
+        html.set_id(mut a, id)
+    }
+}
+
+pub fn set_href_safe(mut a: html.Attrs, raw: String) {
+    if let Some(take u) = html.url(string.from(raw)) {
+        html.href(mut a, u)
+    }
+}
+
+pub fn set_src_safe(mut a: html.Attrs, raw: String) {
+    if let Some(take u) = html.url(string.from(raw)) {
+        html.url_attr(mut a, Src, u)
+    }
+}
+
+pub fn render_inlines(mut h: html.Writer, nodes: List[model.InlineNode]) {
+    for node in nodes {
+        if node.kind == "text" {
+            html.text(mut h, node.text)
+        } else if node.kind == "code" {
+            html.code_text(mut h, html.plain, node.text)
+        } else if node.kind == "code_w" {
+            html.code_text(mut h, fn(mut a) {
+                html.class(mut a, "w")
+            }, node.text)
+        } else if node.kind == "strong" {
+            html.strong(mut h, html.plain, fn(mut c) {
+                render_inlines(mut c, node.children)
+            })
+        } else if node.kind == "em" {
+            html.em(mut h, html.plain, fn(mut c) {
+                render_inlines(mut c, node.children)
+            })
+        } else if node.kind == "link" {
+            html.a(mut h, fn(mut a) {
+                set_href_safe(mut a, node.href)
+            }, fn(mut c) {
+                render_inlines(mut c, node.children)
+            })
+        } else if node.kind == "sidenote" {
+            rocket.render_sidenote(mut h, node.num, fn(mut c) {
+                render_inlines(mut c, node.children)
+            })
+        } else {
+            html.text(mut h, node.text)
+        }
+    }
+}
+
+pub fn render_code_lines(mut h: html.Writer, lines: List[model.CodeLine]) {
+    let n = list.len(lines)
+    for i in 0u64 .. n {
+        let line = lines[i]
+        html.span(mut h, fn(mut a) {
+            html.class(mut a, if line.refused {
+                "ln no"
+            } else {
+                "ln"
+            })
+        }, fn(mut c) {
+            for sp in line.spans {
+                if string.byte_len(sp.cls) == 0 {
+                    html.text(mut c, sp.text)
+                } else {
+                    html.span_text(mut c, fn(mut a) {
+                        html.class(mut a, sp.cls)
+                    }, sp.text)
+                }
+            }
+        })
+        if i + 1 < n {
+            html.text(mut h, "\n")
+        }
+    }
+}
+
+pub fn render_code_card(mut h: html.Writer, card: model.CodeCard) {
+    html.div(mut h, fn(mut a) {
+        html.class(mut a, if card.is_output {
+            "code-block is-output"
+        } else {
+            "code-block"
+        })
+    }, fn(mut c) {
+        html.div(mut c, fn(mut a) {
+            html.class(mut a, "code-bar")
+        }, fn(mut bar) {
+            html.span(mut bar, fn(mut a) {
+                html.class(mut a, "code-meta")
+            }, fn(mut meta) {
+                html.span_text(mut meta, fn(mut a) {
+                    html.class(mut a, "code-lang")
+                }, card.lang_label)
+                if card.has_refusal {
+                    html.span_text(mut meta, fn(mut a) {
+                        html.class(mut a, "code-badge")
+                    }, "refused by checker")
+                }
+            })
+            if !card.is_output {
+                rocket.render_copy_button(mut bar, "", "Copy", "Copied", true, "code")
+            }
+        })
+        html.pre(mut c, html.plain, fn(mut p) {
+            html.code(mut p, html.plain, fn(mut cd) {
+                render_code_lines(mut cd, card.lines)
+            })
+        })
+    })
+}
+
+pub fn render_code_panel(mut h: html.Writer, card: model.CodeCard) {
+    html.pre(mut h, fn(mut a) {
+        html.class(mut a, "pl-code")
+    }, fn(mut p) {
+        html.code(mut p, html.plain, fn(mut cd) {
+            render_code_lines(mut cd, card.lines)
+        })
+    })
+}
+
+fn render_heading_tag(mut h: html.Writer, level: u32, look: u32, id: String, inlines: List[
+    model.InlineNode]) {
+    let cls = if look != level {
+        if look == 3 {
+            "as-h3"
+        } else if look == 4 {
+            "as-h4"
+        } else {
+            ""
+        }
+    } else {
+        ""
+    }
+    let write_attrs: scoped fn(mut html.Attrs) = fn(mut a) {
+        set_id_safe(mut a, id)
+        if string.byte_len(cls) > 0 {
+            html.class(mut a, cls)
+        }
+    }
+    let write_inner: scoped fn(mut html.Writer) = fn(mut c) {
+        render_inlines(mut c, inlines)
+        if string.byte_len(id) > 0 {
+            let mut frag = string.from("#")
+            string.push(mut frag, id)
+            html.a_text(mut c, fn(mut a) {
+                html.class(mut a, "anchor")
+                set_href_safe(mut a, frag)
+                html.aria(mut a, ARIA_LABEL, "Link to section")
+            }, "#")
+        }
+    }
+    if level == 2 {
+        html.h2(mut h, write_attrs, write_inner)
+    } else if level == 3 {
+        html.h3(mut h, write_attrs, write_inner)
+    } else {
+        html.h4(mut h, write_attrs, write_inner)
+    }
+}
+
+fn render_mat(mut h: html.Writer, enter_href: String, enter_aria: String, enter_badge: String,
+    inner: scoped fn(mut html.Writer)) {
+    if string.byte_len(enter_href) == 0 {
+        html.div(mut h, fn(mut a) {
+            html.class(mut a, "mat")
+        }, inner)
+    } else {
+        html.a(mut h, fn(mut a) {
+            html.class(mut a, "mat mat-link")
+            set_href_safe(mut a, enter_href)
+            html.aria(mut a, ARIA_LABEL, enter_aria)
+        }, fn(mut c) {
+            inner(mut c)
+            html.span_text(mut c, fn(mut a) {
+                html.class(mut a, "mat-badge")
+                html.toggle(mut a, AriaHidden, true)
+            }, enter_badge)
+        })
+    }
+}
+
+pub fn render_figure(mut h: html.Writer, fig: model.FigureData) {
+    let mut cls = string.from("plate")
+    if fig.wide {
+        string.push(mut cls, " wide")
+    }
+    if fig.hero {
+        string.push(mut cls, " hero")
+    }
+    html.figure(mut h, fn(mut a) {
+        html.class(mut a, cls)
+    }, fn(mut c) {
+        render_mat(mut c, fig.enter_href, fig.enter_aria, fig.enter_badge, fn(mut m) {
+            let has_dark = string.byte_len(fig.src_dark) > 0
+            html.img(mut m, fn(mut a) {
+                if has_dark {
+                    html.class(mut a, "shot-light")
+                }
+                set_src_safe(mut a, fig.src)
+                if fig.width > 0 {
+                    html.num(mut a, Width, int.widen(fig.width))
+                }
+                if fig.height > 0 {
+                    html.num(mut a, Height, int.widen(fig.height))
+                }
+                html.attr(mut a, Alt, fig.alt)
+                html.loading(mut a, if fig.eager {
+                    Eager
+                } else {
+                    Lazy
+                })
+            })
+            if has_dark {
+                html.img(mut m, fn(mut a) {
+                    html.class(mut a, "shot-dark")
+                    set_src_safe(mut a, fig.src_dark)
+                    if fig.width > 0 {
+                        html.num(mut a, Width, int.widen(fig.width))
+                    }
+                    if fig.height > 0 {
+                        html.num(mut a, Height, int.widen(fig.height))
+                    }
+                    html.attr(mut a, Alt, fig.alt)
+                    html.loading(mut a, Lazy)
+                })
+            }
+        })
+        html.figcaption(mut c, html.plain, fn(mut fc) {
+            html.span(mut fc, fn(mut a) {
+                html.class(mut a, "fig-no")
+            }, fn(mut fnm) {
+                html.text(mut fnm, "FIG ")
+                html.text_u64(mut fnm, int.widen(fig.number))
+            })
+            render_inlines(mut fc, fig.caption)
+            if list.len(fig.source) > 0 {
+                html.text(mut fc, " ")
+                html.span(mut fc, fn(mut a) {
+                    html.class(mut a, "fig-src")
+                }, fn(mut src) {
+                    html.text(mut src, "· ")
+                    render_inlines(mut src, fig.source)
+                })
+            }
+        })
+    })
+}
+
+pub fn render_diagram(mut h: html.Writer, dg: model.DiagramData) {
+    let mut cls = string.from("plate diagram")
+    if dg.wide {
+        string.push(mut cls, " wide")
+    }
+    if dg.hero {
+        string.push(mut cls, " hero")
+    }
+    let mut wide_src = string.from("/diagrams/")
+    string.push(mut wide_src, dg.name)
+    string.push(mut wide_src, ".svg")
+    let mut narrow_src = string.from("/diagrams/")
+    string.push(mut narrow_src, dg.name)
+    string.push(mut narrow_src, ".narrow.svg")
+    html.figure(mut h, fn(mut a) {
+        html.class(mut a, cls)
+    }, fn(mut c) {
+        render_mat(mut c, dg.enter_href, dg.enter_aria, dg.enter_badge, fn(mut m) {
+            html.img(mut m, fn(mut a) {
+                if dg.has_narrow {
+                    html.class(mut a, "dg-wide")
+                }
+                set_src_safe(mut a, wide_src)
+                html.attr(mut a, Alt, dg.title)
+                html.loading(mut a, Lazy)
+            })
+            if dg.has_narrow {
+                html.img(mut m, fn(mut a) {
+                    html.class(mut a, "dg-narrow")
+                    set_src_safe(mut a, narrow_src)
+                    html.attr(mut a, Alt, dg.title)
+                    html.loading(mut a, Lazy)
+                })
+            }
+        })
+        html.figcaption(mut c, html.plain, fn(mut fc) {
+            html.span(mut fc, fn(mut a) {
+                html.class(mut a, "fig-no")
+            }, fn(mut fnm) {
+                html.text(mut fnm, "FIG ")
+                html.text_u64(mut fnm, int.widen(dg.number))
+            })
+            render_inlines(mut fc, dg.caption)
+        })
+    })
+}
+
+pub fn render_proof(mut h: html.Writer, proof: model.ProofStrip) {
+    let n = list.len(proof.facts)
+    if n == 0 {
+        return
+    }
+    let numbered = list.len(proof.sources) > 1
+    let mut cls = string.from("proof n")
+    string.push_u64(mut cls, n)
+    html.dl(mut h, fn(mut a) {
+        html.class(mut a, cls)
+    }, fn(mut dl) {
+        for fact in proof.facts {
+            html.div(mut dl, html.plain, fn(mut d) {
+                html.dt(mut d, html.plain, fn(mut dt) {
+                    render_inlines(mut dt, fact.label)
+                })
+                html.dd(mut d, html.plain, fn(mut dd) {
+                    html.text(mut dd, fact.value)
+                    if numbered {
+                        html.sup(mut dd, html.plain, fn(mut sp) {
+                            html.text_u64(mut sp, int.widen(fact.source_index))
+                        })
+                    }
+                })
+            })
+        }
+    })
+    if list.len(proof.sources) > 0 {
+        html.p(mut h, fn(mut a) {
+            html.class(mut a, "proof-src")
+        }, fn(mut p) {
+            if numbered {
+                html.text(mut p, "Sources: ")
+                for i in 0u64 .. list.len(proof.sources) {
+                    if i > 0 {
+                        html.text(mut p, " · ")
+                    }
+                    html.span(mut p, fn(mut a) {
+                        html.class(mut a, "src-no")
+                    }, fn(mut sn) {
+                        html.text_u64(mut sn, i + 1)
+                    })
+                    html.text(mut p, " ")
+                    render_inlines(mut p, proof.sources[i])
+                }
+            } else {
+                html.text(mut p, "Source: ")
+                render_inlines(mut p, proof.sources[0])
+            }
+        })
+    }
+}
+
+pub fn render_blocks(mut h: html.Writer, list_blocks: List[model.Block]) {
+    for blk in list_blocks {
+        if blk.kind == "heading" {
+            render_heading_tag(mut h, blk.level, blk.look, blk.id, blk.inlines)
+        } else if blk.kind == "para" {
+            html.p(mut h, html.plain, fn(mut p) {
+                render_inlines(mut p, blk.inlines)
+            })
+        } else if blk.kind == "rule" {
+            html.p(mut h, fn(mut a) {
+                html.class(mut a, "rule")
+                set_id_safe(mut a, blk.id)
+            }, fn(mut p) {
+                render_inlines(mut p, blk.inlines)
+            })
+        } else if blk.kind == "outcome" {
+            html.p_text(mut h, fn(mut a) {
+                html.class(mut a, "outcome-note")
+            }, blk.text)
+        } else if blk.kind == "code" {
+            if let Some(card) = blk.code {
+                render_code_card(mut h, card)
+            }
+        } else if blk.kind == "table" {
+            html.div(mut h, fn(mut a) {
+                html.class(mut a, "table-wrap")
+            }, fn(mut w) {
+                html.table(mut w, html.plain, fn(mut t) {
+                    html.thead(mut t, html.plain, fn(mut thd) {
+                        html.tr(mut thd, html.plain, fn(mut tr) {
+                            for cell in blk.headers {
+                                html.th(mut tr, fn(mut a) {
+                                    if cell.numeric {
+                                        html.class(mut a, "num")
+                                    }
+                                }, fn(mut th) {
+                                    render_inlines(mut th, cell.inlines)
+                                })
+                            }
+                        })
+                    })
+                    html.tbody(mut t, html.plain, fn(mut tb) {
+                        for row in blk.rows {
+                            html.tr(mut tb, html.plain, fn(mut tr) {
+                                for cell in row {
+                                    html.td(mut tr, fn(mut a) {
+                                        if cell.numeric {
+                                            html.class(mut a, "num")
+                                        }
+                                    }, fn(mut td) {
+                                        render_inlines(mut td, cell.inlines)
+                                    })
+                                }
+                            })
+                        }
+                    })
+                })
+            })
+        } else if blk.kind == "ul" {
+            html.ul(mut h, html.plain, fn(mut ul) {
+                for item in blk.items {
+                    html.li(mut ul, html.plain, fn(mut li) {
+                        html.p(mut li, html.plain, fn(mut p) {
+                            render_inlines(mut p, item.inlines)
+                        })
+                        if list.len(item.blocks) > 0 {
+                            render_blocks(mut li, item.blocks)
+                        }
+                    })
+                }
+            })
+        } else if blk.kind == "ol" {
+            html.ol(mut h, html.plain, fn(mut ol) {
+                for item in blk.items {
+                    html.li(mut ol, html.plain, fn(mut li) {
+                        render_inlines(mut li, item.inlines)
+                    })
+                }
+            })
+        } else if blk.kind == "blockquote" {
+            html.blockquote(mut h, html.plain, fn(mut bq) {
+                html.p(mut bq, html.plain, fn(mut p) {
+                    render_inlines(mut p, blk.inlines)
+                })
+            })
+        } else if blk.kind == "hr" {
+            html.hr(mut h, html.plain)
+        } else if blk.kind == "callout" {
+            html.div(mut h, fn(mut a) {
+                html.class(mut a, blk.text)
+            }, fn(mut c) {
+                render_blocks(mut c, blk.blocks)
+            })
+        } else if blk.kind == "figure" {
+            if let Some(fig) = blk.figure {
+                render_figure(mut h, fig)
+            }
+        } else if blk.kind == "diagram" {
+            if let Some(dg) = blk.diagram {
+                render_diagram(mut h, dg)
+            }
+        } else if blk.kind == "proof" {
+            if let Some(pf) = blk.proof {
+                render_proof(mut h, pf)
+            }
+        } else if blk.kind == "details_code" {
+            html.details(mut h, fn(mut a) {
+                html.class(mut a, "source-drawer")
+            }, fn(mut d) {
+                html.summary(mut d, html.plain, fn(mut s) {
+                    html.span(mut s, html.plain, fn(mut sp) {
+                        html.text(mut sp, "Show ")
+                        html.code_text(mut sp, html.plain, "install.sh")
+                    })
+                    html.span_text(mut s, fn(mut a) {
+                        html.class(mut a, "hint")
+                    }, blk.text)
+                })
+                if let Some(card) = blk.code {
+                    render_code_card(mut d, card)
+                }
+            })
+        } else if blk.kind == "info_grid" {
+            html.div(mut h, fn(mut a) {
+                html.class(mut a, "info-grid")
+            }, fn(mut g) {
+                for card in blk.cards {
+                    html.div(mut g, fn(mut a) {
+                        html.class(mut a, "info-card")
+                    }, fn(mut c) {
+                        html.h3_text(mut c, html.plain, card.title)
+                        html.p_text(mut c, html.plain, card.subtitle)
+                    })
+                }
+            })
+        } else if blk.kind == "spec_grid" {
+            html.div(mut h, fn(mut a) {
+                html.class(mut a, "spec-grid")
+            }, fn(mut g) {
+                for card in blk.cards {
+                    html.a(mut g, fn(mut a) {
+                        html.class(mut a, "spec-card")
+                        set_href_safe(mut a, card.href)
+                    }, fn(mut c) {
+                        html.span_text(mut c, fn(mut a) {
+                            html.class(mut a, "sc-title")
+                        }, card.title)
+                        html.span_text(mut c, fn(mut a) {
+                            html.class(mut a, "sc-file")
+                        }, card.subtitle)
+                    })
+                }
+            })
+        } else if blk.kind == "source_note" {
+            html.p(mut h, fn(mut a) {
+                html.class(mut a, "spec-source")
+            }, fn(mut p) {
+                html.text(mut p, "Source: ")
+                html.a(mut p, fn(mut a) {
+                    set_href_safe(mut a, blk.id)
+                }, fn(mut c) {
+                    html.code_text(mut c, html.plain, blk.text)
+                })
+            })
+        }
+    }
+}
+
+// ---- Typed DOM renderer for structured gallery page nodes -----------------------------------
+fn apply_dom_attrs(mut a: html.Attrs, attrs: List[model.AttrPair]) {
+    for p in attrs {
+        if p.name == "class" {
+            html.class(mut a, p.value)
+        } else if p.name == "id" {
+            set_id_safe(mut a, p.value)
+        } else if p.name == "href" {
+            set_href_safe(mut a, p.value)
+        } else if p.name == "src" {
+            set_src_safe(mut a, p.value)
+        } else if p.name == "alt" {
+            html.attr(mut a, Alt, p.value)
+        } else if p.name == "title" {
+            html.attr(mut a, Title, p.value)
+        } else if p.name == "value" {
+            html.attr(mut a, Value, p.value)
+        } else if p.name == "placeholder" {
+            html.attr(mut a, Placeholder, p.value)
+        } else if p.name == "min" {
+            html.attr(mut a, Min, p.value)
+        } else if p.name == "max" {
+            html.attr(mut a, Max, p.value)
+        } else if p.name == "step" {
+            html.attr(mut a, Step, p.value)
+        } else if p.name == "autocomplete" {
+            html.attr(mut a, Autocomplete, p.value)
+        } else if p.name == "width" {
+            if let Ok(n) = int.parse_uint(p.value, 10) {
+                html.num(mut a, Width, n)
+            }
+        } else if p.name == "height" {
+            if let Ok(n) = int.parse_uint(p.value, 10) {
+                html.num(mut a, Height, n)
+            }
+        } else if p.name == "colspan" {
+            if let Ok(n) = int.parse_uint(p.value, 10) {
+                html.num(mut a, Colspan, n)
+            }
+        } else if p.name == "tabindex" {
+            if let Ok(n) = int.parse_int(p.value, 10) {
+                html.tabindex(mut a, n)
+            }
+        } else if p.name == "hidden" {
+            html.flag(mut a, Hidden, true)
+        } else if p.name == "disabled" {
+            html.flag(mut a, Disabled, true)
+        } else if p.name == "open" {
+            html.flag(mut a, Open, true)
+        } else if p.name == "spellcheck" {
+            html.toggle(mut a, Spellcheck, p.value == "true")
+        } else if p.name == "aria-hidden" {
+            html.toggle(mut a, AriaHidden, p.value == "true")
+        } else if p.name == "aria-pressed" {
+            html.toggle(mut a, AriaPressed, p.value == "true")
+        } else if p.name == "aria-busy" {
+            html.toggle(mut a, AriaBusy, p.value == "true")
+        } else if p.name == "aria-expanded" {
+            html.toggle(mut a, AriaExpanded, p.value == "true")
+        } else if p.name == "aria-selected" {
+            html.toggle(mut a, AriaSelected, p.value == "true")
+        } else if p.name == "aria-labelledby" {
+            if let Some(take id) = html.id(string.from(p.value)) {
+                html.idref(mut a, Labelledby, id)
+            }
+        } else if p.name == "aria-describedby" {
+            if let Some(take id) = html.id(string.from(p.value)) {
+                html.idref(mut a, Describedby, id)
+            }
+        } else if p.name == "for" {
+            if let Some(take id) = html.id(string.from(p.value)) {
+                html.idref(mut a, For, id)
+            }
+        } else if p.name == "role" {
+            if let Some(rn) = html.name(p.value) {
+                html.role(mut a, rn)
+            }
+        } else if p.name == "scope" {
+            if p.value == "col" {
+                html.scope(mut a, Col)
+            } else if p.value == "row" {
+                html.scope(mut a, Row)
+            }
+        } else if p.name == "loading" {
+            html.loading(mut a, if p.value == "eager" {
+                Eager
+            } else {
+                Lazy
+            })
+        } else if p.name == "type" {
+            if p.value == "button" {
+                html.button_type(mut a, Button)
+            } else if p.value == "range" {
+                html.input_type(mut a, Range)
+            } else if p.value == "search" {
+                html.input_type(mut a, Search)
+            } else if p.value == "text" {
+                html.input_type(mut a, Text)
+            }
+        } else if p.name == "wrap" {
+            if p.value == "soft" {
+                html.wrap(mut a, Soft)
+            } else if p.value == "hard" {
+                html.wrap(mut a, Hard)
+            }
+        } else if let Some(rest) = string.strip_prefix(p.name, "aria-") {
+            if let Some(k) = html.name(rest) {
+                html.aria(mut a, k, p.value)
+            }
+        } else if let Some(rest) = string.strip_prefix(p.name, "data-") {
+            if let Some(take k) = html.data_key(string.from(rest)) {
+                html.data_value(mut a, k, p.value)
+            }
+        }
+    }
+}
+
+pub fn render_dom_nodes(mut h: html.Writer, nodes: List[model.DomNode], tabs: List[
+    model.SourceTab]) {
+    for node in nodes {
+        if node.kind == "text" {
+            html.text(mut h, node.text)
+        } else if node.kind == "code_tabs" {
+            rocket.render_code_tabs(mut h, tabs, render_code_panel)
+        } else if node.kind == "wasm_stage" {
+            // Morph-safe boundary around Wasm playground canvas/worker state.
+            html.section(mut h, fn(mut a) {
+                apply_dom_attrs(mut a, node.attrs)
+                datastar.ignore_morph(mut a)
+                datastar.ignore(mut a)
+            }, fn(mut c) {
+                render_dom_nodes(mut c, node.children, tabs)
+            })
+        } else {
+            let write_a: scoped fn(mut html.Attrs) = fn(mut a) {
+                apply_dom_attrs(mut a, node.attrs)
+            }
+            let write_c: scoped fn(mut html.Writer) = fn(mut c) {
+                render_dom_nodes(mut c, node.children, tabs)
+            }
+            if node.tag == "div" {
+                html.div(mut h, write_a, write_c)
+            } else if node.tag == "section" {
+                html.section(mut h, write_a, write_c)
+            } else if node.tag == "header" {
+                html.header(mut h, write_a, write_c)
+            } else if node.tag == "nav" {
+                html.nav(mut h, write_a, write_c)
+            } else if node.tag == "h1" {
+                html.h1(mut h, write_a, write_c)
+            } else if node.tag == "h2" {
+                html.h2(mut h, write_a, write_c)
+            } else if node.tag == "h3" {
+                html.h3(mut h, write_a, write_c)
+            } else if node.tag == "p" {
+                html.p(mut h, write_a, write_c)
+            } else if node.tag == "span" {
+                html.span(mut h, write_a, write_c)
+            } else if node.tag == "b" {
+                html.b(mut h, write_a, write_c)
+            } else if node.tag == "i" {
+                html.i(mut h, write_a, write_c)
+            } else if node.tag == "em" {
+                html.em(mut h, write_a, write_c)
+            } else if node.tag == "strong" {
+                html.strong(mut h, write_a, write_c)
+            } else if node.tag == "code" {
+                html.code(mut h, write_a, write_c)
+            } else if node.tag == "pre" {
+                html.pre(mut h, write_a, write_c)
+            } else if node.tag == "kbd" {
+                html.kbd(mut h, write_a, write_c)
+            } else if node.tag == "a" {
+                html.a(mut h, write_a, write_c)
+            } else if node.tag == "dl" {
+                html.dl(mut h, write_a, write_c)
+            } else if node.tag == "dt" {
+                html.dt(mut h, write_a, write_c)
+            } else if node.tag == "dd" {
+                html.dd(mut h, write_a, write_c)
+            } else if node.tag == "ol" {
+                html.ol(mut h, write_a, write_c)
+            } else if node.tag == "ul" {
+                html.ul(mut h, write_a, write_c)
+            } else if node.tag == "li" {
+                html.li(mut h, write_a, write_c)
+            } else if node.tag == "table" {
+                html.table(mut h, write_a, write_c)
+            } else if node.tag == "thead" {
+                html.thead(mut h, write_a, write_c)
+            } else if node.tag == "tbody" {
+                html.tbody(mut h, write_a, write_c)
+            } else if node.tag == "tfoot" {
+                html.tfoot(mut h, write_a, write_c)
+            } else if node.tag == "tr" {
+                html.tr(mut h, write_a, write_c)
+            } else if node.tag == "th" {
+                html.th(mut h, write_a, write_c)
+            } else if node.tag == "td" {
+                html.td(mut h, write_a, write_c)
+            } else if node.tag == "button" {
+                html.button(mut h, write_a, write_c)
+            } else if node.tag == "label" {
+                html.label(mut h, write_a, write_c)
+            } else if node.tag == "output" {
+                html.output(mut h, write_a, write_c)
+            } else if node.tag == "details" {
+                html.details(mut h, write_a, write_c)
+            } else if node.tag == "summary" {
+                html.summary(mut h, write_a, write_c)
+            } else if node.tag == "figure" {
+                html.figure(mut h, write_a, write_c)
+            } else if node.tag == "figcaption" {
+                html.figcaption(mut h, write_a, write_c)
+            } else if node.tag == "picture" {
+                html.picture(mut h, write_a, write_c)
+            } else if node.tag == "canvas" {
+                html.canvas(mut h, fn(mut a) {
+                    apply_dom_attrs(mut a, node.attrs)
+                    datastar.ignore_morph(mut a)
+                }, html.empty)
+            } else if node.tag == "template" {
+                html.template(mut h, write_a, write_c)
+            } else if node.tag == "textarea" {
+                html.textarea(mut h, write_a, node.text)
+            } else if node.tag == "input" {
+                html.input(mut h, write_a)
+            } else if node.tag == "img" {
+                html.img(mut h, write_a)
+            } else if node.tag == "source" {
+                html.source(mut h, write_a)
+            } else if node.tag == "topo-svg" {
+                icons.topo_accent(mut h)
+            }
+        }
+    }
+}

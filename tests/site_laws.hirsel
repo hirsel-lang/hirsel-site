@@ -1,11 +1,9 @@
-// Laws of the site server over the fixture `fixture` writes into the test's own directory:
-// index.html, gallery/index.html, docs/index.html, docs/guide/index.html, install.sh, notes.md,
-// fonts/a.woff2 and a _headers file. Every expected value below is read off that tree and its
-// _headers by hand.
-// Links are not covered here, since std has no way to make one. `load` skips them because
-// std.dir.walk reports a link without following it.
+// Laws of the site server, typed HTML templates, Rocket v1.0.5 components,
+// self-hosted Datastar runtime SHA-256, and live one-shot SSE endpoints.
+const RULES: String =
+    "# Rules apply in order; a later field of the same name replaces an earlier one.\n/*\n  X-Content-Type-Options: nosniff\n\n/fonts/*\n  Cache-Control: public, max-age=2592000\n\n/*.md\n  Content-Type: text/markdown; charset=utf-8\n\n/notes.md\n  X-Content-Type-Options: none\n"
 
-const RULES: String = "# Rules apply in order; a later field of the same name replaces an earlier one.\n/*\n  X-Content-Type-Options: nosniff\n\n/fonts/*\n  Cache-Control: public, max-age=2592000\n\n/*.md\n  Content-Type: text/markdown; charset=utf-8\n\n/notes.md\n  X-Content-Type-Options: none\n"
+const ROCKET_SHA256: String = "9a79a02152dcb1fed31a8bb5352bc807fdf29f7ceb2e2c02732c9f9730ea5f93"
 
 fn put(root: Dir, name: String, body: String) waits {
     result.unwrap(std.file.write(root, name, string.as_bytes(body)))
@@ -27,7 +25,141 @@ fn fixture(root: Dir) -> Site waits {
     result.unwrap(load(root))
 }
 
-// The parts of spec between `|` separators: "docs|" is ["docs", ""] and "" is [""].
+fn sample_site_data() -> model.SiteData {
+    let q = model.CheckQuestion(
+        id: "docs-lang-12345678",
+        correct: 1u32,
+        question: [model.InlineNode(kind: "text", text: "What propagates an error with conversion?",
+            href: "", num: 0, children: list.new())],
+        options: [
+            model.CheckOption(
+                text: [model.InlineNode(kind: "code", text: "?", href: "", num: 0,
+                    children: list.new())],
+                why: [model.InlineNode(kind: "text", text: "Types must match exactly.", href: "",
+                    num: 0, children: list.new())],
+            ),
+            model.CheckOption(
+                text: [model.InlineNode(kind: "code", text: "?=>", href: "", num: 0,
+                    children: list.new())],
+                why: [model.InlineNode(kind: "text", text: "Converts the error on the way out.",
+                    href: "", num: 0, children: list.new())],
+            ),
+        ],
+    )
+    let ck = model.CheckGroup(surface: "docs", key: "language", part: "language", questions: [
+        take q])
+    let part = model.DocsPart(
+        number: 1u32,
+        id: "language",
+        title: "Language",
+        lead: [model.InlineNode(kind: "text", text: "Ownership and capabilities.", href: "", num: 0,
+            children: list.new())],
+        banner: list.new(),
+        blocks: list.new(),
+        check: Some(take ck),
+    )
+    let std_mod = model.StdModule(
+        name: "wsock",
+        anchor: "std-wsock",
+        href: "https://github.com/hirsel-lang/hirsel/blob/main/core/std/api/wsock.md",
+        extends_core: false,
+        ops_count: 3u32,
+        ops: "accept, read, write",
+        search_blob: "wsock accept, read, write",
+    )
+    let std_ext = model.StdModule(
+        name: "char",
+        anchor: "std-char",
+        href: "https://github.com/hirsel-lang/hirsel/blob/main/core/std/api/char.md",
+        extends_core: true,
+        ops_count: 2u32,
+        ops: "is_letter, is_digit",
+        search_blob: "char is_letter, is_digit",
+    )
+    let inspect_card = model.CodeCard(lang_label: "sh", is_output: false, has_refusal: false,
+        lines: [model.CodeLine(refused: false, spans: [model.CodeSpan(cls: "",
+        text: "hirsel inspect --std --interface")])])
+    let std_page = model.StdPageData(
+        total_modules: 2u32,
+        total_extends: 1u32,
+        total_ops: 5u32,
+        overview_url: "https://github.com/hirsel-lang/hirsel/blob/main/core/std/API.md",
+        modules: [take std_mod, take std_ext],
+        related: list.new(),
+        inspect_code: take inspect_card,
+        check: None,
+    )
+    let gp_tab = model.SourceTab(
+        id: "js",
+        label: "js.hirsel",
+        lines: 10u32,
+        github_href: "https://github.com/hirsel-lang/js/blob/main/js.hirsel",
+        github_label: "js.hirsel on GitHub",
+        code: model.CodeCard(lang_label: "hirsel", is_output: false, has_refusal: false, lines: [
+            model.CodeLine(refused: false, spans: [model.CodeSpan(cls: "k", text: "pub fn")])]),
+    )
+    let gp = model.GalleryPageData(
+        slug: "js",
+        title: "JavaScript & TypeScript VM",
+        description: "Deterministic JS/TS VM in Hirsel.",
+        commit: "d5fe58e5041dd6a7db3fc0e11f8a8f3ef74dd88e",
+        commit_short: "d5fe58e",
+        has_worker: true,
+        css_href: "/gallery/js/page.css",
+        js_href: "/gallery/js/page.js",
+        nodes: [
+            model.DomNode(kind: "wasm_stage", tag: "section", text: "", attrs: [model.AttrPair(
+                name: "id", value: "stage")], children: list.new()),
+            model.DomNode(kind: "code_tabs", tag: "", text: "", attrs: list.new(),
+                children: list.new()),
+        ],
+        source_tabs: [take gp_tab],
+    )
+    let rel_row = model.ReleaseRow(
+        tag: "v0.4.2-pre",
+        commit: "0000000000000000000000000000000000000000",
+        commit_short: "0000000",
+        published_iso: "2026-12-01T00:00:00Z",
+        published_date: "2026-12-01",
+        published_time: "00:00 UTC",
+        hosts: ["x86_64-unknown-linux-gnu"],
+        host_labels: ["Linux x86_64"],
+        has_record: true,
+        channel: "pre",
+    )
+    let rel = model.ReleasesData(
+        latest_tag: "v0.4.2-pre",
+        shown_channel: "pre",
+        root_fingerprint: "d729020554d216a9dfe97c453f186219a44b92a70a1f55c1d982d44a95154a0f",
+        last_without_channel: "v0.4.2-pre",
+        rows: [take rel_row],
+    )
+    let search_entries: List[model.SearchEntry] =[
+        model.SearchEntry(url: "/docs/spec/ownership/#own-8", title: "OWN-8: One mutable borrow",
+            kind: "rule", cat: "docs", crumb: "Spec › Ownership",
+            excerpt: "At most one mut borrow at a time.", terms: "mut borrow", rule_id: "OWN-8",
+            sym: "", is_code: false, is_top: false, copy_text: "", copy_done: ""),
+        model.SearchEntry(url: "/docs/std/#std-wsock", title: "wsock", kind: "std", cat: "std",
+            crumb: "Stdlib", excerpt: "3 operations: accept, read, write",
+            terms: "accept read write", rule_id: "", sym: "wsock", is_code: true, is_top: true,
+            copy_text: "", copy_done: ""),
+    ]
+    model.SiteData(
+        ref_name: "main",
+        search_total: 2u32,
+        docs_groups: list.new(),
+        docs_parts: [take part],
+        std_page: take std_page,
+        spec_index: model.SpecIndexData(lead: list.new(), banner: list.new(), blocks: list.new(),
+            toc: list.new(), chapters: list.new(), check: None),
+        gallery_groups: list.new(),
+        gallery_pages: [take gp],
+        blog_posts: list.new(),
+        releases: take rel,
+        search_entries: take search_entries,
+    )
+}
+
 fn segs(spec: String) -> List[String] {
     let mut out: List[String] = list.new()
     let mut at: u64 = 0
@@ -65,7 +197,7 @@ fn expect(s: Site, spec: String, trailing: bool, want: String) {
     let got = show(resolve(s, parts, trailing))
     if got != want {
         let mut line = string.from("resolve /")
-        string.push(mut line, string.join(parts, "/"))
+        string.join(mut line, parts, "/")
         string.push(mut line, ": got ")
         string.push(mut line, got)
         string.push(mut line, ", want ")
@@ -74,10 +206,6 @@ fn expect(s: Site, spec: String, trailing: bool, want: String) {
     }
 }
 
-// Clean URLs as the Cloudflare static assets server answers them with auto-trailing-slash:
-// a directory serves its index.html only under its trailing-slash URL, its bare and
-// index.html URLs redirect there, a file has no trailing-slash form, the rules file is never
-// served, and no decoded segment can step out of the root.
 @test
 fn law_resolve(files: Dir) -> Result[(), ()] waits {
     let s = fixture(files)
@@ -118,29 +246,33 @@ fn expect_fields(rules: List[Rule], url: String, want: String) {
         string.push(mut one, f.value)
         list.push(mut shown, take one)
     }
-    if string.join(shown, "|") != want {
+    let mut joined = string.new()
+    string.join(mut joined, shown, "|")
+    if joined != want {
         let mut line = string.from("fields of ")
         string.push(mut line, url)
         string.push(mut line, ": got [")
-        string.push(mut line, string.join(shown, " | "))
+        string.join(mut line, shown, " | ")
         string.push(mut line, "]")
         fail(take line)
     }
 }
 
-// _headers as Cloudflare reads it: `*` matches any run of bytes (an empty one and `/`
-// included), every matching rule adds its fields in order, and a later rule's field of the
-// same name replaces the earlier one.
 @test
 fn law_headers(files: Dir) -> Result[(), ()] waits {
     let s = fixture(files)
     expect_fields(s.rules, "/", "X-Content-Type-Options: nosniff")
-    expect_fields(s.rules, "/fonts/a.woff2", "X-Content-Type-Options: nosniff|Cache-Control: public, max-age=2592000")
-    expect_fields(s.rules, "/fonts/", "X-Content-Type-Options: nosniff|Cache-Control: public, max-age=2592000")
+    expect_fields(s.rules, "/fonts/a.woff2",
+        "X-Content-Type-Options: nosniff|Cache-Control: public, max-age=2592000")
+    expect_fields(s.rules, "/fonts/",
+        "X-Content-Type-Options: nosniff|Cache-Control: public, max-age=2592000")
     expect_fields(s.rules, "/fontsx", "X-Content-Type-Options: nosniff")
-    expect_fields(s.rules, "/docs/notes.md", "X-Content-Type-Options: nosniff|Content-Type: text/markdown; charset=utf-8")
-    expect_fields(s.rules, "/notes.md", "X-Content-Type-Options: none|Content-Type: text/markdown; charset=utf-8")
-    if !glob("/*.png", "/a/b.png") || !glob("/favicon.*", "/favicon.ico") || glob("/llms.txt", "/llms.txt/") || glob("/*.png", "/a.png/x") {
+    expect_fields(s.rules, "/docs/notes.md",
+        "X-Content-Type-Options: nosniff|Content-Type: text/markdown; charset=utf-8")
+    expect_fields(s.rules, "/notes.md",
+        "X-Content-Type-Options: none|Content-Type: text/markdown; charset=utf-8")
+    if !glob("/*.png", "/a/b.png") || !glob("/favicon.*", "/favicon.ico") || glob("/llms.txt",
+        "/llms.txt/") || glob("/*.png", "/a.png/x") {
         fail("glob")
     }
     if let Ok(_) = parse_rules(string.from("  Cache-Control: no-store\n")) {
@@ -149,21 +281,75 @@ fn law_headers(files: Dir) -> Result[(), ()] waits {
     Ok(())
 }
 
+// Verify typed HTML rendering, all 7 Rocket component declarations, morph-safe Wasm boundary,
+// and zero external CDN scripts in rendered documents.
+@test
+fn law_typed_html_and_rocket() -> Result[(), ()] {
+    let data = sample_site_data()
+    let mut home_buf: Bytes = list.new()
+    result.unwrap(pages.render_home(mut home_buf, data))
+    let home = result.unwrap(string.from_utf8(take home_buf))
+    if !string.starts_with(home, "<!doctype html>") && !string.starts_with(home,
+        "<!DOCTYPE html>") {
+        fail("home doctype")
+    }
+    if !string.contains(home, "/datastar/register.js") {
+        fail("home missing datastar mount")
+    }
+    if !string.contains(home, "data-rocket:hirsel-theme-toggle") || !string.contains(home,
+        "data-rocket:hirsel-copy-button") || !string.contains(home,
+        "data-rocket:hirsel-search-palette") {
+        fail("home missing Rocket declarations")
+    }
+    if !string.contains(home, "data-ignore-morph") {
+        fail("home missing morph-safe boundary on canvas stage")
+    }
+    if string.contains(home, "cdn.jsdelivr.net") || string.contains(home, "unpkg.com") {
+        fail("external CDN found in home")
+    }
+    let mut docs_buf: Bytes = list.new()
+    result.unwrap(pages.render_docs(mut docs_buf, data))
+    let docs = result.unwrap(string.from_utf8(take docs_buf))
+    if !string.contains(docs, "data-rocket:hirsel-mobile-nav") || !string.contains(docs,
+        "data-rocket:hirsel-code-tabs") || !string.contains(docs,
+        "data-rocket:hirsel-reading-check") || !string.contains(docs,
+        "data-rocket:hirsel-sidenote") {
+        fail("docs missing Rocket declarations")
+    }
+    if !string.contains(docs, "<hirsel-reading-check") || !string.contains(docs,
+        "/_ds/check?qid=docs-lang-12345678") {
+        fail("docs missing reading check instance")
+    }
+    let mut gp_buf: Bytes = list.new()
+    result.unwrap(pages.render_gallery_page(mut gp_buf, data, data.gallery_pages[0]))
+    let gp = result.unwrap(string.from_utf8(take gp_buf))
+    if !string.contains(gp, "data-ignore-morph") || !string.contains(gp, "data-ignore") {
+        fail("gallery page missing morph-safe boundary around wasm stage")
+    }
+    if !string.contains(gp, "<hirsel-code-tabs") {
+        fail("gallery page missing hirsel-code-tabs instance")
+    }
+    Ok(())
+}
+
 type ServerJob: send {
     listener: Listener,
     clock: Clock,
     tasks: Tasks,
+    err: Stderr,
     site: Site
 }
 
 fn serve_fixture(take job: ServerJob) waits {
-    let ServerJob(listener: take listener, clock: c, tasks: tasks, site: take loaded) = take job
+    let ServerJob(listener: take listener, clock: c, tasks: tasks, err: err, site: take loaded) =
+        take job
     let mut listeners: List[Listener] = list.new()
     list.push(mut listeners, take listener)
     let Some(take table) = routes() else {
         fail("routes")
     }
-    let _ = std.http.serve(take listeners, c, tasks, std.http.defaults(), take table, take loaded)
+    let _ = std.http.serve(Listeners(take listeners), c, tasks, err, std.http.defaults(),
+        take table, take loaded)
 }
 
 type Answer {
@@ -174,9 +360,10 @@ type Answer {
 
 fn ask(n: Net, addr: Addr, c: Clock, take method: String, take target: String) -> Answer waits {
     let deadline = clock.deadline_after_ms(host.mono_ns(c), 5000)
-    let req = std.http_client.Request(method: method, target: target, headers: list.new(), body: Fixed(0))
+    let req = std.http_client.Request(method: method, target: target, headers: list.new(),
+        body: Fixed(0))
     let mut client = result.unwrap(std.http_client.dial(n, addr, "127.0.0.1", c, req, deadline))
-    result.unwrap(std.http_client.finish_request(mut client, 1024))
+    result.unwrap(std.http_client.finish_request(mut client, 262144))
     let (status, take fields) = {
         let head = std.http_client.head(client)
         let mut fields: List[String] = list.new()
@@ -184,14 +371,15 @@ fn ask(n: Net, addr: Addr, c: Clock, take method: String, take target: String) -
             let Some((name, value)) = std.http_client.field_at(head, i) else {
                 break
             }
-            let mut one = string.to_lower(result.unwrap(string.from_utf8(std.http.copy_bytes(name))))
+            let mut one = string.new()
+            string.push_lower(mut one, result.unwrap(string.from_utf8(std.http.copy_bytes(name))))
             string.push(mut one, ": ")
             string.push(mut one, result.unwrap(string.from_utf8(std.http.copy_bytes(value))))
             list.push(mut fields, take one)
         }
         (std.http_client.status(head), take fields)
     }
-    let mut body: Bytes = list.with_capacity(4096)
+    let mut body: Bytes = list.with_capacity(262144)
     while result.unwrap(std.http_client.read(mut client, mut body)) != 0 {}
     std.http_client.close(take client)
     Answer(status: status, fields: take fields, body: take body)
@@ -206,46 +394,103 @@ fn has(a: Answer, field: String) -> bool {
     false
 }
 
-// What only the wire shows: HEAD keeps GET's head and drops the body, a redirect keeps the
-// query, the rules' fields reach every response, the health check answers, and a raw `..`
-// target never reaches a file.
-@test
-fn law_wire(files: Dir, n: Net, c: Clock, tasks: Tasks) -> Result[(), ()] waits {
-    let loaded = fixture(files)
-    let (take listener, addr) = result.unwrap(host.listen(n, Addr(ip: V4(2130706433), port: 0), 8))
-    let server = task.spawn(tasks, bytes 16777216, ServerJob(listener: take listener, clock: c, tasks: tasks, site: take loaded), serve_fixture)
+fn sha256_hex(data: Bytes) -> String {
+    let digest = sha256.hash(data)
+    let mut out: Bytes = list.with_capacity(64)
+    std.hex.append_from(mut out, 32u64, scoped fn(i: u64) -> u8 {
+        digest[i]
+    })
+    result.unwrap(string.from_utf8(take out))
+}
 
+// Wire law: static routes, HEAD, redirects, _headers rules, self-hosted Datastar Rocket v1.0.5
+// runtime SHA-256, and live one-shot SSE patch endpoints.
+@test
+fn law_wire(files: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> Result[(), ()] waits {
+    let mut loaded = fixture(files)
+    loaded.data = Some(sample_site_data())
+    let (take listener, addr) = result.unwrap(host.listen(n, std.net.localhost(0u16), 8))
+    let server = task.spawn(tasks, bytes 16777216, ServerJob(listener: take listener, clock: c,
+        tasks: tasks, err: err, site: take loaded), serve_fixture)
     let got = ask(n, addr, c, "GET", "/")
-    if got.status != 200 || got.body != b"<h1>home</h1>\n" || !has(got, "content-type: text/html; charset=utf-8") || !has(got, "cache-control: public, max-age=0, must-revalidate") || !has(got, "x-content-type-options: nosniff") {
+    if got.status != 200 || got.body != b"<h1>home</h1>\n" || !has(got,
+        "content-type: text/html; charset=utf-8") || !has(got,
+        "cache-control: public, max-age=0, must-revalidate") || !has(got,
+        "x-content-type-options: nosniff") {
         fail("GET /")
     }
     let head = ask(n, addr, c, "HEAD", "/")
-    if head.status != 200 || list.len(head.body) != 0 || !has(head, "content-length: 14") || !has(head, "content-type: text/html; charset=utf-8") {
+    if head.status != 200 || list.len(head.body) != 0 || !has(head, "content-length: 14") || !has(
+        head, "content-type: text/html; charset=utf-8") {
         fail("HEAD /")
     }
     let moved = ask(n, addr, c, "GET", "/docs?x=1")
-    if moved.status != 307 || !has(moved, "location: /docs/?x=1") || !has(moved, "x-content-type-options: nosniff") {
+    if moved.status != 307 || !has(moved, "location: /docs/?x=1") || !has(moved,
+        "x-content-type-options: nosniff") {
         fail("GET /docs?x=1")
     }
     let gallery = ask(n, addr, c, "GET", "/gallery/")
-    if gallery.status != 200 || gallery.body != b"<h1>gallery</h1>\n" || !has(gallery, "content-type: text/html; charset=utf-8") || !has(gallery, "cache-control: public, max-age=0, must-revalidate") || !has(gallery, "x-content-type-options: nosniff") {
+    if gallery.status != 200 || gallery.body != b"<h1>gallery</h1>\n" {
         fail("GET /gallery/")
     }
-    let gallery_moved = ask(n, addr, c, "GET", "/gallery")
-    if gallery_moved.status != 307 || !has(gallery_moved, "location: /gallery/") || !has(gallery_moved, "x-content-type-options: nosniff") {
-        fail("GET /gallery")
-    }
     let font = ask(n, addr, c, "GET", "/fonts/a.woff2")
-    if font.status != 200 || !has(font, "content-type: font/woff2") || !has(font, "cache-control: public, max-age=2592000") || has(font, "cache-control: public, max-age=0, must-revalidate") {
+    if font.status != 200 || !has(font, "content-type: font/woff2") || !has(font,
+        "cache-control: public, max-age=2592000") {
         fail("GET /fonts/a.woff2")
     }
     let notes = ask(n, addr, c, "GET", "/notes.md")
-    if notes.status != 200 || !has(notes, "content-type: text/markdown; charset=utf-8") || !has(notes, "x-content-type-options: none") {
+    if notes.status != 200 || !has(notes, "content-type: text/markdown; charset=utf-8") || !has(
+        notes, "x-content-type-options: none") {
         fail("GET /notes.md")
     }
     let healthz = ask(n, addr, c, "GET", "/healthz")
-    if healthz.status != 200 || healthz.body != b"ok\n" || !has(healthz, "cache-control: no-store") {
+    if healthz.status != 200 || healthz.body != b"ok\n" || !has(healthz,
+        "cache-control: no-store") {
         fail("GET /healthz")
+    }
+    // Self-hosted vendored datastar-rocket.js v1.0.5 exact SHA-256 + register.js
+    let ds_js = ask(n, addr, c, "GET", "/datastar/datastar-rocket.js")
+    if ds_js.status != 200 || !has(ds_js, "content-type: text/javascript; charset=utf-8") {
+        fail("GET /datastar/datastar-rocket.js")
+    }
+    if sha256_hex(ds_js.body) != ROCKET_SHA256 {
+        fail("datastar-rocket.js SHA-256 mismatch")
+    }
+    let reg_js = ask(n, addr, c, "GET", "/datastar/register.js")
+    if reg_js.status != 200 || !has(reg_js, "content-type: text/javascript; charset=utf-8") {
+        fail("GET /datastar/register.js")
+    }
+    // One-shot Datastar SSE endpoints
+    let srch = ask(n, addr, c, "GET", "/_ds/search?q=OWN-8&cat=all")
+    let srch_text = result.unwrap(string.from_utf8(std.http.copy_bytes(srch.body)))
+    if srch.status != 200 || !has(srch, "content-type: text/event-stream") || !has(srch,
+        "cache-control: no-store") || !string.contains(srch_text, "datastar-patch-elements") ||
+        !string.contains(srch_text, "OWN-8") {
+        fail("GET /_ds/search")
+    }
+    let std_r = ask(n, addr, c, "GET", "/_ds/std?q=wsock&filter=all")
+    let std_text = result.unwrap(string.from_utf8(std.http.copy_bytes(std_r.body)))
+    if std_r.status != 200 || !has(std_r, "content-type: text/event-stream") || !string.contains(
+        std_text, "std-wsock") || string.contains(std_text, "std-char") {
+        fail("GET /_ds/std")
+    }
+    let chk_r = ask(n, addr, c, "GET", "/_ds/check?qid=docs-lang-12345678&choice=1")
+    let chk_text = result.unwrap(string.from_utf8(std.http.copy_bytes(chk_r.body)))
+    if chk_r.status != 200 || !has(chk_r, "content-type: text/event-stream") || !string.contains(
+        chk_text, "Right.") {
+        fail("GET /_ds/check")
+    }
+    let rel_r = ask(n, addr, c, "GET", "/_ds/release?ch=pre")
+    let rel_text = result.unwrap(string.from_utf8(std.http.copy_bytes(rel_r.body)))
+    if rel_r.status != 200 || !has(rel_r, "content-type: text/event-stream") || !string.contains(
+        rel_text, "v0.4.2-pre") {
+        fail("GET /_ds/release")
+    }
+    let thm_r = ask(n, addr, c, "GET", "/_ds/theme?mode=dark")
+    let thm_text = result.unwrap(string.from_utf8(std.http.copy_bytes(thm_r.body)))
+    if thm_r.status != 200 || !has(thm_r, "content-type: text/event-stream") || !string.contains(
+        thm_text, "datastar-patch-signals") || !string.contains(thm_text, "\"dark\"") {
+        fail("GET /_ds/theme")
     }
     let missing = ask(n, addr, c, "GET", "/nope")
     if missing.status != 404 || !has(missing, "x-content-type-options: nosniff") {

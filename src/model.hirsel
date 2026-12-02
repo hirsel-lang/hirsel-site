@@ -1,0 +1,336 @@
+// Typed content model deserialized from _site/data/site-data.json at server startup.
+// Every page is rendered through hirsel.ai/html + hirsel.ai/datastar from these types.
+pub type InlineNode: codec + shareable + send {
+    // "text" | "code" | "code_w" | "strong" | "em" | "link" | "sidenote"
+    kind: String,
+    text: String,
+    href: String,
+    num: u32,
+    children: List[InlineNode],
+}
+
+pub type CodeSpan: codec + shareable + send {
+    cls: String,
+    text: String,
+}
+
+pub type CodeLine: codec + shareable + send {
+    refused: bool,
+    spans: List[CodeSpan],
+}
+
+pub type CodeCard: codec + shareable + send {
+    lang_label: String,
+    is_output: bool,
+    has_refusal: bool,
+    lines: List[CodeLine],
+}
+
+pub type TableCell: codec + shareable + send {
+    numeric: bool,
+    inlines: List[InlineNode],
+}
+
+pub type FigureData: codec + shareable + send {
+    number: u32,
+    src: String,
+    src_dark: String,
+    srcset: String,
+    sizes: String,
+    width: u32,
+    height: u32,
+    alt: String,
+    wide: bool,
+    hero: bool,
+    eager: bool,
+    caption: List[InlineNode],
+    source: List[InlineNode],
+    enter_href: String,
+    enter_aria: String,
+    enter_badge: String,
+}
+
+pub type DiagramData: codec + shareable + send {
+    number: u32,
+    name: String,
+    title: String,
+    has_narrow: bool,
+    wide: bool,
+    hero: bool,
+    caption: List[InlineNode],
+    enter_href: String,
+    enter_aria: String,
+    enter_badge: String,
+}
+
+pub type ProofFact: codec + shareable + send {
+    value: String,
+    label: List[InlineNode],
+    source_index: u32,
+}
+
+pub type ProofStrip: codec + shareable + send {
+    facts: List[ProofFact],
+    sources: List[List[InlineNode]],
+}
+
+pub type ListItem: codec + shareable + send {
+    inlines: List[InlineNode],
+    blocks: List[Block],
+}
+
+pub type Block: codec + shareable + send {
+    // "heading" | "para" | "rule" | "outcome" | "code" | "table" | "ul" | "ol" |
+    // "blockquote" | "hr" | "callout" | "figure" | "diagram" | "details_code" |
+    // "info_grid" | "proof" | "spec_grid" | "source_note"
+    kind: String,
+    id: String,
+    level: u32,
+    look: u32,
+    text: String,
+    inlines: List[InlineNode],
+    code: Option[CodeCard],
+    headers: List[TableCell],
+    rows: List[List[TableCell]],
+    items: List[ListItem],
+    blocks: List[Block],
+    figure: Option[FigureData],
+    diagram: Option[DiagramData],
+    proof: Option[ProofStrip],
+    cards: List[CardLink],
+}
+
+pub type CardLink: codec + shareable + send {
+    title: String,
+    subtitle: String,
+    href: String,
+    extra: String,
+}
+
+pub type CheckOption: codec + shareable + send {
+    text: List[InlineNode],
+    why: List[InlineNode],
+}
+
+pub type CheckQuestion: codec + shareable + send {
+    id: String,
+    correct: u32,
+    question: List[InlineNode],
+    options: List[CheckOption],
+}
+
+pub type CheckGroup: codec + shareable + send {
+    surface: String,
+    key: String,
+    part: String,
+    questions: List[CheckQuestion],
+}
+
+pub type TocItem: codec + shareable + send {
+    anchor: String,
+    text: List[InlineNode],
+}
+
+pub type SidebarGroup: codec + shareable + send {
+    label: String,
+    part_id: String,
+    items: List[TocItem],
+}
+
+pub type DocsPart: codec + shareable + send {
+    number: u32,
+    id: String,
+    title: String,
+    lead: List[InlineNode],
+    banner: List[InlineNode],
+    blocks: List[Block],
+    check: Option[CheckGroup],
+}
+
+pub type StdModule: codec + shareable + send {
+    name: String,
+    anchor: String,
+    href: String,
+    extends_core: bool,
+    ops_count: u32,
+    ops: String,
+    search_blob: String,
+}
+
+pub type StdPageData: codec + shareable + send {
+    total_modules: u32,
+    total_extends: u32,
+    total_ops: u32,
+    overview_url: String,
+    modules: List[StdModule],
+    related: List[CardLink],
+    inspect_code: CodeCard,
+    check: Option[CheckGroup],
+}
+
+pub type SpecChapter: codec + shareable + send {
+    stem: String,
+    filename: String,
+    title: String,
+    heading_id: String,
+    source_url: String,
+    lead: List[InlineNode],
+    banner: List[InlineNode],
+    blocks: List[Block],
+    toc: List[TocItem],
+    check: Option[CheckGroup],
+}
+
+pub type SpecIndexData: codec + shareable + send {
+    lead: List[InlineNode],
+    banner: List[InlineNode],
+    blocks: List[Block],
+    toc: List[TocItem],
+    chapters: List[SpecChapter],
+    check: Option[CheckGroup],
+}
+
+pub type GalleryLink: codec + shareable + send {
+    label: String,
+    href: String,
+    live: bool,
+    post: bool,
+}
+
+pub type GalleryEntry: codec + shareable + send {
+    slug: String,
+    title: String,
+    group: String,
+    status: String,
+    kicker: List[InlineNode],
+    summary: List[InlineNode],
+    has_post: bool,
+    enter_href: String,
+    enter_label: String,
+    enter_live: bool,
+    enter_external: bool,
+    visual_kind: String,
+    figure: Option[FigureData],
+    diagram: Option[DiagramData],
+    code: Option[CodeCard],
+    code_caption: List[InlineNode],
+    proof: Option[ProofStrip],
+    links: List[GalleryLink],
+}
+
+pub type GalleryGroup: codec + shareable + send {
+    key: String,
+    number: String,
+    label: String,
+    entries: List[GalleryEntry],
+}
+
+pub type AttrPair: codec + shareable + send {
+    name: String,
+    value: String,
+}
+
+pub type DomNode: codec + shareable + send {
+    // "text" | "elem" | "wasm_stage" | "code_tabs"
+    kind: String,
+    tag: String,
+    text: String,
+    attrs: List[AttrPair],
+    children: List[DomNode],
+}
+
+pub type SourceTab: codec + shareable + send {
+    id: String,
+    label: String,
+    lines: u32,
+    github_href: String,
+    github_label: String,
+    code: CodeCard,
+}
+
+pub type GalleryPageData: codec + shareable + send {
+    slug: String,
+    title: String,
+    description: String,
+    commit: String,
+    commit_short: String,
+    has_worker: bool,
+    css_href: String,
+    js_href: String,
+    nodes: List[DomNode],
+    source_tabs: List[SourceTab],
+}
+
+pub type BlogPost: codec + shareable + send {
+    slug: String,
+    title: String,
+    lede: String,
+    lede_inlines: List[InlineNode],
+    published: String,
+    updated: String,
+    kind: String,
+    tags: List[String],
+    minutes: u32,
+    gallery_slug: String,
+    gallery_title: String,
+    gallery_live_label: String,
+    gallery_live_href: String,
+    demo_label: String,
+    demo_href: String,
+    hero_figure: Option[FigureData],
+    hero_diagram: Option[DiagramData],
+    proof: Option[ProofStrip],
+    blocks: List[Block],
+    next_links: List[GalleryLink],
+}
+
+pub type ReleaseRow: codec + shareable + send {
+    tag: String,
+    commit: String,
+    commit_short: String,
+    published_iso: String,
+    published_date: String,
+    published_time: String,
+    hosts: List[String],
+    host_labels: List[String],
+    has_record: bool,
+    channel: String,
+}
+
+pub type ReleasesData: codec + shareable + send {
+    latest_tag: String,
+    shown_channel: String,
+    root_fingerprint: String,
+    last_without_channel: String,
+    rows: List[ReleaseRow],
+}
+
+pub type SearchEntry: codec + shareable + send {
+    url: String,
+    title: String,
+    kind: String,
+    cat: String,
+    crumb: String,
+    excerpt: String,
+    terms: String,
+    rule_id: String,
+    sym: String,
+    is_code: bool,
+    is_top: bool,
+    copy_text: String,
+    copy_done: String,
+}
+
+pub type SiteData: codec + shareable + send {
+    ref_name: String,
+    search_total: u32,
+    docs_groups: List[SidebarGroup],
+    docs_parts: List[DocsPart],
+    std_page: StdPageData,
+    spec_index: SpecIndexData,
+    gallery_groups: List[GalleryGroup],
+    gallery_pages: List[GalleryPageData],
+    blog_posts: List[BlogPost],
+    releases: ReleasesData,
+    search_entries: List[SearchEntry],
+}

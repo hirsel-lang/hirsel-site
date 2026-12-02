@@ -1,8 +1,7 @@
 """Typographic marks for prose: straight quotes become typeset quotes and apostrophes.
 
-Shared by the Markdown renderer (tools/site_markdown.py), the blog and gallery copy
-(tools/site_content.py), the hand-written gallery pages (tools/site_gallery_pages.py) and the
-reading checks (tools/site_checks.py). Code is never changed: callers hand over only the
+Shared by the site data extractor (tools/site_data.py) and the reading checks
+(tools/site_checks.py). Code is never changed: callers hand over only the
 plain-text runs between code spans, and smart_quotes_html skips code elements itself.
 """
 

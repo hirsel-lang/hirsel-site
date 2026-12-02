@@ -1,42 +1,23 @@
 #!/usr/bin/env python3
-"""Test your reading: every question on the site, and the code that asks them.
+"""Test your reading: every question on the site and its laws.
 
-This file is the single source of the site's knowledge checks. It holds every question (HOME: one
-per stop of the hill walk; DOCS: per /docs/ Part; STD, SPEC_INDEX and CHAPTERS for /docs/std/,
-/docs/spec/ and each spec chapter), the shared option-and-stamp core (CHECK_CSS, CHECK_JS), and the
-no-JS markup.
+This file is the single source of the site's knowledge checks (HOME, DOCS, STD, SPEC_INDEX,
+CHAPTERS). Rendering lives in Hirsel (`src/rocket.hirsel`, `src/pages.hirsel`) via typed
+`<hirsel-reading-check>` Rocket components and live `GET /_ds/check` one-shot SSE grading.
 
-The docs generators import it (check_html, page_check_html, DOCS_CHECK_CSS via site_docs_theme).
-The homepage is hand-written, so this tool writes four generated regions into site/index.html,
-each between its own markers: the CHECK_CORE styles, the CHECK_CORE script, `const CHECKS` (next
-to CODE_HL) and the noscript list between <!-- CHECKS-NS --> markers.
-
-Each question is Q(question, [(option, why), ...], correct). A why says why that option is right,
-or why it is not; the page prefixes "Right." or "Not this one.". Options keep their authored
-order; they are never shuffled. Backticks mark code. A question's id is
-f"{surface}:{key}:{sha256(question)[:8]}", so an edited question starts unanswered.
-
---check fails if a generated region is stale or a law below is broken, and also runs the gallery
-and blog content laws (tools/site_content.py --check); tools/build_site.py runs it.
-
-Usage: tools/site_checks.py [--check]
+Usage: tools/site_checks.py --check
 """
 
 from __future__ import annotations
 
 import hashlib
-import html
-import json
-import re
-import subprocess
 import sys
 from dataclasses import dataclass
-from pathlib import Path
 
-from site_paths import SITE
-from site_typography import smart_quotes, smart_quotes_md
-
-HTML = SITE / "index.html"
+HOME_TRAILS = {
+    "stack": ["handler", "places", "store", "reactive", "durable", "packing", "fleet", "simulation", "packages"],
+    "language": ["safe", "parallel", "memory", "bounded", "deterministic", "authority", "local", "fast"],
+}
 
 
 @dataclass(frozen=True)
@@ -923,431 +904,18 @@ CHAPTERS = {
 }
 
 
-# ---------- the shared core: one option-and-stamp component for the homepage and the docs ----------
-
-CHECK_CSS = r"""
-.opts{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.opt{position:relative;display:grid;grid-template-columns:auto 1fr 20px;align-items:center;gap:10px;width:100%;
-  min-height:38px;padding:7px 10px 8px 12px;border-radius:10px;text-align:left;font-size:var(--fs-ui);line-height:1.35;color:var(--ink);
-  box-shadow:inset 0 0 0 1px var(--rule-strong);
-  transition:box-shadow var(--t-press) var(--ease),background-color 260ms var(--ease),opacity 260ms var(--ease),color var(--t-press) var(--ease),transform var(--t-press) var(--ease)}
-.opt .k{font:500 var(--fs-meta)/1 var(--mono);color:var(--mute);font-variant-numeric:tabular-nums}
-.opt code,.fb code,.qq code{font-family:var(--mono);font-size:var(--fs-code-in);color:var(--ink);overflow-wrap:anywhere}
-.opt:focus-visible{outline-offset:2px}
-.opt:not([aria-disabled]):hover{box-shadow:inset 0 0 0 1px var(--ink)}
-.opt:not([aria-disabled]):active{box-shadow:inset 0 0 0 1px var(--ink);transform:translateY(1px)}
-.opt[aria-disabled]{cursor:default}
-.opt .stamp{width:20px;height:20px;color:var(--ink);opacity:0;transform:rotate(var(--rot,-5deg))}
-.opt.ok{background:var(--paper);box-shadow:inset 0 0 0 1px var(--ink)}
-.opt.ok .stamp{opacity:1}
-.opt.ok.now{animation:ck-press 220ms var(--ease)}
-.opt.ok.now .stamp{animation:ck-stamp 240ms var(--ease) both}
-.opt.dim{opacity:.5}
-.opt.no{color:var(--mute)}
-.opt .t{text-decoration:underline 1.5px transparent;text-underline-offset:.32em;text-decoration-skip-ink:none;transition:text-decoration-color 160ms var(--ease)}
-.opt.no .t{text-decoration-color:var(--red)}
-.opt.no.now{animation:ck-nudge 240ms var(--ease)}
-.ck-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-/* the feedback line is as tall as the longest thing it can say, so an answer moves nothing */
-.fb{display:grid;margin:12px 0 0;min-height:3em;font-size:var(--fs-ui);line-height:1.5;color:var(--body,#2b2a26);text-wrap:pretty}
-.fb>*{grid-area:1/1;min-width:0}
-.fb .fbs{visibility:hidden}
-.fb b{font-weight:600;color:var(--ink)}
-.fb.no .fbm b{color:var(--red)}
-.fb .fbm.now{animation:ck-fb 200ms var(--ease) 60ms both}
-.fb .again{display:inline-block;line-height:inherit;margin-left:8px;font-size:var(--fs-small);color:var(--mute);border-bottom:1px solid var(--rule);padding-bottom:1px}
-.fb button.again:hover,.fb button.again:focus-visible{color:var(--ink);border-bottom-color:var(--ink)}
-@keyframes ck-stamp{0%{opacity:0;transform:rotate(var(--rot)) scale(1.32)}55%{opacity:1;transform:rotate(var(--rot)) scale(.94)}100%{opacity:1;transform:rotate(var(--rot)) scale(1)}}
-@keyframes ck-press{35%{transform:translateY(1.5px)}}
-@keyframes ck-nudge{25%{transform:translateX(-3px)}60%{transform:translateX(2px)}}
-@keyframes ck-fb{from{opacity:0}}
-@media not ((hover:hover) and (pointer:fine)){ .opt{grid-template-columns:1fr 20px} .opt .k{display:none} }
-@media (max-width:700px){
-  .opts{gap:0;border-radius:10px;box-shadow:inset 0 0 0 1px var(--rule-strong)}
-  .opt{border-radius:0;box-shadow:none;min-height:40px}
-  .opts li+li .opt{box-shadow:inset 0 1px 0 var(--rule)}
-  .opt::before{content:"";position:absolute;inset:-2px 0}
-  .opts li:first-child .opt{border-radius:10px 10px 0 0}.opts li:last-child .opt{border-radius:0 0 10px 10px}
-  .opts .opt.ok{box-shadow:inset 0 0 0 1px var(--ink)}
-  .fb{font-size:var(--fs-small)}
-}
-@media (prefers-reduced-motion:reduce){
-  .opt,.opt .t{transition:none}
-  .opt.now,.opt.now .stamp,.fb .fbm.now{animation:none!important}
-}
-""".strip() + "\n"
-
-# CK: the store (localStorage["hirsel.checks"] = {marks, rail}, an in-memory stand-in where storage
-# is blocked, re-read on a storage event), wire() (one question: its options, the stamp, the
-# feedback line, Ask again) and key() (1-4 press an option). Each surface adds its own adapter.
-CHECK_JS = r"""
-const CK = (() => {
-  const KEY = 'hirsel.checks', subs = [];
-  let mem = { marks: {}, rail: '' }, live = true;
-  const read = () => {
-    if (!live) return;
-    try {
-      const o = JSON.parse(localStorage.getItem(KEY) || '{}') || {};
-      mem = { marks: o.marks && typeof o.marks === 'object' ? o.marks : {}, rail: o.rail === 'open' || o.rail === 'closed' ? o.rail : '' };
-    } catch (e) { live = false; }
-  };
-  const write = () => { if (!live) return; try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { live = false; } };
-  const edit = f => { read(); f(); write(); };
-  read();
-  addEventListener('storage', e => { if (e.key !== KEY && e.key !== null) return; read(); subs.forEach(f => f()); });
-  /* words with `code` marks: the marked runs become <code>, the rest stays text */
-  const inl = (el, s) => { el.replaceChildren(...String(s).split('`').map((t, j) => { if (!(j % 2)) return document.createTextNode(t); const c = document.createElement('code'); c.textContent = t; return c; })); return el; };
-  const mk = (tag, cls, s) => { const e = document.createElement(tag); if (cls) e.className = cls; if (s != null) inl(e, s); return e; };
-  const plain = s => String(s).replace(/`/g, '');
-  /* the tally mark: one tick, the ink pooled where its strokes meet, pressed at a turn of its own */
-  const SVG = 'http://www.w3.org/2000/svg', stamp = () => {
-    const s = document.createElementNS(SVG, 'svg'), p = document.createElementNS(SVG, 'path'), c = document.createElementNS(SVG, 'circle');
-    s.setAttribute('class', 'stamp'); s.setAttribute('viewBox', '0 0 20 20'); s.setAttribute('aria-hidden', 'true');
-    for (const [k, v] of [['d', 'M4.5 10.6 8.3 14.2 15.6 5.6'], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '2.1'], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round']]) p.setAttribute(k, v);
-    for (const [k, v] of [['cx', '8.3'], ['cy', '14.2'], ['r', '1.55'], ['fill', 'currentColor']]) c.setAttribute(k, v);
-    s.append(p, c); return s;
-  };
-  const rot = id => { let h = 7; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return (-3 - (h % 51) / 10) + 'deg'; };
-  const now = el => { el.classList.remove('now'); void el.offsetWidth; el.classList.add('now'); setTimeout(() => el.classList.remove('now'), 320); };
-  /* a box that scrolls its own text (the homepage slot, the docs rail card) brings the answer's
-     line into view inside itself; the page never moves */
-  const reveal = el => {
-    for (let sc = el.parentElement; sc && sc !== document.body; sc = sc.parentElement) {
-      if (!/auto|scroll/.test(getComputedStyle(sc).overflowY) || sc.scrollHeight <= sc.clientHeight) continue;
-      const over = el.getBoundingClientRect().bottom - sc.getBoundingClientRect().bottom;
-      if (over > 0) sc.scrollBy(0, Math.ceil(over) + 2);
-      return;
-    }
-  };
-  /* one question in a fieldset. d: {id, c, q?, o?, line?, onMark(fresh) -> line, announce(text)}.
-     Without d.o the options are read from the fieldset's own list (the docs' no-JS markup). */
-  function wire(fs, d) {
-    if (!fs.querySelector('legend')) fs.replaceChildren(mk('legend', 'qq', d.q));
-    const old = fs.querySelector('.opts'), src = old ? [...old.children].map(li => [[...li.childNodes], li.dataset.why || '']) : d.o;
-    if (old) old.remove();
-    fs.querySelectorAll('.ans').forEach(x => x.remove());
-    const opts = mk('ol', 'opts'), r = rot(d.id), whys = src.map(x => x[1]), wrong = new Set();
-    const btns = src.map(([t, why], i) => {
-      const b = mk('button', 'opt'), k = mk('span', 'k', String(i + 1)), tx = mk('span', 't');
-      b.type = 'button'; b.dataset.i = i; b.style.setProperty('--rot', r); b.setAttribute('aria-keyshortcuts', String(i + 1));
-      k.setAttribute('aria-hidden', 'true');
-      if (typeof t === 'string') inl(tx, t); else tx.append(...t);
-      b.append(k, tx, mk('span', 'ck-sr st'), stamp());
-      const li = document.createElement('li'); li.append(b); opts.append(li); return b;
-    });
-    /* everything the line can say, laid in one cell under the live one */
-    const fb = mk('p', 'fb'), fbm = mk('span', 'fbm');
-    const say = (el, i, line, live) => {
-      el.replaceChildren(); if (i < 0) return;
-      const ok = i === d.c;
-      el.append(mk('b', '', ok ? 'Right.' : 'Not this one.'));
-      if (whys[i]) el.append(' ', mk('span', '', whys[i]));
-      if (ok && line) el.append(' ', mk('span', '', line));
-      if (ok) { const a = mk(live ? 'button' : 'span', 'again', 'Ask again'); if (live) a.type = 'button'; el.append(a); }
-    };
-    src.forEach((_, i) => { const s = mk('span', 'fbs'); s.setAttribute('aria-hidden', 'true'); say(s, i, i === d.c ? d.line || '' : '', false); fb.append(s); });
-    fb.append(fbm);
-    fs.append(opts, fb);
-    const paint = right => btns.forEach((b, i) => {
-      const ok = right && i === d.c, no = !right && wrong.has(i), dim = right && i !== d.c;
-      b.classList.toggle('ok', ok); b.classList.toggle('no', no); b.classList.toggle('dim', dim);
-      if (ok || no || dim) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
-      b.querySelector('.st').textContent = ok ? ', correct' : no ? ', not this one' : '';
-    });
-    opts.addEventListener('click', e => {
-      const b = e.target.closest('.opt'); if (!b || b.hasAttribute('aria-disabled')) return;
-      const i = +b.dataset.i;
-      if (i === d.c) {
-        wrong.clear(); edit(() => { mem.marks[d.id] = 1; });
-        const line = d.onMark ? d.onMark(true) || '' : '';
-        paint(true); say(fbm, i, line, true); fb.classList.remove('no');
-        if (d.announce) d.announce('Right. ' + plain(whys[i]) + (line ? ' ' + line : ''));
-      } else {
-        wrong.add(i); paint(false); say(fbm, i, '', true); fb.classList.add('no');
-        if (d.announce) d.announce('Not this one. ' + plain(whys[i]));
-      }
-      now(b); now(fbm); reveal(fb);
-    });
-    fb.addEventListener('click', e => {
-      if (!e.target.closest('button.again')) return;
-      edit(() => { delete mem.marks[d.id]; });
-      wrong.clear(); paint(false); say(fbm, -1); fb.classList.remove('no');
-      if (d.onMark) d.onMark(false);
-      btns[0].focus({ preventScroll: true });
-    });
-    /* answered before (this visit, an earlier one, another tab): shown as answered, without motion */
-    const sync = () => {
-      if (mem.marks[d.id]) { wrong.clear(); paint(true); if (!btns[d.c].classList.contains('now')) say(fbm, d.c, '', true); fb.classList.remove('no'); }
-      else if (btns[d.c].classList.contains('ok')) { paint(false); say(fbm, -1); }
-    };
-    sync();
-    return { sync };
-  }
-  /* 1-4 press option n of a question */
-  function key(e, fs) {
-    if (!fs || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !/^[1-4]$/.test(e.key)) return false;
-    const b = fs.querySelectorAll('.opt')[+e.key - 1]; if (!b) return false;
-    e.preventDefault(); if (fs.contains(document.activeElement)) b.focus({ preventScroll: true }); b.click(); return true;
-  }
-  /* marks under this page's own prefixes that no question here carries any more are dropped */
-  function prune(ids) {
-    const pre = id => id.slice(0, id.lastIndexOf(':') + 1), own = new Set(ids.map(pre)), keep = new Set(ids);
-    let drop = false;
-    for (const id in mem.marks) if (own.has(pre(id)) && !keep.has(id)) { delete mem.marks[id]; drop = true; }
-    if (drop) write();
-  }
-  return {
-    wire, key, prune, inl,
-    has: id => !!mem.marks[id],
-    pref: (k, v) => { if (v === undefined) return mem[k]; edit(() => { mem[k] = v; }); },
-    on: f => subs.push(f),
-  };
-})();
-""".strip() + "\n"
-
-# The docs: at >=1280px each check is a sticky card in a right margin rail, inside its own Part;
-# below, a closed "Test your reading" row at the Part's end. Without JS: every question, each with
-# its own native "Show the answer".
-DOCS_CHECK_CSS = r"""
-:root{--rail:224px;--rail-gap:36px}
-.check{margin:44px 0 0;max-width:var(--measure);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
-.check-head{display:flex;align-items:center;gap:12px;min-height:52px;cursor:pointer;list-style:none}
-.check-head::-webkit-details-marker{display:none}
-.check-title{font:600 var(--fs-aside)/1.3 var(--sans);color:var(--ink)}
-.check-count{margin-left:auto;font:500 var(--fs-meta)/1 var(--mono);color:var(--mute);font-variant-numeric:tabular-nums}
-.check-count.all::before{content:"";display:inline-block;width:8px;height:4px;margin-right:6px;vertical-align:2px;background:var(--moss);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
-.check .chev{width:12px;height:12px;flex:none;color:var(--mute);transition:transform var(--t-state) var(--ease)}
-.check[open] .chev{transform:rotate(180deg)}
-.check-body{padding:6px 0 22px}
-.check .q{margin:0;padding:0;border:0;min-width:0}
-.check .q+.q{margin-top:22px}
-.check.on .q+.q{margin-top:0}
-.check .qq{float:left;width:100%;padding:0;margin:0 0 12px;font:600 var(--fs-aside)/1.45 var(--sans);color:var(--ink);text-wrap:pretty}
-.check .qq+*{clear:both}
-:where(main.doc) .check ol.opts{padding-left:0;margin:0;max-width:none}
-:where(main.doc) .check ol.opts li{margin:0}
-.check:not(.on) ol.opts{list-style:decimal;padding-left:22px;font-size:var(--fs-aside)}
-.check:not(.on) ol.opts li+li{margin-top:4px}
-.check .ans{margin-top:10px;font-size:var(--fs-ui)}
-.check .ans summary{cursor:pointer;color:var(--mute);font-weight:500}
-.check .ans p{margin:8px 0 0}
-.check-foot{display:flex;align-items:center;justify-content:space-between;margin-top:14px}
-.pats{display:flex;gap:2px;margin-left:-6px}
-.pat{width:24px;height:24px;display:grid;place-items:center}
-.pat::before{content:"";width:12px;height:6px;background:var(--tick);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
-.pat.done::before{background:var(--moss)}
-.pat[aria-current]::before{background:var(--ink)}
-.check .next{font-size:var(--fs-ui);font-weight:500;color:var(--ink);padding:3px 0 4px;border-bottom:1.5px solid var(--ink)}
-.check .next .ar{display:inline-block;transition:transform var(--t-state) var(--ease)}
-.check .next:hover .ar,.check .next:focus-visible .ar{transform:translateX(4px)}
-a.side-label.done::after{content:"";display:inline-block;width:7px;height:3.5px;margin-left:7px;vertical-align:2px;background:var(--moss);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
-@media (min-width:1280px){
-  main.doc:has(.has-check){max-width:calc(820px + var(--rail) + var(--rail-gap));padding-right:calc(44px + var(--rail) + var(--rail-gap))}
-  .has-check{display:grid;grid-template-columns:minmax(0,1fr) var(--rail);column-gap:var(--rail-gap);margin-right:calc(-1 * (var(--rail) + var(--rail-gap)))}
-  .has-check>.part-body{grid-column:1;min-width:0}
-  .has-check>.check{grid-column:2;grid-row:1;align-self:start;position:sticky;top:calc(var(--top) + 28px);
-    max-height:calc(100vh - var(--top) - 56px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
-    margin:0;max-width:none;border:0;padding-top:4px}
-  .has-check>.check .check-head{min-height:0;padding:0 0 10px;margin-bottom:14px;border-bottom:1px solid var(--rule)}
-  .has-check>.check .check-title{font:500 var(--fs-meta)/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
-  .has-check>.check .qq{font-size:var(--fs-ui)}
-  .has-check>.check .opt{font-size:var(--fs-small)}
-  .has-check>.check .fb{font-size:var(--fs-small)}
-}
-@media (max-width:640px){ .check-body{padding-bottom:18px} }
-@media (prefers-reduced-motion:reduce){ .check .chev,.check .next .ar{transition:none} }
-""".strip() + "\n"
-
-DOCS_CHECK_JS = r"""
-// Test your reading: one question at a time; the rail card opens itself at >=1280px unless the
-// reader closed it before, and below that stays shut unless the reader opens it.
-{
-  const cards = [...document.querySelectorAll('details.check')], wide = matchMedia('(min-width:1280px)'), ids = [];
-  const views = cards.map(card => {
-    const qs = [...card.querySelectorAll('fieldset.q')], count = card.querySelector('.check-count');
-    const st = document.createElement('p'); st.className = 'ck-sr'; st.setAttribute('role', 'status'); st.setAttribute('aria-live', 'polite');
-    let sayT = 0;
-    const announce = t => { st.textContent = ''; clearTimeout(sayT); sayT = setTimeout(() => { st.textContent = t; }, 60); };
-    const qid = fs => fs.dataset.id;
-    qs.forEach(fs => ids.push(qid(fs)));
-    let at = 0, foot = null, pats = [];
-    const show = i => {
-      at = i; qs.forEach((fs, k) => { fs.hidden = k !== i; });
-      pats.forEach((p, k) => { if (k === i) p.setAttribute('aria-current', 'step'); else p.removeAttribute('aria-current'); });
-    };
-    const mark = () => {
-      const n = qs.filter(fs => CK.has(qid(fs))).length;
-      count.textContent = n + ' / ' + qs.length; count.classList.toggle('all', n === qs.length);
-      pats.forEach((p, k) => { const d = CK.has(qid(qs[k])); p.classList.toggle('done', d); p.setAttribute('aria-label', 'Question ' + (k + 1) + ' of ' + qs.length + (d ? ', answered' : '')); });
-      const part = card.dataset.part, lab = part && document.querySelector('#sidebar a.side-label[href="#' + part + '"]');
-      if (lab) lab.classList.toggle('done', n === qs.length);
-    };
-    const wired = qs.map(fs => CK.wire(fs, { id: qid(fs), c: +fs.dataset.c, onMark: () => { mark(); return ''; }, announce }));
-    card.classList.add('on');
-    if (qs.length > 1) {
-      foot = document.createElement('div'); foot.className = 'check-foot';
-      const g = document.createElement('span'); g.className = 'pats'; g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Questions');
-      pats = qs.map((_, k) => { const p = document.createElement('button'); p.type = 'button'; p.className = 'pat'; p.addEventListener('click', () => show(k)); g.append(p); return p; });
-      const nx = document.createElement('button'); nx.type = 'button'; nx.className = 'next'; nx.innerHTML = 'Next question <span class="ar" aria-hidden="true">&rarr;</span>';
-      nx.addEventListener('click', () => { show((at + 1) % qs.length); const o = qs[at].querySelector('.opt'); if (o && card.contains(document.activeElement)) o.focus({ preventScroll: true }); });
-      foot.append(g, nx); card.querySelector('.check-body').append(foot);
-    }
-    card.querySelector('.check-body').append(st);
-    show(0); mark();
-    card.addEventListener('keydown', e => { if (!e.target.closest('summary')) CK.key(e, qs[at]); });
-    /* the reader's own opening and closing: remembered for the rail, kept for this visit below it */
-    let want = null, mine = false;
-    card.addEventListener('toggle', () => {
-      if (want !== null && card.open === want) { want = null; return; }
-      want = null;
-      if (wide.matches) CK.pref('rail', card.open ? 'open' : 'closed'); else mine = card.open;
-    });
-    const place = () => { const o = wide.matches ? CK.pref('rail') !== 'closed' : mine; if (card.open !== o) { want = o; card.open = o; } };
-    return { place, sync: () => { wired.forEach(w => w.sync()); mark(); } };
-  });
-  CK.prune(ids);
-  const place = () => views.forEach(v => v.place());
-  place();
-  if (wide.addEventListener) wide.addEventListener('change', place);
-  CK.on(() => views.forEach(v => v.sync()));
-}
-""".strip() + "\n"
-
-
-# ---------- the questions as markup (no-JS complete) ----------
+# ---------- ids and laws ----------
 
 def qid(surface: str, key: str, q: Q) -> str:
-    return f"{surface}:{key}:{hashlib.sha256(q.q.encode('utf-8')).hexdigest()[:8]}"
+    return f"{surface}-{key}-{hashlib.sha256(q.q.encode('utf-8')).hexdigest()[:8]}"
 
-
-def inline_html(s: str) -> str:
-    parts = s.split("`")
-    return "".join(
-        f"<code>{html.escape(part, quote=False)}</code>"
-        if j % 2
-        else html.escape(smart_quotes(part, "`" if j else "", "`" if j < len(parts) - 1 else ""), quote=False)
-        for j, part in enumerate(parts)
-    )
-
-
-CHEV = (
-    '<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5l3-3" fill="none" '
-    'stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-)
-
-
-def check_html(surface: str, key: str, questions: list[Q]) -> str:
-    """One "Test your reading" card: a closed <details> holding every question."""
-    if not questions:
-        return ""
-    n = len(questions)
-    fields = []
-    for q in questions:
-        opts = "".join(
-            f'<li data-why="{html.escape(why, quote=True)}">{inline_html(text)}</li>' for text, why in q.o
-        )
-        text, why = q.o[q.c]
-        fields.append(
-            f'<fieldset class="q" data-id="{qid(surface, key, q)}" data-c="{q.c}">'
-            f'<legend class="qq">{inline_html(q.q)}</legend><ol class="opts">{opts}</ol>'
-            f'<details class="ans"><summary>Show the answer</summary>'
-            f'<p><b>{q.c + 1}. {inline_html(text.rstrip("."))}.</b> {inline_html(why)}</p></details></fieldset>'
-        )
-    part = f' data-part="{key}"' if surface == "docs" else ""
-    return (
-        f'<details class="check"{part}><summary class="check-head"><span class="check-title">Test your reading</span>'
-        f'<span class="check-count">{n} question{"s" if n > 1 else ""}</span>{CHEV}</summary>'
-        f'<div class="check-body">{"".join(fields)}</div></details>'
-    )
-
-
-def docs_check(part: str) -> str:
-    return check_html("docs", part, DOCS.get(part, []))
-
-
-def page_check(surface: str, key: str) -> str:
-    qs = {"std": STD, "spec-index": SPEC_INDEX}.get(surface)
-    if surface == "spec":
-        qs = CHAPTERS.get(f"{key}", [])
-    return check_html(surface, key, qs or [])
-
-
-def with_check(body_html: str, check: str) -> str:
-    """A reference page's whole body with its card in the rail beside it."""
-    if not check:
-        return body_html
-    return f'<div class="has-check"><div class="part-body">{body_html}</div>{check}</div>'
-
-
-# ---------- the homepage's generated regions ----------
-
-REGIONS = {
-    "css": ("/* CHECK_CORE css: generated by tools/site_checks.py; do not edit */\n", "/* end CHECK_CORE css */\n"),
-    "js": ("/* CHECK_CORE: generated by tools/site_checks.py; do not edit */\n", "/* end CHECK_CORE */\n"),
-    "data": ("/* CHECKS: generated by tools/site_checks.py; do not edit */\n", "/* end CHECKS */\n"),
-    "ns": ("<!-- CHECKS-NS: generated by tools/site_checks.py; do not edit -->\n", "<!-- end CHECKS-NS -->\n"),
-}
-
-
-def page_trails(page: str) -> dict[str, list[str]]:
-    block = page[page.index("const TRAILS = {"):]
-    block = block[: block.index("};")]
-    return {t: re.findall(r"'(\w+)'", body) for t, body in re.findall(r"(\w+): \[([^\]]*)\]", block)}
-
-
-def page_names(page: str) -> dict[str, str]:
-    block = page[page.index("const COPY = {"):]
-    block = block[: block.index("\n};")]
-    return dict(re.findall(r"^  (\w+): \['([^']*)'", block, re.M))
-
-
-def home_data(trails: dict[str, list[str]]) -> str:
-    rows = []
-    for t in trails:
-        for stop in trails[t]:
-            q = HOME[stop]
-            d = {"id": qid("home", stop, q), "c": q.c, "q": smart_quotes_md(q.q), "o": [[smart_quotes_md(t) for t in x] for x in q.o]}
-            rows.append(f"  {stop}: " + json.dumps(d, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/") + ",\n")
-    return "const CHECKS = {\n" + "".join(rows) + "};\n"
-
-
-def home_noscript(trails: dict[str, list[str]], names: dict[str, str]) -> str:
-    items = []
-    for t in trails:
-        for stop in trails[t]:
-            q = HOME[stop]
-            text, why = q.o[q.c]
-            opts = "".join(f"<li>{inline_html(o)}</li>" for o, _ in q.o)
-            items.append(
-                f'    <li><p><b>{html.escape(names[stop])}.</b> {inline_html(q.q)}</p><ol type="1">{opts}</ol>'
-                f'<details><summary>Show the answer</summary><p><b>{q.c + 1}. {inline_html(text.rstrip("."))}.</b> {inline_html(why)}</p></details></li>\n'
-            )
-    return '  <h2>Test your reading</h2>\n  <ol class="ns-checks">\n' + "".join(items) + "  </ol>\n"
-
-
-def render(page: str) -> str:
-    trails = page_trails(page)
-    bodies = {
-        "css": CHECK_CSS,
-        "js": CHECK_JS,
-        "data": home_data(trails),
-        "ns": home_noscript(trails, page_names(page)),
-    }
-    for name, (begin, end) in REGIONS.items():
-        if page.count(begin) != 1 or page.count(end) != 1:
-            sys.exit(f"site_checks: site/index.html needs one {begin.strip()} marker pair")
-        a, b = page.index(begin) + len(begin), page.index(end)
-        page = page[:a] + bodies[name] + page[b:]
-    return page
-
-
-# ---------- laws ----------
 
 def words(s: str) -> int:
     return len(s.replace("`", "").split())
 
 
-def laws(trails: dict[str, list[str]]) -> list[str]:
+def laws(trails: dict[str, list[str]] | None = None) -> list[str]:
+    trails = trails or HOME_TRAILS
     errs: list[str] = []
     stops = [s for t in trails.values() for s in t]
 
@@ -1411,23 +979,12 @@ def laws(trails: dict[str, list[str]]) -> list[str]:
 
 
 def main() -> None:
-    check = sys.argv[1:] == ["--check"]
     if sys.argv[1:] not in ([], ["--check"]):
         sys.exit("usage: site_checks.py [--check]")
-    page = HTML.read_text(encoding="utf-8")
-    errs = laws(page_trails(page))
+    errs = laws()
     if errs:
         sys.exit("site_checks:\n  " + "\n  ".join(errs))
-    new = render(page)
-    if check:
-        if new != page:
-            sys.exit("site_checks: site/index.html is stale; run tools/site_checks.py")
-        content = subprocess.run([sys.executable, str(Path(__file__).with_name("site_content.py")), "--check"])
-        if content.returncode != 0:
-            sys.exit(content.returncode)
-        return
-    if new != page:
-        HTML.write_text(new, encoding="utf-8")
+    print(f"site_checks: ok ({len(HOME)} home + {sum(len(v) for v in DOCS.values()) + len(STD) + len(SPEC_INDEX) + sum(len(v) for v in CHAPTERS.values())} docs questions)")
 
 
 if __name__ == "__main__":

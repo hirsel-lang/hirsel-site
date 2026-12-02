@@ -1,16 +1,8 @@
 # syntax=docker/dockerfile:1.7
 #
-# hirsel.ai: the site built from a Hirsel release's docs, served by a Hirsel executable.
-#
-#   docker build -t hirsel-site .
-#
-# downloads the Hirsel release HIRSEL_VERSION (Linux x86_64) and checks its SHA-256. To build
-# with a toolchain on this machine instead, name its directory as the hirsel-toolchain context:
-#
-#   docker build --build-context hirsel-toolchain=$HOME/.hirsel/current -t hirsel-site .
-#
-# The docs come from hirsel-lang/hirsel at HIRSEL_REF, the same release by default. The served
-# /install.sh comes from the independent releases/bootstrap-tag, verified against its SHA256SUMS.
+# hirsel.ai: typed hirsel.ai/html + hirsel.ai/datastar Rocket v1.0.5 site served by one native
+# Hirsel executable. Gallery Wasm playgrounds are built from pinned upstream repos at image build
+# time instead of committing prebuilt .wasm binaries.
 
 ARG HIRSEL_VERSION=0.4.2-pre
 ARG HIRSEL_REF=v${HIRSEL_VERSION}
@@ -43,13 +35,15 @@ RUN set -eu; \
 FROM scratch AS hirsel-toolchain
 COPY --from=toolchain-download /opt/hirsel/ /
 
-# ---- The static site, from the Hirsel docs at HIRSEL_REF -------------------------------
-FROM node:22-bookworm-slim AS site
+# ---- The site data & gallery Wasm playgrounds, from HIRSEL_REF & pinned repos -----------
+FROM debian:bookworm-slim AS site
 ARG HIRSEL_REF
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates git gcc libc6-dev python3 python3-pip \
     && rm -rf /var/lib/apt/lists/* \
     && pip3 install --break-system-packages --no-cache-dir 'tree-sitter==0.25.2'
+COPY --from=hirsel-toolchain / /opt/hirsel/
+ENV PATH=/opt/hirsel:$PATH
 RUN git clone --quiet --depth 1 --branch "${HIRSEL_REF}" https://github.com/hirsel-lang/hirsel /src/hirsel
 WORKDIR /work
 COPY tools/ tools/
@@ -59,14 +53,12 @@ COPY content/ content/
 COPY tests/test_site_search.py tests/
 COPY --from=installer /installer/install.sh /installer/install.sh
 ENV HIRSEL_REPO=/src/hirsel
-RUN python3 tools/site_highlight.py --check \
-    && python3 tools/build_site.py --release-tag "${HIRSEL_REF}" --installer /installer/install.sh --out /out/_site \
-    && python3 tools/site_check_links.py --site-dir /out/_site --release-tag "${HIRSEL_REF}" \
+RUN python3 tools/build_site.py --release-tag "${HIRSEL_REF}" --installer /installer/install.sh --out /out/_site \
     && SITE_DIR=/out/_site RELEASE_TAG="${HIRSEL_REF}" python3 -m unittest tests/test_site_search.py
 
 # ---- The server: laws, then a release build ---------------------------------------------
 FROM debian:bookworm-slim AS server
-RUN apt-get update && apt-get install -y --no-install-recommends libc6-dev \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git libc6-dev \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=hirsel-toolchain / /opt/hirsel/
 ENV PATH=/opt/hirsel:$PATH
@@ -74,7 +66,7 @@ WORKDIR /work
 COPY hirsel.hcfg hirsel.lock ./
 COPY src/ src/
 COPY tests/ tests/
-RUN hirsel test && hirsel build --release -o /out/hirsel-site
+RUN hirsel test --locked && hirsel build --release -o /out/hirsel-site
 
 # ---- Runtime: the executable and the site, nothing else --------------------------------
 FROM debian:bookworm-slim
@@ -86,5 +78,4 @@ COPY --from=site /out/_site ./_site
 USER nobody
 ENV PORT=8080
 EXPOSE 8080
-# The executable reads _site/ relative to its working directory (hirsel.hcfg program grants, Dir("_site")).
 CMD ["/app/hirsel-site"]

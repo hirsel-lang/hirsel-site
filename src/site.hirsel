@@ -1,13 +1,16 @@
-// A built site served from memory. `load` reads every regular file below a Dir once, at
-// startup, and the `_headers` file beside them. `resolve` maps a request path to a file with
-// clean URLs (a directory answers with its index.html, `/dir` and `/dir/index.html` redirect
-// to `/dir/`), and `fields` gives the response fields the `_headers` rules declare for a path.
-
+// A built site served from memory with typed hirsel.ai/html page rendering and
+// hirsel.ai/datastar Rocket v1.0.5 + one-shot SSE endpoints.
+// `load` reads every regular file below a Dir once at startup, parses `_headers` and
+// `data/site-data.json`, and pre-renders every HTML page via `pages.*` into `files` (`Arc[Bytes]`)
+// for sub-millisecond TTFB.
 /// The cache policy of a file no `_headers` rule gives one: revalidate on every use.
 pub const DEFAULT_CACHE: String = "public, max-age=0, must-revalidate"
 
 /// The rules file. It configures the server and is never served.
 pub const HEADERS_FILE: String = "_headers"
+
+/// Typed JSON content bundle produced by tools/site_data.py. Never served directly.
+pub const DATA_FILE: String = "data/site-data.json"
 
 /// One file of the site.
 pub type Asset: shareable + send {
@@ -27,34 +30,41 @@ pub type Rule: shareable + send {
     fields: List[Field]
 }
 
-/// The site: files by their path below the root (`docs/index.html`), and the `_headers` rules.
+/// The site: static + pre-rendered HTML files, `_headers` rules, and optional typed `SiteData`
+/// powering live Datastar SSE routes.
 pub type Site: shareable + send {
     files: Map[String, Asset],
-    rules: List[Rule]
+    rules: List[Rule],
+    data: Option[model.SiteData]
 }
 
 /// Where a request path leads.
 pub type Resolved = Serve(String) | Redirect(String) | Missing | Refused
 
-/// The media type of a file, by its extension.
+/// The media type of a file, by its extension (deduplicated via `std.path.extension`).
 pub fn media_type(path: String) -> String {
-    let types = [
-        (".html", "text/html; charset=utf-8"),
-        (".css", "text/css; charset=utf-8"),
-        (".js", "text/javascript; charset=utf-8"),
-        (".json", "application/json"),
-        (".svg", "image/svg+xml"),
-        (".png", "image/png"),
-        (".webp", "image/webp"),
-        (".ico", "image/x-icon"),
-        (".woff2", "font/woff2"),
-        (".txt", "text/plain; charset=utf-8"),
-        (".md", "text/markdown; charset=utf-8"),
-        (".xml", "application/xml; charset=utf-8"),
-        (".sh", "application/x-sh"),
+    let Some(ext) = std.path.extension(path) else {
+        return string.from("application/octet-stream")
+    }
+    let types =[
+        ("html", "text/html; charset=utf-8"),
+        ("css", "text/css; charset=utf-8"),
+        ("js", "text/javascript; charset=utf-8"),
+        ("json", "application/json"),
+        ("wasm", "application/wasm"),
+        ("svg", "image/svg+xml"),
+        ("png", "image/png"),
+        ("webp", "image/webp"),
+        ("ico", "image/x-icon"),
+        ("woff2", "font/woff2"),
+        ("txt", "text/plain; charset=utf-8"),
+        ("md", "text/markdown; charset=utf-8"),
+        ("xml", "application/xml; charset=utf-8"),
+        ("sh", "application/x-sh"),
+        ("ts", "text/plain; charset=utf-8"),
     ]
     for (extension, media) in types {
-        if string.ends_with(path, extension) {
+        if ext == extension {
             return string.from(media)
         }
     }
@@ -116,7 +126,8 @@ pub fn parse_rules(source: String) -> Result[List[Rule], String] {
         if n == 0 {
             return Error(problem(number, "a field before any path pattern"))
         }
-        let added = Field(name: string.from(string.trim_ascii(name)), value: string.from(string.trim_ascii(value)))
+        let added = Field(name: string.from(string.trim_ascii(name)), value: string.from(
+            string.trim_ascii(value)))
         list.push(mut rules[n - 1].fields, take added)
     }
     Ok(take rules)
@@ -165,16 +176,12 @@ pub fn field_value(list_of: List[Field], name: String) -> Option[View[String]] i
 }
 
 /// Whether a decoded path segment may name a file: never `.` or `..`, and no NUL, `/` or `\`.
+/// Deduplicated against `std.path.is_name` plus `\` rejection.
 fn safe(segment: String) -> bool {
-    if segment == "." || segment == ".." {
-        return false
+    if string.byte_len(segment) == 0 {
+        return true
     }
-    for b in string.as_bytes(segment) {
-        if b == 0u8 || b == b'/' || b == b'\\' {
-            return false
-        }
-    }
-    true
+    std.path.is_name(segment) && string.find(segment, 0, "\\") == None
 }
 
 /// Where the decoded segments of a request path lead. trailing is whether the raw path ends
@@ -195,7 +202,8 @@ pub fn resolve(site: Site, segments: List[String], trailing: bool) -> Resolved {
         }
         list.push(mut parts, string.from(segment))
     }
-    let key = string.join(parts, "/")
+    let mut key = string.new()
+    string.join(mut key, parts, "/")
     let count = list.len(parts)
     if count == 0 || trailing {
         let index = index_of(key)
@@ -210,7 +218,9 @@ pub fn resolve(site: Site, segments: List[String], trailing: bool) -> Resolved {
             return Missing
         }
         let _ = list.pop(mut parts)
-        return Redirect(directory_url(string.join(parts, "/")))
+        let mut dir_key = string.new()
+        string.join(mut dir_key, parts, "/")
+        return Redirect(directory_url(dir_key))
     }
     if map.contains(site.files, key) {
         return Serve(take key)
@@ -239,11 +249,77 @@ fn directory_url(directory: String) -> String {
     url
 }
 
-/// Reads every regular file below root into memory, and the rules from its `_headers`.
-/// A link is never followed, so a file outside root can never be served.
+fn insert_html(mut files: Map[String, Asset], key: String, take rendered: Bytes) {
+    let asset = Asset(body: arc.new(take rendered), media: string.from("text/html; charset=utf-8"))
+    map.insert(mut files, string.from(key), take asset)
+}
+
+fn prerender_all(mut files: Map[String, Asset], data: model.SiteData) -> Result[(), String] {
+    let mut buf: Bytes = list.with_capacity(16384)
+    if let Error(_) = pages.render_home(mut buf, data) {
+        return Error(string.from("failed to render /"))
+    }
+    insert_html(mut files, "index.html", replace(mut buf, list.with_capacity(65536)))
+    if let Error(_) = pages.render_docs(mut buf, data) {
+        return Error(string.from("failed to render /docs/"))
+    }
+    insert_html(mut files, "docs/index.html", replace(mut buf, list.with_capacity(32768)))
+    if let Error(_) = pages.render_std_page(mut buf, data) {
+        return Error(string.from("failed to render /docs/std/"))
+    }
+    insert_html(mut files, "docs/std/index.html", replace(mut buf, list.with_capacity(32768)))
+    if let Error(_) = pages.render_spec_index(mut buf, data) {
+        return Error(string.from("failed to render /docs/spec/"))
+    }
+    insert_html(mut files, "docs/spec/index.html", replace(mut buf, list.with_capacity(32768)))
+    for pos in 0u64 .. list.len(data.spec_index.chapters) {
+        let mut key = string.from("docs/spec/")
+        string.push(mut key, data.spec_index.chapters[pos].stem)
+        string.push(mut key, "/index.html")
+        if let Error(_) = pages.render_spec_chapter(mut buf, data, pos) {
+            return Error(failed("failed to render", key))
+        }
+        insert_html(mut files, key, replace(mut buf, list.with_capacity(32768)))
+    }
+    if let Error(_) = pages.render_gallery_index(mut buf, data) {
+        return Error(string.from("failed to render /gallery/"))
+    }
+    insert_html(mut files, "gallery/index.html", replace(mut buf, list.with_capacity(32768)))
+    for gp in data.gallery_pages {
+        let mut key = string.from("gallery/")
+        string.push(mut key, gp.slug)
+        string.push(mut key, "/index.html")
+        if let Error(_) = pages.render_gallery_page(mut buf, data, gp) {
+            return Error(failed("failed to render", key))
+        }
+        insert_html(mut files, key, replace(mut buf, list.with_capacity(32768)))
+    }
+    if let Error(_) = pages.render_blog_index(mut buf, data) {
+        return Error(string.from("failed to render /blog/"))
+    }
+    insert_html(mut files, "blog/index.html", replace(mut buf, list.with_capacity(32768)))
+    for pos in 0u64 .. list.len(data.blog_posts) {
+        let mut key = string.from("blog/")
+        string.push(mut key, data.blog_posts[pos].slug)
+        string.push(mut key, "/index.html")
+        if let Error(_) = pages.render_blog_post(mut buf, data, pos) {
+            return Error(failed("failed to render", key))
+        }
+        insert_html(mut files, key, replace(mut buf, list.with_capacity(32768)))
+    }
+    if let Error(_) = pages.render_releases_page(mut buf, data) {
+        return Error(string.from("failed to render /releases/"))
+    }
+    insert_html(mut files, "releases/index.html", take buf)
+    Ok(())
+}
+
+/// Reads every regular file below root into memory, parses `_headers` and optional
+/// `data/site-data.json`, and pre-renders all typed HTML pages.
 pub fn load(root: Dir) -> Result[Site, String] waits {
     let mut files: Map[String, Asset] = map.new()
     let mut rules: List[Rule] = list.new()
+    let mut site_data: Option[model.SiteData] = None
     let mut walker = std.dir.walk(root, None)
     loop {
         let entry = match std.dir.next(mut walker) {
@@ -255,22 +331,44 @@ pub fn load(root: Dir) -> Result[Site, String] waits {
             File => {},
             _ => continue,
         }
-        let body = match std.file.read(root, entry.name) {
-            Ok(take body) => take body,
-            Error(_) => return Error(failed("cannot read", entry.name)),
-        }
         if entry.name == HEADERS_FILE {
-            let source = match string.from_utf8(take body) {
-                Ok(take source) => take source,
-                Error(_) => return Error(failed("not UTF-8:", entry.name)),
+            let mut source = string.new()
+            match std.file.read_string(root, mut source, entry.name) {
+                Ok(()) => {},
+                Error(_) => return Error(failed("cannot read UTF-8:", entry.name)),
             }
             rules = parse_rules(source)?
             continue
         }
+        if entry.name == DATA_FILE {
+            let mut source = string.new()
+            match std.file.read_string(root, mut source, entry.name) {
+                Ok(()) => {},
+                Error(_) => return Error(failed("cannot read UTF-8:", entry.name)),
+            }
+            let fmt_res: Result[std.json.Format[model.SiteData], std.json.TypedError] =
+                std.json.typed()
+            let fmt = match take fmt_res {
+                Ok(take f) => take f,
+                Error(_) => return Error(string.from("cannot build SiteData JSON format")),
+            }
+            let parsed = match std.json.from_string(fmt, source, 134217728u64) {
+                Ok(take d) => take d,
+                Error(_) => return Error(string.from("cannot parse data/site-data.json")),
+            }
+            prerender_all(mut files, parsed)?
+            site_data = Some(take parsed)
+            continue
+        }
+        let mut body: Bytes = list.new()
+        match std.file.read(root, mut body, entry.name) {
+            Ok(()) => {},
+            Error(_) => return Error(failed("cannot read", entry.name)),
+        }
         let asset = Asset(body: arc.new(take body), media: media_type(entry.name))
         map.insert(mut files, string.from(entry.name), take asset)
     }
-    Ok(Site(files: take files, rules: take rules))
+    Ok(Site(files: take files, rules: take rules, data: take site_data))
 }
 
 fn failed(what: String, path: String) -> String {
@@ -284,21 +382,36 @@ fn failed(what: String, path: String) -> String {
 /// segments joined by `/`, with the request's trailing slash kept.
 pub fn url_of(segments: List[String], trailing: bool) -> String {
     let mut url = string.from("/")
-    string.push(mut url, string.join(segments, "/"))
+    string.join(mut url, segments, "/")
     if trailing && !string.ends_with(url, "/") {
         string.push(mut url, "/")
     }
     url
 }
 
-fn set_field(mut reply: std.http.Response, name: String, value: String) -> Result[(), std.http.HandlerError] {
-    std.http.header(mut reply, std.http.copy_bytes(string.as_bytes(name)), std.http.copy_bytes(string.as_bytes(value)))
+fn set_field(mut reply: std.http.Response, name: String, value: String) -> Result[(),
+    std.http.HandlerError] {
+    std.http.header(mut reply, std.http.copy_bytes(string.as_bytes(name)), std.http.copy_bytes(
+        string.as_bytes(value)))
 }
 
 fn plain(status: u16, body: String) -> Result[std.http.Response, std.http.HandlerError] {
     let mut reply = std.http.response(status, std.http.copy_bytes(string.as_bytes(body)), false)?
     set_field(mut reply, "Content-Type", "text/plain; charset=utf-8")?
     Ok(take reply)
+}
+
+fn get_query_param(req: std.http.Request, name: String) -> String {
+    let mut out = string.new()
+    let _ = std.http.query_param(req, mut out, name)
+    take out
+}
+
+fn map_patch_err(take err: datastar.PatchError) -> std.http.HandlerError {
+    match take err {
+        Http(e) => e,
+        _ => StatusInvalid,
+    }
 }
 
 /// Answers one GET (or HEAD, which the router serves from GET without the body).
@@ -349,20 +462,145 @@ pub fn respond(req: std.http.Request, s: Site) -> Result[std.http.Response, std.
     Ok(take reply)
 }
 
-fn page(req: std.http.Request, scratch: Region, mut out: std.http.Responder, s: Site) -> Result[std.http.Outcome, std.http.HandlerError] {
+fn page(req: std.http.Request, scratch: Region, mut out: std.http.Responder, s: Site) -> Result[
+    std.http.Outcome, std.http.HandlerError] {
     Ok(Reply(respond(req, s)?))
 }
 
-fn health(req: std.http.Request, scratch: Region, mut out: std.http.Responder, s: Site) -> Result[std.http.Outcome, std.http.HandlerError] {
+fn health(req: std.http.Request, scratch: Region, mut out: std.http.Responder, s: Site) -> Result[
+    std.http.Outcome, std.http.HandlerError] {
     let mut reply = plain(200, "ok\n")?
     set_field(mut reply, "Cache-Control", "no-store")?
     Ok(Reply(take reply))
 }
 
-/// The route table: `/healthz` for the platform's health check, and every other path to the site.
+fn ds_runtime(req: std.http.Request, scratch: Region, mut out: std.http.Responder, s: Site) ->
+    Result[std.http.Outcome, std.http.HandlerError] {
+    let mut reply = datastar.module_reply(Runtime)?
+    set_field(mut reply, "Cache-Control", "public, max-age=31536000, immutable")?
+    set_field(mut reply, "X-Content-Type-Options", "nosniff")?
+    Ok(Reply(take reply))
+}
+
+fn ds_register(req: std.http.Request, scratch: Region, mut out: std.http.Responder, s: Site) ->
+    Result[std.http.Outcome, std.http.HandlerError] {
+    let mut reply = datastar.module_reply(Registration)?
+    set_field(mut reply, "Cache-Control", "public, max-age=31536000, immutable")?
+    set_field(mut reply, "X-Content-Type-Options", "nosniff")?
+    Ok(Reply(take reply))
+}
+
+fn ds_search(req: std.http.Request, scratch: Region, mut out: std.http.Responder, s: Site) ->
+    Result[std.http.Outcome, std.http.HandlerError] {
+    let q = get_query_param(req, "q")
+    let cat = get_query_param(req, "cat")
+    let reply = match s.data {
+        Some(d) => {
+            datastar.elements_reply(200u16, datastar.patch_options(), fn(mut h) {
+                search.render_results(mut h, d.search_entries, q, cat)
+            }) ?=> map_patch_err
+        },
+        None => {
+            let empty: List[model.SearchEntry] = list.new()
+            datastar.elements_reply(200u16, datastar.patch_options(), fn(mut h) {
+                search.render_results(mut h, empty, q, cat)
+            }) ?=> map_patch_err
+        },
+    }
+    Ok(Reply(take reply))
+}
+
+fn ds_std(req: std.http.Request, scratch: Region, mut out: std.http.Responder, s: Site) -> Result[
+    std.http.Outcome, std.http.HandlerError] {
+    let q = get_query_param(req, "q")
+    let flt = get_query_param(req, "filter")
+    match s.data {
+        Some(d) => {
+            let reply = datastar.elements_reply(200u16, datastar.patch_options(), fn(mut h) {
+                pages.render_std_results(mut h, d.std_page, q, flt)
+            }) ?=> map_patch_err
+            Ok(Reply(take reply))
+        },
+        None => Ok(Reply(plain(404, "no site data\n")?)),
+    }
+}
+
+fn ds_check(req: std.http.Request, scratch: Region, mut out: std.http.Responder, s: Site) -> Result[
+    std.http.Outcome, std.http.HandlerError] {
+    let qid = get_query_param(req, "qid")
+    let choice_s = get_query_param(req, "choice")
+    let parsed_choice: Result[u64, ParseError] = int.parse(choice_s)
+    let choice = match parsed_choice {
+        Ok(n) => n,
+        Error(_) => 999u64,
+    }
+    match s.data {
+        Some(d) => {
+            let reply = datastar.elements_reply(200u16, datastar.patch_options(), fn(mut h) {
+                pages.render_check_feedback(mut h, d, qid, choice)
+            }) ?=> map_patch_err
+            Ok(Reply(take reply))
+        },
+        None => Ok(Reply(plain(404, "no site data\n")?)),
+    }
+}
+
+fn ds_release(req: std.http.Request, scratch: Region, mut out: std.http.Responder, s: Site) ->
+    Result[std.http.Outcome, std.http.HandlerError] {
+    let ch = get_query_param(req, "ch")
+    match s.data {
+        Some(d) => {
+            let reply = datastar.elements_reply(200u16, datastar.patch_options(), fn(mut h) {
+                pages.render_release_panel(mut h, d.releases, ch)
+            }) ?=> map_patch_err
+            Ok(Reply(take reply))
+        },
+        None => Ok(Reply(plain(404, "no site data\n")?)),
+    }
+}
+
+fn ds_theme(req: std.http.Request, scratch: Region, mut out: std.http.Responder, s: Site) -> Result[
+    std.http.Outcome, std.http.HandlerError] {
+    let mode = get_query_param(req, "mode")
+    let theme = if mode == "dark" {
+        "dark"
+    } else {
+        "light"
+    }
+    let mut sigs = datastar.signals()
+    datastar.set_text(mut sigs, "theme", theme)
+    let reply = datastar.signals_reply(200u16, take sigs, false)?
+    Ok(Reply(take reply))
+}
+
+/// The route table: `/healthz`, self-hosted Datastar Rocket v1.0.5 modules, one-shot Datastar
+/// SSE endpoints, and every page/asset of the site.
 pub fn routes() -> Option[std.router.Router[Site]] {
     let mut b: std.router.Builder[Site] = std.router.builder()
     if let Error(_) = std.router.add(mut b, "GET", "/healthz", std.router.raw(health)) {
+        return None
+    }
+    if let Error(_) = std.router.add(mut b, "GET", "/datastar/datastar-rocket.js", std.router.raw(
+        ds_runtime)) {
+        return None
+    }
+    if let Error(_) = std.router.add(mut b, "GET", "/datastar/register.js", std.router.raw(
+        ds_register)) {
+        return None
+    }
+    if let Error(_) = std.router.add(mut b, "GET", "/_ds/search", std.router.raw(ds_search)) {
+        return None
+    }
+    if let Error(_) = std.router.add(mut b, "GET", "/_ds/std", std.router.raw(ds_std)) {
+        return None
+    }
+    if let Error(_) = std.router.add(mut b, "GET", "/_ds/check", std.router.raw(ds_check)) {
+        return None
+    }
+    if let Error(_) = std.router.add(mut b, "GET", "/_ds/release", std.router.raw(ds_release)) {
+        return None
+    }
+    if let Error(_) = std.router.add(mut b, "GET", "/_ds/theme", std.router.raw(ds_theme)) {
         return None
     }
     if let Error(_) = std.router.add(mut b, "GET", "/", std.router.raw(page)) {

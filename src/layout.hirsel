@@ -1,0 +1,616 @@
+// Typed hirsel.ai/html document shell, header, sidebar, pager, and footer.
+// Self-hosts Datastar Rocket v1.0.5 (/datastar/register.js -> /datastar/datastar-rocket.js)
+// with zero external CDN runtime dependencies.
+const LANG_EN: html.Name = option.unwrap(html.name("en"))
+
+const META_VIEWPORT: html.Name = option.unwrap(html.name("viewport"))
+
+const META_DESC: html.Name = option.unwrap(html.name("description"))
+
+const META_THEME_COLOR: html.Name = option.unwrap(html.name("theme-color"))
+
+const META_COLOR_SCHEME: html.Name = option.unwrap(html.name("color-scheme"))
+
+const ARIA_LABEL: html.Name = option.unwrap(html.name("label"))
+
+const ARIA_CURRENT: html.Name = option.unwrap(html.name("current"))
+
+const CLICK: html.Name = option.unwrap(html.name("click"))
+
+const ARIA_EXPANDED: html.Name = option.unwrap(html.name("aria-expanded"))
+
+const GITHUB_REPO: String = "https://github.com/hirsel-lang/hirsel"
+
+const X_URL: String = "https://x.com/hirselai"
+
+const AGENT_TXT: String =
+    "Hirsel docs and install for coding agents:\nAuthority rule: Always run `hirsel explain primer` from your installed binary as the exact authority for your installed version.\n- Index: https://hirsel.ai/llms.txt\n- Full single-file bundle: https://hirsel.ai/llms-full.txt\n- Primer: https://hirsel.ai/primer.md\n- Cookbook: https://hirsel.ai/cookbook.md\n- Standard library index: https://hirsel.ai/api-index.md\n- Specification reference: https://hirsel.ai/docs/spec/\n- Package registry: https://pkg.hirsel.ai\n- Gallery: https://hirsel.ai/gallery/\n- Blog: https://hirsel.ai/blog/\n- Releases: https://hirsel.ai/releases/\n- Install: curl -fsSL https://hirsel.ai/install.sh | sh"
+
+// Single-line theme boot script run in <head> before stylesheets so dark theme never flashes.
+const THEME_BOOT_JS: FrozenBytes =
+    b"(function(){var d=document.documentElement,t=null;try{var m=document.cookie.match(/(?:^|;\\s*)hirsel_theme=(dark|light)(?:;|$)/);t=m?m[1]:localStorage.getItem('hirsel-theme')}catch(e){}if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';d.dataset.theme=t;d.style.colorScheme=t;var c=document.querySelector('meta[name=\"theme-color\"]');if(c)c.content=t==='dark'?'#141311':'#FBF6EC'})();"
+
+pub type PagerLink {
+    href: String,
+    title: String,
+}
+
+pub type PageChrome {
+    title: String,
+    description: String,
+    nav_key: String,
+    nav_mode: String,
+    shell_mode: String,
+    main_class: String,
+    ref_name: String,
+    search_total: u32,
+    extra_css: String,
+    extra_js: String,
+    prev: Option[PagerLink],
+    next: Option[PagerLink],
+}
+
+pub fn write_head(mut h: html.Writer, description: String, extra_css: String, extra_js: String) {
+    html.meta(mut h, META_VIEWPORT, "width=device-width, initial-scale=1, viewport-fit=cover")
+    html.meta(mut h, META_DESC, description)
+    html.meta(mut h, META_THEME_COLOR, "#FBF6EC")
+    html.meta(mut h, META_COLOR_SCHEME, "light dark")
+    html.link(mut h, Icon, option.unwrap(html.asset(b"/favicon.svg")))
+    html.script(mut h, THEME_BOOT_JS)
+    html.link(mut h, Stylesheet, option.unwrap(html.asset(b"/site.css")))
+    if string.byte_len(extra_css) > 0 {
+        if let Some(take css_url) = html.asset(bytebuf.freeze(std.http.copy_bytes(string.as_bytes(
+            extra_css)))) {
+            html.link(mut h, Stylesheet, take css_url)
+        }
+    }
+    datastar.mount(mut h, option.unwrap(html.asset(b"/datastar/register.js")))
+    if string.byte_len(extra_js) > 0 {
+        if let Some(take js_url) = html.asset(bytebuf.freeze(std.http.copy_bytes(string.as_bytes(
+            extra_js)))) {
+            html.script_src(mut h, take js_url, Defer)
+        }
+    }
+}
+
+fn nav_link(mut h: html.Writer, key: String, active_key: String, href: String, label: String) {
+    html.a_text(mut h, fn(mut a) {
+        blocks.set_href_safe(mut a, href)
+        if key == active_key {
+            html.aria(mut a, ARIA_CURRENT, "page")
+        }
+    }, label)
+}
+
+fn render_top_header(mut h: html.Writer, chrome: PageChrome) {
+    html.header(mut h, fn(mut a) {
+        html.class(mut a, "top")
+    }, fn(mut hd) {
+        if chrome.shell_mode != "reading" {
+            html.button(mut hd, fn(mut a) {
+                html.class(mut a, "menu-btn")
+                html.set_id(mut a, option.unwrap(html.id(string.from("menuBtn"))))
+                html.button_type(mut a, Button)
+                html.aria(mut a, ARIA_LABEL, "Open navigation")
+                html.idref(mut a, AriaControls, option.unwrap(html.id(string.from("sidebar"))))
+                datastar.ds_key(mut a, Attr, ARIA_EXPANDED, Local, fn(mut e) {
+                    html.js(mut e, b"$nav_open ? 'true' : 'false'")
+                })
+                datastar.on(mut a, CLICK, fn(mut e) {
+                    html.js(mut e, b"$nav_open = !$nav_open")
+                })
+            }, fn(mut b) {
+                icons.menu(mut b)
+            })
+        }
+        html.a(mut hd, fn(mut a) {
+            html.class(mut a, "brand")
+            blocks.set_href_safe(mut a, "/")
+            html.aria(mut a, ARIA_LABEL, "Hirsel home")
+        }, fn(mut br) {
+            icons.ram_mark(mut br)
+            html.span_text(mut br, fn(mut a) {
+                html.class(mut a, "wm wmfont")
+            }, "hirsel")
+        })
+        html.nav(mut hd, fn(mut a) {
+            html.class(mut a, "nav")
+            html.aria(mut a, ARIA_LABEL, if chrome.nav_mode == "docs" {
+                "Documentation"
+            } else {
+                "Site"
+            })
+        }, fn(mut nv) {
+            if chrome.nav_mode == "docs" {
+                nav_link(mut nv, "docs", chrome.nav_key, "/docs/", "Learn")
+                nav_link(mut nv, "cookbook", chrome.nav_key, "/docs/#cookbook", "Cookbook")
+                nav_link(mut nv, "std", chrome.nav_key, "/docs/std/", "Std")
+                nav_link(mut nv, "spec", chrome.nav_key, "/docs/spec/", "Spec")
+                nav_link(mut nv, "packages", chrome.nav_key, "https://pkg.hirsel.ai", "Packages")
+                nav_link(mut nv, "gallery", chrome.nav_key, "/gallery/", "Gallery")
+                nav_link(mut nv, "releases", chrome.nav_key, "/releases/", "Releases")
+                nav_link(mut nv, "blog", chrome.nav_key, "/blog/", "Blog")
+            } else {
+                nav_link(mut nv, "docs", chrome.nav_key, "/docs/", "Docs")
+                nav_link(mut nv, "packages", chrome.nav_key, "https://pkg.hirsel.ai", "Packages")
+                nav_link(mut nv, "gallery", chrome.nav_key, "/gallery/", "Gallery")
+                nav_link(mut nv, "releases", chrome.nav_key, "/releases/", "Releases")
+                nav_link(mut nv, "blog", chrome.nav_key, "/blog/", "Blog")
+            }
+        })
+        html.div(mut hd, fn(mut a) {
+            html.class(mut a, "right")
+        }, fn(mut rt) {
+            rocket.render_search_trigger(mut rt)
+            rocket.render_copy_button(mut rt, AGENT_TXT, "Copy for agents", "Copied", false, "pill")
+            html.a(mut rt, fn(mut a) {
+                html.class(mut a, "gh x")
+                blocks.set_href_safe(mut a, X_URL)
+                html.aria(mut a, ARIA_LABEL, "Hirsel on X")
+                html.attr(mut a, Title, "Hirsel on X")
+            }, fn(mut c) {
+                icons.x_logo(mut c)
+            })
+            html.a(mut rt, fn(mut a) {
+                html.class(mut a, "gh")
+                blocks.set_href_safe(mut a, GITHUB_REPO)
+                html.aria(mut a, ARIA_LABEL, "Source on GitHub")
+                html.attr(mut a, Title, "Source on GitHub")
+            }, fn(mut c) {
+                icons.github_logo(mut c)
+            })
+            rocket.render_theme_toggle(mut rt)
+        })
+    })
+}
+
+fn render_pager(mut h: html.Writer, prev: Option[PagerLink], next: Option[PagerLink]) {
+    let has_prev = match prev {
+        Some(_) => true,
+        None => false,
+    }
+    let has_next = match next {
+        Some(_) => true,
+        None => false,
+    }
+    if !has_prev && !has_next {
+        return
+    }
+    html.nav(mut h, fn(mut a) {
+        html.class(mut a, "doc-pager")
+        html.aria(mut a, ARIA_LABEL, "Page navigation")
+    }, fn(mut nv) {
+        match prev {
+            Some(p) => {
+                html.a(mut nv, fn(mut a) {
+                    html.class(mut a, "nav-card prev")
+                    blocks.set_href_safe(mut a, p.href)
+                }, fn(mut c) {
+                    html.span_text(mut c, fn(mut a) {
+                        html.class(mut a, "dir")
+                    }, "← Previous")
+                    html.span_text(mut c, fn(mut a) {
+                        html.class(mut a, "title")
+                    }, p.title)
+                })
+            },
+            None => html.div(mut nv, html.plain, html.empty),
+        }
+        if let Some(nx) = next {
+            html.a(mut nv, fn(mut a) {
+                html.class(mut a, "nav-card next")
+                blocks.set_href_safe(mut a, nx.href)
+            }, fn(mut c) {
+                html.span_text(mut c, fn(mut a) {
+                    html.class(mut a, "dir")
+                }, "Next →")
+                html.span_text(mut c, fn(mut a) {
+                    html.class(mut a, "title")
+                }, nx.title)
+            })
+        }
+    })
+}
+
+fn render_footer(mut h: html.Writer, ref_name: String) {
+    html.footer(mut h, fn(mut a) {
+        html.class(mut a, "doc-footer")
+    }, fn(mut ft) {
+        html.span(mut ft, html.plain, fn(mut s) {
+            html.text(mut s, "Hirsel · ")
+            if ref_name == "main" {
+                html.text(mut s, "Tracking main")
+            } else {
+                html.text(mut s, "Aligned with ")
+                html.text(mut s, ref_name)
+            }
+            html.text(mut s, " · Run ")
+            html.code_text(mut s, html.plain, "hirsel explain primer")
+            html.text(mut s, " from your binary for exact local authority.")
+        })
+        html.span(mut ft, html.plain, fn(mut s) {
+            html.a_text(mut s, fn(mut a) {
+                blocks.set_href_safe(mut a, "/docs/")
+            }, "Docs")
+            html.text(mut s, " · ")
+            html.a_text(mut s, fn(mut a) {
+                blocks.set_href_safe(mut a, "https://pkg.hirsel.ai")
+            }, "Packages")
+            html.text(mut s, " · ")
+            html.a_text(mut s, fn(mut a) {
+                blocks.set_href_safe(mut a, "/gallery/")
+            }, "Gallery")
+            html.text(mut s, " · ")
+            html.a_text(mut s, fn(mut a) {
+                blocks.set_href_safe(mut a, "/blog/")
+            }, "Blog")
+            html.text(mut s, " · ")
+            html.a_text(mut s, fn(mut a) {
+                blocks.set_href_safe(mut a, "/docs/spec/")
+            }, "Spec")
+            html.text(mut s, " · ")
+            html.a_text(mut s, fn(mut a) {
+                blocks.set_href_safe(mut a, "/releases/")
+            }, "Releases")
+            html.text(mut s, " · ")
+            html.a_text(mut s, fn(mut a) {
+                blocks.set_href_safe(mut a, GITHUB_REPO)
+            }, "GitHub")
+            html.text(mut s, " · ")
+            html.a_text(mut s, fn(mut a) {
+                blocks.set_href_safe(mut a, X_URL)
+                html.aria(mut a, ARIA_LABEL, "Hirsel on X")
+            }, "X")
+        })
+    })
+}
+
+pub fn render_docs_sidebar(mut h: html.Writer, groups: List[model.SidebarGroup],
+    active_page: String, page_toc: List[model.TocItem], chapters: List[model.SpecChapter],
+    active_spec: String) {
+    rocket.render_mobile_nav(mut h, "hirsel docs", fn(mut s) {
+        if active_page == "docs" {
+            for g in groups {
+                let mut href = string.from("#")
+                string.push(mut href, g.part_id)
+                html.div(mut s, fn(mut a) {
+                    html.class(mut a, "side-group")
+                }, fn(mut d) {
+                    html.a_text(mut d, fn(mut a) {
+                        html.class(mut a, "side-label")
+                        blocks.set_href_safe(mut a, href)
+                        datastar.on(mut a, CLICK, fn(mut e) {
+                            html.js(mut e, b"$nav_open = false")
+                        })
+                    }, g.label)
+                    render_toc_sub(mut d, g.items)
+                })
+            }
+        } else {
+            html.div(mut s, fn(mut a) {
+                html.class(mut a, "side-group")
+            }, fn(mut d) {
+                html.p_text(mut d, fn(mut a) {
+                    html.class(mut a, "side-label")
+                }, "Learn")
+                html.ul(mut d, fn(mut a) {
+                    html.class(mut a, "side-list")
+                }, fn(mut ul) {
+                    for g in groups {
+                        let mut href = string.from("/docs/#")
+                        string.push(mut href, g.part_id)
+                        html.li(mut ul, html.plain, fn(mut li) {
+                            html.a(mut li, fn(mut a) {
+                                html.class(mut a, "side-page")
+                                blocks.set_href_safe(mut a, href)
+                            }, fn(mut a) {
+                                html.span_text(mut a, html.plain, g.label)
+                            })
+                        })
+                    }
+                })
+            })
+        }
+        html.div(mut s, fn(mut a) {
+            html.class(mut a, "side-group")
+        }, fn(mut d) {
+            html.p_text(mut d, fn(mut a) {
+                html.class(mut a, "side-label")
+            }, "Reference")
+            html.ul(mut d, fn(mut a) {
+                html.class(mut a, "side-list")
+            }, fn(mut ul) {
+                html.li(mut ul, html.plain, fn(mut li) {
+                    html.a(mut li, fn(mut a) {
+                        html.class(mut a, "side-page")
+                        blocks.set_href_safe(mut a, "/docs/std/")
+                        if active_page == "std" {
+                            html.aria(mut a, ARIA_CURRENT, "page")
+                        }
+                    }, fn(mut a) {
+                        html.span_text(mut a, html.plain, "Standard library")
+                        html.span_text(mut a, fn(mut ta) {
+                            html.class(mut ta, "tag")
+                        }, "std")
+                    })
+                    if active_page == "std" {
+                        render_toc_sub(mut li, page_toc)
+                    }
+                })
+                side_ref_link(mut ul, "/docs/spec/", "Spec reference", "spec", active_page ==
+                    "spec" && string.byte_len(active_spec) == 0)
+                side_ref_link(mut ul, "https://pkg.hirsel.ai", "Packages", "pkg", false)
+                side_ref_link(mut ul, "/gallery/", "Gallery", "built", false)
+                side_ref_link(mut ul, "/releases/", "Releases", "dl", false)
+                side_ref_link(mut ul, "/blog/", "Blog", "posts", false)
+            })
+        })
+        if active_page == "spec" && list.len(chapters) > 0 {
+            html.div(mut s, fn(mut a) {
+                html.class(mut a, "side-group")
+            }, fn(mut d) {
+                html.p_text(mut d, fn(mut a) {
+                    html.class(mut a, "side-label")
+                }, "Spec chapters")
+                html.ul(mut d, fn(mut a) {
+                    html.class(mut a, "side-list")
+                }, fn(mut ul) {
+                    for ch in chapters {
+                        let mut href = string.from("/docs/spec/")
+                        string.push(mut href, ch.stem)
+                        string.push(mut href, "/")
+                        let is_cur = ch.stem == active_spec
+                        html.li(mut ul, html.plain, fn(mut li) {
+                            html.a(mut li, fn(mut a) {
+                                html.class(mut a, "side-page")
+                                blocks.set_href_safe(mut a, href)
+                                if is_cur {
+                                    html.aria(mut a, ARIA_CURRENT, "page")
+                                }
+                            }, fn(mut a) {
+                                html.span_text(mut a, html.plain, ch.title)
+                            })
+                            if is_cur {
+                                render_toc_sub(mut li, page_toc)
+                            }
+                        })
+                    }
+                })
+            })
+        }
+        html.div(mut s, fn(mut a) {
+            html.class(mut a, "side-foot")
+        }, fn(mut ft) {
+            html.a(mut ft, fn(mut a) {
+                blocks.set_href_safe(mut a, "/")
+            }, fn(mut a) {
+                html.span_text(mut a, html.plain, "← Home")
+                html.span_text(mut a, fn(mut sa) {
+                    html.class(mut sa, "sub")
+                }, "hirsel.ai")
+            })
+        })
+    })
+}
+
+fn side_ref_link(mut ul: html.Writer, href: String, label: String, tag: String, cur: bool) {
+    html.li(mut ul, html.plain, fn(mut li) {
+        html.a(mut li, fn(mut a) {
+            html.class(mut a, "side-page")
+            blocks.set_href_safe(mut a, href)
+            if cur {
+                html.aria(mut a, ARIA_CURRENT, "page")
+            }
+        }, fn(mut a) {
+            html.span_text(mut a, html.plain, label)
+            html.span_text(mut a, fn(mut ta) {
+                html.class(mut ta, "tag")
+            }, tag)
+        })
+    })
+}
+
+fn render_toc_sub(mut h: html.Writer, items: List[model.TocItem]) {
+    if list.len(items) == 0 {
+        return
+    }
+    html.ul(mut h, fn(mut a) {
+        html.class(mut a, "toc-sub")
+    }, fn(mut ul) {
+        for item in items {
+            let mut href = string.from("#")
+            string.push(mut href, item.anchor)
+            html.li(mut ul, html.plain, fn(mut li) {
+                html.a(mut li, fn(mut a) {
+                    blocks.set_href_safe(mut a, href)
+                    datastar.on(mut a, CLICK, fn(mut e) {
+                        html.js(mut e, b"$nav_open = false")
+                    })
+                }, fn(mut a) {
+                    blocks.render_inlines(mut a, item.text)
+                })
+            })
+        }
+    })
+}
+
+pub fn render_gallery_sidebar(mut h: html.Writer, groups: List[model.GalleryGroup]) {
+    rocket.render_mobile_nav(mut h, "hirsel gallery", fn(mut s) {
+        for g in groups {
+            html.div(mut s, fn(mut a) {
+                html.class(mut a, "side-group")
+            }, fn(mut d) {
+                html.p(mut d, fn(mut a) {
+                    html.class(mut a, "side-label")
+                }, fn(mut p) {
+                    html.span_text(mut p, fn(mut a) {
+                        html.class(mut a, "side-no")
+                    }, g.number)
+                    html.text(mut p, " ")
+                    html.text(mut p, g.label)
+                })
+                html.ul(mut d, fn(mut a) {
+                    html.class(mut a, "side-list")
+                }, fn(mut ul) {
+                    for e in g.entries {
+                        let mut href = string.from("#")
+                        string.push(mut href, e.slug)
+                        html.li(mut ul, html.plain, fn(mut li) {
+                            html.a(mut li, fn(mut a) {
+                                html.class(mut a, "side-page")
+                                blocks.set_href_safe(mut a, href)
+                                datastar.on(mut a, CLICK, fn(mut e_evt) {
+                                    html.js(mut e_evt, b"$nav_open = false")
+                                })
+                            }, fn(mut a) {
+                                html.span_text(mut a, html.plain, e.title)
+                                html.span(mut a, fn(mut ta) {
+                                    html.class(mut ta, "side-tags")
+                                }, fn(mut st) {
+                                    if e.status == "live" || e.status == "local" {
+                                        html.span_text(mut st, fn(mut ta) {
+                                            html.class(mut ta, "tag")
+                                        }, e.status)
+                                    }
+                                    if e.has_post {
+                                        html.span_text(mut st, fn(mut ta) {
+                                            html.class(mut ta, "wu")
+                                            html.role(mut ta, option.unwrap(html.name("img")))
+                                            html.aria(mut ta, ARIA_LABEL, "has a write-up")
+                                        }, "✎")
+                                    }
+                                })
+                            })
+                        })
+                    }
+                })
+            })
+        }
+        html.div(mut s, fn(mut a) {
+            html.class(mut a, "side-foot side-more")
+        }, fn(mut fm) {
+            html.a(mut fm, fn(mut a) {
+                blocks.set_href_safe(mut a, "/blog/")
+            }, fn(mut a) {
+                html.span_text(mut a, html.plain, "Blog")
+            })
+            html.a(mut fm, fn(mut a) {
+                blocks.set_href_safe(mut a, "/docs/")
+            }, fn(mut a) {
+                html.span_text(mut a, html.plain, "Docs")
+            })
+            html.a(mut fm, fn(mut a) {
+                blocks.set_href_safe(mut a, "/docs/spec/")
+            }, fn(mut a) {
+                html.span_text(mut a, html.plain, "Spec")
+            })
+            html.a(mut fm, fn(mut a) {
+                blocks.set_href_safe(mut a, "https://pkg.hirsel.ai")
+            }, fn(mut a) {
+                html.span_text(mut a, html.plain, "Packages")
+                html.span_text(mut a, fn(mut ta) {
+                    html.class(mut ta, "sub")
+                }, "pkg")
+            })
+            html.a(mut fm, fn(mut a) {
+                blocks.set_href_safe(mut a, "/releases/")
+            }, fn(mut a) {
+                html.span_text(mut a, html.plain, "Releases")
+            })
+        })
+        html.div(mut s, fn(mut a) {
+            html.class(mut a, "side-foot")
+        }, fn(mut ft) {
+            html.a(mut ft, fn(mut a) {
+                blocks.set_href_safe(mut a, "/")
+            }, fn(mut a) {
+                html.span_text(mut a, html.plain, "← Home")
+                html.span_text(mut a, fn(mut sa) {
+                    html.class(mut sa, "sub")
+                }, "hirsel.ai")
+            })
+        })
+    })
+}
+
+pub fn render_shell(mut out: Bytes, chrome: PageChrome, sidebar: scoped fn(mut html.Writer),
+    heading: String, heading_id: String, lead: scoped fn(mut html.Writer), body: scoped fn(
+    mut html.Writer)) -> Result[(), html.Error] {
+    html.document(mut out, LANG_EN, chrome.title, fn(mut hd) {
+        write_head(mut hd, chrome.description, chrome.extra_css, chrome.extra_js)
+    }, fn(mut bd) {
+        html.div(mut bd, fn(mut a) {
+            html.class(mut a, if chrome.shell_mode == "reading" {
+                "page-shell reading"
+            } else {
+                "page-shell"
+            })
+            datastar.ds_key(mut a, Signals, option.unwrap(html.name("nav_open")), Root, fn(mut e) {
+                html.js(mut e, b"false")
+            })
+            datastar.ds_key(mut a, Signals, option.unwrap(html.name("search_open")), Root, fn(
+                mut e) {
+                html.js(mut e, b"false")
+            })
+            datastar.ds_key(mut a, Signals, option.unwrap(html.name("search_query")), Root, fn(
+                mut e) {
+                html.js(mut e, b"''")
+            })
+            datastar.ds_key(mut a, Signals, option.unwrap(html.name("search_cat")), Root, fn(
+                mut e) {
+                html.js(mut e, b"'all'")
+            })
+            datastar.ds_key(mut a, Signals, option.unwrap(html.name("theme")), Root, fn(mut e) {
+                html.js(mut e, b"'light'")
+            })
+        }, fn(mut root) {
+            rocket.declare_all(mut root)
+            render_top_header(mut root, chrome)
+            if chrome.shell_mode == "reading" {
+                let mut mcls = string.from("doc read")
+                if string.byte_len(chrome.main_class) > 0 {
+                    string.push(mut mcls, " ")
+                    string.push(mut mcls, chrome.main_class)
+                }
+                html.main(mut root, fn(mut a) {
+                    html.class(mut a, mcls)
+                }, fn(mut m) {
+                    body(mut m)
+                    html.div(mut m, fn(mut a) {
+                        html.class(mut a, "col read-end")
+                    }, fn(mut re) {
+                        render_pager(mut re, chrome.prev, chrome.next)
+                        render_footer(mut re, chrome.ref_name)
+                    })
+                })
+            } else {
+                html.div(mut root, fn(mut a) {
+                    html.class(mut a, "shell")
+                }, fn(mut sh) {
+                    sidebar(mut sh)
+                    html.main(mut sh, fn(mut a) {
+                        html.class(mut a, "doc")
+                    }, fn(mut m) {
+                        html.div(mut m, fn(mut a) {
+                            html.class(mut a, "hero-doc")
+                        }, fn(mut hero) {
+                            icons.topo_accent(mut hero)
+                            html.h1_text(mut hero, fn(mut a) {
+                                if string.byte_len(heading_id) > 0 {
+                                    blocks.set_id_safe(mut a, heading_id)
+                                }
+                            }, heading)
+                            html.p(mut hero, fn(mut a) {
+                                html.class(mut a, "lead")
+                            }, lead)
+                        })
+                        body(mut m)
+                        render_pager(mut m, chrome.prev, chrome.next)
+                        render_footer(mut m, chrome.ref_name)
+                    })
+                })
+            }
+            rocket.render_search_palette(mut root, chrome.search_total)
+        })
+    })
+}

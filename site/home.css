@@ -1,0 +1,407 @@
+:root{
+  /* one motion language: a confident deceleration; feedback quick, state changes routine, arrivals slow */
+  --ease:cubic-bezier(.16,1,.3,1);--t-press:110ms;--t-state:260ms;--t-arrive:640ms;
+  /* the notch and the home bar: zero on a desktop, so nothing there moves */
+  --sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px)}
+::selection{background:rgb(var(--red-rgb) / .2);color:var(--ink)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--cream);color:var(--ink);height:100%;overflow:hidden}
+body{margin:0;height:100%;background:var(--cream);color:var(--ink);overflow:hidden}
+/* the page claims sideways drags for walking the hill only while walking */
+body.in-walk,.panel{touch-action:pan-y pinch-zoom}
+.zoomed body.in-walk,.zoomed .panel{touch-action:auto}
+body{font:400 var(--fs-body)/1.55 var(--sans);font-kerning:normal;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:disabled{cursor:default;opacity:.38}
+a{color:inherit}
+.hero-stage{position:fixed;inset:0;width:100%;height:100dvh;overflow:hidden;z-index:1}
+/* the stage in four layers: the hill, its grain, the cover's still ground, then the flock and its scenes */
+canvas#hill,#grain,canvas#ground,canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+canvas#hill,#grain,canvas#ground{pointer-events:none}
+#grain{background-size:220px 220px}
+canvas#ground{opacity:0}
+.wmfont{font-family:var(--display);font-weight:400;font-synthesis:none;letter-spacing:-.035em}
+
+header{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:24px;padding:calc(20px + var(--sat)) max(48px,var(--sar)) 14px max(48px,var(--sal));z-index:20;background:transparent}
+header .wm{font-size:var(--fs-subhead);line-height:1;flex:none}
+header .ov-nav{margin-left:auto;display:flex;align-items:center;gap:24px;font-size:var(--fs-ui);font-weight:500;white-space:nowrap;flex:none}
+header .ov-nav a{position:relative;color:var(--mute);text-decoration:none;padding:4px 0 5px;transition:color var(--t-state) var(--ease);flex:none}
+header .ov-nav a::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1.5px;background:currentColor;transform:scaleX(0);transform-origin:left;opacity:.35;transition:transform var(--t-state) var(--ease),opacity var(--t-state) var(--ease)}
+header .ov-nav a:hover,header .ov-nav a:focus-visible{color:var(--ink)}
+header .ov-nav a:hover::after,header .ov-nav a:focus-visible::after{transform:scaleX(1)}
+header .idx{flex:1;min-width:0;display:flex;align-items:center;gap:20px}
+/* the search, then the theme switch: last in the bar, a hair from the site links, round the same box as the menu */
+header .search-tg{margin:-6px 0}
+header .theme-tg{margin:-6px -8px -6px -12px}
+/* the trail switch stays put; only the stops scroll when the header is narrow */
+header .strip{flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+header .strip::-webkit-scrollbar{display:none}
+header .strip.over{padding:0 18px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 18px),transparent)}
+/* the two trails: which one you walk, a quiet pair of words; the one underfoot sits on a patch of shade */
+.trails{display:inline-flex;flex:none;gap:2px;padding:2px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--rule)}
+.trails button{padding:3px 10px 4px;border-radius:999px;font-size:var(--fs-small);font-weight:500;line-height:1.3;color:var(--mute);white-space:nowrap;transition:color var(--t-state) var(--ease),background-color var(--t-state) var(--ease)}
+.trails button:hover,.trails button:focus-visible{color:var(--ink)}
+.trails button[aria-pressed="true"]{color:var(--ink);background:rgb(var(--ink-rgb) / .07);cursor:default}
+header .strip{position:relative;display:flex;gap:18px;font-size:var(--fs-ui);font-weight:500;white-space:nowrap}
+header .strip button{position:relative;color:var(--mute);padding:4px 0 5.5px;transition:color var(--t-state) var(--ease);flex:none}
+header .strip button::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1.5px;background:currentColor;transform:scaleX(0);transform-origin:left;opacity:.35;transition:transform var(--t-state) var(--ease),opacity var(--t-state) var(--ease)}
+header .strip button:hover,header .strip button:focus-visible{color:var(--ink)}
+header .strip button:hover::after,header .strip button:focus-visible::after{transform:scaleX(1)}
+header .strip button.on{color:var(--ink)}
+header .strip button.on::after{transform:scaleX(1);opacity:1}
+
+.land{position:fixed;left:max(48px,var(--sal));bottom:calc(74px + var(--sab));z-index:2;pointer-events:none;max-width:min(540px,calc(100% - 96px))}
+.land>*{pointer-events:auto}
+.land h1{margin:0;font-size:clamp(72px,10.5vw,148px);line-height:.82}
+.land .head{margin:18px 0 0 4px;font-size:var(--fs-head);line-height:1.2;font-weight:600;letter-spacing:-.02em;color:var(--ink);text-wrap:balance}
+.land .tag{margin:10px 0 0 5px;max-width:42ch;font-size:var(--fs-body);line-height:1.5;font-weight:400;color:var(--body-soft);text-wrap:pretty}
+.land .actions{margin:22px 0 0 4px;display:flex;flex-wrap:wrap;align-items:baseline;gap:12px 26px}
+.land .in{margin:0;font-size:var(--fs-aside);font-weight:500;line-height:1.4;padding-bottom:3px;border-bottom:1.5px solid var(--ink);border-radius:1px}
+.land .in{display:inline-flex;gap:10px;align-items:center;transition:border-color var(--t-state) var(--ease)}
+.land .in:focus-visible{outline-offset:6px}
+.land .in{white-space:nowrap}
+.land .in span{transition:transform var(--t-state) var(--ease)}
+.land .in:hover span,.land .in:focus-visible span{transform:translateX(6px)}
+.land .in:active span{transform:translateX(10px);transition-duration:var(--t-press)}
+/* the second trail: the same words a step quieter, inked when it is the one you point at */
+.land .in.alt{color:var(--mute);border-bottom-color:rgb(var(--ink-rgb) / .3);transition:color var(--t-state) var(--ease),border-color var(--t-state) var(--ease)}
+.land .in.alt:hover,.land .in.alt:focus-visible{color:var(--ink);border-bottom-color:var(--ink)}
+
+/* Quiet bottom-left install command — no proof strip, no divider across the grass */
+.foot-strip{position:fixed;left:max(48px,var(--sal));bottom:calc(20px + var(--sab));z-index:2;max-width:calc(100% - 96px);display:flex;align-items:center;gap:14px}
+.rel-link{font:400 var(--fs-meta)/1 var(--mono);color:var(--mute);text-decoration:none;border-bottom:1px solid var(--rule);padding-bottom:2px;white-space:nowrap;transition:color var(--t-state) var(--ease),border-color var(--t-state) var(--ease)}
+.rel-link:hover,.rel-link:focus-visible{color:var(--ink);border-bottom-color:var(--ink)}
+.install-btn{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border:1px solid var(--rule);border-radius:999px;background:rgb(var(--cream-rgb) / .72);font:400 var(--fs-meta)/1 var(--mono);color:var(--mute);white-space:nowrap;max-width:100%;transition:color var(--t-state) var(--ease),border-color var(--t-state) var(--ease),background-color var(--t-state) var(--ease),transform var(--t-press) var(--ease)}
+.install-btn:hover,.install-btn:focus-visible{color:var(--ink);border-color:var(--rule-strong);background:rgb(var(--cream-rgb) / .92)}
+.install-btn:active{transform:scale(.98)}
+.install-btn.ok{color:var(--ink);border-color:var(--ink)}
+.install-btn code{font:inherit}
+.install-btn svg{width:12.5px;height:12.5px;flex:none}
+.install-btn .ic-ok,.install-btn.ok .ic-copy{display:none}
+.install-btn.ok .ic-ok{display:block}
+.install-btn .cp-done{display:none;font-family:var(--sans);font-weight:500;font-size:var(--fs-meta)}
+.install-btn.ok .cp-done{display:inline}
+
+.panel{position:fixed;left:max(48px,var(--sal));top:50%;transform:translateY(-50%);width:340px;z-index:2}
+.panel h2{margin:0;font:400 var(--fs-title)/1.1 var(--display);font-synthesis:none;letter-spacing:-.025em;text-wrap:balance}
+.panel .body{margin:0;font-size:var(--fs-body);line-height:1.58;color:var(--body);max-width:34ch;text-wrap:pretty}
+.panel .body p{margin:0}
+.panel .body .half{margin-top:12px}
+.panel .body .half b{font-weight:600;color:var(--ink);text-transform:capitalize}
+.panel .body .half b::after{content:".\2002"}
+.panel .body .half p{display:inline}
+.panel .body code{font-family:var(--mono);font-size:var(--fs-code-in);color:var(--ink);overflow-wrap:anywhere}
+.det{margin-top:14px}
+.det button{display:inline-flex;align-items:center;gap:7px;font-size:var(--fs-ui);font-weight:500;color:var(--mute);border-bottom:1px solid var(--rule);padding-bottom:1px;transition:color var(--t-state) var(--ease),border-color var(--t-state) var(--ease)}
+.det button svg{width:13px;height:13px;flex:none;transition:transform var(--t-state) var(--ease)}
+.det button:hover,.det button:focus-visible{color:var(--ink);border-bottom-color:var(--ink)}
+.det button:hover svg,.det button:focus-visible svg{transform:rotate(-60deg)}
+/* the deep dive: closed, one more quiet row like Replay; open, the property as Hirsel source on oat */
+/* In words, in code, a quiz: three readings of one slot. All stand in the same grid cell,
+   so the slot is always as tall as the tallest and switching moves nothing; only opacity changes.
+   The outgoing reading leaves quickly, the incoming one follows a beat behind, so they never mix. */
+.slot{display:grid;margin-top:20px}
+.slot>*{grid-area:1/1;min-width:0}
+.panel .body,.panel .code,.panel .quiz{transition:opacity 120ms var(--ease),visibility 0s linear 120ms}
+.panel:not([data-r=words]) .body,.panel:not([data-r=code]) .code,.panel:not([data-r=quiz]) .quiz{opacity:0;visibility:hidden}
+.panel[data-r=words] .body,.panel[data-r=code] .code,.panel[data-r=quiz] .quiz{transition:opacity 200ms var(--ease) 70ms,visibility 0s}
+/* the third reading: one question for the stop. A right answer is stamped in ink, a wrong one is
+   underlined in red, as the one refusal on the page is; progress is the grass's moss */
+.slot>.quiz{margin:0;padding:0;border:0}
+.quiz .qq{float:left;width:100%;padding:0;margin:0 0 12px;font:600 var(--fs-body)/1.42 var(--sans);color:var(--ink);letter-spacing:-.01em;text-wrap:pretty}
+.quiz .qq+*{clear:both}
+.quiz .qq code{font-family:var(--mono);font-size:var(--fs-code-in);font-weight:500}
+.deep .tally{margin-left:auto;align-self:center;font:500 var(--fs-meta)/1 var(--mono);color:var(--mute);font-variant-numeric:tabular-nums}
+header .strip button.done::before{content:"";position:absolute;right:-9px;top:50%;width:6px;height:3px;margin-top:-2px;background:var(--moss);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.ticks i.done{background:var(--moss)}
+.list ol button.done i{background:var(--moss)}
+.deep{display:flex;gap:18px;padding-top:14px}
+.det:not([hidden])+.deep{padding-top:10px}
+.deep button{position:relative;font-size:var(--fs-ui);font-weight:500;color:var(--mute);padding:3px 0 4px;transition:color var(--t-state) var(--ease)}
+.deep button::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1.5px;background:currentColor;transform:scaleX(0);transform-origin:left;opacity:.35;transition:transform var(--t-state) var(--ease),opacity var(--t-state) var(--ease)}
+.deep button:hover,.deep button:focus-visible,.deep button[aria-pressed="true"]{color:var(--ink)}
+.deep button:hover::after,.deep button:focus-visible::after{transform:scaleX(1)}
+.deep button[aria-pressed="true"]::after{transform:scaleX(1);opacity:1}
+.deep button[aria-pressed="true"]{cursor:default}
+/* the snippet: set in the page's own ink on the cream, no box, coloured by the editor grammar in
+   the hill's own earth. Keywords carry weight; a name being defined carries weight in umber, the
+   tone of the hill's turned soil; types sit in that umber at text weight; numbers and booleans take
+   the grass's moss; operators and punctuation recede to a light ink, comments and prompts to the
+   muted grey. Red belongs to the one refusal or failure only: its code is underlined in red and its
+   comment is red. Lines keep their exact spacing; a size is fitted so code lines hold whole, and
+   only a line still too long breaks, at a space, under a hanging indent. */
+.slot>.body,.code,.slot>.quiz{align-self:start;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
+.slot>.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}
+.code{--faint:rgb(var(--ink-rgb) / .46)}
+.code pre{margin:0;padding-bottom:4px;font:400 var(--fs-small)/1.62 var(--mono);color:var(--ink);tab-size:2;font-variant-ligatures:none}
+.code pre>span{display:block;white-space:pre-wrap;overflow-wrap:normal;word-break:normal;padding-left:2ch;text-indent:-2ch}
+.code .k{font-weight:600}
+.code .d{font-weight:600;color:var(--umber)}
+.code .t{color:var(--umber)}
+.code .v{color:var(--moss)}
+.code .o{color:var(--faint)}
+.code .c,.code .p{color:var(--mute)}
+.code pre .no .c,.code pre .out{color:var(--red)}
+.code .x{text-decoration:underline 1.5px var(--red);text-underline-offset:.5em;text-decoration-skip-ink:none}
+.code pre ::selection{background:rgb(var(--red-rgb) / .18)}
+/* CHECK_CORE css: generated by tools/site_checks.py; do not edit */
+.opts{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.opt{position:relative;display:grid;grid-template-columns:auto 1fr 20px;align-items:center;gap:10px;width:100%;
+  min-height:38px;padding:7px 10px 8px 12px;border-radius:10px;text-align:left;font-size:var(--fs-ui);line-height:1.35;color:var(--ink);
+  box-shadow:inset 0 0 0 1px var(--rule-strong);
+  transition:box-shadow var(--t-press) var(--ease),background-color 260ms var(--ease),opacity 260ms var(--ease),color var(--t-press) var(--ease),transform var(--t-press) var(--ease)}
+.opt .k{font:500 var(--fs-meta)/1 var(--mono);color:var(--mute);font-variant-numeric:tabular-nums}
+.opt code,.fb code,.qq code{font-family:var(--mono);font-size:var(--fs-code-in);color:var(--ink);overflow-wrap:anywhere}
+.opt:focus-visible{outline-offset:2px}
+.opt:not([aria-disabled]):hover{box-shadow:inset 0 0 0 1px var(--ink)}
+.opt:not([aria-disabled]):active{box-shadow:inset 0 0 0 1px var(--ink);transform:translateY(1px)}
+.opt[aria-disabled]{cursor:default}
+.opt .stamp{width:20px;height:20px;color:var(--ink);opacity:0;transform:rotate(var(--rot,-5deg))}
+.opt.ok{background:var(--paper);box-shadow:inset 0 0 0 1px var(--ink)}
+.opt.ok .stamp{opacity:1}
+.opt.ok.now{animation:ck-press 220ms var(--ease)}
+.opt.ok.now .stamp{animation:ck-stamp 240ms var(--ease) both}
+.opt.dim{opacity:.5}
+.opt.no{color:var(--mute)}
+.opt .t{text-decoration:underline 1.5px transparent;text-underline-offset:.32em;text-decoration-skip-ink:none;transition:text-decoration-color 160ms var(--ease)}
+.opt.no .t{text-decoration-color:var(--red)}
+.opt.no.now{animation:ck-nudge 240ms var(--ease)}
+.ck-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* the feedback line is as tall as the longest thing it can say, so an answer moves nothing */
+.fb{display:grid;margin:12px 0 0;min-height:3em;font-size:var(--fs-ui);line-height:1.5;color:var(--body,#2b2a26);text-wrap:pretty}
+.fb>*{grid-area:1/1;min-width:0}
+.fb .fbs{visibility:hidden}
+.fb b{font-weight:600;color:var(--ink)}
+.fb.no .fbm b{color:var(--red)}
+.fb .fbm.now{animation:ck-fb 200ms var(--ease) 60ms both}
+.fb .again{display:inline-block;line-height:inherit;margin-left:8px;font-size:var(--fs-small);color:var(--mute);border-bottom:1px solid var(--rule);padding-bottom:1px}
+.fb button.again:hover,.fb button.again:focus-visible{color:var(--ink);border-bottom-color:var(--ink)}
+@keyframes ck-stamp{0%{opacity:0;transform:rotate(var(--rot)) scale(1.32)}55%{opacity:1;transform:rotate(var(--rot)) scale(.94)}100%{opacity:1;transform:rotate(var(--rot)) scale(1)}}
+@keyframes ck-press{35%{transform:translateY(1.5px)}}
+@keyframes ck-nudge{25%{transform:translateX(-3px)}60%{transform:translateX(2px)}}
+@keyframes ck-fb{from{opacity:0}}
+@media not ((hover:hover) and (pointer:fine)){ .opt{grid-template-columns:1fr 20px} .opt .k{display:none} }
+@media (max-width:700px){
+  .opts{gap:0;border-radius:10px;box-shadow:inset 0 0 0 1px var(--rule-strong)}
+  .opt{border-radius:0;box-shadow:none;min-height:40px}
+  .opts li+li .opt{box-shadow:inset 0 1px 0 var(--rule)}
+  .opt::before{content:"";position:absolute;inset:-2px 0}
+  .opts li:first-child .opt{border-radius:10px 10px 0 0}.opts li:last-child .opt{border-radius:0 0 10px 10px}
+  .opts .opt.ok{box-shadow:inset 0 0 0 1px var(--ink)}
+  .fb{font-size:var(--fs-small)}
+}
+@media (prefers-reduced-motion:reduce){
+  .opt,.opt .t{transition:none}
+  .opt.now,.opt.now .stamp,.fb .fbm.now{animation:none!important}
+}
+/* end CHECK_CORE css */
+.walk{display:flex;justify-content:space-between;gap:16px;margin-top:28px;padding-top:16px;border-top:1px solid var(--rule);font-size:var(--fs-ui);font-weight:500}
+.walk button{color:var(--mute);transition:color var(--t-state) var(--ease)} .walk button:hover,.walk button:focus-visible{color:var(--ink)}
+.walk .ar{display:inline-block;font-style:normal;transition:transform var(--t-state) var(--ease)}
+#prevBtn:hover .ar,#prevBtn:focus-visible .ar{transform:translateX(-4px)}
+#nextBtn:hover .ar,#nextBtn:focus-visible .ar{transform:translateX(4px)}
+/* the walk's last stop: quiet handoff out to Docs, Packages, Gallery and Blog */
+.walk a{text-decoration:none;color:var(--mute);transition:color var(--t-state) var(--ease)} .walk a:hover,.walk a:focus-visible{color:var(--ink)}
+.walk{flex-wrap:wrap;row-gap:10px}
+.walk .nx{margin-left:auto}
+/* a trail's last stop: on to the other trail, in ink; under it, out to Docs, Packages, Gallery and Blog */
+.walk .nx.over{color:var(--ink)}
+.walk .end-links{flex-basis:100%;display:flex;justify-content:flex-end;align-items:baseline;gap:14px;font-size:var(--fs-small)}
+.walk .end-links a{border-bottom:1px solid rgb(var(--ink-rgb) / .22);padding-bottom:1px}
+.walk .end-links a:hover,.walk .end-links a:focus-visible{border-bottom-color:var(--ink)}
+.handoff{display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--rule);flex-wrap:wrap;align-items:baseline;gap:6px 14px;font-size:var(--fs-meta);color:var(--mute)}
+.handoff button{font-size:var(--fs-small);font-weight:600;color:var(--ink);margin-right:4px}
+.handoff a{text-decoration:none;border-bottom:1px solid rgb(var(--ink-rgb) / .26);padding-bottom:1px}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+
+/* a stop read two ways: both readings share each cell, only the open one shows */
+.panel h2,.panel .body,.panel .code{display:grid}
+.panel h2>.vt,.panel .body>.bv,.panel .code>.cv{grid-area:1/1;min-width:0}
+.panel .vt:not(.on),.panel .bv:not(.on),.panel .cv:not(.on){visibility:hidden}
+.views{display:inline-flex;gap:2px;padding:2px;margin-top:14px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--rule)}
+.views button{padding:4px 12px 5px;border-radius:999px;font-size:var(--fs-small);font-weight:500;line-height:1.3;color:var(--mute);white-space:nowrap;transition:color var(--t-state) var(--ease),background-color var(--t-state) var(--ease)}
+.views button:hover,.views button:focus-visible{color:var(--ink)}
+.views button[aria-pressed="true"]{color:var(--ink);background:rgb(var(--ink-rgb) / .08);cursor:default}
+.views+.slot{margin-top:16px}
+/* the scene's controls: quiet outlined buttons; a switch that is on is inked */
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.acts button{display:inline-flex;align-items:center;gap:7px;padding:5px 13px 6px;border-radius:999px;font-size:var(--fs-small);font-weight:500;line-height:1.3;color:var(--ink);box-shadow:inset 0 0 0 1px var(--rule-strong);transition:background-color var(--t-state) var(--ease),color var(--t-state) var(--ease),box-shadow var(--t-state) var(--ease),transform var(--t-press) var(--ease)}
+.acts button:hover{box-shadow:inset 0 0 0 1px var(--ink)}
+.acts button:active{transform:scale(.97)}
+.acts button[aria-pressed]::before{content:"";width:7px;height:7px;border-radius:50%;box-shadow:inset 0 0 0 1.3px currentColor;flex:none}
+.acts button[aria-pressed="true"]{background:var(--ink);color:var(--cream);box-shadow:inset 0 0 0 1px var(--ink)}
+.acts button[aria-pressed="true"]::before{background:currentColor}
+.code .ccap{margin:0 0 8px;font-size:var(--fs-meta);line-height:1.4;font-weight:600;color:var(--mute)}
+.code .src{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0 2px;font-size:var(--fs-meta);line-height:1.4}
+.code .src a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--rule-strong);padding-bottom:1px;transition:color var(--t-state) var(--ease),border-color var(--t-state) var(--ease)}
+.code .src a::after{content:" \2197";font-size:.9em}
+.code .src a:hover,.code .src a:focus-visible{color:var(--ink);border-bottom-color:var(--ink)}
+/* the scene's caption: one line of small type under the drawing */
+.cap{position:absolute;left:50%;top:0;margin:0;transform:translateX(-50%);max-width:calc(100% - 32px);font-size:var(--fs-small);line-height:1.35;font-weight:500;color:var(--mute);text-align:center;text-wrap:balance;pointer-events:none;z-index:1}
+.cap{width:max-content}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+@media (max-width:700px){
+  .views{margin-top:10px}
+  .views button{padding:7px 12px 8px}
+  .views+.slot{margin-top:10px}
+  .acts{margin-top:10px}
+  .acts button{padding:8px 13px 9px}
+  .cap{font-size:var(--fs-meta)}
+}
+@media (max-width:1120px){
+  body.in-walk header .ov-nav{display:none}
+  body.in-walk header .search-tg{margin-left:auto}
+}
+@media (max-width:1000px) and (min-width:701px){
+  .panel{width:300px}
+  .panel h2{font-size:var(--fs-head)}
+  .panel .body{font-size:var(--fs-aside)}
+}
+@media (max-width:920px) and (min-width:701px){
+  header{padding:calc(18px + var(--sat)) max(32px,var(--sar)) 14px max(32px,var(--sal));gap:20px}
+  header .strip{gap:13px;font-size:var(--fs-small)}
+  .land,.panel,.foot-strip{left:max(32px,var(--sal))}
+}
+/* tablets: the scene takes the full width above, the text sits below on a readable measure */
+@media (max-width:900px) and (min-width:701px){
+  .quiz .qq,.quiz .opts,.quiz .fb{max-width:46ch}
+  .panel{right:max(32px,var(--sar));top:auto;bottom:calc(24px + var(--sab));transform:none;width:auto;max-width:600px;max-height:46vh;overflow:auto}
+  .panel .body{max-width:62ch}
+  .walk{margin-top:16px;padding-top:12px}
+}
+@media (max-width:700px){
+  header{padding:calc(14px + var(--sat)) max(18px,var(--sar)) 10px max(18px,var(--sal));gap:10px}
+  body.in-walk header{padding:calc(12px + var(--sat)) max(16px,var(--sar)) 0 max(16px,var(--sal))}
+  /* phone targets are 44px; the negative margins keep the header the height it was, so the ridge stays put */
+  header .wm{font-size:var(--fs-lead);padding:10px 6px 10px 0;margin:-10px -6px -10px 0}
+  header .ov-nav{gap:16px;font-size:var(--fs-small)}
+  header .idx{display:none}
+  .land{left:max(18px,var(--sal));right:max(18px,var(--sar));bottom:calc(68px + var(--sab));max-width:none}
+  .land h1{font-size:64px}
+  .land .head{font-size:var(--fs-subhead);margin-top:12px;margin-left:2px}
+  .land .tag{font-size:var(--fs-ui);margin-top:8px;margin-left:2px}
+  .land .actions{margin-top:14px;margin-left:2px;gap:10px 22px}
+  .land .in{position:relative;font-size:var(--fs-ui)}
+  .land .in::after{content:"";position:absolute;inset:-8px -8px -6px}
+  .foot-strip{left:max(18px,var(--sal));bottom:calc(18px + var(--sab));max-width:calc(100% - 36px)}
+  .install-btn{font-size:var(--fs-micro);padding:5px 9px}
+  .rel-link{display:none}
+  .install-btn code{overflow:hidden;text-overflow:ellipsis}
+  .panel{left:max(16px,var(--sal));right:max(16px,var(--sar));top:auto;bottom:calc(var(--bar) + var(--sab) + 12px);transform:none;width:auto;max-height:52vh;overflow:auto;overscroll-behavior:contain}
+  .panel h2{font-size:var(--fs-head)}
+  .slot{margin-top:10px}
+  .panel .body{font-size:var(--fs-aside);line-height:1.5;max-width:none}
+  .panel .body .half{margin-top:8px}
+  .det{margin-top:8px}
+  .deep{padding:8px 0 6px;gap:22px}
+  .det:not([hidden])+.deep{padding-top:6px}
+  /* a thumb-sized target round each word, without moving the row */
+  .deep button::before{content:"";position:absolute;inset:-12px -11px -6px}
+  .code pre{line-height:1.55}
+  .quiz .qq{font-size:var(--fs-aside);margin-bottom:10px}
+  .walk{display:none}
+  .handoff{display:flex}
+}
+/* the search joins the bar: on a phone GitHub steps out (every other page keeps it in its bar) and the
+   site links close up so the rest still fit a 390px phone, and X steps out below 375px */
+@media (max-width:480px){header .ov-nav a[href="https://github.com/hirsel-lang/hirsel"]{display:none}}
+@media (max-width:420px){header .ov-nav{gap:12px;font-size:var(--fs-small)}}
+@media (max-width:389px){header .ov-nav{gap:9px}}
+@media (max-width:374px){header .ov-nav a[href^="https://x.com/"]{display:none}}
+@media (max-width:340px){.deep .tally{display:none}}
+/* a phone walks the hill from the bottom, under the thumb: back, where you are (which opens the
+   whole list), on. The same hairline and muted arrows as the walk row it stands in for. */
+:root{--bar:52px}
+.bar{display:none;position:fixed;left:max(16px,var(--sal));right:max(16px,var(--sar));bottom:0;z-index:3;height:calc(var(--bar) + var(--sab));padding-bottom:var(--sab);align-items:center;justify-content:space-between;border-top:1px solid var(--rule)}
+.bar .step{width:48px;height:48px;display:inline-flex;align-items:center;font-size:var(--fs-lead);color:var(--mute);transition:color var(--t-state) var(--ease)}
+.bar .step .ar{display:inline-block;font-style:normal;transition:transform var(--t-press) var(--ease)}
+#bPrev{justify-content:flex-start}
+#bNext{justify-content:flex-end}
+/* a trail's last stop: the forward step crosses to the other trail, so it is inked */
+#bNext.over{color:var(--ink)}
+.bar .step:not(:disabled):active{color:var(--ink)}
+#bPrev:not(:disabled):active .ar{transform:translateX(-4px)}
+#bNext:not(:disabled):active .ar{transform:translateX(4px)}
+.bar .now{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:0;height:48px;padding:0 14px;border-radius:10px;transition:background-color var(--t-state) var(--ease)}
+.bar .now:active{background:rgb(var(--ink-rgb) / .05)}
+.bar .name{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-ui);font-weight:600;line-height:1;white-space:nowrap}
+.bar .name svg{width:10px;height:10px;flex:none;color:var(--mute)}
+/* small patches, one per stop on this trail: the one you stand on is inked */
+.ticks{display:flex;gap:4px}
+.ticks i{width:12px;height:6px;background:var(--tick);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);transition:background-color var(--t-state) var(--ease)}
+.ticks i.on,.ticks i.on.done{background:var(--ink)}
+header .menu{display:none;align-items:center;justify-content:center;width:44px;height:44px;margin:-4px 4px -4px 0;border-radius:50%;color:var(--ink);opacity:.82}
+header .menu svg{width:20px;height:20px;display:block}
+header .menu:active{background:rgb(var(--ink-rgb) / .06)}
+/* the whole list: a sheet up from the bottom edge, where the thumb already is */
+.list{position:fixed;inset:auto 0 0;margin:0;width:auto;max-width:none;max-height:min(88dvh,640px);overflow:auto;overscroll-behavior:contain;
+  padding:8px max(12px,var(--sar)) calc(12px + var(--sab)) max(12px,var(--sal));border:0;border-radius:16px 16px 0 0;background:var(--cream);color:var(--ink);
+  box-shadow:0 -10px 32px rgb(var(--shade-rgb) / .10),0 -1px 0 var(--rule);
+  transition:transform 420ms var(--ease),overlay 420ms allow-discrete,display 420ms allow-discrete}
+/* the sheet goes faster than it came */
+.list:not([open]){transform:translateY(100%);transition-duration:300ms}
+@starting-style{.list[open]{transform:translateY(100%)}}
+.list::backdrop{background:rgb(var(--shade-rgb) / .16);opacity:1;transition:opacity var(--t-state) var(--ease),overlay var(--t-state) allow-discrete,display var(--t-state) allow-discrete}
+.list:not([open])::backdrop{opacity:0}
+@starting-style{.list[open]::backdrop{opacity:0}}
+.list .top{display:flex;align-items:center;justify-content:space-between;padding:0 0 4px 12px}
+.list .top .wmfont{font-size:var(--fs-lead);line-height:1}
+.list .x{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:var(--mute)}
+.list .x svg{width:16px;height:16px}
+.list .x:active{background:rgb(var(--ink-rgb) / .06)}
+.list .trails{display:flex;margin:2px 12px 10px}
+.list .trails button{flex:1;min-height:40px;font-size:var(--fs-aside)}
+.list ol{list-style:none;margin:0;padding:0}
+.list li+li{border-top:1px solid var(--rule)}
+.list li:first-child{margin-bottom:6px;border-bottom:1px solid var(--rule)}
+.list li:nth-child(2){border-top:0}
+.list ol button{display:flex;align-items:center;gap:14px;width:100%;min-height:48px;padding:0 12px;font-size:var(--fs-body);font-weight:500;color:var(--mute);text-align:left;border-radius:8px;transition:color var(--t-state) var(--ease),background-color var(--t-state) var(--ease)}
+.list ol button i{width:14px;height:7px;flex:none;background:var(--tick-soft);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.list ol button:active{background:rgb(var(--ink-rgb) / .05)}
+.list ol button[aria-current]{color:var(--ink);font-weight:600}
+.list ol button[aria-current] i,.list ol button[aria-current].done i{background:var(--ink)}
+@media (max-width:700px){.bar{display:flex}}
+/* a phone on its side: one short row for the bar, and the text scrolls sooner so the scene keeps its ground */
+@media (max-width:700px) and (max-height:480px){
+  :root{--bar:44px}
+  .bar .step,.bar .now{height:44px}
+  .bar .ticks{display:none}
+  .panel{max-height:44vh}
+}
+/* words on their way out: a copy of what was read, fading where it stood while the new words wait */
+.leaving{pointer-events:none}
+/* the Lean proof of Safe: one card over the hill, on the page's own cream, opened from a pill on the stop */
+.lean{width:min(540px,calc(100% - 32px));max-height:min(86dvh,640px);margin:auto;padding:20px 24px 22px;overflow:auto;overscroll-behavior:contain;border:0;border-radius:14px;
+  background:var(--cream);color:var(--ink);box-shadow:0 18px 48px rgb(var(--shade-rgb) / .14),0 0 0 1px var(--rule);
+  opacity:1;transform:none;transition:opacity 260ms var(--ease),transform 260ms var(--ease),overlay 260ms allow-discrete,display 260ms allow-discrete}
+.lean:not([open]){opacity:0;transform:translateY(8px);transition-duration:180ms}
+@starting-style{.lean[open]{opacity:0;transform:translateY(8px)}}
+.lean::backdrop{background:rgb(var(--shade-rgb) / .16);opacity:1;transition:opacity var(--t-state) var(--ease),overlay var(--t-state) allow-discrete,display var(--t-state) allow-discrete}
+.lean:not([open])::backdrop{opacity:0}
+@starting-style{.lean[open]::backdrop{opacity:0}}
+.lean .top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:0 -10px 0 0}
+.lean h2{margin:6px 0 0;font:400 var(--fs-head)/1.12 var(--display);font-synthesis:none;letter-spacing:-.02em;text-wrap:balance}
+.lean .x{flex:none;width:44px;height:44px;margin-top:-6px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:var(--mute);transition:color var(--t-state) var(--ease),background-color var(--t-state) var(--ease)}
+.lean .x svg{width:16px;height:16px}
+.lean .x:hover,.lean .x:focus-visible{color:var(--ink);background:rgb(var(--ink-rgb) / .06)}
+.lean>p{margin:12px 0 0;font-size:var(--fs-aside);line-height:1.55;color:var(--body);max-width:52ch;text-wrap:pretty}
+.lean .code{margin-top:16px;padding-top:14px;border-top:1px solid var(--rule);overflow:visible}
+.lean .code+.code{margin-top:14px}
+.lean .src{margin-top:14px}
+@media (max-width:700px){.lean{padding:16px 18px 18px}.lean h2{font-size:var(--fs-subhead)}.lean>p{font-size:var(--fs-ui)}}
+@media (hover:hover){
+  .bar a.step:hover,.bar .step:not(:disabled):hover,.list ol button:hover,.list .x:hover{color:var(--ink)}
+  header .menu:hover{opacity:1;background:rgb(var(--ink-rgb) / .06)}
+}
+@media (prefers-reduced-motion:reduce){
+  /* no travel: state still changes colour and weight, nothing slides or turns */
+  header .strip button::after{transition:opacity var(--t-state) var(--ease)}
+  .land .in span,.walk .ar,header .gh svg,.det button svg,.bar .ar{transform:none!important}
+  .panel .body,.panel .code,.panel .quiz,.panel[data-r] :is(.body,.code,.quiz){transition:none}
+  .list,.list:not([open]){transform:none;transition:opacity var(--t-state) var(--ease),overlay var(--t-state) allow-discrete,display var(--t-state) allow-discrete}
+  .list:not([open]){opacity:0}
+  @starting-style{.list[open]{opacity:0}}
+  .lean,.lean:not([open]){transform:none}
+  @starting-style{.lean[open]{transform:none}}
+}

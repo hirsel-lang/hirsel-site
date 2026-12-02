@@ -1,0 +1,839 @@
+// Typed Datastar Rocket v1.0.5 components for hirsel.ai.
+// All components use hirsel.ai/datastar's typed Component[T], PropCodec, scoped $$,
+// __root signals, and zero external CDN runtime scripts.
+const CLICK: html.Name = option.unwrap(html.name("click"))
+
+const INPUT_EVT: html.Name = option.unwrap(html.name("input"))
+
+const KEYDOWN_WIN: html.Name = option.unwrap(html.name("keydown__window"))
+
+const KEYDOWN: html.Name = option.unwrap(html.name("keydown"))
+
+const OK_CLS: html.Name = option.unwrap(html.name("ok"))
+
+const OPEN_CLS: html.Name = option.unwrap(html.name("open"))
+
+const ARIA_LABEL: html.Name = option.unwrap(html.name("label"))
+
+const ATTR_ARIA_LABEL: html.Name = option.unwrap(html.name("aria-label"))
+
+const ARIA_EXPANDED: html.Name = option.unwrap(html.name("aria-expanded"))
+
+const ARIA_SELECTED: html.Name = option.unwrap(html.name("aria-selected"))
+
+const ARIA_CHECKED: html.Name = option.unwrap(html.name("aria-checked"))
+
+const ARIA_HASPOPUP: html.Name = option.unwrap(html.name("haspopup"))
+
+const ARIA_LIVE: html.Name = option.unwrap(html.name("live"))
+
+const ARIA_AUTOCOMPLETE: html.Name = option.unwrap(html.name("autocomplete"))
+
+const ROLE_DIALOG: html.Name = option.unwrap(html.name("dialog"))
+
+const ROLE_COMBOBOX: html.Name = option.unwrap(html.name("combobox"))
+
+const ROLE_RADIOGROUP: html.Name = option.unwrap(html.name("radiogroup"))
+
+const ROLE_RADIO: html.Name = option.unwrap(html.name("radio"))
+
+const ROLE_LISTBOX: html.Name = option.unwrap(html.name("listbox"))
+
+const ROLE_NOTE: html.Name = option.unwrap(html.name("note"))
+
+const SIG_COPIED_INIT: html.Name = option.unwrap(html.name("copied__ifmissing"))
+
+const SIG_OPEN_INIT: html.Name = option.unwrap(html.name("open__ifmissing"))
+
+const SIG_ACTIVE_INIT: html.Name = option.unwrap(html.name("active__ifmissing"))
+
+const SIG_SEARCH_QUERY: html.Name = option.unwrap(html.name("search_query"))
+
+const TITLE_ATTR: html.Name = option.unwrap(html.name("title"))
+
+// ---- 1. <hirsel-theme-toggle> ---------------------------------------------------------------
+pub type ThemeToggleProps {
+    light_color: String,
+    dark_color: String,
+}
+
+pub fn theme_toggle_component() -> datastar.Component[ThemeToggleProps] {
+    let fields: List[datastar.Field[ThemeToggleProps]] =[
+        datastar.field("lightColor", datastar.string_prop(), fn(p: ThemeToggleProps) -> String {
+            string.from(p.light_color)
+        }),
+        datastar.field("darkColor", datastar.string_prop(), fn(p: ThemeToggleProps) -> String {
+            string.from(p.dark_color)
+        }),
+    ]
+    datastar.component(option.unwrap(html.custom_tag("hirsel-theme-toggle")), Light, Children,
+        take fields)
+}
+
+pub fn declare_theme_toggle(mut h: html.Writer) {
+    let comp = theme_toggle_component()
+    datastar.declare(mut h, comp, fn(mut w) {
+        html.button(mut w, fn(mut a) {
+            html.class(mut a, "theme-tg")
+            html.set_id(mut a, option.unwrap(html.id(string.from("themeTg"))))
+            html.button_type(mut a, Button)
+            datastar.ds(mut a, Init, fn(mut e) {
+                html.js(mut e,
+                    b"$theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'")
+            })
+            datastar.ds_key(mut a, Attr, ATTR_ARIA_LABEL, Local, fn(mut e) {
+                html.js(mut e,
+                    b"$theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'")
+            })
+            datastar.ds_key(mut a, Attr, TITLE_ATTR, Local, fn(mut e) {
+                html.js(mut e,
+                    b"$theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'")
+            })
+            datastar.on(mut a, CLICK, fn(mut e) {
+                html.js(mut e,
+                    b"$theme = $theme === 'dark' ? 'light' : 'dark'; var d = document.documentElement; d.dataset.theme = $theme; d.style.colorScheme = $theme; var m = document.querySelector('meta[name=\"theme-color\"]'); if (m) m.content = $theme === 'dark' ? $$props.darkColor : $$props.lightColor; try { localStorage.setItem('hirsel-theme', $theme); } catch (err) {} var hn = location.hostname; document.cookie = 'hirsel_theme=' + $theme + '; path=/; max-age=31536000; SameSite=Lax' + (hn === 'hirsel.ai' || hn.endsWith('.hirsel.ai') ? '; domain=.hirsel.ai' : '') + (location.protocol === 'https:' ? '; Secure' : ''); window.dispatchEvent(new CustomEvent('hirsel:theme', { detail: $theme }))")
+            })
+        }, fn(mut b) {
+            icons.moon(mut b)
+            icons.sun(mut b)
+        })
+    })
+}
+
+pub fn render_theme_toggle(mut h: html.Writer) {
+    let comp = theme_toggle_component()
+    let props = ThemeToggleProps(light_color: "#FBF6EC", dark_color: "#141311")
+    datastar.instance(mut h, comp, take props, html.plain, html.empty)
+}
+
+// ---- 2. <hirsel-copy-button> ----------------------------------------------------------------
+pub type CopyButtonProps {
+    copy_text: String,
+    label: String,
+    done_label: String,
+    from_code: bool,
+    variant: String,
+}
+
+pub fn copy_button_component() -> datastar.Component[CopyButtonProps] {
+    let fields: List[datastar.Field[CopyButtonProps]] =[
+        datastar.field("copyText", datastar.string_prop(), fn(p: CopyButtonProps) -> String {
+            string.from(p.copy_text)
+        }),
+        datastar.field("label", datastar.string_prop(), fn(p: CopyButtonProps) -> String {
+            string.from(p.label)
+        }),
+        datastar.field("doneLabel", datastar.string_prop(), fn(p: CopyButtonProps) -> String {
+            string.from(p.done_label)
+        }),
+        datastar.field("fromCode", datastar.bool_prop(), fn(p: CopyButtonProps) -> bool {
+            p.from_code
+        }),
+        datastar.field("variant", datastar.one_of(datastar.string_prop(),["pill", "code",
+            "install"]), fn(p: CopyButtonProps) -> String {
+            string.from(p.variant)
+        }),
+    ]
+    datastar.component(option.unwrap(html.custom_tag("hirsel-copy-button")), Light, Children,
+        take fields)
+}
+
+pub fn declare_copy_button(mut h: html.Writer) {
+    let comp = copy_button_component()
+    let copied_sig = option.unwrap(datastar.local_signal(b"copied"))
+    datastar.declare(mut h, comp, fn(mut w) {
+        html.button(mut w, fn(mut a) {
+            html.button_type(mut a, Button)
+            html.aria(mut a, ARIA_LIVE, "polite")
+            datastar.ds_key(mut a, Signals, SIG_COPIED_INIT, Local, fn(mut e) {
+                html.js(mut e, b"false")
+            })
+            datastar.ds_key(mut a, Class, option.unwrap(html.name("pill-copy")), Local, fn(mut e) {
+                html.js(mut e, b"$$props.variant === 'pill'")
+            })
+            datastar.ds_key(mut a, Class, option.unwrap(html.name("code-copy")), Local, fn(mut e) {
+                html.js(mut e, b"$$props.variant === 'code'")
+            })
+            datastar.ds_key(mut a, Class, option.unwrap(html.name("install-btn")), Local, fn(
+                mut e) {
+                html.js(mut e, b"$$props.variant === 'install'")
+            })
+            datastar.ds_key(mut a, Class, OK_CLS, Local, fn(mut e) {
+                datastar.scoped_signal(mut e, copied_sig)
+            })
+            datastar.ds_key(mut a, Attr, ATTR_ARIA_LABEL, Local, fn(mut e) {
+                html.js(mut e, b"$$props.label")
+            })
+            datastar.on(mut a, CLICK, fn(mut e) {
+                html.js(mut e,
+                    b"var raw = $$props.fromCode ? ((el.closest('.code-block') && el.closest('.code-block').querySelector('pre code')) ? el.closest('.code-block').querySelector('pre code').innerText : '') : $$props.copyText; var txt = raw.endsWith('\\n') ? raw.slice(0, -1) : raw; var ok = function(){ ")
+                datastar.scoped_signal(mut e, copied_sig)
+                html.js(mut e, b" = true; setTimeout(function(){ ")
+                datastar.scoped_signal(mut e, copied_sig)
+                html.js(mut e,
+                    b" = false; }, 1600); }; if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(ok, ok); } else { ok(); }")
+            })
+        }, fn(mut b) {
+            html.slot(mut b, html.plain, html.empty)
+            icons.copy_icon(mut b)
+            icons.check(mut b)
+            html.span(mut b, fn(mut a) {
+                html.class(mut a, "txt")
+                datastar.ds(mut a, Text, fn(mut e) {
+                    datastar.scoped_signal(mut e, copied_sig)
+                    html.js(mut e, b" ? $$props.doneLabel : $$props.label")
+                })
+            }, html.empty)
+        })
+    })
+}
+
+pub fn render_copy_button(mut h: html.Writer, copy_text: String, label: String, done_label: String,
+    from_code: bool, variant: String) {
+    let comp = copy_button_component()
+    let props = CopyButtonProps(copy_text: string.from(copy_text), label: string.from(label),
+        done_label: string.from(done_label), from_code: from_code, variant: string.from(variant))
+    datastar.instance(mut h, comp, take props, html.plain, html.empty)
+}
+
+pub fn render_install_copy_button(mut h: html.Writer, cmd: String) {
+    let comp = copy_button_component()
+    let props = CopyButtonProps(copy_text: string.from(cmd), label: "Copy", done_label: "Copied",
+        from_code: false, variant: "install")
+    datastar.instance(mut h, comp, take props, fn(mut a) {
+        html.set_id(mut a, option.unwrap(html.id(string.from("copyInstall"))))
+    }, fn(mut c) {
+        html.code_text(mut c, html.plain, cmd)
+    })
+}
+
+// ---- 3. <hirsel-mobile-nav> -----------------------------------------------------------------
+pub type MobileNavProps {
+    heading: String,
+}
+
+pub fn mobile_nav_component() -> datastar.Component[MobileNavProps] {
+    let fields: List[datastar.Field[MobileNavProps]] =[
+        datastar.field("heading", datastar.string_prop(), fn(p: MobileNavProps) -> String {
+            string.from(p.heading)
+        }),
+    ]
+    datastar.component(option.unwrap(html.custom_tag("hirsel-mobile-nav")), Light, Children,
+        take fields)
+}
+
+pub fn declare_mobile_nav(mut h: html.Writer) {
+    let comp = mobile_nav_component()
+    datastar.declare(mut h, comp, fn(mut w) {
+        html.div(mut w, fn(mut a) {
+            html.class(mut a, "backdrop")
+            html.set_id(mut a, option.unwrap(html.id(string.from("backdrop"))))
+            datastar.ds_key(mut a, Class, OPEN_CLS, Local, fn(mut e) {
+                html.js(mut e, b"$nav_open")
+            })
+            datastar.on(mut a, CLICK, fn(mut e) {
+                html.js(mut e, b"$nav_open = false")
+            })
+            datastar.on(mut a, KEYDOWN_WIN, fn(mut e) {
+                html.js(mut e, b"if (evt.key === 'Escape') $nav_open = false")
+            })
+        }, html.empty)
+        html.aside(mut w, fn(mut a) {
+            html.class(mut a, "sidebar")
+            html.set_id(mut a, option.unwrap(html.id(string.from("sidebar"))))
+            html.aria(mut a, ARIA_LABEL, "Documentation navigation")
+            datastar.ds_key(mut a, Class, OPEN_CLS, Local, fn(mut e) {
+                html.js(mut e, b"$nav_open")
+            })
+        }, fn(mut s) {
+            html.div(mut s, fn(mut a) {
+                html.class(mut a, "drawer-head")
+            }, fn(mut dh) {
+                html.span(mut dh, fn(mut a) {
+                    html.class(mut a, "wm wmfont")
+                    datastar.ds(mut a, Text, fn(mut e) {
+                        html.js(mut e, b"$$props.heading")
+                    })
+                }, html.empty)
+                html.button(mut dh, fn(mut a) {
+                    html.class(mut a, "drawer-close")
+                    html.set_id(mut a, option.unwrap(html.id(string.from("drawerClose"))))
+                    html.button_type(mut a, Button)
+                    html.aria(mut a, ARIA_LABEL, "Close navigation")
+                    datastar.on(mut a, CLICK, fn(mut e) {
+                        html.js(mut e, b"$nav_open = false")
+                    })
+                }, fn(mut b) {
+                    icons.close_icon(mut b)
+                })
+            })
+            html.slot(mut s, html.plain, html.empty)
+        })
+    })
+}
+
+pub fn render_mobile_nav(mut h: html.Writer, heading: String, sidebar_content: scoped fn(
+    mut html.Writer)) {
+    let comp = mobile_nav_component()
+    let props = MobileNavProps(heading: string.from(heading))
+    datastar.instance(mut h, comp, take props, html.plain, sidebar_content)
+}
+
+// ---- 4. <hirsel-search-palette> -------------------------------------------------------------
+pub type SearchPaletteProps {
+    placeholder: String,
+    entries_count: f64,
+}
+
+pub fn search_palette_component() -> datastar.Component[SearchPaletteProps] {
+    let fields: List[datastar.Field[SearchPaletteProps]] =[
+        datastar.field("placeholder", datastar.string_prop(), fn(p: SearchPaletteProps) -> String {
+            string.from(p.placeholder)
+        }),
+        datastar.field("entriesCount", datastar.number_prop(), fn(p: SearchPaletteProps) -> f64 {
+            p.entries_count
+        }),
+    ]
+    datastar.component(option.unwrap(html.custom_tag("hirsel-search-palette")), Light, Neither,
+        take fields)
+}
+
+fn search_cat_pill(mut h: html.Writer, cat_key: FrozenBytes, label: String) {
+    html.button(mut h, fn(mut a) {
+        html.class(mut a, "cmdk-pill")
+        html.button_type(mut a, Button)
+        html.role(mut a, ROLE_RADIO)
+        datastar.ds_key(mut a, Attr, ARIA_CHECKED, Local, fn(mut e) {
+            html.js(mut e, b"$search_cat === '")
+            html.js(mut e, cat_key)
+            html.js(mut e, b"' ? 'true' : 'false'")
+        })
+        datastar.on(mut a, CLICK, fn(mut e) {
+            html.js(mut e, b"$search_cat = '")
+            html.js(mut e, cat_key)
+            html.js(mut e,
+                b"'; @get('/_ds/search?q=' + encodeURIComponent($search_query || '') + '&cat=' + encodeURIComponent($search_cat))")
+        })
+    }, fn(mut b) {
+        html.text(mut b, label)
+    })
+}
+
+pub fn declare_search_palette(mut h: html.Writer) {
+    let comp = search_palette_component()
+    datastar.declare(mut h, comp, fn(mut w) {
+        html.div(mut w, fn(mut a) {
+            html.class(mut a, "cmdk-backdrop")
+            html.set_id(mut a, option.unwrap(html.id(string.from("cmdkDialog"))))
+            html.role(mut a, ROLE_DIALOG)
+            html.aria(mut a, ARIA_LABEL, "Search hirsel.ai")
+            html.toggle(mut a, AriaModal, true)
+            datastar.ds(mut a, Show, fn(mut e) {
+                html.js(mut e, b"$search_open")
+            })
+            datastar.on(mut a, CLICK, fn(mut e) {
+                html.js(mut e, b"if (evt.target === el) $search_open = false")
+            })
+            datastar.on(mut a, KEYDOWN_WIN, fn(mut e) {
+                html.js(mut e,
+                    b"if ((evt.key === 'k' || evt.key === 'K') && (evt.metaKey || evt.ctrlKey) && !evt.altKey && !evt.shiftKey) { evt.preventDefault(); $search_open = !$search_open; if ($search_open) { @get('/_ds/search?q=' + encodeURIComponent($search_query || '') + '&cat=' + encodeURIComponent($search_cat || 'all')); setTimeout(function(){ var i = document.getElementById('cmdkInput'); if (i) i.focus(); }, 20); } } else if (evt.key === 'Escape' && $search_open) { evt.preventDefault(); $search_open = false; }")
+            })
+        }, fn(mut bd) {
+            html.div(mut bd, fn(mut a) {
+                html.class(mut a, "cmdk-panel")
+            }, fn(mut p) {
+                html.div(mut p, fn(mut a) {
+                    html.class(mut a, "cmdk-head")
+                }, fn(mut hd) {
+                    icons.search(mut hd)
+                    html.input(mut hd, fn(mut a) {
+                        html.class(mut a, "cmdk-in")
+                        html.set_id(mut a, option.unwrap(html.id(string.from("cmdkInput"))))
+                        html.input_type(mut a, Search)
+                        html.role(mut a, ROLE_COMBOBOX)
+                        html.toggle(mut a, AriaExpanded, true)
+                        html.idref(mut a, AriaControls, option.unwrap(html.id(string.from(
+                            "cmdk-list"))))
+                        html.aria(mut a, ARIA_AUTOCOMPLETE, "list")
+                        html.aria(mut a, ARIA_LABEL, "Search docs, spec, std, blog and gallery")
+                        html.attr(mut a, Autocomplete, "off")
+                        html.toggle(mut a, Spellcheck, false)
+                        datastar.ds_key(mut a, Attr, option.unwrap(html.name("placeholder")), Local,
+                            fn(mut e) {
+                            html.js(mut e, b"$$props.placeholder")
+                        })
+                        datastar.signal(mut a, Bind, SIG_SEARCH_QUERY, Root)
+                        datastar.on(mut a, option.unwrap(html.name("input__debounce.90ms")), fn(
+                            mut e) {
+                            html.js(mut e,
+                                b"@get('/_ds/search?q=' + encodeURIComponent($search_query || '') + '&cat=' + encodeURIComponent($search_cat || 'all'))")
+                        })
+                    })
+                    html.button(mut hd, fn(mut a) {
+                        html.class(mut a, "cmdk-x")
+                        html.button_type(mut a, Button)
+                        html.aria(mut a, ARIA_LABEL, "Close search")
+                        datastar.on(mut a, CLICK, fn(mut e) {
+                            html.js(mut e, b"$search_open = false")
+                        })
+                    }, fn(mut xb) {
+                        html.span_text(mut xb, fn(mut a) {
+                            html.class(mut a, "k")
+                        }, "Esc")
+                        html.span_text(mut xb, fn(mut a) {
+                            html.class(mut a, "t")
+                        }, "Cancel")
+                    })
+                })
+                html.div(mut p, fn(mut a) {
+                    html.class(mut a, "cmdk-pills")
+                    html.role(mut a, ROLE_RADIOGROUP)
+                    html.aria(mut a, ARIA_LABEL, "Filter results")
+                }, fn(mut pills) {
+                    search_cat_pill(mut pills, b"all", "All")
+                    search_cat_pill(mut pills, b"docs", "Docs & Spec")
+                    search_cat_pill(mut pills, b"std", "Stdlib")
+                    search_cat_pill(mut pills, b"blog", "Blog")
+                    search_cat_pill(mut pills, b"gallery", "Gallery")
+                    search_cat_pill(mut pills, b"act", "Actions")
+                })
+                html.div(mut p, fn(mut a) {
+                    html.class(mut a, "cmdk-body")
+                }, fn(mut body) {
+                    html.div(mut body, fn(mut a) {
+                        html.set_id(mut a, option.unwrap(html.id(string.from("cmdk-results"))))
+                    }, fn(mut r) {
+                        html.p_text(mut r, fn(mut a) {
+                            html.class(mut a, "cmdk-label")
+                            html.set_id(mut a, option.unwrap(html.id(string.from("cmdk-label"))))
+                            html.aria(mut a, ARIA_LIVE, "polite")
+                        }, "Quick jumps")
+                        html.div(mut r, fn(mut a) {
+                            html.class(mut a, "cmdk-list")
+                            html.set_id(mut a, option.unwrap(html.id(string.from("cmdk-list"))))
+                            html.role(mut a, ROLE_LISTBOX)
+                        }, html.empty)
+                    })
+                })
+                html.div(mut p, fn(mut a) {
+                    html.class(mut a, "cmdk-foot")
+                }, fn(mut ft) {
+                    html.span(mut ft, html.plain, fn(mut s) {
+                        html.kbd_text(mut s, html.plain, "Esc")
+                        html.text(mut s, " close")
+                    })
+                    html.span(mut ft, fn(mut a) {
+                        html.class(mut a, "st")
+                        datastar.ds(mut a, Text, fn(mut e) {
+                            html.js(mut e, b"$$props.entriesCount + ' entries'")
+                        })
+                    }, html.empty)
+                })
+            })
+        })
+    })
+}
+
+pub fn render_search_trigger(mut h: html.Writer) {
+    html.button(mut h, fn(mut a) {
+        html.class(mut a, "search-tg")
+        html.set_id(mut a, option.unwrap(html.id(string.from("searchTg"))))
+        html.button_type(mut a, Button)
+        html.aria(mut a, ARIA_HASPOPUP, "dialog")
+        html.aria(mut a, ARIA_LABEL, "Search the site")
+        html.attr(mut a, Title, "Search the site (Ctrl+K)")
+        datastar.on(mut a, CLICK, fn(mut e) {
+            html.js(mut e,
+                b"$search_open = true; @get('/_ds/search?q=' + encodeURIComponent($search_query || '') + '&cat=' + encodeURIComponent($search_cat || 'all')); setTimeout(function(){ var i = document.getElementById('cmdkInput'); if (i) i.focus(); }, 20)")
+        })
+    }, fn(mut b) {
+        icons.search(mut b)
+        html.span_text(mut b, fn(mut a) {
+            html.class(mut a, "lbl")
+        }, "Search docs…")
+        html.kbd_text(mut b, html.plain, "⌘K")
+    })
+}
+
+pub fn render_search_palette(mut h: html.Writer, entries_count: u32) {
+    let comp = search_palette_component()
+    let props = SearchPaletteProps(placeholder: "Search docs, spec rules, std…",
+        entries_count: float.from_int(entries_count))
+    datastar.instance(mut h, comp, take props, html.plain, html.empty)
+}
+
+// ---- 5. <hirsel-code-tabs> ------------------------------------------------------------------
+pub type CodeTabsProps {
+    initial: String,
+}
+
+pub fn code_tabs_component() -> datastar.Component[CodeTabsProps] {
+    let fields: List[datastar.Field[CodeTabsProps]] =[
+        datastar.field("initial", datastar.string_prop(), fn(p: CodeTabsProps) -> String {
+            string.from(p.initial)
+        }),
+    ]
+    datastar.component(option.unwrap(html.custom_tag("hirsel-code-tabs")), Light, Children,
+        take fields)
+}
+
+pub fn declare_code_tabs(mut h: html.Writer) {
+    let comp = code_tabs_component()
+    let active_sig = option.unwrap(datastar.local_signal(b"active"))
+    datastar.declare(mut h, comp, fn(mut w) {
+        html.div(mut w, fn(mut a) {
+            html.class(mut a, "code-tabs")
+            datastar.ds_key(mut a, Signals, SIG_ACTIVE_INIT, Local, fn(mut e) {
+                html.js(mut e, b"''")
+            })
+            datastar.ds(mut a, Init, fn(mut e) {
+                html.js(mut e, b"if (!")
+                datastar.scoped_signal(mut e, active_sig)
+                html.js(mut e, b") ")
+                datastar.scoped_signal(mut e, active_sig)
+                html.js(mut e, b" = $$props.initial")
+            })
+        }, fn(mut c) {
+            html.slot(mut c, html.plain, html.empty)
+        })
+    })
+}
+
+pub fn render_code_tabs(mut h: html.Writer, tabs: List[model.SourceTab], render_code: scoped fn(
+    mut html.Writer, model.CodeCard)) {
+    if list.len(tabs) == 0 {
+        return
+    }
+    let comp = code_tabs_component()
+    let initial = string.from(tabs[0].id)
+    let active_sig = option.unwrap(datastar.local_signal(b"active"))
+    let props = CodeTabsProps(initial: take initial)
+    datastar.instance(mut h, comp, take props, html.plain, fn(mut c) {
+        html.div(mut c, fn(mut a) {
+            html.class(mut a, "ct-bar")
+            html.role(mut a, option.unwrap(html.name("tablist")))
+            html.aria(mut a, ARIA_LABEL, "Source files")
+        }, fn(mut bar) {
+            for tab in tabs {
+                let mut tab_id = string.from("tab-")
+                string.push(mut tab_id, tab.id)
+                let mut panel_id = string.from("panel-")
+                string.push(mut panel_id, tab.id)
+                html.button(mut bar, fn(mut a) {
+                    html.button_type(mut a, Button)
+                    html.role(mut a, option.unwrap(html.name("tab")))
+                    html.set_id(mut a, option.unwrap(html.id(string.from(tab_id))))
+                    html.idref(mut a, AriaControls, option.unwrap(html.id(string.from(panel_id))))
+                    datastar.ds_key(mut a, Attr, ARIA_SELECTED, Local, fn(mut e) {
+                        datastar.scoped_signal(mut e, active_sig)
+                        html.js(mut e, b" === ")
+                        html.js_str(mut e, tab.id)
+                        html.js(mut e, b" ? 'true' : 'false'")
+                    })
+                    datastar.on(mut a, CLICK, fn(mut e) {
+                        datastar.scoped_signal(mut e, active_sig)
+                        html.js(mut e, b" = ")
+                        html.js_str(mut e, tab.id)
+                    })
+                }, fn(mut btn) {
+                    html.text(mut btn, tab.label)
+                    html.text(mut btn, " ")
+                    html.span(mut btn, html.plain, fn(mut sp) {
+                        html.text_u64(mut sp, int.widen(tab.lines))
+                    })
+                })
+            }
+        })
+        for tab in tabs {
+            let mut tab_id = string.from("tab-")
+            string.push(mut tab_id, tab.id)
+            let mut panel_id = string.from("panel-")
+            string.push(mut panel_id, tab.id)
+            html.div(mut c, fn(mut a) {
+                html.class(mut a, "ct-panel")
+                html.role(mut a, option.unwrap(html.name("tabpanel")))
+                html.set_id(mut a, option.unwrap(html.id(string.from(panel_id))))
+                html.idref(mut a, Labelledby, option.unwrap(html.id(string.from(tab_id))))
+                html.tabindex(mut a, 0)
+                datastar.ds(mut a, Show, fn(mut e) {
+                    datastar.scoped_signal(mut e, active_sig)
+                    html.js(mut e, b" === ")
+                    html.js_str(mut e, tab.id)
+                })
+            }, fn(mut panel) {
+                render_code(mut panel, tab.code)
+            })
+        }
+        if string.byte_len(tabs[0].github_href) > 0 {
+            html.div(mut c, fn(mut a) {
+                html.class(mut a, "ct-foot")
+                html.set_id(mut a, option.unwrap(html.id(string.from("ctFoot"))))
+            }, fn(mut ft) {
+                for tab in tabs {
+                    if let Some(take href) = html.url(string.from(tab.github_href)) {
+                        html.a_text(mut ft, fn(mut a) {
+                            html.href(mut a, href)
+                            datastar.ds(mut a, Show, fn(mut e) {
+                                datastar.scoped_signal(mut e, active_sig)
+                                html.js(mut e, b" === ")
+                                html.js_str(mut e, tab.id)
+                            })
+                        }, tab.github_label)
+                    }
+                }
+            })
+        }
+    })
+}
+
+// ---- 6. <hirsel-reading-check> --------------------------------------------------------------
+pub type ReadingCheckProps {
+    part: String,
+    total: f64,
+}
+
+pub fn reading_check_component() -> datastar.Component[ReadingCheckProps] {
+    let fields: List[datastar.Field[ReadingCheckProps]] =[
+        datastar.field("part", datastar.string_prop(), fn(p: ReadingCheckProps) -> String {
+            string.from(p.part)
+        }),
+        datastar.field("total", datastar.number_prop(), fn(p: ReadingCheckProps) -> f64 {
+            p.total
+        }),
+    ]
+    datastar.component(option.unwrap(html.custom_tag("hirsel-reading-check")), Light, Neither,
+        take fields)
+}
+
+pub fn declare_reading_check(mut h: html.Writer) {
+    let comp = reading_check_component()
+    let active_sig = option.unwrap(datastar.local_signal(b"qidx"))
+    datastar.declare(mut h, comp, fn(mut w) {
+        html.div(mut w, fn(mut a) {
+            datastar.ds_key(mut a, Signals, option.unwrap(html.name("qidx__ifmissing")), Local, fn(
+                mut e) {
+                html.js(mut e, b"0")
+            })
+        }, fn(mut c) {
+            html.slot(mut c, html.plain, html.empty)
+        })
+    })
+}
+
+pub fn render_reading_check(mut h: html.Writer, group: model.CheckGroup, render_inlines: scoped fn(
+    mut html.Writer, List[model.InlineNode])) {
+    let n = list.len(group.questions)
+    if n == 0 {
+        return
+    }
+    let comp = reading_check_component()
+    let active_sig = option.unwrap(datastar.local_signal(b"qidx"))
+    let props = ReadingCheckProps(part: string.from(group.part), total: float.from_int(n))
+    datastar.instance(mut h, comp, take props, html.plain, fn(mut c) {
+        html.details(mut c, fn(mut a) {
+            html.class(mut a, "check on")
+            html.flag(mut a, Open, true)
+            if string.byte_len(group.part) > 0 {
+                html.data(mut a, option.unwrap(html.name("part")), group.part)
+            }
+        }, fn(mut d) {
+            html.summary(mut d, fn(mut a) {
+                html.class(mut a, "check-head")
+            }, fn(mut s) {
+                html.span_text(mut s, fn(mut a) {
+                    html.class(mut a, "check-title")
+                }, "Test your reading")
+                html.span(mut s, fn(mut a) {
+                    html.class(mut a, "check-count")
+                }, fn(mut cnt) {
+                    html.text_u64(mut cnt, n)
+                    html.text(mut cnt, if n == 1 {
+                        " question"
+                    } else {
+                        " questions"
+                    })
+                })
+                icons.chevron_down(mut s)
+            })
+            html.div(mut d, fn(mut a) {
+                html.class(mut a, "check-body")
+            }, fn(mut body) {
+                for qi in 0u64 .. n {
+                    let q = group.questions[qi]
+                    let mut fb_id = string.from("ck-fb-")
+                    string.push(mut fb_id, q.id)
+                    html.fieldset(mut body, fn(mut a) {
+                        html.class(mut a, "q")
+                        html.data(mut a, option.unwrap(html.name("id")), q.id)
+                        datastar.ds(mut a, Show, fn(mut e) {
+                            datastar.scoped_signal(mut e, active_sig)
+                            html.js(mut e, b" === ")
+                            html.js_u64(mut e, qi)
+                        })
+                    }, fn(mut fs) {
+                        html.legend(mut fs, fn(mut a) {
+                            html.class(mut a, "qq")
+                        }, fn(mut lg) {
+                            render_inlines(mut lg, q.question)
+                        })
+                        html.ol(mut fs, fn(mut a) {
+                            html.class(mut a, "ck-opts")
+                        }, fn(mut ol) {
+                            for oi in 0u64 .. list.len(q.options) {
+                                let opt = q.options[oi]
+                                html.li(mut ol, html.plain, fn(mut li) {
+                                    html.button(mut li, fn(mut a) {
+                                        html.class(mut a, "ck-opt-btn")
+                                        html.button_type(mut a, Button)
+                                        datastar.on(mut a, CLICK, fn(mut e) {
+                                            html.js(mut e, b"@get('/_ds/check?qid=")
+                                            html.js_uri(mut e, q.id)
+                                            html.js(mut e, b"&choice=")
+                                            html.js_u64(mut e, oi)
+                                            html.js(mut e, b"')")
+                                        })
+                                    }, fn(mut btn) {
+                                        render_inlines(mut btn, opt.text)
+                                    })
+                                })
+                            }
+                        })
+                        html.div(mut fs, fn(mut a) {
+                            html.set_id(mut a, option.unwrap(html.id(string.from(fb_id))))
+                        }, html.empty)
+                    })
+                }
+                if n > 1 {
+                    html.div(mut body, fn(mut a) {
+                        html.class(mut a, "check-foot")
+                    }, fn(mut ft) {
+                        html.span(mut ft, fn(mut a) {
+                            html.class(mut a, "pats")
+                            html.role(mut a, option.unwrap(html.name("group")))
+                            html.aria(mut a, ARIA_LABEL, "Questions")
+                        }, fn(mut g) {
+                            for qi in 0u64 .. n {
+                                html.button(mut g, fn(mut a) {
+                                    html.class(mut a, "pat")
+                                    html.button_type(mut a, Button)
+                                    datastar.ds_key(mut a, Attr, option.unwrap(html.name(
+                                        "aria-current")), Local, fn(mut e) {
+                                        datastar.scoped_signal(mut e, active_sig)
+                                        html.js(mut e, b" === ")
+                                        html.js_u64(mut e, qi)
+                                        html.js(mut e, b" ? 'step' : false")
+                                    })
+                                    datastar.on(mut a, CLICK, fn(mut e) {
+                                        datastar.scoped_signal(mut e, active_sig)
+                                        html.js(mut e, b" = ")
+                                        html.js_u64(mut e, qi)
+                                    })
+                                }, html.empty)
+                            }
+                        })
+                        html.button(mut ft, fn(mut a) {
+                            html.class(mut a, "next")
+                            html.button_type(mut a, Button)
+                            datastar.on(mut a, CLICK, fn(mut e) {
+                                datastar.scoped_signal(mut e, active_sig)
+                                html.js(mut e, b" = (")
+                                datastar.scoped_signal(mut e, active_sig)
+                                html.js(mut e, b" + 1) % ")
+                                html.js_u64(mut e, n)
+                            })
+                        }, fn(mut nb) {
+                            html.text(mut nb, "Next question ")
+                            html.span_text(mut nb, fn(mut a) {
+                                html.class(mut a, "ar")
+                                html.toggle(mut a, AriaHidden, true)
+                            }, "→")
+                        })
+                    })
+                }
+            })
+        })
+    })
+}
+
+// ---- 7. <hirsel-sidenote> -------------------------------------------------------------------
+pub type SidenoteProps {
+    num: f64,
+}
+
+pub fn sidenote_component() -> datastar.Component[SidenoteProps] {
+    let fields: List[datastar.Field[SidenoteProps]] =[
+        datastar.field("num", datastar.number_prop(), fn(p: SidenoteProps) -> f64 {
+            p.num
+        }),
+    ]
+    datastar.component(option.unwrap(html.custom_tag("hirsel-sidenote")), Light, Children,
+        take fields)
+}
+
+pub fn declare_sidenote(mut h: html.Writer) {
+    let comp = sidenote_component()
+    let open_sig = option.unwrap(datastar.local_signal(b"open"))
+    datastar.declare(mut h, comp, fn(mut w) {
+        html.span(mut w, fn(mut a) {
+            datastar.ds_key(mut a, Signals, SIG_OPEN_INIT, Local, fn(mut e) {
+                html.js(mut e, b"false")
+            })
+        }, fn(mut s) {
+            html.button(mut s, fn(mut a) {
+                html.class(mut a, "sn-ref")
+                html.button_type(mut a, Button)
+                datastar.ds_key(mut a, Attr, ARIA_EXPANDED, Local, fn(mut e) {
+                    datastar.scoped_signal(mut e, open_sig)
+                    html.js(mut e, b" ? 'true' : 'false'")
+                })
+                datastar.ds_key(mut a, Attr, ATTR_ARIA_LABEL, Local, fn(mut e) {
+                    html.js(mut e, b"'Sidenote ' + $$props.num")
+                })
+                datastar.on(mut a, CLICK, fn(mut e) {
+                    datastar.scoped_signal(mut e, open_sig)
+                    html.js(mut e, b" = !")
+                    datastar.scoped_signal(mut e, open_sig)
+                })
+            }, fn(mut b) {
+                html.span(mut b, fn(mut a) {
+                    datastar.ds(mut a, Text, fn(mut e) {
+                        html.js(mut e, b"$$props.num")
+                    })
+                }, html.empty)
+            })
+            html.span(mut s, fn(mut a) {
+                html.class(mut a, "sidenote")
+                html.role(mut a, ROLE_NOTE)
+                datastar.ds_key(mut a, Class, OPEN_CLS, Local, fn(mut e) {
+                    datastar.scoped_signal(mut e, open_sig)
+                })
+            }, fn(mut n) {
+                html.span(mut n, fn(mut a) {
+                    html.class(mut a, "sn-no")
+                    html.toggle(mut a, AriaHidden, true)
+                    datastar.ds(mut a, Text, fn(mut e) {
+                        html.js(mut e, b"$$props.num")
+                    })
+                }, html.empty)
+                html.slot(mut n, html.plain, html.empty)
+            })
+        })
+    })
+}
+
+pub fn render_sidenote(mut h: html.Writer, num: u32, body: scoped fn(mut html.Writer)) {
+    let comp = sidenote_component()
+    let props = SidenoteProps(num: float.from_int(num))
+    datastar.instance(mut h, comp, take props, html.plain, body)
+}
+
+/// Emit all Rocket component <template data-rocket:...> declarations once per document.
+pub fn declare_all(mut h: html.Writer) {
+    declare_theme_toggle(mut h)
+    declare_copy_button(mut h)
+    declare_mobile_nav(mut h)
+    declare_search_palette(mut h)
+    declare_code_tabs(mut h)
+    declare_reading_check(mut h)
+    declare_sidenote(mut h)
+}

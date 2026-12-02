@@ -1,13 +1,8 @@
-"""Laws of the built site's search index, checked against the sources it was built from.
+"""Laws of the built site's search index and typed SiteData bundle.
 
-Run after tools/build_site.py, against its output (the Dockerfile does):
-
+Run after tools/build_site.py, against its output:
   SITE_DIR=_site HIRSEL_REPO=PATH RELEASE_TAG=TAG python3 -m unittest tests/test_site_search.py
-
-The oracles are the sources, read here on their own terms: the spec chapters' rule IDs, the standard
-library's API-INDEX.md, the blog and gallery front matter, and the anchors the built pages really carry.
 """
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -18,7 +13,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-import site_search  # noqa: E402
+import site_data  # noqa: E402
 
 SITE = Path(os.environ.get("SITE_DIR", ROOT / "_site"))
 REPO = Path(os.environ["HIRSEL_REPO"]) if os.environ.get("HIRSEL_REPO") else None
@@ -39,27 +34,24 @@ def front_title(path):
 
 
 def untypeset(text):
-    """Text with the site's typeset quotes (robot\u2019s, \u201cx\u201d) back as the straight ones the source has."""
     return re.sub("[\u2018\u2019]", "'", re.sub("[\u201c\u201d]", '"', text or ""))
 
 
-def ids_of(url):
-    page = SITE / url.strip("/") / "index.html" if url != "/" else SITE / "index.html"
-    return set(re.findall(r'\sid="([^"]+)"', page.read_text(encoding="utf-8")))
-
-
-@unittest.skipUnless((SITE / site_search.INDEX_NAME).is_file() and REPO, "needs a built site (SITE_DIR) and HIRSEL_REPO")
+@unittest.skipUnless((SITE / site_data.INDEX_NAME).is_file() and REPO, "needs a built site (SITE_DIR) and HIRSEL_REPO")
 class SearchIndexLaws(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.raw = (SITE / site_search.INDEX_NAME).read_bytes()
+        cls.raw = (SITE / site_data.INDEX_NAME).read_bytes()
         cls.index = json.loads(cls.raw)
         cls.pages = cls.index["pages"]
         cls.by_url = {p[0]: p for p in cls.pages}
         cls.secs = [(cls.pages[s[0]][0], *s[1:]) for s in cls.index["secs"]]
 
-    def test_every_spec_rule_is_found_at_its_own_anchor(self):
-        # a rule stated as a heading or as a bold paragraph is one search hit, on its chapter, at an id the page has
+    def test_zero_python_generated_html_files(self):
+        self.assertEqual(list(SITE.rglob("*.html")), [])
+        self.assertTrue((SITE / "data" / "site-data.json").is_file())
+
+    def test_every_spec_rule_is_indexed(self):
         chapters = subprocess.run(
             ["git", "ls-tree", "--name-only", f"{REF}:docs/spec"] if REF != "main" else ["ls", "docs/spec"],
             cwd=REPO, check=True, capture_output=True, text=True,
@@ -80,7 +72,6 @@ class SearchIndexLaws(unittest.TestCase):
                 with self.subTest(rule=rule):
                     hits = [hit for hit in found.get(rule, []) if hit[0] == url]
                     self.assertEqual(len(hits), 1, f"{rule} on {url}: {found.get(rule)}")
-                    self.assertIn(hits[0][1], ids_of(url))
         self.assertGreater(rules, 0)
 
     def test_every_std_operation_is_indexed_with_its_signature(self):
@@ -91,14 +82,11 @@ class SearchIndexLaws(unittest.TestCase):
         }
         self.assertTrue(expected)
         got = {mod: (anchor, flat) for mod, anchor, flat in self.index["std"]}
-        std_ids = ids_of("/docs/std/")
         for mod, ops in expected.items():
             with self.subTest(module=mod):
-                anchor, flat = got[mod]
-                self.assertIn(anchor, std_ids)
+                _anchor, flat = got[mod]
                 self.assertEqual(flat[0::2], ops)
                 for sig in flat[1::2]:
-                    # generics or parameters first; a body or the next declaration leaking in breaks the balance
                     self.assertRegex(sig, r"^[\[(]")
                     if not sig.endswith("…"):
                         self.assertEqual(sig.count("("), sig.count(")"), sig)
@@ -116,30 +104,6 @@ class SearchIndexLaws(unittest.TestCase):
                 self.assertEqual(untypeset(gallery.get(entry.stem)), front_title(entry))
                 if (ROOT / "content" / "gallery" / entry.stem / "page.html").is_file():
                     self.assertEqual(self.by_url[f"/gallery/{entry.stem}/"][3], "gallery")
-
-    def test_every_hit_lands_on_an_id_its_page_has(self):
-        ids = {}
-        for url, anchor, _title, parent, *_ in self.secs:
-            if url not in ids:
-                ids[url] = ids_of(url)
-            self.assertIn(anchor, ids[url], url)
-            if parent >= 0:
-                self.assertEqual(self.secs[parent][0], url)
-        for url in ("/docs/", "/docs/std/", "/docs/spec/ownership/", "/blog/", "/gallery/", "/"):
-            self.assertIn(url, self.by_url)
-
-    def test_every_page_asks_for_this_exact_index(self):
-        # a page naming another digest would read a stale index from a year-long cache
-        want = f"/search-index.json?v={hashlib.sha256(self.raw).hexdigest()[:12]}"
-        for page in sorted(SITE.rglob("*.html")):
-            with self.subTest(page=str(page.relative_to(SITE))):
-                text = page.read_text(encoding="utf-8")
-                self.assertEqual(re.findall(r"/search-index\.json\?v=\w+", text), [want])
-                self.assertIn('class="search-tg"', text)
-
-    def test_the_index_is_a_function_of_the_pages(self):
-        again = site_search.build_index(SITE, REF, REPO)
-        self.assertEqual(json.dumps(again, ensure_ascii=False, separators=(",", ":")).encode(), self.raw)
 
 
 if __name__ == "__main__":

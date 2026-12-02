@@ -1,0 +1,312 @@
+// Pure Hirsel search engine over SiteData.search_entries, returning typed
+// hirsel.ai/html fragments via hirsel.ai/datastar one-shot SSE (elements_reply).
+const ROLE_LISTBOX: html.Name = option.unwrap(html.name("listbox"))
+
+const ROLE_OPTION: html.Name = option.unwrap(html.name("option"))
+
+const ARIA_LIVE: html.Name = option.unwrap(html.name("live"))
+
+const CLICK: html.Name = option.unwrap(html.name("click"))
+
+const MAX_RESULTS: u64 = 40u64
+
+fn ascii_lower(s: String) -> String {
+    let mut out = string.new()
+    string.push_lower(mut out, s)
+    take out
+}
+
+fn score_entry(entry: model.SearchEntry, q_lower: String, terms: List[String]) -> u64 {
+    let title_l = ascii_lower(entry.title)
+    let excerpt_l = ascii_lower(entry.excerpt)
+    let terms_l = ascii_lower(entry.terms)
+    let crumb_l = ascii_lower(entry.crumb)
+    let rule_l = ascii_lower(entry.rule_id)
+    let sym_l = ascii_lower(entry.sym)
+    let mut total: u64 = 0
+    if string.byte_len(rule_l) > 0 && rule_l == q_lower {
+        total += 1000
+    } else if string.byte_len(rule_l) > 0 && string.starts_with(rule_l, q_lower) {
+        total += 160
+    }
+    for term in terms {
+        let mut best: u64 = 0
+        if sym_l == term {
+            best = 70
+        } else if title_l == term {
+            best = 60
+        } else if string.starts_with(title_l, term) {
+            best = 40
+        } else if string.contains(title_l, term) {
+            best = 26
+        } else if string.byte_len(terms_l) > 0 && string.contains(terms_l, term) {
+            best = 16
+        } else if string.contains(excerpt_l, term) {
+            best = 8
+        } else if string.contains(crumb_l, term) {
+            best = 6
+        } else if string.contains(entry.url, term) {
+            best = 4
+        }
+        if best == 0 {
+            return 0
+        }
+        total += best
+    }
+    if title_l == q_lower {
+        total += 50
+    } else if string.starts_with(title_l, q_lower) {
+        total += 20
+    }
+    if entry.is_top {
+        total += 6
+    }
+    total
+}
+
+fn split_words(q: String) -> List[String] {
+    let mut out: List[String] = list.new()
+    let raw = string.as_bytes(q)
+    let n = list.len(raw)
+    let mut i: u64 = 0
+    while i < n {
+        while i < n && (raw[i] == b' ' || raw[i] == b'\t') {
+            i += 1
+        }
+        let start = i
+        while i < n && raw[i] != b' ' && raw[i] != b'\t' {
+            i += 1
+        }
+        if i > start {
+            let w = string.slice(q, start, i)
+            let cleaned = match string.strip_prefix(w, "std.") {
+                Some(rest) if string.byte_len(rest) > 0 => rest,
+                _ => w,
+            }
+            list.push(mut out, string.from(cleaned))
+        }
+    }
+    take out
+}
+
+fn kind_label(kind: String) -> String {
+    if kind == "rule" {
+        "Rule"
+    } else if kind == "std" {
+        "Std"
+    } else if kind == "spec" {
+        "Spec"
+    } else if kind == "blog" {
+        "Blog"
+    } else if kind == "gallery" {
+        "Gallery"
+    } else if kind == "act" {
+        "Action"
+    } else if kind == "home" {
+        "Home"
+    } else {
+        "Docs"
+    }
+}
+
+fn render_option(mut h: html.Writer, entry: model.SearchEntry, idx: u64) {
+    let mut oid = string.from("cmdk-o-")
+    string.push_u64(mut oid, idx)
+    let mut kcls = string.from("cmdk-k ")
+    string.push(mut kcls, entry.kind)
+    let tcls = if entry.is_code {
+        "cmdk-t code"
+    } else {
+        "cmdk-t"
+    }
+    let dcls = if entry.is_code {
+        "cmdk-d code"
+    } else {
+        "cmdk-d"
+    }
+    let inner: scoped fn(mut html.Writer) = fn(mut c) {
+        html.span_text(mut c, fn(mut a) {
+            html.class(mut a, kcls)
+        }, kind_label(entry.kind))
+        html.span(mut c, fn(mut a) {
+            html.class(mut a, "cmdk-m")
+        }, fn(mut m) {
+            html.span_text(mut m, fn(mut a) {
+                html.class(mut a, tcls)
+            }, entry.title)
+            if string.byte_len(entry.excerpt) > 0 {
+                html.span_text(mut m, fn(mut a) {
+                    html.class(mut a, dcls)
+                }, entry.excerpt)
+            }
+            if string.byte_len(entry.crumb) > 0 {
+                html.span_text(mut m, fn(mut a) {
+                    html.class(mut a, "cmdk-c")
+                }, entry.crumb)
+            }
+        })
+        html.span_text(mut c, fn(mut a) {
+            html.class(mut a, "cmdk-g")
+            html.toggle(mut a, AriaHidden, true)
+        }, if string.byte_len(entry.copy_text) > 0 {
+            "⎘"
+        } else {
+            "↵"
+        })
+    }
+    if string.byte_len(entry.url) > 0 {
+        html.a(mut h, fn(mut a) {
+            html.class(mut a, "cmdk-opt")
+            html.role(mut a, ROLE_OPTION)
+            blocks.set_id_safe(mut a, oid)
+            html.toggle(mut a, AriaSelected, idx == 0)
+            blocks.set_href_safe(mut a, entry.url)
+            datastar.on(mut a, CLICK, fn(mut e) {
+                html.js(mut e, b"$search_open = false")
+            })
+        }, inner)
+    } else if string.byte_len(entry.copy_text) > 0 {
+        html.button(mut h, fn(mut a) {
+            html.class(mut a, "cmdk-opt")
+            html.button_type(mut a, Button)
+            html.role(mut a, ROLE_OPTION)
+            blocks.set_id_safe(mut a, oid)
+            html.toggle(mut a, AriaSelected, idx == 0)
+            datastar.on(mut a, CLICK, fn(mut e) {
+                html.js(mut e, b"if (navigator.clipboard) navigator.clipboard.writeText(")
+                html.js_str(mut e, entry.copy_text)
+                html.js(mut e, b"); $search_open = false")
+            })
+        }, inner)
+    } else {
+        html.div(mut h, fn(mut a) {
+            html.class(mut a, "cmdk-opt")
+            html.role(mut a, ROLE_OPTION)
+            blocks.set_id_safe(mut a, oid)
+            html.toggle(mut a, AriaSelected, idx == 0)
+        }, inner)
+    }
+}
+
+/// Renders the `#cmdk-results` outer-morph fragment for GET /_ds/search?q=...&cat=...
+pub fn render_results(mut h: html.Writer, entries: List[model.SearchEntry], raw_query: String,
+    raw_cat: String) {
+    let q_trim = string.trim_ascii(raw_query)
+    let q_lower = ascii_lower(string.from(q_trim))
+    let cat = if raw_cat == "docs" || raw_cat == "std" || raw_cat == "blog" || raw_cat ==
+        "gallery" || raw_cat == "act" {
+        string.from(raw_cat)
+    } else {
+        string.from("all")
+    }
+    let mut picked: List[(u64, u64)] = list.new()
+    let mut total: u64 = 0
+    if string.byte_len(q_lower) == 0 {
+        for i in 0u64 .. list.len(entries) {
+            let e = entries[i]
+            let ok = if cat == "all" {
+                e.cat == "act" && total < 7
+            } else if cat == "act" {
+                e.cat == "act"
+            } else {
+                e.is_top && e.cat == cat
+            }
+            if ok {
+                total += 1
+                if list.len(picked) < MAX_RESULTS {
+                    list.push(mut picked, (1000u64 - total, i))
+                }
+            }
+        }
+    } else {
+        let words = split_words(q_lower)
+        for i in 0u64 .. list.len(entries) {
+            let e = entries[i]
+            if cat != "all" && e.cat != cat {
+                continue
+            }
+            let sc = score_entry(e, q_lower, words)
+            if sc > 0 {
+                total += 1
+                // Keep top MAX_RESULTS via insertion into bounded list
+                if list.len(picked) < MAX_RESULTS {
+                    list.push(mut picked, (sc, i))
+                    let mut k = list.len(picked) - 1
+                    while k > 0 && picked[k].0 > picked[k - 1].0 {
+                        let tmp = picked[k]
+                        picked[k] = picked[k - 1]
+                        picked[k - 1] = tmp
+                        k -= 1
+                    }
+                } else if sc > picked[MAX_RESULTS - 1].0 {
+                    picked[MAX_RESULTS - 1] = (sc, i)
+                    let mut k = MAX_RESULTS - 1
+                    while k > 0 && picked[k].0 > picked[k - 1].0 {
+                        let tmp = picked[k]
+                        picked[k] = picked[k - 1]
+                        picked[k - 1] = tmp
+                        k -= 1
+                    }
+                }
+            }
+        }
+    }
+    html.div(mut h, fn(mut a) {
+        html.set_id(mut a, option.unwrap(html.id(string.from("cmdk-results"))))
+    }, fn(mut w) {
+        html.p(mut w, fn(mut a) {
+            html.class(mut a, "cmdk-label")
+            html.set_id(mut a, option.unwrap(html.id(string.from("cmdk-label"))))
+            html.aria(mut a, ARIA_LIVE, "polite")
+        }, fn(mut p) {
+            if string.byte_len(q_lower) == 0 {
+                if cat == "all" {
+                    html.text(mut p, "Quick jumps")
+                } else if cat == "act" {
+                    html.text(mut p, "Actions")
+                } else {
+                    html.text(mut p, "Browse ")
+                    html.text(mut p, cat)
+                }
+            } else if total == 0 {
+                html.text(mut p, "0 results")
+            } else if total > MAX_RESULTS {
+                html.text(mut p, "Top ")
+                html.text_u64(mut p, MAX_RESULTS)
+                html.text(mut p, " of ")
+                html.text_u64(mut p, total)
+            } else {
+                html.text_u64(mut p, total)
+                html.text(mut p, if total == 1 {
+                    " result"
+                } else {
+                    " results"
+                })
+            }
+        })
+        html.div(mut w, fn(mut a) {
+            html.class(mut a, "cmdk-list")
+            html.set_id(mut a, option.unwrap(html.id(string.from("cmdk-list"))))
+            html.role(mut a, ROLE_LISTBOX)
+        }, fn(mut lst) {
+            if list.len(picked) == 0 && string.byte_len(q_trim) > 0 {
+                html.p(mut lst, fn(mut a) {
+                    html.class(mut a, "cmdk-none")
+                }, fn(mut p) {
+                    html.text(mut p, "No results for ")
+                    html.b_text(mut p, html.plain, q_trim)
+                    html.text(mut p, ". Try a rule ID like ")
+                    html.b_text(mut p, html.plain, "OWN-8")
+                    html.text(mut p, " or a module like ")
+                    html.b_text(mut p, html.plain, "wsock")
+                    html.text(mut p, ".")
+                })
+            } else {
+                for j in 0u64 .. list.len(picked) {
+                    let (_, entry_idx) = picked[j]
+                    render_option(mut lst, entries[entry_idx], j)
+                }
+            }
+        })
+    })
+}

@@ -1,11 +1,10 @@
-// hirsel.ai: the built site under the granted Dir, served over HTTP/1.1 by std.http.
+// hirsel.ai: typed hirsel.ai/html + hirsel.ai/datastar Rocket v1.0.5 site served over HTTP/1.1
+// by std.http.
 // Settings come from the environment (each also a flag: PORT is --port):
 //   PORT                 the TCP port to listen on, on every IPv4 address (default 8080)
 //   BUCKET_NAME          a Tigris bucket the site may use for stored content (optional)
 //   AWS_ENDPOINT_URL_S3  that bucket's S3 endpoint (optional)
-// The static pages never touch the bucket. A SIGTERM or SIGINT stops admission and gives
-// open exchanges STOP_GRACE_MS to finish.
-
+// A SIGTERM or SIGINT stops admission and gives open exchanges STOP_GRACE_MS to finish.
 const STOP_GRACE_MS: u64 = 5000u64
 
 const BACKLOG: u16 = 512u16
@@ -25,7 +24,11 @@ fn settings(e: Env, a: Args) -> Result[Settings, String] {
     let endpoint = std.config.string_or(mut r, "AWS_ENDPOINT_URL_S3", string.new())
     match std.config.finish(take r) {
         Ok(()) => {},
-        Error(errors) => return Error(std.config.format_errors(errors)),
+        Error(errors) => {
+            let mut msg = string.new()
+            std.config.push_errors(mut msg, errors)
+            return Error(take msg)
+        },
     }
     let storage = if string.byte_len(bucket) > 0 && string.byte_len(endpoint) > 0 {
         Tigris(take bucket, take endpoint)
@@ -59,7 +62,8 @@ fn quit(errors: Stderr, line: String) -> Result[(), Exit] waits {
     Error(Exit(status: 1u8))
 }
 
-pub fn main(n: Net, root: Dir, c: Clock, tasks: Tasks, e: Env, a: Args, process: Process, errors: Stderr) -> Result[(), Exit] waits {
+pub fn main(n: Net, root: Dir, c: Clock, tasks: Tasks, e: Env, a: Args, process: Process,
+    errors: Stderr) -> Result[(), Exit] waits {
     let cfg = match settings(e, a) {
         Ok(take cfg) => take cfg,
         Error(problem) => return quit(errors, problem),
@@ -71,7 +75,7 @@ pub fn main(n: Net, root: Dir, c: Clock, tasks: Tasks, e: Env, a: Args, process:
     let Some(take routes) = site.routes() else {
         return quit(errors, string.from("the route table did not build"))
     }
-    let (take listener, addr) = match host.listen(n, Addr(ip: V4(0u32), port: cfg.port), BACKLOG) {
+    let (take listener, addr) = match host.listen(n, std.net.unspecified(cfg.port), BACKLOG) {
         Ok(take pair) => take pair,
         Error(_) => {
             let mut line = string.from("cannot listen on port ")
@@ -93,12 +97,13 @@ pub fn main(n: Net, root: Dir, c: Clock, tasks: Tasks, e: Env, a: Args, process:
         Unattached => string.push(mut line, ", storage: none"),
     }
     say(errors, line)
-
     let (take to, take from): (Sender[u64], Receiver[u64]) = channel.new(1u64)
-    let mut watcher = task.spawn(tasks, bytes 4096u64, StopWatch(process: process, clock: c, to: take to), watch_stop)
+    let mut watcher = task.spawn(tasks, bytes 4096u64, StopWatch(process: process, clock: c,
+        to: take to), watch_stop)
     let mut listeners: List[Listener] = list.new()
     list.push(mut listeners, take listener)
-    let served = std.http.serve_with_stop(take listeners, c, tasks, std.http.defaults(), take routes, take loaded, take from)
+    let served = std.http.serve_with_stop(Listeners(take listeners), c, tasks, errors,
+        std.http.defaults(), take routes, take loaded, take from)
     task.cancel(mut watcher)
     let _ = task.join(take watcher)
     match served {
