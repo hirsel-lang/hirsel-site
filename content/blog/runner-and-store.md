@@ -76,7 +76,7 @@ Runner puts HTTP/1.1, WebSockets, live diff subscriptions, typed Rooms and sched
 
 The [million checkboxes](/gallery/checkboxes/) demo in the gallery is built this way. Its convergence law drives 64 Node SDK clients and one browser, then checks every client's image against an XOR fold of the toggles.[^checkbox]
 
-[^checkbox]: The [checkbox README](https://github.com/hirsel-lang/hirsel/tree/main/core/programs/checkbox): 1,000 toggles per client at 10 per second, with one disconnect per client.
+[^checkbox]: The [checkboxes showcase](https://github.com/hirsel-lang/checkboxes): 1,000 toggles per client at 10 per second, with one disconnect per client.
 
 ## Operating it
 

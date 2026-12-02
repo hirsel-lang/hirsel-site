@@ -42,18 +42,18 @@
           <tr><th scope="row">Bring clients up to date</th><td>Periodic full snapshots to clients</td><td>The same feed. Each subscription starts from a complete image of the table.</td><td class="num">&mdash;</td></tr>
           <tr><th scope="row">Parse the jump box</th><td>Client code</td><td><code>parse_decimal</code>, a compute entry. The browser can run the same parser locally.</td><td class="num"><a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel#L80-L83">4</a></td></tr>
           <tr><th scope="row">Register and replay</th><td>Process wiring</td><td><code>place</code> registers <code>toggle</code> with <code>runner.transact_emitting_recovered</code>, the feed with <code>runner.event</code> and the parser with <code>runner.compute</code>. <code>replay</code> exposes the Place.</td><td class="num"><a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel#L85-L94">9</a></td></tr>
-          <tr><th scope="row">Serve the page</th><td>nginx</td><td><code>asset</code> maps <code>/</code>, <code>app.js</code> and the generated SDK modules to files in <code>web/</code>, served on the WebSocket's listener.</td><td class="num"><a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel#L96-L151">54</a></td></tr>
+          <tr><th scope="row">Serve the page</th><td>nginx</td><td><code>asset</code> maps <code>/</code> and <code>/app.js</code> in <code>web/</code> while Runner's <code>sdk: true</code> serves the generated <code>/sdk/</code> modules from their manifests on the WebSocket's listener.</td><td class="num"><a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel#L96-L105">10</a></td></tr>
         </tbody>
         <tfoot><tr><th scope="row" colspan="3">The Place, without asset serving</th><td class="num">78</td></tr></tfoot>
       </table>
     </div>
-    <p class="cb-note">The rest of the 299-line file is server lifecycle and checks: CLI and ingress settings (<a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel#L153-L194">41</a>), stop grace, configuration, start and main (<a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel#L196-L240">39</a>), a benchmark entry (<a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel#L242-L271">26</a>) and a bit-addressing law (<a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel#L273-L299">26</a>): 264 code lines in all. <a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/rules/rules.hirsel">rules.hirsel</a> adds 20 for the checked <code>Bit</code> type the server and the browser share. The counts exclude the <code>std</code>, <code>store</code> and <code>runner</code> libraries, the browser code in <code>web/</code> and the generated SDK.</p>
+    <p class="cb-note">The rest of the 301-line file is server lifecycle and checks: CLI, ingress and origin settings (<a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel#L107-L156">49</a>), stop grace, caller binding, configuration and main (<a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel#L158-L241">74</a>), a benchmark entry (<a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel#L243-L273">27</a>) and a bit-addressing law (<a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel#L275-L301">26</a>): 264 code lines in all. <a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/rules/rules.hirsel">rules.hirsel</a> adds 20 for the checked <code>Bit</code> type the server and the browser share. The counts exclude the <code>std</code>, <code>store</code> and <code>runner</code> libraries, the browser code in <code>web/</code> and the generated SDK.</p>
 
     <div class="why2">
       <div class="why2-col">
         <h3>What an acknowledged toggle means</h3>
         <ul class="seams">
-          <li><b>Durable before it is visible.</b> Runner sends no reply and no feed batch for a commit until that commit is durable on disk (<a href="https://github.com/hirsel-lang/hirsel/blob/d20d0821ddd3c749361a747cdae24ce33b983ef3/core/programs/runner/RUNNER-SPEC.md#0-rules">Runner spec, rule 7</a>).</li>
+          <li><b>Durable before it is visible.</b> Runner sends no reply and no feed batch for a commit until that commit is durable on disk (<a href="https://github.com/hirsel-lang/hirsel/blob/1827038d7c83038a4d8fb3879efccf4d62fb4b79/core/programs/runner/RUNNER-SPEC.md#0-rules">Runner spec, rule 7</a>).</li>
           <li><b>A retry does not flip twice.</b> A recovered registration binds a call to its caller, stream position and request digest. After a reconnect or restart, a matching retry returns the stored reply.</li>
           <li><b>The original promised less.</b> Nolen Royalty's account does not describe a per-toggle disk sync or retry guarantee.</li>
         </ul>
@@ -177,9 +177,9 @@
       <div class="run-head"><span>Run it locally</span><a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/README.md#run-locally">README</a></div>
 <pre class="pl-code run-code"><code><span class="ln"><span class="c"># with a Hirsel toolchain built from the revision in HIRSEL-PIN on your PATH</span></span>
 <span class="ln">git clone https://github.com/hirsel-lang/checkboxes &amp;&amp; cd checkboxes</span>
-<span class="ln">hirsel sdk ts . --locked --output web/sdk</span>
-<span class="ln">hirsel run . --locked   <span class="c"># open http://127.0.0.1:7700/</span></span></code></pre>
+<span class="ln">hirsel sdk ts . --locked --output web/sdk/board</span>
+<span class="ln">hirsel run . --locked -- --origin http://127.0.0.1:7700   <span class="c"># open http://127.0.0.1:7700/</span></span></code></pre>
     </div>
-    <p class="cb-note">The program serves <code>web/</code> through its directory grant and keeps its Store in <code>data/</code>. Regenerate <code>web/sdk</code> when the program's exported types or entries change.</p>
+    <p class="cb-note">The program serves <code>web/</code> through its <code>ReadOnlyDir("web")</code> grant and keeps its Store in <code>data/</code>. Regenerate <code>web/sdk/board</code> when the program's exported types or entries change.</p>
   </section>
 </div>

@@ -93,59 +93,13 @@ pub fn replay() -> runner.ReplayEntry[(), Handles] {
     runner.replay_entry(code.describe(place), code.describe(schema), N_PLACE)
 }
 
-fn script(take name: String) -> Option[std.wsock.Asset] {
-    Some(std.wsock.Asset(name: name, content_type: string.from("text/javascript; charset=utf-8")))
-}
-
 fn asset(path: Bytes) -> Option[std.wsock.Asset] {
     if path == b"/" {
         return Some(std.wsock.Asset(name: string.from("index.html"), content_type: string.from(
             "text/html; charset=utf-8")))
     }
     if path == b"/app.js" {
-        return script(string.from("app.js"))
-    }
-    // The browser modules `hirsel sdk ts . --output web/sdk` writes.
-    let modules =[
-        "codec.js",
-        "entries.js",
-        "place.js",
-        "http.js",
-        "client/bindings.js",
-        "client/browser.js",
-        "client/client-api.js",
-        "client/credit.js",
-        "client/delivery.js",
-        "client/durable-browser.js",
-        "client/event.js",
-        "client/image.js",
-        "client/inbox.js",
-        "client/kernel.js",
-        "client/lanes.js",
-        "client/live.js",
-        "client/memory.js",
-        "client/outcome.js",
-        "client/persistence.js",
-        "client/publication.js",
-        "client/publication-driver.js",
-        "client/recovery-driver.js",
-        "client/room.js",
-        "client/signals.js",
-        "client/state.js",
-        "client/subscriptions.js",
-        "client/http-subscribe.js",
-        "client/protocol/codec.js",
-        "client/protocol/frame.js",
-        "client/protocol/step.js",
-    ]
-    for name in modules {
-        let mut file = string.from("sdk/")
-        string.push(mut file, name)
-        let mut route = string.from("/")
-        string.push(mut route, file)
-        if path == string.as_bytes(route) {
-            return script(take file)
-        }
+        return Some(std.wsock.Asset(name: "app.js", content_type: "text/javascript; charset=utf-8"))
     }
     None
 }
@@ -153,16 +107,18 @@ fn asset(path: Bytes) -> Option[std.wsock.Asset] {
 type Settings {
     listen: Addr,
     proxies: List[std.net.Prefix],
+    origin: std.http_origin.OriginPolicy,
 }
 
 fn settings(a: Args) -> Result[Settings, Exit] {
     let invalid = Exit(status: 2u8)
-    let mut listen = Addr(ip: V4(0x7f000001u32), port: 7700u16)
+    let mut listen = std.net.localhost(7700u16)
     let mut proxies: List[std.net.Prefix] = list.new()
+    let mut origins: List[String] = list.new()
     let mut i = 0u64
     while i < args.len(a) {
         let name = option.unwrap(args.get(a, i))
-        if name == "--hirsel-install" || std.string.starts_with(name, "--hirsel-activation=") {
+        if runner.is_selection_arg(name) {
             i += 1u64
             continue
         }
@@ -185,57 +141,102 @@ fn settings(a: Args) -> Result[Settings, Exit] {
                 return Error(invalid)
             }
             list.push(mut proxies, prefix)
+        } else if name == "--origin" {
+            list.push(mut origins, string.from(value))
         } else {
             return Error(invalid)
         }
         i += 2u64
     }
-    Ok(Settings(listen: listen, proxies: take proxies))
+    if list.len(origins) == 0 {
+        return Error(invalid)
+    }
+    let origin = std.http_origin.origin_policy(take origins, false) ?=> |_error| invalid
+    Ok(Settings(listen: listen, proxies: take proxies, origin: take origin))
 }
 
 // A stop admits for no extra time, then gives admitted work and open sessions this long.
 const STOP_GRACE_MS: u64 = 5000u64
 
-// runner.operate owns the place from store open to store close; a SIGINT or SIGTERM closes
-// `stop` (runner.main), which drains and closes the store.
-fn config(n: Net, directory: Dir, web: Dir, c: Clock, random: Random, tasks: Tasks,
-    take selection: runner.Selection, listen: Addr, take proxies: List[std.net.Prefix]) ->
-    runner.PlaceConfig[(), Handles, ()] {
-    let mut session = runner.wire_defaults(65536u64)
-    session.site = Some(std.wsock.Site(dir: web, find: asset))
-    runner.PlaceConfig(backing: Disk(directory), sizes: store.default_settings(),
-        selection: take selection, place: code.describe(place), n_place: N_PLACE, on_migrate: None,
-        schema: code.describe(schema), session: session, max_sessions: runner.WIRE_OWNER_LIMIT,
-        proxies: take proxies, publisher_bytes: Some(67108864u64), listen: Tcp(listen), net: n,
-        tasks: tasks, clock: c, random: random, stop: runner.Stop(lag_ms: 0u64,
-        grace_ms: STOP_GRACE_MS), wire: Some(runner.ingress.binding()), grants: Some(
-        runner.ingress.bind_grants()), triggers: None, idle: None)
+// runner.operate owns the place from store open to store close; a SIGINT or SIGTERM sends
+// on `stop` (runner.serve_main), which drains and closes the store.
+// This domain and issuer keep existing Checkbox caller-scoped replies reachable.
+fn checkbox_caller(_seed: (), supplied: Bytes) -> Result[runner.BindAnswer[runner.BoundCaller],
+    runner.BindRefusal] {
+    if list.len(supplied) != 16u64 {
+        return Error(Rejected)
+    }
+    let tag = string.as_bytes("hirsel.example.credential.v1")
+    let mut hash = std.sha256.start()
+    std.sha256.add(mut hash, tag, 0u64, list.len(tag))
+    std.sha256.add(mut hash, supplied, 0u64, list.len(supplied))
+    let digest = std.sha256.finish(hash)
+    let mut subject: Bytes = list.with_capacity(16u64)
+    for i in 0u64 .. 16u64 {
+        list.push(mut subject, digest[i])
+    }
+    Ok(Named(runner.BoundCaller(caller: store.Caller(issuer: 2u8, subject: take subject),
+        expires_at_ms: None)))
 }
 
-fn start(n: Net, directory: Dir, web: Dir, c: Clock, random: Random, tasks: Tasks, a: Args,
-    errors: Stderr, take stop: Receiver[()]) -> Result[runner.Ended, runner.MainError] waits {
-    let selected = runner.launch_selection(a) ?=> Usage
-    let Settings(listen: listen, proxies: take proxies) = settings(a) ?=> Usage
-    let configured = config(n, directory, web, c, random, tasks, take selected, listen,
-        take proxies)
-    let ended = runner.operate_report(take configured, take stop, result.unwrap(
-        runner.status_root()), None, errors) ?=> Start
-    Ok(ended)
+fn checkbox_bind_mint(_seed: (), _handles: Handles, _input: ()) -> Result[(), Capacity] {
+    Ok(())
+}
+
+// What an install and serving share. The serving arguments come in `serving`.
+fn config(n: Net, directory: Dir, web: Dir, c: Clock, random: Random, tasks: Tasks,
+    take selection: runner.Selection, trace_sink: Telemetry) -> runner.PlaceSetup[(), Handles] {
+    let mut session = runner.wire_defaults(65536u64, std.http_origin.native_origin())
+    session.site = Some(std.wsock.Site(dir: web, find: asset, sdk: true))
+    runner.PlaceSetup(startup: None, backing: runner.disk_backing(directory),
+        sizes: store.default_settings(), selection: take selection, place: code.describe(place),
+        n_place: N_PLACE, schema: code.describe(schema), session: session,
+        max_sessions: runner.WIRE_OWNER_LIMIT, proxies: list.new(), publisher_bytes: Some(
+        67108864u64), listen: Network(std.net.localhost(0u16)), net: n, tasks: tasks, clock: c,
+        random: random, telemetry: trace_sink, stop: runner.Stop(lag_ms: 0u64,
+        grace_ms: STOP_GRACE_MS), triggers: None, idle: None, http: None, members: None)
+}
+
+fn serving(take setup: runner.PlaceSetup[(), Handles], a: Args) -> Result[runner.PlaceConfig[(),
+    Handles, ()], Exit] {
+    let mut p = take setup
+    let Settings(listen: listen, proxies: take proxies, origin: take origin) = settings(a)?
+    p.listen = Network(listen)
+    p.proxies = take proxies
+    p.session.socket = std.wsock.defaults(take origin)
+    let bind = runner.Mint(seed: (), mint: checkbox_bind_mint, mint_bytes: 4096u64,
+        mint_steps: runner.DEFAULT_STEPS)
+    Ok(runner.place_config(take p, Some(runner.wire(code.describe(checkbox_caller), 4096u64,
+        65536u64)), Some(runner.Grants(attempt: None, call: None, claim: None, bind: Some(bind)))))
 }
 
 pub fn main(n: Net, directory: Dir, web: Dir, c: Clock, random: Random, tasks: Tasks, a: Args,
-    process: Process, errors: Stderr) -> Result[(), Exit] waits {
-    runner.main(a, process, errors, tasks, c, code.describe(place), code.describe(schema),
-        scoped fn(take stop: Receiver[()]) -> Result[runner.Ended, runner.MainError] waits {
-        if let Some(take candidate) = runner.launch_prepare_args(a) ?=> Usage {
-            let runner.PrepareArgs(attempt: take attempt, digest: take digest, fates: take fates) =
-                take candidate
-            let configured = config(n, directory, web, c, random, tasks, Reopen, Addr(ip: V4(
-                0x7f000001u32), port: 0u16), list.new())
-            return Ok(runner.prepare_place(take configured, take attempt, take digest, take fates,
-                errors) ?=> Start)
+    process: Process, errors: Stderr, trace_sink: Telemetry) -> Result[(), Exit] waits {
+    runner.launch_server(a, c, code.describe(place), code.describe(schema), scoped fn() -> Result[
+        (), Exit] waits {
+        let configure = scoped fn() -> Result[runner.PlaceSetup[(), Handles], runner.MainError] {
+            Ok(config(n, directory, web, c, random, tasks, runner.launch_selection(a) ?=> Usage,
+                trace_sink))
         }
-        start(n, directory, web, c, random, tasks, a, errors, take stop)
+        let serve = scoped fn(take configured: runner.PlaceSetup[(), Handles], take stop: Receiver[
+            ()]) -> Result[runner.Ended, runner.MainError] waits {
+            let mut p = take configured
+            if let Some(take candidate) = runner.launch_prepare_args(a) ?=> Usage {
+                let runner.PrepareArgs(attempt: take attempt, digest: take digest,
+                    fates: take fates) = take candidate
+                return Ok(runner.prepare_place(take p, take attempt, take digest, take fates,
+                    errors) ?=> Start)
+            }
+            let served = serving(take p, a) ?=> Usage
+            let ended = runner.operate_report(take served, take stop, result.unwrap(
+                runner.status_root()), None, errors) ?=> Start
+            Ok(ended)
+        }
+        runner.serve_main(process, errors, tasks, scoped fn(take stop: Receiver[()]) -> Result[
+            runner.Ended, runner.MainError] waits {
+            let configured = configure()?
+            serve(take configured, take stop)
+        })
     })
 }
 
@@ -249,21 +250,22 @@ type BenchmarkBoard: cross {
     args: Args,
     process: Process,
     errors: Stderr,
+    telemetry: Telemetry,
 }
 
 fn serve_board(take app: BenchmarkBoard) -> Result[(), Exit] waits {
     main(app.net, app.directory, app.web, app.clock, app.random, app.tasks, app.args, app.process,
-        app.errors)
+        app.errors, app.telemetry)
 }
 
 // The store runner's publisher, owner and reader use unit-local channels.
 // The benchmark moves the whole application into an owned unit.
 pub fn shipping_benchmark(n: Net, directory: Dir, web: Dir, c: Clock, random: Random, tasks: Tasks,
-    a: Args, process: Process, errors: Stderr) -> Result[(), Exit] waits {
+    a: Args, process: Process, errors: Stderr, trace_sink: Telemetry) -> Result[(), Exit] waits {
     runner.launch_server(a, c, code.describe(place), code.describe(schema), scoped fn() -> Result[
         (), Exit] waits {
         let app = BenchmarkBoard(net: n, directory: directory, web: web, clock: c, random: random,
-            tasks: tasks, args: a, process: process, errors: errors)
+            tasks: tasks, args: a, process: process, errors: errors, telemetry: trace_sink)
         let h = result.unwrap(task.spawn_unit(tasks, bytes 3221225472 - 1048576, take app,
             serve_board))
         result.unwrap(task.join(take h))

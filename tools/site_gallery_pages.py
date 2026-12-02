@@ -101,7 +101,7 @@ PAGES = (
             "one Place, its Store and a live feed, measured against a hand-written Rust server."
         ),
         repo="hirsel-lang/checkboxes",
-        commit="fc8947f52f2a760ee8a37af2c4038755928ade11",
+        commit="e3b3f1bfbcfe9d79002ea8b7a71deab0d88ee430",
         sources=("main", "rules"),
     ),
 )
