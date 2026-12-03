@@ -41,10 +41,82 @@ fn push_two_digits(mut out: String, n: u32) {
 }
 
 // ---- 1. Homepage (/) ------------------------------------------------------------------------
+/// Derives the Schema.org `softwareVersion` string from a release tag (e.g. `v0.4.2-pre` -> `0.4.2-pre`).
+pub fn software_version_from_tag(tag: String) -> String {
+    match string.strip_prefix(tag, "v") {
+        Some(rest) if string.byte_len(rest) > 0 => string.from(rest),
+        _ => string.from(tag),
+    }
+}
+
+fn push_json_script_str(mut out: Bytes, s: String) {
+    let hex = string.as_bytes("0123456789abcdef")
+    list.push(mut out, b'"')
+    for b in string.as_bytes(s) {
+        if b == b'"' {
+            list.append(mut out, b"\\\"")
+        } else if b == b'\\' {
+            list.append(mut out, b"\\\\")
+        } else if b == b'<' {
+            list.append(mut out, b"\\u003c")
+        } else if b == b'>' {
+            list.append(mut out, b"\\u003e")
+        } else if b == b'&' {
+            list.append(mut out, b"\\u0026")
+        } else if b == b'\n' {
+            list.append(mut out, b"\\n")
+        } else if b == b'\r' {
+            list.append(mut out, b"\\r")
+        } else if b == b'\t' {
+            list.append(mut out, b"\\t")
+        } else if b < 0x20u8 {
+            list.append(mut out, b"\\u00")
+            list.push(mut out, hex[int.widen(b >> 4u8)])
+            list.push(mut out, hex[int.widen(b & 0x0fu8)])
+        } else {
+            list.push(mut out, b)
+        }
+    }
+    list.push(mut out, b'"')
+}
+
+/// Writes the homepage Schema.org JSON-LD graph with `softwareVersion` derived from `latest_tag`.
+pub fn write_home_json_ld(mut out: Bytes, latest_tag: String) {
+    let ver = software_version_from_tag(latest_tag)
+    list.append(mut out,
+        b"{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"WebSite\",\"@id\":\"https://hirsel.ai/#website\",\"name\":\"Hirsel\",\"url\":\"https://hirsel.ai/\",\"description\":\"Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside the capabilities it was granted and the memory and step limits you set, and a recorded run replays exactly. Beyond local disk, you need only S3.\",\"inLanguage\":\"en\"},{\"@type\":\"ComputerLanguage\",\"@id\":\"https://hirsel.ai/#language\",\"name\":\"Hirsel\",\"url\":\"https://hirsel.ai/\",\"description\":\"Hirsel compiles your whole backend into one native binary.\",\"sameAs\":[\"https://github.com/hirsel-lang/hirsel\",\"https://x.com/hirselai\"]},{\"@type\":\"SoftwareApplication\",\"@id\":\"https://hirsel.ai/#toolchain\",\"name\":\"Hirsel\",\"applicationCategory\":\"DeveloperApplication\",\"operatingSystem\":\"Linux (x86_64, glibc 2.28+), macOS 26+ (Apple Silicon)\",\"softwareVersion\":")
+    push_json_script_str(mut out, ver)
+    list.append(mut out,
+        b",\"url\":\"https://hirsel.ai/\",\"downloadUrl\":\"https://hirsel.ai/install.sh\",\"codeRepository\":\"https://github.com/hirsel-lang/hirsel\",\"license\":\"https://github.com/hirsel-lang/hirsel/blob/main/LICENSE\",\"description\":\"One toolchain bundles Cranelift, LLVM, the standard library, the simulation runtime, the profiler, and a link kit alongside store@1 and runner@1.\",\"offers\":{\"@type\":\"Offer\",\"price\":\"0\",\"priceCurrency\":\"USD\"}}]}")
+}
+
+fn find_bytes(haystack: Bytes, needle: Bytes) -> Option[u64] {
+    let hn = list.len(haystack)
+    let nn = list.len(needle)
+    if nn == 0 || nn > hn {
+        return None
+    }
+    let limit = hn - nn + 1
+    for i in 0u64 .. limit {
+        let mut matched = true
+        for j in 0u64 .. nn {
+            if haystack[i + j] != needle[j] {
+                matched = false
+                break
+            }
+        }
+        if matched {
+            return Some(i)
+        }
+    }
+    None
+}
+
 pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Error] {
     let desc =
         "Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside the capabilities it was granted and the memory and step limits you set, and a recorded run replays exactly. Beyond local disk, you need only S3."
-    html.document(mut out, LANG_EN, "Hirsel — Your whole backend in one native binary", fn(mut hd) {
+    let mut doc: Bytes = list.with_capacity(16384)
+    html.document(mut doc, LANG_EN, "Hirsel — Your whole backend in one native binary", fn(mut hd) {
         layout.write_head(mut hd, desc, "/home.css", "/home-hill.js")
     }, fn(mut bd) {
         html.div(mut bd, fn(mut a) {
@@ -503,7 +575,18 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
             })
             rocket.render_search_palette(mut root, data.search_total)
         })
-    })
+    })?
+    // Hirsel gap: hirsel.ai/html@2 lacks a typed <script type="application/ld+json"> head helper.
+    if let Some(pos) = find_bytes(doc, b"</head><body>") {
+        list.append(mut out, list.slice(doc, 0, pos))
+        list.append(mut out, b"<script type=\"application/ld+json\">")
+        write_home_json_ld(mut out, data.releases.latest_tag)
+        list.append(mut out, b"</script>")
+        list.append(mut out, list.slice(doc, pos, list.len(doc)))
+    } else {
+        list.append(mut out, doc)
+    }
+    Ok(())
 }
 
 // ---- 2. /docs/ ------------------------------------------------------------------------------

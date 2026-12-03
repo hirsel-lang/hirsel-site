@@ -18,6 +18,7 @@ import os
 import re
 import shlex
 import sys
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -1217,10 +1218,113 @@ def check_internal_hrefs(out_dir: Path, site_data: dict[str, Any]) -> list[str]:
     return errs
 
 
+DEAD_GITHUB_LINK_PATTERNS = (
+    (
+        re.compile(r"https://github\.com/hirsel-lang/hirsel/(?:tree|blob)/[^/\s\"'<>)\]]+/core/programs/(?:mcp|postgres)(?:$|[/?#\"'<>)\]\s])"),
+        "stale moved monorepo path (use standalone hirsel-lang/mcp or hirsel-lang/postgres repo)",
+    ),
+    (
+        re.compile(r"https://github\.com/hirsel-lang/(?:dns|nats|redis|websocket)(?:$|[/?#\"'<>)\]\s])"),
+        "nonexistent hirsel-lang GitHub repository (404)",
+    ),
+)
+
+
+def check_external_github_links(site_data: dict[str, Any] | None = None) -> list[str]:
+    errs: list[str] = []
+
+    def scan_text(where: str, text: str) -> None:
+        for pat, reason in DEAD_GITHUB_LINK_PATTERNS:
+            for m in pat.finditer(text):
+                matched = m.group(0).rstrip("\"'<>)] ")
+                errs.append(f"{where}: {reason}: {matched}")
+
+    content_root = ROOT / "content"
+    if content_root.is_dir():
+        for fp in sorted(content_root.rglob("*")):
+            if fp.is_file() and fp.suffix in (".md", ".html"):
+                rel = fp.relative_to(ROOT).as_posix()
+                scan_text(rel, fp.read_text(encoding="utf-8", errors="ignore"))
+
+    if site_data is not None:
+        def walk(node: Any, path: str) -> None:
+            if isinstance(node, dict):
+                for key in ("href", "url", "enter_href", "demo_href"):
+                    val = node.get(key)
+                    if isinstance(val, str) and "github.com/hirsel-lang/" in val:
+                        scan_text(f"{path}.{key}", val)
+                if node.get("name") == "href" and isinstance(node.get("value"), str):
+                    if "github.com/hirsel-lang/" in node["value"]:
+                        scan_text(f"{path}.href", node["value"])
+                for k, v in node.items():
+                    walk(v, f"{path}.{k}")
+            elif isinstance(node, list):
+                for idx, item in enumerate(node):
+                    walk(item, f"{path}[{idx}]")
+
+        walk(site_data, "site_data")
+
+    return errs
+
+
+def check_sitemap(out_dir: Path, site_data: dict[str, Any]) -> list[str]:
+    errs: list[str] = []
+    sitemap_path = out_dir / "sitemap.xml"
+    if not sitemap_path.is_file():
+        return [f"missing {sitemap_path}"]
+    try:
+        tree = ET.parse(sitemap_path)
+    except ET.ParseError as err:
+        return [f"invalid XML in {sitemap_path}: {err}"]
+    root = tree.getroot()
+    ns = "http://www.sitemaps.org/schemas/sitemap/0.9"
+    if root.tag != f"{{{ns}}}urlset":
+        errs.append(f"sitemap.xml unexpected root element {root.tag!r}")
+        return errs
+    locs: list[str] = []
+    for url_el in root.findall(f"{{{ns}}}url"):
+        loc_el = url_el.find(f"{{{ns}}}loc")
+        if loc_el is None or not (loc_el.text and loc_el.text.strip()):
+            errs.append("sitemap.xml contains <url> without <loc>")
+            continue
+        loc = loc_el.text.strip()
+        if not loc.startswith("https://hirsel.ai/"):
+            errs.append(f"sitemap.xml non-canonical <loc>: {loc!r}")
+        locs.append(loc)
+    if len(locs) != len(set(locs)):
+        errs.append("sitemap.xml contains duplicate <loc> entries")
+    loc_set = set(locs)
+    required = [
+        "https://hirsel.ai/",
+        "https://hirsel.ai/docs/",
+        "https://hirsel.ai/docs/std/",
+        "https://hirsel.ai/docs/spec/",
+        "https://hirsel.ai/gallery/",
+        "https://hirsel.ai/blog/",
+        "https://hirsel.ai/releases/",
+    ]
+    for ch in site_data.get("spec_index", {}).get("chapters", []):
+        required.append(f"https://hirsel.ai/docs/spec/{ch['stem']}/")
+    for gp in site_data.get("gallery_pages", []):
+        required.append(f"https://hirsel.ai/gallery/{gp['slug']}/")
+    for bp in site_data.get("blog_posts", []):
+        required.append(f"https://hirsel.ai/blog/{bp['slug']}/")
+    for want in required:
+        if want not in loc_set:
+            errs.append(f"sitemap.xml missing canonical route {want!r}")
+    robots_path = out_dir / "robots.txt"
+    if not robots_path.is_file():
+        errs.append(f"missing {robots_path}")
+    elif "Sitemap: https://hirsel.ai/sitemap.xml" not in robots_path.read_text(encoding="utf-8"):
+        errs.append("robots.txt missing `Sitemap: https://hirsel.ai/sitemap.xml`")
+    return errs
+
+
 def check_release_catalog_consistency() -> list[str]:
     errs: list[str] = []
     hist_path = ROOT / "releases" / "history.json"
     v1_path = ROOT / "site" / "releases" / "v1" / "channels.json"
+    boot_path = ROOT / "releases" / "bootstrap-tag"
     if not hist_path.is_file() or not v1_path.is_file():
         return errs
     history = json.loads(hist_path.read_text(encoding="utf-8"))
@@ -1234,6 +1338,19 @@ def check_release_catalog_consistency() -> list[str]:
         errs.append(
             f"release catalog mismatch: releases/history.json[0].tag={hist_tag!r} != site/releases/v1/channels.json latest.tag={v1_tag!r}"
         )
+    if boot_path.is_file():
+        boot_tag = boot_path.read_text(encoding="utf-8").strip()
+        if hist_tag != boot_tag:
+            errs.append(
+                f"release catalog mismatch: releases/history.json[0].tag={hist_tag!r} != releases/bootstrap-tag={boot_tag!r}"
+            )
+    pages_path = ROOT / "src" / "pages.hirsel"
+    if pages_path.is_file():
+        pages_src = pages_path.read_text(encoding="utf-8")
+        if "softwareVersion" not in pages_src or "software_version_from_tag" not in pages_src:
+            errs.append("src/pages.hirsel missing dynamic JSON-LD softwareVersion derived from data.releases.latest_tag")
+        if '"0.4.1-pre"' in pages_src:
+            errs.append("src/pages.hirsel contains hardcoded stale version 0.4.1-pre")
     return errs
 
 
@@ -1272,8 +1389,16 @@ def check_built_site(out_dir: Path, hirsel_repo: Path) -> list[str]:
     site_data = json.loads(data_path.read_text(encoding="utf-8"))
     errs: list[str] = []
     errs.extend(check_release_catalog_consistency())
+    boot_path = ROOT / "releases" / "bootstrap-tag"
+    if boot_path.is_file():
+        boot_tag = boot_path.read_text(encoding="utf-8").strip()
+        data_tag = (site_data.get("releases") or {}).get("latest_tag")
+        if data_tag != boot_tag:
+            errs.append(f"site-data.json releases.latest_tag={data_tag!r} != releases/bootstrap-tag={boot_tag!r}")
     errs.extend(check_headers_csp())
+    errs.extend(check_external_github_links(site_data))
     errs.extend(check_internal_hrefs(out_dir, site_data))
+    errs.extend(check_sitemap(out_dir, site_data))
     errs.extend(check_site_cli_commands(site_data, hirsel_repo))
     return errs
 
@@ -1284,14 +1409,14 @@ def main() -> None:
     parser.add_argument("--check-built", type=Path, metavar="OUT_DIR", help="verify internal hrefs and hirsel CLI commands in a built site directory")
     parser.add_argument("--hirsel-repo", type=Path, default=Path(os.environ["HIRSEL_REPO"]) if os.environ.get("HIRSEL_REPO") else None, help="path to hirsel-lang/hirsel checkout (for CLI command table)")
     args = parser.parse_args()
-    errs = laws() + check_release_catalog_consistency() + check_headers_csp()
+    errs = laws() + check_release_catalog_consistency() + check_headers_csp() + check_external_github_links()
     if args.check_built is not None:
         if args.hirsel_repo is None:
             sys.exit("site_checks: --check-built requires --hirsel-repo or HIRSEL_REPO")
         errs.extend(check_built_site(args.check_built, args.hirsel_repo.resolve()))
     if errs:
         sys.exit("site_checks:\n  " + "\n  ".join(errs))
-    extra = f", built site {args.check_built} verified (internal hrefs + CLI commands)" if args.check_built else ""
+    extra = f", built site {args.check_built} verified (internal hrefs + external links + sitemap + CLI commands)" if args.check_built else ""
     print(f"site_checks: ok ({len(HOME)} home + {sum(len(v) for v in DOCS.values()) + len(STD) + len(SPEC_INDEX) + sum(len(v) for v in CHAPTERS.values())} docs questions{extra})")
 
 

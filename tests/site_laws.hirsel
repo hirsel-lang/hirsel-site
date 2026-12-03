@@ -332,6 +332,92 @@ fn law_typed_html_and_rocket() -> Result[(), ()] {
     Ok(())
 }
 
+// Verify homepage JSON-LD softwareVersion is dynamically derived from data.releases.latest_tag
+// (never hardcoded), produces valid JSON, and escapes HTML script-breakout characters.
+@test
+fn law_home_json_ld_version() -> Result[(), ()] {
+    if pages.software_version_from_tag("v0.4.2-pre") != "0.4.2-pre" {
+        fail("software_version_from_tag did not strip leading v")
+    }
+    if pages.software_version_from_tag("0.4.2-pre") != "0.4.2-pre" {
+        fail("software_version_from_tag mangled unprefixed tag")
+    }
+    let mut data = sample_site_data()
+    let mut home_buf: Bytes = list.new()
+    result.unwrap(pages.render_home(mut home_buf, data))
+    let home = result.unwrap(string.from_utf8(take home_buf))
+    let open_tag = "<script type=\"application/ld+json\">"
+    let Some(start) = string.find(home, 0, open_tag) else {
+        fail("home missing application/ld+json script")
+    }
+    let json_start = start + string.byte_len(open_tag)
+    let Some(end) = string.find(home, json_start, "</script>") else {
+        fail("home JSON-LD script missing closing tag")
+    }
+    let Some(head_end) = string.find(home, 0, "</head>") else {
+        fail("home missing </head>")
+    }
+    if end > head_end {
+        fail("home JSON-LD script must live inside <head>")
+    }
+    let json_ld = string.slice(home, json_start, end)
+    region r {
+        let doc = result.unwrap(std.json.parse(r, json_ld))
+        let Some(ver_node) = std.json.pointer(doc, "/@graph/2/softwareVersion") else {
+            fail("home JSON-LD missing /@graph/2/softwareVersion")
+        }
+        match ver_node {
+            Str(t) => {
+                if text.as_string(t) != "0.4.2-pre" {
+                    fail("home JSON-LD softwareVersion did not match data.releases.latest_tag")
+                }
+            },
+            _ => fail("home JSON-LD softwareVersion is not a JSON string"),
+        }
+    }
+    if string.contains(json_ld, "\"0.4.1-pre\"") || string.contains(json_ld,
+        "\"softwareVersion\":\"v0.4.2-pre\"") {
+        fail("home JSON-LD has stale or unstripped softwareVersion")
+    }
+    // Mutating latest_tag must update softwareVersion dynamically (proves single source of truth).
+    data.releases.latest_tag = string.from("v0.9.3-pre")
+    let mut home2_buf: Bytes = list.new()
+    result.unwrap(pages.render_home(mut home2_buf, data))
+    let home2 = result.unwrap(string.from_utf8(take home2_buf))
+    let Some(s2) = string.find(home2, 0, open_tag) else {
+        fail("home2 missing application/ld+json script")
+    }
+    let j2_start = s2 + string.byte_len(open_tag)
+    let Some(e2) = string.find(home2, j2_start, "</script>") else {
+        fail("home2 JSON-LD script missing closing tag")
+    }
+    let json_ld2 = string.slice(home2, j2_start, e2)
+    region r2 {
+        let doc2 = result.unwrap(std.json.parse(r2, json_ld2))
+        let Some(ver2) = std.json.pointer(doc2, "/@graph/2/softwareVersion") else {
+            fail("home2 JSON-LD missing /@graph/2/softwareVersion")
+        }
+        match ver2 {
+            Str(t) => {
+                if text.as_string(t) != "0.9.3-pre" {
+                    fail("home JSON-LD softwareVersion did not track data.releases.latest_tag")
+                }
+            },
+            _ => fail("home2 JSON-LD softwareVersion is not a JSON string"),
+        }
+    }
+    // Adversarial tag must escape `<` / `>` so </script> breakout is impossible, yet still parse to the exact value.
+    data.releases.latest_tag = string.from("v0.4.2</script><x>")
+    let mut home3_buf: Bytes = list.new()
+    result.unwrap(pages.render_home(mut home3_buf, data))
+    let home3 = result.unwrap(string.from_utf8(take home3_buf))
+    if string.contains(home3, "0.4.2</script>") || !string.contains(home3,
+        "0.4.2\\u003c/script\\u003e\\u003cx\\u003e") {
+        fail("home JSON-LD failed to escape script-breakout characters")
+    }
+    Ok(())
+}
+
 type ServerJob: send {
     listener: Listener,
     clock: Clock,
@@ -553,6 +639,52 @@ fn law_csp_headers(files: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> R
     let rel_sse = ask(n, addr, c, "GET", "/_ds/release?ch=pre")
     if rel_sse.status != 200 || !has(rel_sse, want_api_header) {
         fail("SSE response missing Content-Security-Policy")
+    }
+    let _ = task.cancel_join(take server)
+    Ok(())
+}
+
+// Verify /sitemap.xml serves HTTP 200 valid XML with application/xml; charset=utf-8
+// and canonical hirsel.ai URLs, and /robots.txt advertises it.
+@test
+fn law_sitemap(files: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> Result[(), ()] waits {
+    let sitemap_xml =
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <url><loc>https://hirsel.ai/</loc></url>\n  <url><loc>https://hirsel.ai/docs/</loc></url>\n  <url><loc>https://hirsel.ai/gallery/</loc></url>\n  <url><loc>https://hirsel.ai/releases/</loc></url>\n</urlset>\n"
+    let robots_txt = "User-agent: *\nAllow: /\n\nSitemap: https://hirsel.ai/sitemap.xml\n"
+    put(files, "sitemap.xml", sitemap_xml)
+    put(files, "robots.txt", robots_txt)
+    let mut loaded = fixture(files)
+    loaded.data = Some(sample_site_data())
+    let (take listener, addr) = result.unwrap(host.listen(n, std.net.localhost(0u16), 8))
+    let server = task.spawn(tasks, bytes 16777216,
+        ServerJob(listener: take listener, clock: c, tasks: tasks, err: err, site: take loaded),
+        serve_fixture)
+    let sm = ask(n, addr, c, "GET", "/sitemap.xml")
+    let sm_text = result.unwrap(string.from_utf8(std.http.copy_bytes(sm.body)))
+    if sm.status != 200 || !has(sm, "content-type: application/xml; charset=utf-8") ||
+        !string.starts_with(sm_text, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>") ||
+        !string.contains(sm_text,
+        "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">") || !string.contains(
+        sm_text, "<loc>https://hirsel.ai/</loc>") || !string.contains(sm_text,
+        "<loc>https://hirsel.ai/docs/</loc>") || !string.contains(sm_text,
+        "<loc>https://hirsel.ai/gallery/</loc>") || !string.contains(sm_text,
+        "<loc>https://hirsel.ai/releases/</loc>") || !string.contains(sm_text, "</urlset>") {
+        fail("GET /sitemap.xml")
+    }
+    let sm_head = ask(n, addr, c, "HEAD", "/sitemap.xml")
+    if sm_head.status != 200 || list.len(sm_head.body) != 0 || !has(sm_head,
+        "content-type: application/xml; charset=utf-8") {
+        fail("HEAD /sitemap.xml")
+    }
+    let sm_slash = ask(n, addr, c, "GET", "/sitemap.xml/")
+    if sm_slash.status != 404 {
+        fail("GET /sitemap.xml/ must 404")
+    }
+    let rob = ask(n, addr, c, "GET", "/robots.txt")
+    let rob_text = result.unwrap(string.from_utf8(std.http.copy_bytes(rob.body)))
+    if rob.status != 200 || !has(rob, "content-type: text/plain; charset=utf-8") ||
+        !string.contains(rob_text, "Sitemap: https://hirsel.ai/sitemap.xml") {
+        fail("GET /robots.txt")
     }
     let _ = task.cancel_join(take server)
     Ok(())

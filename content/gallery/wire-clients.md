@@ -4,8 +4,8 @@ group   = "network"
 order   = 30
 status  = "library"
 enter   = false
-kicker  = "library · nats · redis · dns · smtp · websocket · proto · postgres · mcp"
-summary = "Clients for the services a backend talks to, each a package whose dependency row names exactly what it reaches. Redis needs `Net`, `Clock` and a `Secret` for its password; the Protobuf runtime needs nothing."
+kicker  = "library · postgres · mcp · grpc · s3 · smtp · proto · ssh · certs · quic · h3 · redis"
+summary = "Clients for the services a backend talks to, each a package whose dependency row names exactly what it reaches. SMTP needs `Net`, `Clock` and a `Secret` for credentials; the Protobuf runtime needs nothing."
 
 [visual]
 kind    = "code"
@@ -13,61 +13,73 @@ lang    = "hcfg"
 code    = '''
 dependencies: [
     ("std", Toolchain(package: "std", major: 1, authority: [])),
-    ("redis", Published(package: "hirsel.ai/redis", major: 1, root: "@REDIS_ROOT@",
-        locator: Archive("redis.hpkg"), authority: [Net, Clock, Secret])),
+    ("smtp", Published(package: "hirsel.ai/smtp", major: 2, root: "<content root>",
+        locator: Archive("smtp.hpkg"), authority: [Net, Clock, Secret])),
 ],
 '''
-caption = "The Redis example's dependency rows, from redis/examples/consumer/hirsel.hcfg.in."
+caption = "The SMTP client's dependency row, from the hirsel-lang/smtp README."
 
 [[proof]]
-value  = "RESP2 + RESP3"
-label  = "Redis, bounded decoder"
-source = "[redis README](https://github.com/hirsel-lang/redis#readme)"
+value  = "TLS + SCRAM"
+label  = "PostgreSQL client with streaming rows"
+source = "[postgres README](https://github.com/hirsel-lang/postgres#readme)"
 
 [[proof]]
-value  = "RFC 6455"
-label  = "WebSocket client"
-source = "[websocket README](https://github.com/hirsel-lang/websocket#readme)"
-
-[[proof]]
-value  = "2 MiB"
-label  = "Postgres frame body limit"
-source = "[postgres README](https://github.com/hirsel-lang/hirsel/tree/main/core/programs/postgres)"
+value  = "10 MiB"
+label  = "MCP stdio read buffer ceiling"
+source = "[mcp README](https://github.com/hirsel-lang/mcp#readme)"
 
 [[proof]]
 value  = "[]"
 label  = "authority of the Protobuf runtime"
 source = "[proto README](https://github.com/hirsel-lang/proto#readme)"
 
-[[links]]
-label = "nats"
-href  = "https://github.com/hirsel-lang/nats"
+[[proof]]
+value  = "RESP2 + RESP3"
+label  = "Redis package on pkg.hirsel.ai"
+source = "[hirsel.ai/redis@1](https://pkg.hirsel.ai/p/hirsel.ai/redis@1)"
 
 [[links]]
-label = "redis"
-href  = "https://github.com/hirsel-lang/redis"
+label = "postgres"
+href  = "https://github.com/hirsel-lang/postgres"
 
 [[links]]
-label = "dns"
-href  = "https://github.com/hirsel-lang/dns"
+label = "mcp"
+href  = "https://github.com/hirsel-lang/mcp"
+
+[[links]]
+label = "grpc"
+href  = "https://github.com/hirsel-lang/grpc"
+
+[[links]]
+label = "s3"
+href  = "https://github.com/hirsel-lang/s3"
 
 [[links]]
 label = "smtp"
 href  = "https://github.com/hirsel-lang/smtp"
 
 [[links]]
-label = "websocket"
-href  = "https://github.com/hirsel-lang/websocket"
-
-[[links]]
 label = "proto"
 href  = "https://github.com/hirsel-lang/proto"
 
 [[links]]
-label = "postgres"
-href  = "https://github.com/hirsel-lang/hirsel/tree/main/core/programs/postgres"
+label = "ssh"
+href  = "https://github.com/hirsel-lang/ssh"
 
 [[links]]
-label = "mcp"
-href  = "https://github.com/hirsel-lang/hirsel/tree/main/core/programs/mcp"
+label = "certs"
+href  = "https://github.com/hirsel-lang/certs"
+
+[[links]]
+label = "quic"
+href  = "https://github.com/hirsel-lang/quic"
+
+[[links]]
+label = "h3"
+href  = "https://github.com/hirsel-lang/h3"
+
+[[links]]
+label = "redis (pkg)"
+href  = "https://pkg.hirsel.ai/p/hirsel.ai/redis@1"
 +++

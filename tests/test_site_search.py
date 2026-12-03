@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import unittest
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -104,6 +105,25 @@ class SearchIndexLaws(unittest.TestCase):
                 self.assertEqual(untypeset(gallery.get(entry.stem)), front_title(entry))
                 if (ROOT / "content" / "gallery" / entry.stem / "page.html").is_file():
                     self.assertEqual(self.by_url[f"/gallery/{entry.stem}/"][3], "gallery")
+
+    def test_sitemap_xml_valid_and_complete(self):
+        sitemap_path = SITE / "sitemap.xml"
+        self.assertTrue(sitemap_path.is_file(), "missing built sitemap.xml")
+        root = ET.parse(sitemap_path).getroot()
+        ns = "http://www.sitemaps.org/schemas/sitemap/0.9"
+        self.assertEqual(root.tag, f"{{{ns}}}urlset")
+        locs = [el.text.strip() for el in root.findall(f"{{{ns}}}url/{{{ns}}}loc") if el.text]
+        self.assertEqual(len(locs), len(set(locs)), "duplicate <loc> entries in sitemap.xml")
+        loc_set = set(locs)
+        for url in self.by_url:
+            self.assertIn(f"https://hirsel.ai{url}", loc_set)
+        robots = (SITE / "robots.txt").read_text(encoding="utf-8")
+        self.assertIn("Sitemap: https://hirsel.ai/sitemap.xml", robots)
+
+    def test_releases_latest_tag_matches_bootstrap(self):
+        site_data_json = json.loads((SITE / "data" / "site-data.json").read_text(encoding="utf-8"))
+        bootstrap_tag = (ROOT / "releases" / "bootstrap-tag").read_text(encoding="utf-8").strip()
+        self.assertEqual(site_data_json["releases"]["latest_tag"], bootstrap_tag)
 
 
 if __name__ == "__main__":
