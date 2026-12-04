@@ -11,7 +11,7 @@ An edition is published once, from a site built for that tag, and its bytes neve
   guard    Before a deploy: every edition the live site lists must be in this repository with
            the same manifest digest, so a later publication cannot change an earlier one.
   verify   After a deploy: every file of every edition is served with its manifest digest by the
-           Fly origin and through Cloudflare (which may add one logged /cdn-cgi/ script to
+           Fly origin and through Cloudflare (which may add one logged script of its own to
            HTML), and an edition page negotiates its Markdown alternate.
 
 tools/build_site.py calls install(), which verifies each edition against its manifest, copies it
@@ -369,10 +369,14 @@ def guard(live: str) -> int:
     return 0
 
 
+# Scripts Cloudflare injects into HTML for some clients: the Web Analytics beacon (seen from the
+# GitHub runners) and /cdn-cgi/ scripts such as bot detection. The site's CSP blocks both.
+EDGE_SCRIPTS = (b'src="https://static.cloudflareinsights.com/beacon.min.js', b"/cdn-cgi/")
+
+
 def edge_injection(served: bytes, frozen: bytes) -> bytes | None:
     """The one chunk an edge inserted into frozen HTML, when served is exactly frozen plus a single
-    insertion that loads Cloudflare's /cdn-cgi/ scripts (bot detection injects these into HTML for
-    some clients); None for any other difference."""
+    insertion that loads one of EDGE_SCRIPTS; None for any other difference."""
     head = 0
     limit = min(len(served), len(frozen))
     while head < limit and served[head] == frozen[head]:
@@ -381,7 +385,7 @@ def edge_injection(served: bytes, frozen: bytes) -> bytes | None:
     while tail < limit - head and served[-1 - tail] == frozen[-1 - tail]:
         tail += 1
     inserted = served[head: len(served) - tail]
-    if head + tail == len(frozen) and inserted and b"/cdn-cgi/" in inserted:
+    if head + tail == len(frozen) and inserted and any(m in inserted for m in EDGE_SCRIPTS):
         return inserted
     return None
 
@@ -396,7 +400,7 @@ def difference(headers, served: bytes, frozen: bytes) -> str:
 
 def verify(live: str, origin: str) -> int:
     """Every edition file is served with its manifest digest by the origin and through the edge;
-    an edition page negotiates. The edge may add one logged /cdn-cgi/ insertion to HTML."""
+    an edition page negotiates. The edge may add one logged EDGE_SCRIPTS insertion to HTML."""
     found = editions()
     for tag, manifest, raw in found:
         p = prefix(tag)
@@ -433,7 +437,7 @@ def verify(live: str, origin: str) -> int:
                 sys.exit(f"docs_edition verify: {p}language/ Markdown carries {headers.get('Cache-Control')!r}, not the page's {PAGE_CACHE!r}")
         print(f"docs_edition verify: {tag}: {len(names)} files match manifest {sha256(raw)} at {origin} and {live}")
         if injected:
-            print(f"docs_edition verify: {tag}: the edge added a /cdn-cgi/ script to {len(injected)} HTML pages, e.g.\n  "
+            print(f"docs_edition verify: {tag}: the edge added a Cloudflare script to {len(injected)} HTML pages, e.g.\n  "
                   + "\n  ".join(injected[:3]))
     if not found:
         print("docs_edition verify: no editions published")

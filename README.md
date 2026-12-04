@@ -78,7 +78,8 @@ Every HTML page on the site is rendered directly in Hirsel using `hirsel.ai/html
   `editions/<tag>/manifest.json`. `python3 tools/docs_edition.py publish --site _site --tag TAG
   --hirsel-repo PATH` publishes one from a site built for that tag, once; the build refuses an
   edition whose bytes differ from its manifest, the deploy refuses one that differs from the live
-  listing (`/docs/editions.json`), and the post-deploy check fetches every file. Site-authored
+  listing (`/docs/editions.json`), and the post-deploy check fetches every file at the Fly origin
+  and through Cloudflare, logging the one beacon script Cloudflare may add to HTML. Site-authored
   guides (install, packages) stay live and are linked, not copied.
 - Wasm playgrounds (`/gallery/payment-ledger/` and `/gallery/workflow-engine/`) wrap
   their interactive stages in `data-ignore-morph` so Rocket/Datastar morphing never disturbs live
