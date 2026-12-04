@@ -22,7 +22,9 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote, urlsplit
+from urllib.request import Request, urlopen
 
 import site_routes
 from site_routes import GUIDES
@@ -1438,6 +1440,58 @@ def check_headers_csp() -> list[str]:
     return errs
 
 
+REGISTRY = "https://pkg.hirsel.ai"
+REGISTRY_ADD_RE = re.compile(r"\bhirsel add ([a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)+/[a-z0-9_]+)@([0-9A-Za-z.+-]+)")
+SEMVER_RE = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?")
+
+
+def registry_versions(name: str) -> list[str] | None:
+    """The versions the built-in registry lists for `name`, or None when it lists none."""
+    req = Request(f"{REGISTRY}/versions/{quote(name)}", headers={"User-Agent": "Hirsel-Site-Build/1"})
+    for attempt in (1, 2):
+        try:
+            with urlopen(req, timeout=30) as response:
+                return [row[0] for row in json.loads(response.read())]
+        except HTTPError as error:
+            if error.code == 404:
+                return None
+            if attempt == 2:
+                raise
+        except URLError:
+            if attempt == 2:
+                raise
+    return None
+
+
+def check_registry_adds(out_dir: Path) -> list[str]:
+    """Every `hirsel add <scope>/<name>@<version>` the built site serves (HTML data, Markdown
+    alternates, llms files, search index) resolves against the built-in registry: it names a full
+    SemVer, since automatic selection of a major waits out host.registry.min_age_s, and the
+    registry's /versions/<name> lists that version."""
+    seen: dict[tuple[str, str], str] = {}
+    for path in sorted(out_dir.rglob("*")):
+        if not path.is_file() or path.suffix not in {".md", ".txt", ".json"}:
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for m in REGISTRY_ADD_RE.finditer(text):
+            seen.setdefault((m[1], m[2]), path.relative_to(out_dir).as_posix())
+    if not seen:
+        return ["registry adds: the built site serves no `hirsel add <scope>/<name>@<version>`; the check ran on nothing"]
+    errs: list[str] = []
+    listed: dict[str, list[str] | None] = {}
+    for (name, version), where in sorted(seen.items()):
+        if not SEMVER_RE.fullmatch(version):
+            errs.append(f"{where}: `hirsel add {name}@{version}` must name an exact version; a major waits for automatic selection")
+            continue
+        if name not in listed:
+            listed[name] = registry_versions(name)
+        if listed[name] is None:
+            errs.append(f"{where}: `hirsel add {name}@{version}`: {REGISTRY}/versions/{name} lists no versions")
+        elif version not in listed[name]:
+            errs.append(f"{where}: `hirsel add {name}@{version}`: {REGISTRY} lists {listed[name]}")
+    return errs
+
+
 def check_built_site(out_dir: Path, hirsel_repo: Path) -> list[str]:
     data_path = out_dir / "data" / "site-data.json"
     if not data_path.is_file():
@@ -1457,6 +1511,7 @@ def check_built_site(out_dir: Path, hirsel_repo: Path) -> list[str]:
     errs.extend(check_sitemap(out_dir, site_data))
     errs.extend(check_alternates(out_dir, site_data))
     errs.extend(check_site_cli_commands(site_data, hirsel_repo))
+    errs.extend(check_registry_adds(out_dir))
     return errs
 
 
@@ -1474,7 +1529,7 @@ def main() -> None:
         errs.extend(check_built_site(args.check_built, args.hirsel_repo.resolve()))
     if errs:
         sys.exit("site_checks:\n  " + "\n  ".join(errs))
-    extra = f", built site {args.check_built} verified (internal hrefs + external links + sitemap + CLI commands)" if args.check_built else ""
+    extra = f", built site {args.check_built} verified (internal hrefs + external links + sitemap + CLI commands + registry adds)" if args.check_built else ""
     print(f"site_checks: ok ({len(HOME)} home + {sum(len(v) for v in DOCS.values()) + len(STD) + len(SPEC_INDEX) + sum(len(v) for v in CHAPTERS.values())} docs questions{extra})")
 
 

@@ -834,8 +834,11 @@ main.doc.read{display:block;max-width:none;margin:0;padding:0 0 88px}
 .code-block.one{display:flex;align-items:center;gap:8px;margin:0;padding-right:8px;max-width:640px}
 .code-block.one pre{flex:1;min-width:0;padding:13px 0;font-size:var(--fs-ui)}
 .code-block.one .code-copy{flex:none}
-.hero-doc .req{max-width:none!important;margin:12px 0 0;font-size:var(--fs-small);color:var(--mute)}
-.hero-doc .req code{font-size:var(--fs-meta)}
+.hero-doc .go{margin:0}
+.go-link{display:inline-flex;align-items:center;gap:.45em;min-height:44px;padding:0 20px;border-radius:999px;background:var(--red-fill);color:var(--on-red);font:600 var(--fs-ui)/1 var(--sans);text-decoration:none;transition:filter .15s}
+.go-link:hover{filter:brightness(.9)}
+.go-link:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.go-link{transition:none}}
 
 .sec{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;margin:64px 0 0;padding-bottom:12px;border-bottom:1px solid var(--rule)}
 main.doc .sec h2{margin:0;padding:0;border:0}

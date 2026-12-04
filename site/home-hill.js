@@ -2927,7 +2927,7 @@ function renderDom(v, quiet) {
   const hill = v === 'hill', t = trailOf(v), c = COPY[v], wasHill = $('panel').hidden;
   document.documentElement.classList.toggle('walk-mode', !hill);
   document.body.classList.toggle('in-walk', !hill);
-  $('wm').hidden = hill; $('idx').hidden = hill; $('land').hidden = !hill; $('footStrip').hidden = !hill;
+  $('wm').hidden = hill; $('idx').hidden = hill; $('land').hidden = !hill; $('footStrip').hidden = !hill; $('about').hidden = !hill;
   $('panel').hidden = hill; $('bar').hidden = hill;
   if (!hill) layTrail(t);
   [...strip.querySelectorAll('button'), ...listBtns()].forEach(b => { const on = b.dataset.v === v; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
@@ -3042,9 +3042,6 @@ leanD.addEventListener('close', () => {
   b.setAttribute('aria-expanded', 'false'); if (b.isConnected && b.offsetParent) b.focus({ preventScroll: true });
 });
 $('leanX').addEventListener('click', () => leanD.close());
-const aboutHirsel = $('aboutHirsel');
-$('aboutOpen').addEventListener('click', () => aboutHirsel.showModal());
-$('aboutClose').addEventListener('click', () => aboutHirsel.close());
 leanD.addEventListener('click', e => { const r = leanD.getBoundingClientRect(); if (e.target === leanD && (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right)) leanD.close(); });
 /* replay: wind the run back and play it again over the prints already on the ground */
 $('replayBtn').addEventListener('click', () => {

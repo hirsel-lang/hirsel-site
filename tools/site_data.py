@@ -1153,13 +1153,12 @@ SITE_GITHUB = "https://github.com/hirsel-lang/hirsel-site"
 # Ids the page chrome and the generated sections own; source headings never take them.
 CHROME_IDS = frozenset({
     "content", "sidebar", "backdrop", "menuBtn", "drawerClose", "locStrip", "searchTg", "themeTg",
-    "copyInstall", "ctFoot", "cmdk", "cmdkInput", "cmdk-list", "cmdk-label", "cmdk-status",
+    "ctFoot", "cmdk", "cmdkInput", "cmdk-list", "cmdk-label", "cmdk-status",
     "operations", "modules", "related", "inspect", "contracts", "chapters", "stdFilter",
     "stdTable", "stdCount", "stdEmpty",
 })
 STD_TOTAL_RE = re.compile(r"^\|\s*\*\*total\*\*\s*\|\s*\*\*(\d+)\s+of\s+(\d+)\*\*\s*\|\s*\*\*(\d+)\*\*")
 EXCERPT_MAX = 140
-INSTALL_CMD = site_routes.bootstrap_install_command()
 
 
 def text_node(text: str) -> dict:
@@ -1499,15 +1498,15 @@ def build_docs(man: site_routes.Manifest, ref: str, install_sh: str, ts_parser, 
 
 
 QUICK_JUMPS = (
-    ("Language", "/docs/language/", "The whole language on one page: syntax, ownership, capabilities and budgets", "", ""),
-    ("Cookbook", "/docs/cookbook/", "Tested, task-shaped recipes", "", ""),
-    ("Specification", "/docs/spec/", "The normative chapters and every rule ID", "", ""),
-    ("Standard library", "/docs/std/", "Every std module and its operations", "", ""),
-    ("Packages", "https://pkg.hirsel.ai", "The package registry: signed, capability-audited libraries", "", ""),
-    ("Copy install command", "", INSTALL_CMD, INSTALL_CMD, "Install command copied"),
-    ("Gallery", "/gallery/", "Systems and live Wasm playgrounds built in Hirsel", "", ""),
-    ("Releases", "/releases/", "Toolchain channels, signing keys and tagged releases", "", ""),
-    ("Blog", "/blog/", "Notes on Hirsel's language, compiler and runtime", "", ""),
+    ("Language", "/docs/language/", "The whole language on one page: syntax, ownership, capabilities and budgets"),
+    ("Cookbook", "/docs/cookbook/", "Tested, task-shaped recipes"),
+    ("Specification", "/docs/spec/", "The normative chapters and every rule ID"),
+    ("Standard library", "/docs/std/", "Every std module and its operations"),
+    ("Packages", "https://pkg.hirsel.ai", "The package registry: signed, capability-audited libraries"),
+    ("Install", "/docs/install/", "Homebrew and GitHub archives for Linux, the signed installer for macOS"),
+    ("Gallery", "/gallery/", "Systems and live Wasm playgrounds built in Hirsel"),
+    ("Releases", "/releases/", "Toolchain channels, signing keys and tagged releases"),
+    ("Blog", "/blog/", "Notes on Hirsel's language, compiler and runtime"),
 )
 
 FLAG_CODE = 1
@@ -1899,8 +1898,8 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
         search_digest = asset_digest((ROOT / "site" / "search.js").read_bytes(), index_raw)
         docs_digest = asset_digest((ROOT / "site" / "docs.js").read_bytes())
         quick_jumps = [
-            {"title": t, "href": h, "excerpt": x, "copy_text": c, "copy_done": d}
-            for t, h, x, c, d in QUICK_JUMPS
+            {"title": t, "href": h, "excerpt": x}
+            for t, h, x in QUICK_JUMPS
         ]
 
         # Copy images & diagrams

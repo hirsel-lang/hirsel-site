@@ -7,9 +7,11 @@ The preview registry at [`https://pkg.hirsel.ai`](https://pkg.hirsel.ai) serves 
 Inspect any library in the browser at `https://pkg.hirsel.ai/p/<name>@<major>`, or search at [`https://pkg.hirsel.ai/search`](https://pkg.hirsel.ai/search). Hirsel's built-in registry route already points at `https://pkg.hirsel.ai`, so there is nothing to configure.
 
 ```sh
-hirsel add hirsel.ai/archive@1
+hirsel add hirsel.ai/archive@1.0.0
 hirsel update
 ```
+
+A major such as `hirsel.ai/archive@1` selects the newest release that has passed the automatic-selection wait (72 hours by default). An exact version takes a newer release now.
 
 ## Auditing package authority
 

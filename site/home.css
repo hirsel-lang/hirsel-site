@@ -6,8 +6,12 @@
 ::selection{background:rgb(var(--red-rgb) / .2);color:var(--ink)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html{background:var(--cream);color:var(--ink);height:100%;overflow:hidden}
-body{margin:0;height:100%;background:var(--cream);color:var(--ink);overflow:hidden}
+/* the hill view scrolls down to the About section; a walk holds the page still. No scrollbar, so the
+   stage keeps one width in both views */
+html{background:var(--cream);color:var(--ink);scrollbar-width:none}
+html::-webkit-scrollbar{display:none}
+body{margin:0;min-height:100%;background:var(--cream);color:var(--ink)}
+.walk-mode,.walk-mode body{height:100%;overflow:hidden}
 /* the page claims sideways drags for walking the hill only while walking */
 body.in-walk,.panel{touch-action:pan-y pinch-zoom}
 .zoomed body.in-walk,.zoomed .panel{touch-action:auto}
@@ -15,7 +19,8 @@ body{font:400 var(--fs-body)/1.55 var(--sans);font-kerning:normal;-webkit-font-s
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 button:disabled{cursor:default;opacity:.38}
 a{color:inherit}
-.hero-stage{position:fixed;inset:0;width:100%;height:100dvh;overflow:hidden;z-index:1}
+.hero-stage{position:absolute;left:0;top:0;width:100%;height:100dvh;overflow:hidden;z-index:1}
+.walk-mode .hero-stage{position:fixed}
 /* the stage in four layers: the hill, its grain, the cover's still ground, then the flock and its scenes */
 canvas#hill,#grain,canvas#ground,canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block}
 canvas#hill,#grain,canvas#ground{pointer-events:none}
@@ -23,7 +28,8 @@ canvas#hill,#grain,canvas#ground{pointer-events:none}
 canvas#ground{opacity:0}
 .wmfont{font-family:var(--display);font-weight:400;font-synthesis:none;letter-spacing:-.035em}
 
-header{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:24px;padding:calc(20px + var(--sat)) max(48px,var(--sar)) 14px max(48px,var(--sal));z-index:20;background:transparent}
+header{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:24px;padding:calc(20px + var(--sat)) max(48px,var(--sar)) 14px max(48px,var(--sal));z-index:20;background:transparent}
+.walk-mode header{position:fixed}
 header .wm{font-size:var(--fs-subhead);line-height:1;flex:none}
 header .ov-nav{margin-left:auto;display:flex;align-items:center;gap:24px;font-size:var(--fs-ui);font-weight:500;white-space:nowrap;flex:none}
 header .ov-nav a{position:relative;color:var(--mute);text-decoration:none;padding:4px 0 5px;transition:color var(--t-state) var(--ease);flex:none}
@@ -51,13 +57,13 @@ header .strip button:hover::after,header .strip button:focus-visible::after{tran
 header .strip button.on{color:var(--ink)}
 header .strip button.on::after{transform:scaleX(1);opacity:1}
 
-.land{position:fixed;left:max(48px,var(--sal));bottom:calc(74px + var(--sab));z-index:2;pointer-events:none;max-width:min(540px,calc(100% - 96px))}
+.land{position:absolute;left:max(48px,var(--sal));bottom:calc(74px + var(--sab));z-index:2;pointer-events:none;max-width:min(540px,calc(100% - 96px))}
 .land>*{pointer-events:auto}
 .land h1{margin:0;font-size:clamp(72px,10.5vw,148px);line-height:.82}
 .land .head{margin:18px 0 0 4px;font-size:var(--fs-head);line-height:1.2;font-weight:600;letter-spacing:-.02em;color:var(--ink);text-wrap:balance}
 .land .tag{margin:10px 0 0 5px;max-width:42ch;font-size:var(--fs-body);line-height:1.5;font-weight:400;color:var(--body-soft);text-wrap:pretty}
 .land .actions{margin:22px 0 0 4px;display:flex;flex-wrap:wrap;align-items:baseline;gap:12px 26px}
-.land .in{margin:0;font-size:var(--fs-aside);font-weight:500;line-height:1.4;padding-bottom:3px;border-bottom:1.5px solid var(--ink);border-radius:1px}
+.land .in{margin:0;font-size:var(--fs-aside);font-weight:600;line-height:1.4;padding-bottom:3px;border-bottom:1.5px solid var(--ink);border-radius:1px}
 .land .in{display:inline-flex;gap:10px;align-items:center;transition:border-color var(--t-state) var(--ease)}
 .land .in:focus-visible{outline-offset:6px}
 .land .in{white-space:nowrap}
@@ -65,23 +71,27 @@ header .strip button.on::after{transform:scaleX(1);opacity:1}
 .land .in:hover span,.land .in:focus-visible span{transform:translateX(6px)}
 .land .in:active span{transform:translateX(10px);transition-duration:var(--t-press)}
 /* the second trail: the same words a step quieter, inked when it is the one you point at */
-.land .in.alt{color:var(--mute);border-bottom-color:rgb(var(--ink-rgb) / .3);transition:color var(--t-state) var(--ease),border-color var(--t-state) var(--ease)}
+.land .in.alt{font-weight:500;color:var(--mute);border-bottom-color:rgb(var(--ink-rgb) / .3);transition:color var(--t-state) var(--ease),border-color var(--t-state) var(--ease)}
 .land .in.alt:hover,.land .in.alt:focus-visible{color:var(--ink);border-bottom-color:var(--ink)}
 
-/* Quiet bottom-left install command — no proof strip, no divider across the grass */
-.foot-strip{position:fixed;left:max(48px,var(--sal));bottom:calc(20px + var(--sab));z-index:2;max-width:calc(100% - 96px);display:flex;align-items:center;gap:14px}
-.rel-link{font:400 var(--fs-meta)/1 var(--mono);color:var(--mute);text-decoration:none;border-bottom:1px solid var(--rule);padding-bottom:2px;white-space:nowrap;transition:color var(--t-state) var(--ease),border-color var(--t-state) var(--ease)}
-.rel-link:hover,.rel-link:focus-visible{color:var(--ink);border-bottom-color:var(--ink)}
-.install-btn{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border:1px solid var(--rule);border-radius:999px;background:rgb(var(--cream-rgb) / .72);font:400 var(--fs-meta)/1 var(--mono);color:var(--mute);white-space:nowrap;max-width:100%;transition:color var(--t-state) var(--ease),border-color var(--t-state) var(--ease),background-color var(--t-state) var(--ease),transform var(--t-press) var(--ease)}
-.install-btn:hover,.install-btn:focus-visible{color:var(--ink);border-color:var(--rule-strong);background:rgb(var(--cream-rgb) / .92)}
-.install-btn:active{transform:scale(.98)}
-.install-btn.ok{color:var(--ink);border-color:var(--ink)}
-.install-btn code{font:inherit}
-.install-btn svg{width:12.5px;height:12.5px;flex:none}
-.install-btn .ic-ok,.install-btn.ok .ic-copy{display:none}
-.install-btn.ok .ic-ok{display:block}
-.install-btn .cp-done{display:none;font-family:var(--sans);font-weight:500;font-size:var(--fs-meta)}
-.install-btn.ok .cp-done{display:inline}
+/* bottom-left, under the actions: the way down to the About section */
+.foot-strip{position:absolute;left:max(48px,var(--sal));bottom:calc(20px + var(--sab));z-index:2;max-width:calc(100% - 96px);display:flex;align-items:center;gap:14px}
+.about-link{display:inline-flex;gap:8px;align-items:center;font-size:var(--fs-small);font-weight:500;color:var(--mute);text-decoration:none;padding:6px 0;transition:color var(--t-state) var(--ease)}
+.about-link span{transition:transform var(--t-state) var(--ease)}
+.about-link:hover,.about-link:focus-visible{color:var(--ink)}
+.about-link:hover span,.about-link:focus-visible span{transform:translateY(3px)}
+
+/* About Hirsel: the six claims, read below the fold on a quiet sheet */
+.about{position:relative;z-index:3;margin-top:100dvh;padding:88px max(48px,var(--sar)) calc(96px + var(--sab)) max(48px,var(--sal));background:var(--cream);border-top:1px solid var(--rule)}
+.about h2{margin:0 auto;max-width:1080px;font:400 clamp(40px,5.4vw,64px)/.95 var(--display);font-synthesis:none;letter-spacing:-.03em}
+.about ul{list-style:none;counter-reset:claim;margin:44px auto 0;padding:0;max-width:1080px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 56px}
+.about li{counter-increment:claim;position:relative;padding-top:16px;border-top:1px solid var(--rule);font-size:var(--fs-aside);line-height:1.6;color:var(--body);text-wrap:pretty}
+.about li::before{content:counter(claim,decimal-leading-zero);display:block;margin-bottom:10px;font:500 var(--fs-meta)/1 var(--mono);color:var(--red);letter-spacing:.04em}
+.about li a{color:var(--ink);text-underline-offset:3px}
+.about-go{margin:52px auto 0;max-width:1080px}
+.about-go .in{display:inline-flex;gap:10px;align-items:center;font-size:var(--fs-aside);font-weight:500;line-height:1.4;padding-bottom:3px;border-bottom:1.5px solid var(--ink);text-decoration:none;white-space:nowrap}
+.about-go .in span{transition:transform var(--t-state) var(--ease)}
+.about-go .in:hover span,.about-go .in:focus-visible span{transform:translateX(6px)}
 
 .panel{position:fixed;left:max(48px,var(--sal));top:50%;transform:translateY(-50%);width:340px;z-index:2}
 .panel h2{margin:0;font:400 var(--fs-title)/1.1 var(--display);font-synthesis:none;letter-spacing:-.025em;text-wrap:balance}
@@ -262,6 +272,7 @@ header .strip button.done::before{content:"";position:absolute;right:-9px;top:50
   header{padding:calc(18px + var(--sat)) max(32px,var(--sar)) 14px max(32px,var(--sal));gap:20px}
   header .strip{gap:13px;font-size:var(--fs-small)}
   .land,.panel,.foot-strip{left:max(32px,var(--sal))}
+  .about{padding-left:max(32px,var(--sal));padding-right:max(32px,var(--sar))}
 }
 /* tablets: the scene takes the full width above, the text sits below on a readable measure */
 @media (max-width:900px) and (min-width:701px){
@@ -284,10 +295,11 @@ header .strip button.done::before{content:"";position:absolute;right:-9px;top:50
   .land .actions{margin-top:14px;margin-left:2px;gap:10px 22px}
   .land .in{position:relative;font-size:var(--fs-ui)}
   .land .in::after{content:"";position:absolute;inset:-8px -8px -6px}
-  .foot-strip{left:max(18px,var(--sal));bottom:calc(18px + var(--sab));max-width:calc(100% - 36px)}
-  .install-btn{font-size:var(--fs-micro);padding:5px 9px}
-  .rel-link{display:none}
-  .install-btn code{overflow:hidden;text-overflow:ellipsis}
+  .foot-strip{left:max(18px,var(--sal));bottom:calc(14px + var(--sab));max-width:calc(100% - 36px)}
+  .about-link{font-size:var(--fs-ui);min-height:44px}
+  .about{padding:56px max(16px,var(--sar)) calc(64px + var(--sab)) max(16px,var(--sal))}
+  .about ul{grid-template-columns:minmax(0,1fr);gap:28px;margin-top:32px}
+  .about-go{margin-top:40px}
   .panel{left:max(16px,var(--sal));right:max(16px,var(--sar));top:auto;bottom:calc(var(--bar) + var(--sab) + 12px);transform:none;width:auto;max-height:52vh;overflow:auto;overscroll-behavior:contain}
   .panel h2{font-size:var(--fs-head)}
   .slot{margin-top:10px}
@@ -387,8 +399,6 @@ header .menu:active{background:rgb(var(--ink-rgb) / .06)}
 .lean .x:hover,.lean .x:focus-visible{color:var(--ink);background:rgb(var(--ink-rgb) / .06)}
 .lean>p{margin:12px 0 0;font-size:var(--fs-aside);line-height:1.55;color:var(--body);max-width:52ch;text-wrap:pretty}
 .lean .code{margin-top:16px;padding-top:14px;border-top:1px solid var(--rule);overflow:visible}
-.about-hirsel ul{margin:14px 0 0;padding-inline-start:1.35em}
-.about-hirsel li+li{margin-block-start:12px}
 .lean .code+.code{margin-top:14px}
 .lean .src{margin-top:14px}
 @media (max-width:700px){.lean{padding:16px 18px 18px}.lean h2{font-size:var(--fs-subhead)}.lean>p{font-size:var(--fs-ui)}}
@@ -399,7 +409,7 @@ header .menu:active{background:rgb(var(--ink-rgb) / .06)}
 @media (prefers-reduced-motion:reduce){
   /* no travel: state still changes colour and weight, nothing slides or turns */
   header .strip button::after{transition:opacity var(--t-state) var(--ease)}
-  .land .in span,.walk .ar,header .gh svg,.det button svg,.bar .ar{transform:none!important}
+  .land .in span,.about-link span,.about-go .in span,.walk .ar,header .gh svg,.det button svg,.bar .ar{transform:none!important}
   .panel .body,.panel .code,.panel .quiz,.panel[data-r] :is(.body,.code,.quiz){transition:none}
   .list,.list:not([open]){transform:none;transition:opacity var(--t-state) var(--ease),overlay var(--t-state) allow-discrete,display var(--t-state) allow-discrete}
   .list:not([open]){opacity:0}

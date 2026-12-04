@@ -2,15 +2,29 @@
 
 One toolchain bundles Cranelift, LLVM, the standard library, the simulation runtime, the profiler and a link kit, alongside `store@1` and `runner@1`.
 
+Linux installs Hirsel `v0.4.4-pre` from GitHub, through Homebrew or the release archive. macOS installs `{{bootstrap_tag}}` from the signed release channel until the `v0.4.4-pre` macOS build is qualified.
+
 ## Linux
 
-Hirsel `v0.4.4-pre` is available on [GitHub](https://github.com/hirsel-lang/hirsel/releases/tag/v0.4.4-pre) for x86_64 and ARM64 with glibc 2.28 or later. Use the archive and its GitHub SHA-256 checksum. The signed release channel is on `{{bootstrap_tag}}`.
+Hirsel `v0.4.4-pre` is available on [GitHub](https://github.com/hirsel-lang/hirsel/releases/tag/v0.4.4-pre) for x86_64 and ARM64 with glibc 2.28 or later.
+
+### Homebrew
+
+The [Hirsel tap](https://github.com/hirsel-lang/homebrew-tap) installs the newest GitHub release, `v0.4.4-pre`, and checks its archive against the release's SHA-256 checksums.
+
+```sh
+brew install hirsel-lang/tap/hirsel
+```
+
+### Release archive
+
+Download the archive, check it against its GitHub SHA-256 checksum and add it to your `PATH`.
 
 ```sh
 {{linux_archive_install}}
 ```
 
-Add the same directory to your shell's `PATH` for future sessions. Run `hirsel version` to confirm the installed tag.
+Add the same directory to your shell's `PATH` for future sessions. Run `hirsel --version` to confirm the installed tag: it prints the version `0.4.4-pre`.
 
 ## macOS
 
@@ -49,7 +63,7 @@ hirsel dev
 
 ## Hosted installer options
 
-Use these options with the hosted `{{bootstrap_tag}}` installer. To remove the Linux archive install, remove its directory from your shell's `PATH` and delete the directory you extracted.
+Use these options with the hosted `{{bootstrap_tag}}` installer.
 
 ```sh
 # Custom install directory (default: $HOME/.hirsel)
@@ -59,8 +73,16 @@ curl -fsSL https://hirsel.ai/install.sh | env HIRSEL_VERSION={{bootstrap_tag}} H
 {{bootstrap_install}} -s -- --no-modify-path
 ```
 
+## Uninstall
+
+Remove a Homebrew install with Homebrew. To remove a release archive install, delete the directory you extracted and remove it from your shell's `PATH`. Remove a hosted installer install with the same pinned installer:
+
 ```sh
-curl -fsSL https://hirsel.ai/install.sh | sh -s -- --uninstall{{uninstall_flags}}
+brew uninstall hirsel
+```
+
+```sh
+{{bootstrap_install}} -s -- --uninstall{{uninstall_flags}}
 ```
 
 ## Read the installer

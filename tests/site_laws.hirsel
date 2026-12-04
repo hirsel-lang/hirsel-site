@@ -138,7 +138,7 @@ fn sample_site_data() -> model.SiteData {
         doc_pages: take pages,
         std_page: take std_page,
         quick_jumps: [model.QuickJump(title: "Language", href: "/docs/language/",
-            excerpt: "The whole language on one page", copy_text: "", copy_done: "")],
+            excerpt: "The whole language on one page")],
         search_digest: "0123456789ab",
         docs_digest: "ba9876543210",
         gallery_groups: list.new(),

@@ -315,8 +315,6 @@ pub type QuickJump: codec + shareable + send {
     title: String,
     href: String,
     excerpt: String,
-    copy_text: String,
-    copy_done: String,
 }
 
 pub type SiteData: codec + shareable + send {

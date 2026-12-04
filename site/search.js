@@ -293,25 +293,8 @@
   }
 
   /* ---- Actions ---------------------------------------------------------------------------- */
-  function copy(btn) {
-    var text = btn.getAttribute("data-copy");
-    var done = btn.getAttribute("data-done");
-    var title = btn.querySelector(".cmdk-t");
-    if (!text || !navigator.clipboard) return;
-    navigator.clipboard.writeText(text).then(function () {
-      if (!title || !done) return;
-      var was = title.textContent;
-      title.textContent = done;
-      setTimeout(function () { title.textContent = was; }, 2000);
-    }, function () {});
-  }
-
   function activate(opt, newTab) {
     if (!opt) return;
-    if (opt.hasAttribute("data-copy")) {
-      copy(opt);
-      return;
-    }
     var href = opt.getAttribute("href");
     if (!href) return;
     if (newTab) {
@@ -366,10 +349,6 @@
     }
     var opt = e.target.closest && e.target.closest(".cmdk-opt");
     if (!opt) return;
-    if (opt.hasAttribute("data-copy")) {
-      copy(opt);
-      return;
-    }
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
     close();
   });

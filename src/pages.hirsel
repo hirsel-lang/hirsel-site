@@ -19,13 +19,6 @@ const CLICK: html.Name = option.unwrap(html.name("click"))
 
 const INPUT_DEBOUNCE: html.Name = option.unwrap(html.name("input__debounce.90ms"))
 
-fn bootstrap_install_command(tag: String) -> String {
-    let mut cmd = string.from("curl -fsSL https://hirsel.ai/install.sh | env HIRSEL_VERSION=")
-    string.push(mut cmd, tag)
-    string.push(mut cmd, " sh")
-    take cmd
-}
-
 const GITHUB_REPO: String = "https://github.com/hirsel-lang/hirsel"
 
 const ORIGIN: String = "https://hirsel.ai"
@@ -258,8 +251,17 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                     html.div(mut ln, fn(mut a) {
                         html.class(mut a, "actions")
                     }, fn(mut ac) {
-                        html.button(mut ac, fn(mut a) {
+                        html.a(mut ac, fn(mut a) {
                             html.class(mut a, "in")
+                            blocks.set_href_safe(mut a, "/docs/install/")
+                        }, fn(mut b) {
+                            html.text(mut b, "Get started ")
+                            html.span_text(mut b, fn(mut a) {
+                                html.toggle(mut a, AriaHidden, true)
+                            }, "→")
+                        })
+                        html.button(mut ac, fn(mut a) {
+                            html.class(mut a, "in alt")
                             blocks.set_id_safe(mut a, "walkIn")
                             html.button_type(mut a, Button)
                             html.data(mut a, option.unwrap(html.name("t")), "stack")
@@ -280,23 +282,21 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                 html.toggle(mut a, AriaHidden, true)
                             }, "→")
                         })
-                        html.button_text(mut ac, fn(mut a) {
-                            html.class(mut a, "in alt")
-                            blocks.set_id_safe(mut a, "aboutOpen")
-                            html.button_type(mut a, Button)
-                        }, "About Hirsel")
                     })
                 })
                 html.div(mut st, fn(mut a) {
                     html.class(mut a, "foot-strip")
                     blocks.set_id_safe(mut a, "footStrip")
                 }, fn(mut fs) {
-                    rocket.render_install_copy_button(mut fs,
-                        bootstrap_install_command(data.releases.latest_tag))
-                    html.a_text(mut fs, fn(mut a) {
-                        html.class(mut a, "rel-link")
-                        blocks.set_href_safe(mut a, "/releases/")
-                    }, "Releases")
+                    html.a(mut fs, fn(mut a) {
+                        html.class(mut a, "about-link")
+                        blocks.set_href_safe(mut a, "#about")
+                    }, fn(mut b) {
+                        html.text(mut b, "About Hirsel ")
+                        html.span_text(mut b, fn(mut a) {
+                            html.toggle(mut a, AriaHidden, true)
+                        }, "↓")
+                    })
                 })
             })
             html.section(mut root, fn(mut a) {
@@ -580,25 +580,15 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                     blocks.set_id_safe(mut a, "leanCode")
                 }, html.empty)
             })
-            html.dialog(mut root, fn(mut a) {
-                html.class(mut a, "lean about-hirsel")
-                blocks.set_id_safe(mut a, "aboutHirsel")
-                html.aria(mut a, ARIA_LABEL, "About Hirsel")
-            }, fn(mut dl) {
-                html.div(mut dl, fn(mut a) {
-                    html.class(mut a, "top")
-                }, fn(mut top) {
-                    html.h2_text(mut top, html.plain, "About Hirsel")
-                    html.button(mut top, fn(mut a) {
-                        html.class(mut a, "x")
-                        blocks.set_id_safe(mut a, "aboutClose")
-                        html.button_type(mut a, Button)
-                        html.aria(mut a, ARIA_LABEL, "Close")
-                    }, fn(mut b) {
-                        icons.close_icon(mut b)
-                    })
-                })
-                html.ul(mut dl, html.plain, fn(mut ul) {
+            html.section(mut root, fn(mut a) {
+                html.class(mut a, "about")
+                blocks.set_id_safe(mut a, "about")
+                html.idref(mut a, Labelledby, option.unwrap(html.id(string.from("aboutTitle"))))
+            }, fn(mut ab) {
+                html.h2_text(mut ab, fn(mut a) {
+                    blocks.set_id_safe(mut a, "aboutTitle")
+                }, "About Hirsel")
+                html.ul(mut ab, html.plain, fn(mut ul) {
                     html.li_text(mut ul, html.plain,
                         "Rust-class runtime speed, fast compiles and low memory use. Development builds compile with Cranelift, and hirsel check reuses every body check whose inputs did not change. Release builds use LLVM, and compute entries also target Wasm32. Values are freed at a known point with no garbage collector or lifetime annotations. Checked Hirsel has no undefined behavior and no data races, provided native foreign code honors its contract.")
                     html.li_text(mut ul, html.plain,
@@ -617,6 +607,19 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                     })
                     html.li_text(mut ul, html.plain,
                         "Hirsel is for humans and coding agents. Complete signatures let both read a function on its own. Run hirsel explain primer for the rules your installed compiler uses.")
+                })
+                html.p(mut ab, fn(mut a) {
+                    html.class(mut a, "about-go")
+                }, fn(mut go) {
+                    html.a(mut go, fn(mut a) {
+                        html.class(mut a, "in")
+                        blocks.set_href_safe(mut a, "/docs/install/")
+                    }, fn(mut b) {
+                        html.text(mut b, "Get started ")
+                        html.span_text(mut b, fn(mut a) {
+                            html.toggle(mut a, AriaHidden, true)
+                        }, "→")
+                    })
                 })
             })
             rocket.render_search_palette(mut root, data.quick_jumps, layout.index_url(data))
@@ -1493,25 +1496,23 @@ pub fn render_releases_page(mut out: Bytes, data: model.SiteData) -> Result[(), 
                 html.p(mut hd, fn(mut a) {
                     html.class(mut a, "lead")
                 }, fn(mut ld) {
-                    html.text(mut ld, "The signed release channel is on ")
+                    html.text(mut ld,
+                        "Every Hirsel toolchain release, its archives and its signed record. The signed release channel is on ")
                     html.code_text(mut ld, html.plain, data.releases.latest_tag)
-                    html.text(mut ld, ". The hosted installer can install that exact version.")
-                })
-                let install_cmd = bootstrap_install_command(data.releases.latest_tag)
-                html.div(mut hd, fn(mut a) {
-                    html.class(mut a, "code-block one")
-                }, fn(mut cb) {
-                    html.pre(mut cb, html.plain, fn(mut pr) {
-                        html.code_text(mut pr, html.plain, install_cmd)
-                    })
-                    rocket.render_copy_button(mut cb, install_cmd, "Copy install command", "Copied",
-                        false, "code")
+                    html.text(mut ld, ".")
                 })
                 html.p(mut hd, fn(mut a) {
-                    html.class(mut a, "req")
-                }, fn(mut rq) {
-                    html.text(mut rq,
-                        "This command supports Linux x86_64 (glibc 2.28+) and macOS 26+ on Apple Silicon.")
+                    html.class(mut a, "go")
+                }, fn(mut go) {
+                    html.a(mut go, fn(mut a) {
+                        html.class(mut a, "go-link")
+                        blocks.set_href_safe(mut a, "/docs/install/")
+                    }, fn(mut b) {
+                        html.text(mut b, "Install Hirsel ")
+                        html.span_text(mut b, fn(mut a) {
+                            html.toggle(mut a, AriaHidden, true)
+                        }, "→")
+                    })
                 })
             })
             html.section(mut col, fn(mut a) {

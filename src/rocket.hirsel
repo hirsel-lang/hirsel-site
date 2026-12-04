@@ -129,8 +129,8 @@ pub fn copy_button_component() -> datastar.Component[CopyButtonProps] {
         datastar.field("fromCode", datastar.bool_prop(), fn(p: CopyButtonProps) -> bool {
             p.from_code
         }),
-        datastar.field("variant", datastar.one_of(datastar.string_prop(), ["pill", "code",
-            "install"]), fn(p: CopyButtonProps) -> String {
+        datastar.field("variant", datastar.one_of(datastar.string_prop(), ["pill", "code"]), fn(
+            p: CopyButtonProps) -> String {
             string.from(p.variant)
         }),
     ]
@@ -153,10 +153,6 @@ pub fn declare_copy_button(mut h: html.Writer) {
             })
             datastar.ds_key(mut a, Class, option.unwrap(html.name("code-copy")), Local, fn(mut e) {
                 html.js(mut e, b"$$props.variant === 'code'")
-            })
-            datastar.ds_key(mut a, Class, option.unwrap(html.name("install-btn")), Local, fn(
-                mut e) {
-                html.js(mut e, b"$$props.variant === 'install'")
             })
             datastar.ds_key(mut a, Class, OK_CLS, Local, fn(mut e) {
                 datastar.scoped_signal(mut e, copy_state)
@@ -205,27 +201,12 @@ pub fn render_copy_button(mut h: html.Writer, copy_text: String, label: String, 
     datastar.instance(mut h, comp, take props, html.plain, html.empty)
 }
 
-pub fn render_install_copy_button(mut h: html.Writer, cmd: String) {
-    let comp = copy_button_component()
-    let props = CopyButtonProps(copy_text: string.from(cmd), label: "Copy", done_label: "Copied",
-        from_code: false, variant: "install")
-    datastar.instance(mut h, comp, take props, fn(mut a) {
-        html.set_id(mut a, option.unwrap(html.id(string.from("copyInstall"))))
-    }, fn(mut c) {
-        html.code_text(mut c, html.plain, cmd)
-    })
-}
-
 // ---- 3. Search palette (plain markup; site/search.js owns its behaviour) -------------------
 const DATA_SEARCH_OPEN: html.Name = option.unwrap(html.name("search-open"))
 
 const DATA_INDEX: html.Name = option.unwrap(html.name("index"))
 
 const DATA_CAT: html.Name = option.unwrap(html.name("cat"))
-
-const DATA_COPY: html.Name = option.unwrap(html.name("copy"))
-
-const DATA_DONE: html.Name = option.unwrap(html.name("done"))
 
 const ROLE_OPTION: html.Name = option.unwrap(html.name("option"))
 
@@ -267,11 +248,10 @@ fn option_id(n: u64) -> html.Id {
     option.unwrap(html.id(take raw))
 }
 
-fn quick_jump_body(mut o: html.Writer, kind: String, title: String, excerpt: String,
-    glyph: String) {
+fn quick_jump_body(mut o: html.Writer, title: String, excerpt: String) {
     html.span_text(mut o, fn(mut a) {
         html.class(mut a, "cmdk-k")
-    }, kind)
+    }, "Go")
     html.span(mut o, fn(mut a) {
         html.class(mut a, "cmdk-m")
     }, fn(mut m) {
@@ -287,7 +267,7 @@ fn quick_jump_body(mut o: html.Writer, kind: String, title: String, excerpt: Str
     html.span_text(mut o, fn(mut a) {
         html.class(mut a, "cmdk-g")
         html.toggle(mut a, AriaHidden, true)
-    }, glyph)
+    }, "↵")
 }
 
 /// The search dialog. Its quick jumps are server-rendered so the empty query works before
@@ -364,33 +344,18 @@ pub fn render_search_palette(mut h: html.Writer, jumps: List[model.QuickJump], i
                 }, fn(mut l) {
                     for n in 0u64 .. list.len(jumps) {
                         let j = jumps[n]
-                        if string.byte_len(j.href) > 0 {
-                            html.a(mut l, fn(mut a) {
-                                html.class(mut a, "cmdk-opt")
-                                html.set_id(mut a, option_id(n))
-                                html.role(mut a, ROLE_OPTION)
-                                html.tabindex(mut a, -1)
-                                html.toggle(mut a, AriaSelected, n == 0u64)
-                                if let Some(take u) = html.url(string.from(j.href)) {
-                                    html.href(mut a, u)
-                                }
-                            }, fn(mut o) {
-                                quick_jump_body(mut o, "Go", j.title, j.excerpt, "↵")
-                            })
-                        } else {
-                            html.button(mut l, fn(mut a) {
-                                html.class(mut a, "cmdk-opt")
-                                html.set_id(mut a, option_id(n))
-                                html.button_type(mut a, Button)
-                                html.role(mut a, ROLE_OPTION)
-                                html.tabindex(mut a, -1)
-                                html.toggle(mut a, AriaSelected, n == 0u64)
-                                html.data(mut a, DATA_COPY, j.copy_text)
-                                html.data(mut a, DATA_DONE, j.copy_done)
-                            }, fn(mut o) {
-                                quick_jump_body(mut o, "Copy", j.title, j.excerpt, "⎘")
-                            })
-                        }
+                        html.a(mut l, fn(mut a) {
+                            html.class(mut a, "cmdk-opt")
+                            html.set_id(mut a, option_id(n))
+                            html.role(mut a, ROLE_OPTION)
+                            html.tabindex(mut a, -1)
+                            html.toggle(mut a, AriaSelected, n == 0u64)
+                            if let Some(take u) = html.url(string.from(j.href)) {
+                                html.href(mut a, u)
+                            }
+                        }, fn(mut o) {
+                            quick_jump_body(mut o, j.title, j.excerpt)
+                        })
                     }
                 })
                 html.p(mut body, fn(mut a) {

@@ -191,23 +191,46 @@ def expand_site_source(text: str, install_sh: str) -> str:
             .replace("{{uninstall_flags}}", quiesced))
 
 
+def _replace_once(text: str, pattern: str, repl: str, route: str, flags: int = 0) -> str:
+    out, n = re.subn(pattern, repl, text, count=1, flags=flags)
+    if n != 1:
+        raise SystemExit(f"site_routes: {route} no longer matches {pattern!r}; update published_guide")
+    return out
+
+
 def published_guide(ref: str, route: str, text: str) -> str:
-    """Direct readers of the GitHub-only tag to the site's verified install steps."""
+    """Direct readers of the GitHub-only tag to the site's verified install steps, and point the
+    tag's quickstart at a library the preview registry publishes (hirsel.ai/json@1 is not
+    published). A full SemVer bypasses the registry's automatic-selection wait."""
     if ref != "v0.4.4-pre":
         return text
     if route == "/docs/quickstart/":
-        return re.sub(
+        text = _replace_once(
+            text,
             r"(?<=## Install\n\n)Run the \[installer\].*?(?=\n\n)",
             "Follow the [install guide](/docs/install/) for your platform. Confirm that the CLI is on your PATH.",
+            route,
+        )
+        text = _replace_once(
             text,
-            count=1,
+            r"From `hello`, add the JSON library and review the resulting authority\.",
+            "From `hello`, add the decimal library and review the resulting authority.",
+            route,
+        )
+        text = _replace_once(text, r"hirsel add hirsel\.ai/json@1\n", "hirsel add hirsel.ai/decimal@1.0.0\n", route)
+        return _replace_once(
+            text,
+            r"The built-in route resolves this package through the preview registry\.",
+            "The built-in route resolves this package through the preview registry. An exact version "
+            "takes a release before the registry's automatic-selection wait has passed.",
+            route,
         )
     if route == "/docs/building/":
-        return re.sub(
-            r"(?<=## The installation\n\n)Install the toolchain.*?(?=An installation is a relocatable prefix)",
-            "See the [install guide](/docs/install/) for the Linux GitHub archives and the hosted macOS installer.\n\n",
+        return _replace_once(
             text,
-            count=1,
+            r"(?<=## The installation\n\n)Install the toolchain.*?(?=An installation is a relocatable prefix)",
+            "See the [install guide](/docs/install/) for Homebrew and the Linux GitHub archives, and the hosted macOS installer.\n\n",
+            route,
             flags=re.S,
         )
     return text
