@@ -918,10 +918,7 @@ fn render_im_unavailable(mut h: html.Writer, reason: String, expired: bool) {
             html.flag(mut a, Hidden, true)
         }
     }, fn(mut d) {
-        html.p(mut d, html.plain, fn(mut p) {
-            html.strong_text(mut p, html.plain, "Not available. ")
-            html.text(mut p, reason)
-        })
+        html.p_text(mut d, html.plain, reason)
     })
 }
 

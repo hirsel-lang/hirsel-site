@@ -457,8 +457,8 @@ main.doc .im-gaps li{margin:0 0 6px}
 .im-editors .nav-card .title{font-size:var(--fs-ui)}
 .im-editors .nav-card .sub{font-size:var(--fs-small);line-height:1.4;color:var(--mute)}
 @media (max-width:640px){
-  .im-legend{float:none;width:auto;padding:0 0 6px}
-  .im-opts{margin-left:0}
+  .im-legend{width:100%;padding:0 0 6px}
+  .im-opts{margin-left:0;clear:both}
   .im-editors{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){.im-opt{transition:none}}
