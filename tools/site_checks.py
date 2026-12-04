@@ -286,9 +286,9 @@ SPEC_INDEX = [
     Q(
         'Two engines compile the same accepted program. May they disagree about what it means?',
         [
-            ('Yes, at higher optimisation levels.', 'No optimiser changes meaning.'),
-            ('Only where behaviour is undefined.', 'An accepted program has no undefined behaviour.'),
-            ('No.', 'No flag, build mode, optimiser or engine changes what a program means.'),
+            ('Yes, at higher optimization levels.', 'No optimizer changes meaning.'),
+            ('Only where behavior is undefined.', 'An accepted program has no undefined behavior.'),
+            ('No.', 'No flag, build mode, optimizer or engine changes what a program means.'),
         ],
         2,
     ),
@@ -875,7 +875,7 @@ CHAPTERS = {
             'Could `char.is_letter` give a different answer on another host or engine?',
             [
                 ("Yes: it uses the host's Unicode tables.", 'The tables are pinned in std.'),
-                ('Yes, between debug and release.', 'Optimisation level does not change it.'),
+                ('Yes, between debug and release.', 'Optimization level does not change it.'),
                 ('No.', 'Every answer depends on its argument and Unicode 18.0.0 alone.'),
             ],
             2,
@@ -1314,7 +1314,7 @@ def check_external_github_links(site_data: dict[str, Any] | None = None) -> list
     return errs
 
 
-GALLERY_HELD = re.compile(r"/gallery/(?:glass|ramshoot)[a-z0-9-]*/|#(?:glass|ramshoot)", re.I)
+GALLERY_HELD = re.compile(r"/gallery/(?:(?:glass|ramshoot)[a-z0-9-]*|js)(?:/|$)|#(?:glass|ramshoot|js$)", re.I)
 
 
 def expected_sitemap(ref: str) -> set[str]:

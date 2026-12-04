@@ -46,6 +46,9 @@ fn push_two_digits(mut out: String, n: u32) {
 }
 
 // ---- 1. Homepage (/) ------------------------------------------------------------------------
+const HOME_DESCRIPTION: String =
+    "Hirsel unifies the language, database, actor runtime, deterministic simulator and deployment fleet under one compiler and one capability model. It compiles fast, runs at Rust-class speed and frees memory without a garbage collector."
+
 /// Derives the Schema.org `softwareVersion` string from a release tag (e.g. `v0.4.2-pre` -> `0.4.2-pre`).
 pub fn software_version_from_tag(tag: String) -> String {
     match string.strip_prefix(tag, "v") {
@@ -89,7 +92,17 @@ fn push_json_script_str(mut out: Bytes, s: String) {
 pub fn write_home_json_ld(mut out: Bytes, latest_tag: String) {
     let ver = software_version_from_tag(latest_tag)
     list.append(mut out,
-        b"{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"WebSite\",\"@id\":\"https://hirsel.ai/#website\",\"name\":\"Hirsel\",\"url\":\"https://hirsel.ai/\",\"description\":\"Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside the capabilities it was granted and the memory and step limits you set, and a recorded run replays exactly. Beyond local disk, you need only S3.\",\"inLanguage\":\"en\"},{\"@type\":\"ComputerLanguage\",\"@id\":\"https://hirsel.ai/#language\",\"name\":\"Hirsel\",\"url\":\"https://hirsel.ai/\",\"description\":\"Hirsel compiles your whole backend into one native binary.\",\"sameAs\":[\"https://github.com/hirsel-lang/hirsel\",\"https://x.com/hirselai\"]},{\"@type\":\"SoftwareApplication\",\"@id\":\"https://hirsel.ai/#toolchain\",\"name\":\"Hirsel\",\"applicationCategory\":\"DeveloperApplication\",\"operatingSystem\":\"Linux (x86_64, glibc 2.28+), macOS 26+ (Apple Silicon)\",\"softwareVersion\":")
+        b"{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"WebSite\",\"@id\":\"https://hirsel.ai/#website\",\"name\":\"Hirsel\",\"url\":\"https://hirsel.ai/\",\"description\":"
+    )
+    push_json_script_str(mut out, HOME_DESCRIPTION)
+    list.append(mut out,
+        b",\"inLanguage\":\"en\"},{\"@type\":\"ComputerLanguage\",\"@id\":\"https://hirsel.ai/#language\",\"name\":\"Hirsel\",\"url\":\"https://hirsel.ai/\",\"description\":"
+    )
+    let mut language_description = string.from("Good fences make fast systems. ")
+    string.push(mut language_description, HOME_DESCRIPTION)
+    push_json_script_str(mut out, language_description)
+    list.append(mut out,
+        b",\"sameAs\":[\"https://github.com/hirsel-lang/hirsel\",\"https://x.com/hirselai\"]},{\"@type\":\"SoftwareApplication\",\"@id\":\"https://hirsel.ai/#toolchain\",\"name\":\"Hirsel\",\"applicationCategory\":\"DeveloperApplication\",\"operatingSystem\":\"Linux (x86_64, glibc 2.28+), macOS 26+ (Apple Silicon)\",\"softwareVersion\":")
     push_json_script_str(mut out, ver)
     list.append(mut out,
         b",\"url\":\"https://hirsel.ai/\",\"downloadUrl\":\"https://hirsel.ai/install.sh\",\"codeRepository\":\"https://github.com/hirsel-lang/hirsel\",\"license\":\"https://github.com/hirsel-lang/hirsel/blob/main/LICENSE\",\"description\":\"One toolchain bundles Cranelift, LLVM, the standard library, the simulation runtime, the profiler, and a link kit alongside store@1 and runner@1.\",\"offers\":{\"@type\":\"Offer\",\"price\":\"0\",\"priceCurrency\":\"USD\"}}]}")
@@ -118,11 +131,9 @@ fn find_bytes(haystack: Bytes, needle: Bytes) -> Option[u64] {
 }
 
 pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Error] {
-    let desc =
-        "Hirsel unifies the language, database, actor runtime, deterministic simulator, and deployment fleet under one compiler and one capability model."
     let mut doc: Bytes = list.with_capacity(16384)
     html.document(mut doc, LANG_EN, "Hirsel | Good fences make fast systems", fn(mut hd) {
-        layout.write_head(mut hd, data, desc, "/home.css", "/home-hill.js", false)
+        layout.write_head(mut hd, data, HOME_DESCRIPTION, "/home.css", "/home-hill.js", false)
     }, fn(mut bd) {
         html.div(mut bd, fn(mut a) {
             html.class(mut a, "home-shell")
@@ -245,7 +256,7 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                     }, "Good fences make fast systems.")
                     html.p_text(mut ln, fn(mut a) {
                         html.class(mut a, "tag")
-                    }, desc)
+                    }, HOME_DESCRIPTION)
                     html.div(mut ln, fn(mut a) {
                         html.class(mut a, "actions")
                     }, fn(mut ac) {
@@ -591,23 +602,23 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                 })
                 html.ul(mut dl, html.plain, fn(mut ul) {
                     html.li_text(mut ul, html.plain,
-                        "Rust-class execution with memory and concurrency safety when native foreign code honors its contract. Cranelift compiles quickly during development, and LLVM builds optimized releases. Hirsel targets Wasm32 for compute.")
+                        "Rust-class runtime speed, fast compiles and low memory use. Development builds compile with Cranelift, and hirsel check reuses every body check whose inputs did not change. Release builds use LLVM, and compute entries also target Wasm32. Values are freed at a known point with no garbage collector or lifetime annotations. Checked Hirsel has no undefined behavior and no data races, provided native foreign code honors its contract.")
                     html.li_text(mut ul, html.plain,
-                        "A compact runtime and compact Places keep memory use low without a garbage collector. Explicit byte and step budgets bound execution. Capabilities come from parameters and grants. Run hirsel audit to see what your dependencies can access.")
+                        "Capabilities enter through parameters and grants. Byte and step budgets bound execution. Run hirsel audit to see which authority your dependencies can reach.")
                     html.li_text(mut ul, html.plain,
-                        "A Place pairs an actor with an embedded B+tree database. Store has typed tables, secondary indexes, S3-backed archival, and point-in-time restore. Search and Vector add BM25 and vector indexes. Runner serves live query diffs, Rooms, and scheduled jobs.")
+                        "A Place pairs an actor with an embedded B+tree database. Store keeps typed tables with secondary indexes, including spatial keys the application defines, and supports S3-backed archival and point-in-time restore. Search and Vector add BM25 and vector indexes. Runner serves live query diffs, Rooms and scheduled jobs.")
                     html.li_text(mut ul, html.plain,
-                        "Test with deterministic simulation and replay recorded runs. Lean 4 proves CoreIR ownership properties. TLA+ models check Store, Runner, and Fleet protocol invariants.")
+                        "Test under deterministic simulation and replay recorded runs. Lean 4 proves properties of the CoreIR ownership model. TLA+ models check Store, Runner and Fleet protocol invariants.")
                     html.li(mut ul, html.plain, fn(mut li) {
                         html.text(mut li,
-                            "Deploy Places across hosts and roll out new builds with Fleet. Generate TypeScript and Swift SDKs. Find versioned packages at ")
+                            "Deploy Places across hosts and cut over to new builds with Fleet. Generate self-contained TypeScript and Swift SDKs for clients. Find versioned packages at ")
                         html.a_text(mut li, fn(mut a) {
                             blocks.set_href_safe(mut a, "https://pkg.hirsel.ai")
                         }, "pkg.hirsel.ai")
                         html.text(mut li, ".")
                     })
                     html.li_text(mut ul, html.plain,
-                        "Complete signatures let humans and coding agents read each function on its own. Run hirsel explain primer for the rules your installed compiler uses.")
+                        "Hirsel is for humans and coding agents. Complete signatures let both read a function on its own. Run hirsel explain primer for the rules your installed compiler uses.")
                 })
             })
             rocket.render_search_palette(mut root, data.quick_jumps, layout.index_url(data))
@@ -1639,7 +1650,7 @@ pub fn render_releases_page(mut out: Bytes, data: model.SiteData) -> Result[(), 
                     html.class(mut a, "verify-p")
                 }, fn(mut p) {
                     html.text(mut p,
-                        "Every channel pointer and release record is signed with Ed25519 by a key that the offline release root authorizes and served from the v2 release catalog at ")
+                        "The offline release root authorizes an Ed25519 key, and that key signs every channel pointer and release record. The v2 release catalog serves them at ")
                     html.code_text(mut p, html.plain, "hirsel.ai/releases/v2/")
                     html.text(mut p, ". On installations that use signed releases, ")
                     html.code_text(mut p, html.plain, "hirsel upgrade")

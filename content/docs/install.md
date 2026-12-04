@@ -47,18 +47,6 @@ The `v0.4.4-pre` macOS build is pending qualification. On Apple Silicon with mac
 
 Windows 11 with Ubuntu on WSL2 is pending a desktop smoke test. Try the Linux toolchain in the guest. The FAQ has the [WSL2 steps](/docs/faq/#ubuntu-on-wsl2).
 
-## Your first Place
-
-Run `hirsel new app --place` to create a stateful backend with a durable table, a live browser view, local JWT auth, simulated S3 storage and tests. Use `hirsel new hello` when you want a small standalone binary without Runner.
-
-```sh
-hirsel new app --place
-cd app
-hirsel test
-hirsel sdk ts . --output .bindings
-hirsel dev
-```
-
 ## Your first project
 
 `hirsel new` scaffolds a package with `hirsel.hcfg`, `main.hirsel` and `tests.hirsel`:
@@ -69,6 +57,17 @@ hirsel check     # types, ownership, capabilities and bounds
 hirsel test      # every @test in its own process
 hirsel run       # build a native binary and run it
 hirsel build --release -o hello
+```
+
+## Your first Place
+
+Use Hirsel `v0.4.4-pre` or later for this example. Run `hirsel new app --place` to create a Place with a durable notes table, a live browser view, a local issuer for sign-in and tests. The `hirsel dev` command generates the browser SDK and prints a loopback sign-in link.
+
+```sh
+hirsel new app --place
+cd app
+hirsel test
+hirsel dev
 ```
 
 ## Hosted installer options

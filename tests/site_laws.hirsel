@@ -76,23 +76,23 @@ fn sample_site_data() -> model.SiteData {
         inspect_code: take inspect_card,
     )
     let gp_tab = model.SourceTab(
-        id: "js",
-        label: "js.hirsel",
+        id: "ledger",
+        label: "ledger.hirsel",
         lines: 10u32,
-        github_href: "https://github.com/hirsel-lang/js/blob/main/js.hirsel",
-        github_label: "js.hirsel on GitHub",
+        github_href: "https://github.com/hirsel-lang/systems/blob/main/packages/payment-ledger-core/ledger.hirsel",
+        github_label: "ledger.hirsel on GitHub",
         code: model.CodeCard(lang_label: "hirsel", is_output: false, has_refusal: false, lines: [
             model.CodeLine(refused: false, spans: [model.CodeSpan(cls: "k", text: "pub fn")])]),
     )
     let gp = model.GalleryPageData(
-        slug: "js",
-        title: "JavaScript & TypeScript VM",
-        description: "Deterministic JS/TS VM in Hirsel.",
+        slug: "payment-ledger",
+        title: "Double-entry payment ledger",
+        description: "A payment ledger in Hirsel.",
         commit: "d5fe58e5041dd6a7db3fc0e11f8a8f3ef74dd88e",
         commit_short: "d5fe58e",
         has_worker: true,
-        css_href: "/gallery/js/page.css",
-        js_href: "/gallery/js/page.js",
+        css_href: "/gallery/payment-ledger/page.css",
+        js_href: "/gallery/payment-ledger/page.js",
         nodes: [
             model.DomNode(kind: "wasm_stage", tag: "section", text: "",
                 attrs: [model.AttrPair(name: "id", value: "stage")], children: list.new()),
@@ -620,7 +620,7 @@ fn law_csp_headers(files: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> R
     string.push(mut csp_rules_src, want_csp)
     string.push(mut csp_rules_src, "\n")
     let parsed_rules = result.unwrap(parse_rules(csp_rules_src))
-    for path in ["/", "/docs/", "/releases/", "/gallery/js/"] {
+    for path in ["/", "/docs/", "/releases/", "/gallery/payment-ledger/"] {
         let fields = declared(parsed_rules, path)
         let Some(csp) = field_value(fields, "Content-Security-Policy") else {
             fail("parsed _headers missing Content-Security-Policy")

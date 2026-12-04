@@ -39,7 +39,7 @@ const COPY = {
   packages: ['Packages', 'Check the bytes before they travel.',
     'A published library is named by the SHA-256 root of its contents. Fetch checks the downloaded bytes against that root, and `hirsel.lock` records it. Each dependency row also sets a ceiling: the kinds of capability that package may reach. Leave the list out and the ceiling is empty. A library that reaches past its ceiling is refused, even when its bytes match.'],
   safe: ['Safe', 'Nothing is left lying on the hill.',
-    'An accepted program has no undefined behaviour, no data races, no use after free and no leaked resources. Values are freed at a known point, with no garbage collector. One exception: native code called through Foreign is trusted, which means Hirsel does not check it. The guarantees hold only while that code keeps its contract.'],
+    'An accepted program has no undefined behavior, no data races, no use after free and no leaked resources. Values are freed at a known point, with no garbage collector. One exception: native code called through Foreign is trusted, which means Hirsel does not check it. The guarantees hold only while that code keeps its contract.'],
   parallel: ['Parallel', 'Every task keeps to its own ground.',
     'Tasks share no mutable memory. A value reaches another task only by moving through a spawn, a channel, a connection or a join. The only shared memory is immutable: `Arc` within a unit, `Shared` between units. For a separate memory budget, `task.spawn_unit` runs the work in its own unit, and a `List` or `String` crosses as a copy.'],
   memory: ['Memory', 'The type decides who frees.',

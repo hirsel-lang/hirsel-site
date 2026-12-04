@@ -234,25 +234,6 @@ PAGES = (
         wasm_frozen=False,
     ),
     GalleryPage(
-        slug="js",
-        title="JavaScript & TypeScript VM",
-        description=(
-            "A deterministic JavaScript and TypeScript VM written in Hirsel for agent Code Mode, "
-            "compiled to one zero-import Wasm32 module. Run scripts in your browser under hard step, "
-            "memory, and depth budgets."
-        ),
-        repo="hirsel-lang/js",
-        commit="18176bd1f958584d01708406b95781c6dd09d2dc",
-        source_paths={
-            "js": "js.hirsel",
-            "cell_types": "cell_types.hirsel",
-        },
-        worker="js-worker.js",
-        wasm_pkg=".",
-        wasm_entries=(),
-        wasm_frozen=False,
-    ),
-    GalleryPage(
         slug="checkboxes",
         title="One million checkboxes",
         description=(

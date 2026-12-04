@@ -22,7 +22,7 @@ import sys
 
 import site_data
 import site_routes
-from site_routes import ORIGIN, Manifest, Route, bootstrap_install_command, expand_site_source, release_banner, resolve_doc_link
+from site_routes import ORIGIN, Manifest, Route, expand_site_source, release_banner, resolve_doc_link
 
 GITHUB = "https://github.com/hirsel-lang/hirsel/"
 
@@ -36,10 +36,10 @@ GUIDE_NOTES = {
     "/docs/install/": "install the toolchain, pin a release or uninstall",
     "/docs/quickstart/": "first day: install, run, add a library, test and record",
     "/docs/why/": "what Hirsel is for and the trade-offs it makes",
-    "/docs/editors/": "editor support: VS Code, Zed and Neovim",
+    "/docs/editors/": "editor support: VS Code, Cursor, Zed and Neovim",
     "/docs/faq/": "common questions, including platform support",
     "/docs/places/": "build a stateful backend as a Place",
-    "/docs/deploy/": "build, launch and run a Place in production",
+    "/docs/deploy/": "package a Place and run a test deployment on a Hirsel host",
     "/docs/packages/": "browse, audit and publish registry packages",
     "/docs/examples/": "worked examples of the language",
     "/docs/building/": "build, run, test, profile and cross-compile",
@@ -117,22 +117,20 @@ def llms_header(man: Manifest, content: site_data.Content) -> str:
     )
     return f"""# Hirsel
 
-> Hirsel compiles your whole backend into one native binary.
+> Good fences make fast systems.
 
-Collapse your backend and database into one compiled program. Write durable tables, typed endpoints, live queries, scheduled jobs, and authority checks together, test the full stack deterministically in milliseconds, and back durability beyond local disk with S3 alone.
+Hirsel unifies the language, database, actor runtime, deterministic simulator and deployment fleet under one compiler and one capability model. It compiles fast, runs at Rust-class speed and frees memory without a garbage collector. A Place keeps durable tables, typed endpoints, live queries, scheduled jobs and authority checks in one program. Store supports S3-backed archival and point-in-time restore. Deterministic replay applies to the same build with the same inputs and limits. Native Foreign code and runs ended by a run stop fall outside that guarantee.
 
 **Authority rule:** Always run `hirsel explain primer` from your installed binary as the exact authority for your installed version. Use `hirsel explain RULE` for any diagnostic rule ID and `hirsel inspect --core --interface` / `hirsel inspect --std --interface` for exact function signatures. {tag_note}
 
 ## Quick start
 
-Follow the [install guide]({ORIGIN}/docs/install/) for the Linux x86_64 and ARM64 GitHub archives.
+The Place quickstart needs `v0.4.4-pre` or later. Follow the [install guide]({ORIGIN}/docs/install/) for the Linux x86_64 and ARM64 GitHub archives.
 
 ```sh
-{bootstrap_install_command()}   # Linux x86_64 (glibc 2.28+) or macOS 26+ on Apple Silicon
 hirsel new app --place
 cd app
 hirsel test
-hirsel sdk ts . --output .bindings
 hirsel dev
 ```
 
@@ -142,7 +140,7 @@ hirsel dev
 - [Cookbook]({ORIGIN}/cookbook.md): tested task-shaped recipes (CLI, files, HTTP router, Store, tasks/units, `sim` testing & laws, `Inline`/`Simd`)
 - [Standard library index]({ORIGIN}/api-index.md): every `std` module and its operations; each module's contract is at `{ORIGIN}/docs/std/<module>.md`
 - [Specification]({ORIGIN}/docs/spec.md): normative chapters for syntax, ownership, memory, budgets, capabilities, CLI, packages and protocols; each chapter is at `{ORIGIN}/docs/spec/<chapter>.md`
-- [Package registry](https://pkg.hirsel.ai): signed, capability-audited Hirsel libraries
+- [Package registry](https://pkg.hirsel.ai): preview registry for signed Hirsel libraries and their declared authority
 - [Gallery]({ORIGIN}/gallery/): systems built in Hirsel ({gallery_titles})
 {page_lines}
 - [Blog]({ORIGIN}/blog/): notes on Hirsel's language, compiler, runtime, and the systems built with it; every post has a Markdown alternate (listed below)

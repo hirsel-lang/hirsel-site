@@ -1,6 +1,6 @@
 # Packages and registry
 
-The public registry at [`https://pkg.hirsel.ai`](https://pkg.hirsel.ai) serves signed, content-addressed libraries with verified public interfaces and capability audits.
+The preview registry at [`https://pkg.hirsel.ai`](https://pkg.hirsel.ai) serves signed, content-addressed libraries with their public interfaces and declared authority. Its transparency log has no independent witnesses yet.
 
 ## Browsing and adding packages
 
