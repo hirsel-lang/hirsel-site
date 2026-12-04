@@ -15,11 +15,11 @@ The toolchain is ad-hoc signed, not notarized; `curl | sh` installs it on macOS 
 
 | Path | What it is |
 | --- | --- |
-| `src/` | Typed server-side HTML & Datastar Rocket v1.0.5 rendering (`hirsel.ai/html@2` + `hirsel.ai/datastar@3`): `main.hirsel`, `site.hirsel`, `model.hirsel`, `layout.hirsel`, `pages.hirsel`, `blocks.hirsel`, `rocket.hirsel`, `icons.hirsel`, `search.hirsel` |
-| `site/` | Static assets only: stylesheets (`site.css`, `home.css`), interactive canvas (`home-hill.js`), fonts, and `_headers` |
+| `src/` | Typed server-side HTML & Datastar Rocket v1.0.5 rendering (`hirsel.ai/html@2` + `hirsel.ai/datastar@3`): `main.hirsel`, `site.hirsel`, `model.hirsel`, `layout.hirsel`, `pages.hirsel`, `blocks.hirsel`, `rocket.hirsel`, `icons.hirsel` |
+| `site/` | Static assets only: stylesheets (`site.css`, `home.css`), the site search (`search.js`), the docs drawer, scroll-spy and std filter (`docs.js`), the interactive canvas (`home-hill.js`), fonts, and `_headers` |
 | `content/` | The gallery and blog: one Markdown file per gallery entry (`content/gallery/`) and per post (`content/blog/`), their WebP images, the diagrams (`content/diagrams/`), and each gallery page (`content/gallery/<slug>/`: its stage fragment, JS/worker glue). Gallery `.hirsel` sources and Wasm32 SDKs are built from pinned upstream repos at build time |
-| `tools/` | Slim Python data extractors (`site_data.py`, `site_checks.py`, `build_site.py`, `release_channels.py`, `site_sync.py`) that produce typed `_site/data/site-data.json`, `_site/search-index.json`, `llms.txt`, `llms-full.txt`, `sitemap.xml`, Atom feed, and compile pinned gallery Wasm SDKs |
-| `tests/site_laws.hirsel` | The server's laws (`hirsel test --locked`) covering clean URLs, `_headers`, typed HTML + Rocket components, self-hosted `datastar-rocket.js` SHA-256, and live `/_ds/*` SSE endpoints |
+| `tools/` | Slim Python data extractors (`site_routes.py`, the one docs route manifest; `site_data.py`, `site_checks.py`, `build_site.py`, `release_channels.py`, `site_sync.py`) that produce typed `_site/data/site-data.json`, `_site/search-index.json`, `llms.txt`, `llms-full.txt`, `sitemap.xml`, Atom feed, and compile pinned gallery Wasm SDKs |
+| `tests/site_laws.hirsel` | The server's laws (`hirsel test --locked`) covering clean URLs, docs routes and the 404 page, `_headers`, typed HTML + Rocket components, self-hosted `datastar-rocket.js` SHA-256, and live `/_ds/*` SSE endpoints |
 | `tests/test_site_search.py` | The search index's laws, checked against the built site data and its sources |
 | `hirsel.hcfg` | The package, pinned `html@2` and `datastar@3` libraries, and the server's limit and grants |
 | `Dockerfile`, `fly.toml`, `.github/workflows/deploy.yml` | The image and its deployment |
@@ -51,12 +51,17 @@ Every HTML page on the site is rendered directly in Hirsel using `hirsel.ai/html
 
 - At startup, the server loads `_site/data/site-data.json` into typed Hirsel values (`src/model.hirsel`)
   and pre-renders every HTML route into in-memory `Arc[Bytes]` buffers.
-- Interactive components (`<hirsel-theme-toggle>`, `<hirsel-copy-button>`, `<hirsel-mobile-nav>`,
-  `<hirsel-search-palette>`, `<hirsel-code-tabs>`, `<hirsel-reading-check>`, `<hirsel-sidenote>`)
-  are declared once via typed `datastar.component` / `PropCodec` templates with scoped `$$` signals.
-- Live search (`/_ds/search`), stdlib filtering (`/_ds/std`), reading-check grading (`/_ds/check`),
-  release channel switching (`/_ds/release`), and theme persistence (`/_ds/theme`) run as one-shot
-  Datastar SSE patches served straight from the Hirsel server.
+- Interactive components (`<hirsel-theme-toggle>`, `<hirsel-copy-button>`, `<hirsel-code-tabs>`,
+  `<hirsel-reading-check>`, `<hirsel-sidenote>`) are declared once via typed
+  `datastar.component` / `PropCodec` templates with scoped `$$` signals.
+- Reading-check grading (`/_ds/check`), release channel switching (`/_ds/release`), and theme
+  persistence (`/_ds/theme`) run as one-shot Datastar SSE patches served straight from the Hirsel
+  server.
+- Search runs in the browser: `site/search.js` fetches `/search-index.json` on first use and ranks
+  it locally inside the server-rendered `<dialog>`. `site/docs.js` owns the docs drawer, the
+  section scroll-spy and the std module filter. Every page renders complete without either script.
+- Unknown paths get the styled 404 page with `Cache-Control: no-store`. Each docs page and blog
+  post advertises its Markdown alternate with a `Link: <…>; rel="alternate"` header.
 - Wasm playgrounds (`/gallery/js/`, `/gallery/payment-ledger/`, `/gallery/workflow-engine/`) wrap
   their interactive stages in `data-ignore-morph` so Rocket/Datastar morphing never disturbs live
   worker DOM state.

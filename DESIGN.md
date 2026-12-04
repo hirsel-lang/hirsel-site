@@ -111,9 +111,9 @@ components:
 # Design System: hirsel.ai
 
 > Recorded from the shipped site on 2026-12-01 (scan mode, not interviewed). Tokens are read from
-> `tools/site_theme.py`, the one source of colour and type; the north star and named rules are
-> inferred from the incumbent design and marked as such. `tools/site_theme.py` wins over this file
-> if they ever disagree.
+> the `:root` block of `site/site.css`, the one source of colour and type; the north star and named
+> rules are inferred from the incumbent design and marked as such. `site/site.css` wins over this
+> file if they ever disagree.
 
 ## Overview
 
@@ -279,7 +279,7 @@ the flagged-line gutter in code listings).
 ## Do's and Don'ts
 
 ### Do:
-- **Do** take every colour and size from `tools/site_theme.py` tokens (`--fs-*`, palette, channels).
+- **Do** take every colour and size from the `:root` tokens in `site/site.css` (`--fs-*`, palette, channels).
 - **Do** give every claim on a figure a numbered caption with its source and date.
 - **Do** keep tints on channel tokens so both themes stay correct.
 - **Do** keep red text on a tint at 4.5:1 or better. On paper or code beds, use the solid vermilion chip instead of a tint.
