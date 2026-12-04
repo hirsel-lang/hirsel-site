@@ -26,7 +26,9 @@ GITHUB_REPO = "https://github.com/hirsel-lang/hirsel"
 STD_INDEX = "core/std/API-INDEX.md"
 STD_OVERVIEW = "core/std/API.md"
 SPEC_INDEX = "docs/spec/index.md"
+STD_PACKAGE = "core/std/hirsel.hcfg"
 
+STD_SOURCE_RE = re.compile(r'\("([^"]+\.hirsel)",\s*"([a-z0-9_.]+)"\)')
 STD_ROW_RE = re.compile(r"^\|\s*\[([^\]]+)\]\(([^)]+)\)\s*\|\s*(yes|)\s*\|\s*(\d+)\s*\|\s*(.*?)\s*\|$")
 STD_RELATED_RE = re.compile(r"^-\s*\[([^\]]+)\]\(([^)]+)\)$")
 SPEC_LINK_RE = re.compile(r"\]\(([a-z0-9_-]+\.md)(?:#[^)]*)?\)")
@@ -122,6 +124,26 @@ def list_dir(ref: str, directory: str) -> list[str]:
     return sorted(line.strip() for line in proc.stdout.splitlines() if line.strip() and "/" not in line.strip())
 
 
+# ---- Release-dependent text -------------------------------------------------------------------
+
+def bootstrap_tag() -> str:
+    return (SITE_REPO / "releases" / "bootstrap-tag").read_text(encoding="utf-8").strip()
+
+
+def release_banner(ref: str) -> str:
+    return (
+        f"> Documentation for Hirsel `{ref}`. Always run `hirsel explain primer` from your installed "
+        "binary as the exact authority for your installed version."
+    )
+
+
+def expand_site_source(text: str, ref: str, install_sh: str) -> str:
+    """Fill the release-dependent values of a site-authored guide (content/docs/*.md)."""
+    pin = ref if ref != "main" else bootstrap_tag()
+    quiesced = " --quiesced" if "\n# bootstrap_tag=" in install_sh else ""
+    return text.replace("{{pin_tag}}", pin).replace("{{uninstall_flags}}", quiesced)
+
+
 # ---- Std and spec rows ------------------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -159,6 +181,23 @@ def std_name(href: str) -> str:
     if not (path.startswith("api/") and path.endswith(".md")):
         raise ValueError(f"{STD_INDEX}: module link {href!r} is not api/<module>.md")
     return path[len("api/") : -len(".md")]
+
+
+def std_sources(ref: str) -> dict[str, list[str]]:
+    """Std module name ("json/budget") -> the source files that make it up, from the std
+    package's `sources` list. Empty when the package at `ref` predates the list."""
+    text = read_source(ref, STD_PACKAGE)
+    out: dict[str, list[str]] = {}
+    for path, module in STD_SOURCE_RE.findall(text or ""):
+        out.setdefault(module.replace(".", "/"), []).append(f"core/std/{path}")
+    return out
+
+
+def std_source_paths(sources: dict[str, list[str]], name: str) -> list[str]:
+    """The module's files, its namesake file first; one file per module when unlisted."""
+    own = f"core/std/{name}.hirsel"
+    listed = sources.get(name, [])
+    return [own] + [p for p in listed if p != own] if not listed or own in listed else listed
 
 
 def spec_order(index_md: str, files: list[str]) -> list[str]:

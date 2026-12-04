@@ -1,8 +1,11 @@
-"""Laws of the built site's search index and typed SiteData bundle.
+"""Laws of the built site's search index (v2) and typed SiteData bundle.
 
 Run after tools/build_site.py, against its output:
   SITE_DIR=_site HIRSEL_REPO=PATH RELEASE_TAG=TAG python3 -m unittest tests/test_site_search.py
+With SITE_URL set to a server running on that output, every indexed anchor is also checked
+against the served HTML.
 """
+import html.parser
 import json
 import os
 from pathlib import Path
@@ -10,18 +13,22 @@ import re
 import subprocess
 import sys
 import unittest
+import urllib.request
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import site_data  # noqa: E402
+from site_checks import GALLERY_HELD  # noqa: E402
 
 SITE = Path(os.environ.get("SITE_DIR", ROOT / "_site"))
 REPO = Path(os.environ["HIRSEL_REPO"]) if os.environ.get("HIRSEL_REPO") else None
 REF = os.environ.get("RELEASE_TAG", "main")
+SITE_URL = os.environ.get("SITE_URL", "").rstrip("/")
 RULE_HEADING = re.compile(r"^#{2,4}\s+([A-Z][A-Z0-9]*-\d+[a-z]?):\s", re.M)
 RULE_PARAGRAPH = re.compile(r"^\*\*([A-Z][A-Z0-9]*-\d+[a-z]?)\.\s", re.M)
 FENCE = re.compile(r"^(```|~~~).*?^\1", re.M | re.S)
+STD_ROW = re.compile(r"^\| \[([\w./]+)\]\([^)]*\) \|[^|]*\|[^|]*\| ([^|]*) \|$", re.M)
 
 
 def at_ref(rel):
@@ -35,32 +42,49 @@ def front_title(path):
 
 
 def untypeset(text):
-    return re.sub("[\u2018\u2019]", "'", re.sub("[\u201c\u201d]", '"', text or ""))
+    return re.sub("[‘’]", "'", re.sub("[“”]", '"', text or ""))
+
+
+class Ids(html.parser.HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.ids = set()
+
+    def handle_starttag(self, tag, attrs):
+        for name, value in attrs:
+            if name == "id" and value:
+                self.ids.add(value)
 
 
 @unittest.skipUnless((SITE / site_data.INDEX_NAME).is_file() and REPO, "needs a built site (SITE_DIR) and HIRSEL_REPO")
 class SearchIndexLaws(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.raw = (SITE / site_data.INDEX_NAME).read_bytes()
-        cls.index = json.loads(cls.raw)
-        cls.pages = cls.index["pages"]
+        cls.index = json.loads((SITE / site_data.INDEX_NAME).read_bytes())
+        cls.pages = cls.index["p"]
         cls.by_url = {p[0]: p for p in cls.pages}
-        cls.secs = [(cls.pages[s[0]][0], *s[1:]) for s in cls.index["secs"]]
+        # (page url, anchor, title, excerpt, terms, flags, rule_id, sym)
+        cls.entries = [(cls.pages[e[0]][0], *e[1:]) for e in cls.index["e"]]
 
     def test_zero_python_generated_html_files(self):
         self.assertEqual(list(SITE.rglob("*.html")), [])
         self.assertTrue((SITE / "data" / "site-data.json").is_file())
 
-    def test_every_spec_rule_is_indexed(self):
+    def test_no_held_gallery_entry_is_indexed(self):
+        for url, anchor, *_ in self.entries:
+            with self.subTest(url=url, anchor=anchor):
+                self.assertIsNone(GALLERY_HELD.search(f"{url}#{anchor}" if anchor else url))
+
+    def test_every_spec_rule_is_indexed_once_on_its_chapter(self):
         chapters = subprocess.run(
             ["git", "ls-tree", "--name-only", f"{REF}:docs/spec"] if REF != "main" else ["ls", "docs/spec"],
             cwd=REPO, check=True, capture_output=True, text=True,
         ).stdout.split()
         found = {}
-        for url, anchor, title, *_ in self.secs:
+        for url, anchor, title, _excerpt, _terms, _flags, rule_id, _sym in self.entries:
             m = re.match(r"([A-Z][A-Z0-9]*-\d+[a-z]?)[:.]\s", title + " ")
             if m:
+                self.assertEqual(rule_id, m.group(1), f"{url}#{anchor}")
                 found.setdefault(m.group(1), []).append((url, anchor))
         rules = 0
         for name in chapters:
@@ -75,36 +99,46 @@ class SearchIndexLaws(unittest.TestCase):
                     self.assertEqual(len(hits), 1, f"{rule} on {url}: {found.get(rule)}")
         self.assertGreater(rules, 0)
 
-    def test_every_std_operation_is_indexed_with_its_signature(self):
-        index_md = at_ref("core/std/API-INDEX.md")
+    def test_every_std_operation_is_indexed_on_its_module_page(self):
         expected = {
             mod: [op.strip() for op in ops.split(",") if op.strip()]
-            for mod, ops in re.findall(r"^\| \[([\w.]+)\]\([^)]*\) \|[^|]*\|[^|]*\| ([^|]*) \|$", index_md, re.M)
+            for mod, ops in STD_ROW.findall(at_ref("core/std/API-INDEX.md"))
         }
         self.assertTrue(expected)
-        got = {mod: (anchor, flat) for mod, anchor, flat in self.index["std"]}
+        ops_by_url = {}
+        for url, anchor, _title, _excerpt, _terms, _flags, _rule, sym in self.entries:
+            if anchor.startswith("op-"):
+                ops_by_url.setdefault(url, []).append((anchor, sym))
         for mod, ops in expected.items():
             with self.subTest(module=mod):
-                _anchor, flat = got[mod]
-                self.assertEqual(flat[0::2], ops)
-                for sig in flat[1::2]:
-                    self.assertRegex(sig, r"^[\[(]")
-                    if not sig.endswith("…"):
-                        self.assertEqual(sig.count("("), sig.count(")"), sig)
-                        self.assertNotIn("{", sig)
+                self.assertIn(f"/docs/std/{mod}/", self.by_url)
+                self.assertEqual(ops_by_url.get(f"/docs/std/{mod}/", []), [(f"op-{op}", op) for op in ops])
 
     def test_every_post_and_gallery_entry_is_indexed_under_its_title(self):
         for post in sorted((ROOT / "content" / "blog").glob("*.md")):
             with self.subTest(post=post.stem):
                 page = self.by_url[f"/blog/{post.stem}/"]
                 self.assertEqual(untypeset(page[1]), front_title(post))
-                self.assertEqual(page[3], "blog")
-        gallery = {anchor: title for url, anchor, title, *_ in self.secs if url == "/gallery/"}
+                self.assertEqual(page[2], "blog")
+        gallery = {anchor: title for url, anchor, title, *_ in self.entries if url == "/gallery/"}
         for entry in sorted((ROOT / "content" / "gallery").glob("*.md")):
             with self.subTest(entry=entry.stem):
                 self.assertEqual(untypeset(gallery.get(entry.stem)), front_title(entry))
                 if (ROOT / "content" / "gallery" / entry.stem / "page.html").is_file():
-                    self.assertEqual(self.by_url[f"/gallery/{entry.stem}/"][3], "gallery")
+                    self.assertEqual(self.by_url[f"/gallery/{entry.stem}/"][2], "gallery")
+
+    @unittest.skipUnless(SITE_URL, "needs SITE_URL, a server running on SITE_DIR")
+    def test_every_indexed_anchor_is_an_id_on_the_served_page(self):
+        wanted = {}
+        for url, anchor, *_ in self.entries:
+            if anchor:
+                wanted.setdefault(url, set()).add(anchor)
+        for url, anchors in sorted(wanted.items()):
+            with self.subTest(url=url):
+                with urllib.request.urlopen(SITE_URL + url) as reply:
+                    parser = Ids()
+                    parser.feed(reply.read().decode("utf-8"))
+                self.assertEqual(sorted(anchors - parser.ids), [])
 
     def test_sitemap_xml_valid_and_complete(self):
         sitemap_path = SITE / "sitemap.xml"

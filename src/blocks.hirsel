@@ -63,6 +63,23 @@ pub fn render_inlines(mut h: html.Writer, nodes: List[model.InlineNode]) {
     }
 }
 
+/// The visible text of inline nodes, for labels and descriptions.
+pub fn plain_text(nodes: List[model.InlineNode]) -> String {
+    let mut out = string.new()
+    push_plain(mut out, nodes)
+    take out
+}
+
+fn push_plain(mut out: String, nodes: List[model.InlineNode]) {
+    for n in nodes {
+        if n.kind == "sidenote" {
+            continue
+        }
+        string.push(mut out, n.text)
+        push_plain(mut out, n.children)
+    }
+}
+
 pub fn render_code_lines(mut h: html.Writer, lines: List[model.CodeLine]) {
     let n = list.len(lines)
     for i in 0u64 .. n {
@@ -162,7 +179,7 @@ fn render_heading_tag(mut h: html.Writer, level: u32, look: u32, id: String, inl
             html.a_text(mut c, fn(mut a) {
                 html.class(mut a, "anchor")
                 set_href_safe(mut a, frag)
-                html.aria(mut a, ARIA_LABEL, "Link to section")
+                html.aria(mut a, ARIA_LABEL, "Link to this section")
             }, "#")
         }
     }
@@ -387,8 +404,15 @@ pub fn render_blocks(mut h: html.Writer, list_blocks: List[model.Block]) {
                 render_code_card(mut h, card)
             }
         } else if blk.kind == "table" {
+            let mut region_label = string.from("Table")
+            if list.len(blk.headers) > 0 {
+                region_label = plain_text(blk.headers[0].inlines)
+            }
             html.div(mut h, fn(mut a) {
-                html.class(mut a, "table-wrap")
+                html.class(mut a, "table-scroll")
+                html.role(mut a, ROLE_REGION)
+                html.aria(mut a, ARIA_LABEL, region_label)
+                html.tabindex(mut a, 0)
             }, fn(mut w) {
                 html.table(mut w, html.plain, fn(mut t) {
                     html.thead(mut t, html.plain, fn(mut thd) {
@@ -439,6 +463,9 @@ pub fn render_blocks(mut h: html.Writer, list_blocks: List[model.Block]) {
                 for item in blk.items {
                     html.li(mut ol, html.plain, fn(mut li) {
                         render_inlines(mut li, item.inlines)
+                        if list.len(item.blocks) > 0 {
+                            render_blocks(mut li, item.blocks)
+                        }
                     })
                 }
             })
@@ -485,16 +512,29 @@ pub fn render_blocks(mut h: html.Writer, list_blocks: List[model.Block]) {
                     render_code_card(mut d, card)
                 }
             })
-        } else if blk.kind == "info_grid" {
+        } else if blk.kind == "anchor" {
+            html.span(mut h, fn(mut a) {
+                html.class(mut a, "anchor-target")
+                set_id_safe(mut a, blk.id)
+            }, html.empty)
+        } else if blk.kind == "nav_cards" {
             html.div(mut h, fn(mut a) {
-                html.class(mut a, "info-grid")
+                html.class(mut a, "hub-cards")
             }, fn(mut g) {
                 for card in blk.cards {
-                    html.div(mut g, fn(mut a) {
-                        html.class(mut a, "info-card")
+                    html.a(mut g, fn(mut a) {
+                        html.class(mut a, "nav-card")
+                        set_id_safe(mut a, card.extra)
+                        set_href_safe(mut a, card.href)
                     }, fn(mut c) {
-                        html.h3_text(mut c, html.plain, card.title)
-                        html.p_text(mut c, html.plain, card.subtitle)
+                        html.span_text(mut c, fn(mut a) {
+                            html.class(mut a, "title")
+                        }, card.title)
+                        if string.byte_len(card.subtitle) > 0 {
+                            html.span_text(mut c, fn(mut a) {
+                                html.class(mut a, "sub")
+                            }, card.subtitle)
+                        }
                     })
                 }
             })
@@ -515,17 +555,6 @@ pub fn render_blocks(mut h: html.Writer, list_blocks: List[model.Block]) {
                         }, card.subtitle)
                     })
                 }
-            })
-        } else if blk.kind == "source_note" {
-            html.p(mut h, fn(mut a) {
-                html.class(mut a, "spec-source")
-            }, fn(mut p) {
-                html.text(mut p, "Source: ")
-                html.a(mut p, fn(mut a) {
-                    set_href_safe(mut a, blk.id)
-                }, fn(mut c) {
-                    html.code_text(mut c, html.plain, blk.text)
-                })
             })
         }
     }

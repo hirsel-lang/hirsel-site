@@ -10,6 +10,7 @@ curl -fsSL https://hirsel.ai/install.sh | sh
 | --- | --- |
 | Linux | x86_64 with glibc 2.28 or later. Linux on musl is not supported yet. |
 | macOS | Apple Silicon (`aarch64-apple-darwin`), macOS 26 or later. The binaries are ad-hoc signed, so the install needs no extra step. |
+| Windows | Windows 11 with Ubuntu on WSL2 is pending a desktop smoke test. Try the Linux toolchain in the guest; the FAQ has the [WSL2 steps](/docs/faq/#ubuntu-on-wsl2). |
 
 ## Your first Place
 

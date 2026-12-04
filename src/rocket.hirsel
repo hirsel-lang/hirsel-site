@@ -207,259 +207,195 @@ pub fn render_install_copy_button(mut h: html.Writer, cmd: String) {
     })
 }
 
-// ---- 3. <hirsel-mobile-nav> -----------------------------------------------------------------
-pub type MobileNavProps {
-    heading: String,
-}
+// ---- 3. Search palette (plain markup; site/search.js owns its behaviour) -------------------
+const DATA_SEARCH_OPEN: html.Name = option.unwrap(html.name("search-open"))
 
-pub fn mobile_nav_component() -> datastar.Component[MobileNavProps] {
-    let fields: List[datastar.Field[MobileNavProps]] = [
-        datastar.field("heading", datastar.string_prop(), fn(p: MobileNavProps) -> String {
-            string.from(p.heading)
-        }),
-    ]
-    datastar.component(option.unwrap(html.custom_tag("hirsel-mobile-nav")), Light, Children,
-        take fields)
-}
+const DATA_INDEX: html.Name = option.unwrap(html.name("index"))
 
-pub fn declare_mobile_nav(mut h: html.Writer) {
-    let comp = mobile_nav_component()
-    datastar.declare(mut h, comp, fn(mut w) {
-        html.div(mut w, fn(mut a) {
-            html.class(mut a, "backdrop")
-            html.set_id(mut a, option.unwrap(html.id(string.from("backdrop"))))
-            datastar.ds_key(mut a, Class, OPEN_CLS, Local, fn(mut e) {
-                html.js(mut e, b"$nav_open")
-            })
-            datastar.on(mut a, CLICK, fn(mut e) {
-                html.js(mut e, b"$nav_open = false")
-            })
-            datastar.on(mut a, KEYDOWN_WIN, fn(mut e) {
-                html.js(mut e, b"if (evt.key === 'Escape') $nav_open = false")
-            })
-        }, html.empty)
-        html.aside(mut w, fn(mut a) {
-            html.class(mut a, "sidebar")
-            html.set_id(mut a, option.unwrap(html.id(string.from("sidebar"))))
-            html.aria(mut a, ARIA_LABEL, "Documentation navigation")
-            datastar.ds_key(mut a, Class, OPEN_CLS, Local, fn(mut e) {
-                html.js(mut e, b"$nav_open")
-            })
-        }, fn(mut s) {
-            html.div(mut s, fn(mut a) {
-                html.class(mut a, "drawer-head")
-            }, fn(mut dh) {
-                html.span(mut dh, fn(mut a) {
-                    html.class(mut a, "wm wmfont")
-                    datastar.ds(mut a, Text, fn(mut e) {
-                        html.js(mut e, b"$$props.heading")
-                    })
-                }, html.empty)
-                html.button(mut dh, fn(mut a) {
-                    html.class(mut a, "drawer-close")
-                    html.set_id(mut a, option.unwrap(html.id(string.from("drawerClose"))))
-                    html.button_type(mut a, Button)
-                    html.aria(mut a, ARIA_LABEL, "Close navigation")
-                    datastar.on(mut a, CLICK, fn(mut e) {
-                        html.js(mut e, b"$nav_open = false")
-                    })
-                }, fn(mut b) {
-                    icons.close_icon(mut b)
-                })
-            })
-            html.slot(mut s, html.plain, html.empty)
-        })
-    })
-}
+const DATA_CAT: html.Name = option.unwrap(html.name("cat"))
 
-pub fn render_mobile_nav(mut h: html.Writer, heading: String, sidebar_content: scoped fn(
-    mut html.Writer)) {
-    let comp = mobile_nav_component()
-    let props = MobileNavProps(heading: string.from(heading))
-    datastar.instance(mut h, comp, take props, html.plain, sidebar_content)
-}
+const DATA_COPY: html.Name = option.unwrap(html.name("copy"))
 
-// ---- 4. <hirsel-search-palette> -------------------------------------------------------------
-pub type SearchPaletteProps {
-    placeholder: String,
-    entries_count: f64,
-}
+const DATA_DONE: html.Name = option.unwrap(html.name("done"))
 
-pub fn search_palette_component() -> datastar.Component[SearchPaletteProps] {
-    let fields: List[datastar.Field[SearchPaletteProps]] = [
-        datastar.field("placeholder", datastar.string_prop(), fn(p: SearchPaletteProps) -> String {
-            string.from(p.placeholder)
-        }),
-        datastar.field("entriesCount", datastar.number_prop(), fn(p: SearchPaletteProps) -> f64 {
-            p.entries_count
-        }),
-    ]
-    datastar.component(option.unwrap(html.custom_tag("hirsel-search-palette")), Light, Neither,
-        take fields)
-}
+const ROLE_OPTION: html.Name = option.unwrap(html.name("option"))
 
-fn search_cat_pill(mut h: html.Writer, cat_key: FrozenBytes, label: String) {
-    html.button(mut h, fn(mut a) {
-        html.class(mut a, "cmdk-pill")
-        html.button_type(mut a, Button)
-        html.role(mut a, ROLE_RADIO)
-        datastar.ds_key(mut a, Attr, ARIA_CHECKED, Local, fn(mut e) {
-            html.js(mut e, b"$search_cat === '")
-            html.js(mut e, cat_key)
-            html.js(mut e, b"' ? 'true' : 'false'")
-        })
-        datastar.on(mut a, CLICK, fn(mut e) {
-            html.js(mut e, b"$search_cat = '")
-            html.js(mut e, cat_key)
-            html.js(mut e,
-                b"'; @get('/_ds/search?q=' + encodeURIComponent($search_query || '') + '&cat=' + encodeURIComponent($search_cat))")
-        })
-    }, fn(mut b) {
-        html.text(mut b, label)
-    })
-}
+const ROLE_GROUP: html.Name = option.unwrap(html.name("group"))
 
-pub fn declare_search_palette(mut h: html.Writer) {
-    let comp = search_palette_component()
-    datastar.declare(mut h, comp, fn(mut w) {
-        html.div(mut w, fn(mut a) {
-            html.class(mut a, "cmdk-backdrop")
-            html.set_id(mut a, option.unwrap(html.id(string.from("cmdkDialog"))))
-            html.role(mut a, ROLE_DIALOG)
-            html.aria(mut a, ARIA_LABEL, "Search hirsel.ai")
-            html.toggle(mut a, AriaModal, true)
-            datastar.ds(mut a, Show, fn(mut e) {
-                html.js(mut e, b"$search_open")
-            })
-            datastar.on(mut a, CLICK, fn(mut e) {
-                html.js(mut e, b"if (evt.target === el) $search_open = false")
-            })
-            datastar.on(mut a, KEYDOWN_WIN, fn(mut e) {
-                html.js(mut e,
-                    b"if ((evt.key === 'k' || evt.key === 'K') && (evt.metaKey || evt.ctrlKey) && !evt.altKey && !evt.shiftKey) { evt.preventDefault(); $search_open = !$search_open; if ($search_open) { @get('/_ds/search?q=' + encodeURIComponent($search_query || '') + '&cat=' + encodeURIComponent($search_cat || 'all')); setTimeout(function(){ var i = document.getElementById('cmdkInput'); if (i) i.focus(); }, 20); } } else if (evt.key === 'Escape' && $search_open) { evt.preventDefault(); $search_open = false; }")
-            })
-        }, fn(mut bd) {
-            html.div(mut bd, fn(mut a) {
-                html.class(mut a, "cmdk-panel")
-            }, fn(mut p) {
-                html.div(mut p, fn(mut a) {
-                    html.class(mut a, "cmdk-head")
-                }, fn(mut hd) {
-                    icons.search(mut hd)
-                    html.input(mut hd, fn(mut a) {
-                        html.class(mut a, "cmdk-in")
-                        html.set_id(mut a, option.unwrap(html.id(string.from("cmdkInput"))))
-                        html.input_type(mut a, Search)
-                        html.role(mut a, ROLE_COMBOBOX)
-                        html.toggle(mut a, AriaExpanded, true)
-                        html.idref(mut a, AriaControls,
-                            option.unwrap(html.id(string.from("cmdk-list"))))
-                        html.aria(mut a, ARIA_AUTOCOMPLETE, "list")
-                        html.aria(mut a, ARIA_LABEL, "Search docs, spec, std, blog and gallery")
-                        html.attr(mut a, Autocomplete, "off")
-                        html.toggle(mut a, Spellcheck, false)
-                        datastar.ds_key(mut a, Attr, option.unwrap(html.name("placeholder")), Local,
-                            fn(mut e) {
-                            html.js(mut e, b"$$props.placeholder")
-                        })
-                        datastar.signal(mut a, Bind, SIG_SEARCH_QUERY, Root)
-                        datastar.on(mut a, option.unwrap(html.name("input__debounce.90ms")), fn(
-                            mut e) {
-                            html.js(mut e,
-                                b"@get('/_ds/search?q=' + encodeURIComponent($search_query || '') + '&cat=' + encodeURIComponent($search_cat || 'all'))")
-                        })
-                    })
-                    html.button(mut hd, fn(mut a) {
-                        html.class(mut a, "cmdk-x")
-                        html.button_type(mut a, Button)
-                        html.aria(mut a, ARIA_LABEL, "Close search")
-                        datastar.on(mut a, CLICK, fn(mut e) {
-                            html.js(mut e, b"$search_open = false")
-                        })
-                    }, fn(mut xb) {
-                        html.span_text(mut xb, fn(mut a) {
-                            html.class(mut a, "k")
-                        }, "Esc")
-                        html.span_text(mut xb, fn(mut a) {
-                            html.class(mut a, "t")
-                        }, "Cancel")
-                    })
-                })
-                html.div(mut p, fn(mut a) {
-                    html.class(mut a, "cmdk-pills")
-                    html.role(mut a, ROLE_RADIOGROUP)
-                    html.aria(mut a, ARIA_LABEL, "Filter results")
-                }, fn(mut pills) {
-                    search_cat_pill(mut pills, b"all", "All")
-                    search_cat_pill(mut pills, b"docs", "Docs & Spec")
-                    search_cat_pill(mut pills, b"std", "Stdlib")
-                    search_cat_pill(mut pills, b"blog", "Blog")
-                    search_cat_pill(mut pills, b"gallery", "Gallery")
-                    search_cat_pill(mut pills, b"act", "Actions")
-                })
-                html.div(mut p, fn(mut a) {
-                    html.class(mut a, "cmdk-body")
-                }, fn(mut body) {
-                    html.div(mut body, fn(mut a) {
-                        html.set_id(mut a, option.unwrap(html.id(string.from("cmdk-results"))))
-                    }, fn(mut r) {
-                        html.p_text(mut r, fn(mut a) {
-                            html.class(mut a, "cmdk-label")
-                            html.set_id(mut a, option.unwrap(html.id(string.from("cmdk-label"))))
-                            html.aria(mut a, ARIA_LIVE, "polite")
-                        }, "Quick jumps")
-                        html.div(mut r, fn(mut a) {
-                            html.class(mut a, "cmdk-list")
-                            html.set_id(mut a, option.unwrap(html.id(string.from("cmdk-list"))))
-                            html.role(mut a, ROLE_LISTBOX)
-                        }, html.empty)
-                    })
-                })
-                html.div(mut p, fn(mut a) {
-                    html.class(mut a, "cmdk-foot")
-                }, fn(mut ft) {
-                    html.span(mut ft, html.plain, fn(mut s) {
-                        html.kbd_text(mut s, html.plain, "Esc")
-                        html.text(mut s, " close")
-                    })
-                    html.span(mut ft, fn(mut a) {
-                        html.class(mut a, "st")
-                        datastar.ds(mut a, Text, fn(mut e) {
-                            html.js(mut e, b"$$props.entriesCount + ' entries'")
-                        })
-                    }, html.empty)
-                })
-            })
-        })
-    })
-}
-
+/// The header's search button. It renders hidden; search.js shows it once it can open the
+/// palette, and spells the shortcut for the platform.
 pub fn render_search_trigger(mut h: html.Writer) {
     html.button(mut h, fn(mut a) {
         html.class(mut a, "search-tg")
-        html.set_id(mut a, option.unwrap(html.id(string.from("searchTg"))))
         html.button_type(mut a, Button)
+        html.flag(mut a, Hidden, true)
+        html.data(mut a, DATA_SEARCH_OPEN, "")
         html.aria(mut a, ARIA_HASPOPUP, "dialog")
         html.aria(mut a, ARIA_LABEL, "Search the site")
-        html.attr(mut a, Title, "Search the site (Ctrl+K)")
-        datastar.on(mut a, CLICK, fn(mut e) {
-            html.js(mut e,
-                b"$search_open = true; @get('/_ds/search?q=' + encodeURIComponent($search_query || '') + '&cat=' + encodeURIComponent($search_cat || 'all')); setTimeout(function(){ var i = document.getElementById('cmdkInput'); if (i) i.focus(); }, 20)")
-        })
     }, fn(mut b) {
         icons.search(mut b)
         html.span_text(mut b, fn(mut a) {
             html.class(mut a, "lbl")
         }, "Search docs…")
-        html.kbd_text(mut b, html.plain, "⌘K")
+        html.kbd_text(mut b, html.plain, "Ctrl K")
     })
 }
 
-pub fn render_search_palette(mut h: html.Writer, entries_count: u32) {
-    let comp = search_palette_component()
-    let props = SearchPaletteProps(placeholder: "Search docs, spec rules, std…",
-        entries_count: float.from_int(entries_count))
-    datastar.instance(mut h, comp, take props, html.plain, html.empty)
+fn cat_pill(mut h: html.Writer, key: String, label: String) {
+    html.button(mut h, fn(mut a) {
+        html.class(mut a, "cmdk-pill")
+        html.button_type(mut a, Button)
+        html.data(mut a, DATA_CAT, key)
+        html.toggle(mut a, AriaPressed, key == "all")
+    }, fn(mut b) {
+        html.text(mut b, label)
+    })
+}
+
+fn option_id(n: u64) -> html.Id {
+    let mut raw = string.from("cmdk-o-")
+    string.push_u64(mut raw, n)
+    option.unwrap(html.id(take raw))
+}
+
+fn quick_jump_body(mut o: html.Writer, kind: String, title: String, excerpt: String,
+    glyph: String) {
+    html.span_text(mut o, fn(mut a) {
+        html.class(mut a, "cmdk-k")
+    }, kind)
+    html.span(mut o, fn(mut a) {
+        html.class(mut a, "cmdk-m")
+    }, fn(mut m) {
+        html.span_text(mut m, fn(mut a) {
+            html.class(mut a, "cmdk-t")
+        }, title)
+        if string.byte_len(excerpt) > 0 {
+            html.span_text(mut m, fn(mut a) {
+                html.class(mut a, "cmdk-d")
+            }, excerpt)
+        }
+    })
+    html.span_text(mut o, fn(mut a) {
+        html.class(mut a, "cmdk-g")
+        html.toggle(mut a, AriaHidden, true)
+    }, glyph)
+}
+
+/// The search dialog. Its quick jumps are server-rendered so the empty query works before
+/// the index loads; `index_url` carries the digest that search.js checks against the index.
+pub fn render_search_palette(mut h: html.Writer, jumps: List[model.QuickJump], index_url: String) {
+    html.dialog(mut h, fn(mut a) {
+        html.class(mut a, "cmdk")
+        html.set_id(mut a, option.unwrap(html.id(string.from("cmdk"))))
+        html.aria(mut a, ARIA_LABEL, "Search hirsel.ai")
+        html.data(mut a, DATA_INDEX, index_url)
+    }, fn(mut d) {
+        html.div(mut d, fn(mut a) {
+            html.class(mut a, "cmdk-panel")
+        }, fn(mut p) {
+            html.div(mut p, fn(mut a) {
+                html.class(mut a, "cmdk-head")
+            }, fn(mut hd) {
+                icons.search(mut hd)
+                html.input(mut hd, fn(mut a) {
+                    html.class(mut a, "cmdk-in")
+                    html.set_id(mut a, option.unwrap(html.id(string.from("cmdkInput"))))
+                    html.input_type(mut a, Search)
+                    html.role(mut a, ROLE_COMBOBOX)
+                    html.toggle(mut a, AriaExpanded, true)
+                    html.idref(mut a, AriaControls, option.unwrap(html.id(string.from("cmdk-list"))))
+                    html.aria(mut a, ARIA_AUTOCOMPLETE, "list")
+                    html.aria(mut a, ARIA_LABEL, "Search docs, spec, std, blog and gallery")
+                    html.attr(mut a, Placeholder, "Search docs, spec rules, std…")
+                    html.attr(mut a, Autocomplete, "off")
+                    html.toggle(mut a, Spellcheck, false)
+                })
+                html.button(mut hd, fn(mut a) {
+                    html.class(mut a, "cmdk-x")
+                    html.set_id(mut a, option.unwrap(html.id(string.from("cmdkClose"))))
+                    html.button_type(mut a, Button)
+                }, fn(mut xb) {
+                    html.text(mut xb, "Esc")
+                    html.span_text(mut xb, fn(mut a) {
+                        html.class(mut a, "sr-only")
+                    }, " Cancel")
+                })
+            })
+            html.div(mut p, fn(mut a) {
+                html.class(mut a, "cmdk-pills")
+                html.set_id(mut a, option.unwrap(html.id(string.from("cmdkPills"))))
+                html.role(mut a, ROLE_GROUP)
+                html.aria(mut a, ARIA_LABEL, "Filter results")
+            }, fn(mut pills) {
+                cat_pill(mut pills, "all", "All")
+                cat_pill(mut pills, "docs", "Docs")
+                cat_pill(mut pills, "std", "Std")
+                cat_pill(mut pills, "spec", "Spec")
+                cat_pill(mut pills, "gallery", "Gallery")
+                cat_pill(mut pills, "blog", "Blog")
+            })
+            html.div(mut p, fn(mut a) {
+                html.class(mut a, "cmdk-body")
+            }, fn(mut body) {
+                html.p_text(mut body, fn(mut a) {
+                    html.class(mut a, "cmdk-label")
+                    html.set_id(mut a, option.unwrap(html.id(string.from("cmdk-label"))))
+                }, "Quick jumps")
+                html.p(mut body, fn(mut a) {
+                    html.class(mut a, "cmdk-none")
+                    html.set_id(mut a, option.unwrap(html.id(string.from("cmdk-none"))))
+                    html.flag(mut a, Hidden, true)
+                }, html.empty)
+                html.div(mut body, fn(mut a) {
+                    html.class(mut a, "cmdk-list")
+                    html.set_id(mut a, option.unwrap(html.id(string.from("cmdk-list"))))
+                    html.role(mut a, ROLE_LISTBOX)
+                    html.idref(mut a, Labelledby, option.unwrap(html.id(string.from("cmdk-label"))))
+                }, fn(mut l) {
+                    for n in 0u64 .. list.len(jumps) {
+                        let j = jumps[n]
+                        if string.byte_len(j.href) > 0 {
+                            html.a(mut l, fn(mut a) {
+                                html.class(mut a, "cmdk-opt")
+                                html.set_id(mut a, option_id(n))
+                                html.role(mut a, ROLE_OPTION)
+                                html.tabindex(mut a, -1)
+                                html.toggle(mut a, AriaSelected, n == 0u64)
+                                if let Some(take u) = html.url(string.from(j.href)) {
+                                    html.href(mut a, u)
+                                }
+                            }, fn(mut o) {
+                                quick_jump_body(mut o, "Go", j.title, j.excerpt, "↵")
+                            })
+                        } else {
+                            html.button(mut l, fn(mut a) {
+                                html.class(mut a, "cmdk-opt")
+                                html.set_id(mut a, option_id(n))
+                                html.button_type(mut a, Button)
+                                html.role(mut a, ROLE_OPTION)
+                                html.tabindex(mut a, -1)
+                                html.toggle(mut a, AriaSelected, n == 0u64)
+                                html.data(mut a, DATA_COPY, j.copy_text)
+                                html.data(mut a, DATA_DONE, j.copy_done)
+                            }, fn(mut o) {
+                                quick_jump_body(mut o, "Copy", j.title, j.excerpt, "⎘")
+                            })
+                        }
+                    }
+                })
+                html.p(mut body, fn(mut a) {
+                    html.class(mut a, "sr-only")
+                    html.set_id(mut a, option.unwrap(html.id(string.from("cmdkLive"))))
+                    html.aria(mut a, ARIA_LIVE, "polite")
+                }, html.empty)
+            })
+            html.div(mut p, fn(mut a) {
+                html.class(mut a, "cmdk-foot")
+            }, fn(mut ft) {
+                html.span_text(mut ft, html.plain, "↑↓ move · ↵ open · Esc close")
+            })
+        })
+    })
 }
 
 // ---- 5. <hirsel-code-tabs> ------------------------------------------------------------------
@@ -831,8 +767,6 @@ pub fn render_sidenote(mut h: html.Writer, num: u32, body: scoped fn(mut html.Wr
 pub fn declare_all(mut h: html.Writer) {
     declare_theme_toggle(mut h)
     declare_copy_button(mut h)
-    declare_mobile_nav(mut h)
-    declare_search_palette(mut h)
     declare_code_tabs(mut h)
     declare_reading_check(mut h)
     declare_sidenote(mut h)

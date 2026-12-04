@@ -117,29 +117,16 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
         "Hirsel unifies the language, database, actor runtime, deterministic simulator, and deployment fleet under one compiler and one capability model."
     let mut doc: Bytes = list.with_capacity(16384)
     html.document(mut doc, LANG_EN, "Hirsel | Good fences make fast systems", fn(mut hd) {
-        layout.write_head(mut hd, desc, "/home.css", "/home-hill.js")
+        layout.write_head(mut hd, data, desc, "/home.css", "/home-hill.js", false)
     }, fn(mut bd) {
         html.div(mut bd, fn(mut a) {
             html.class(mut a, "home-shell")
-            datastar.ds_key(mut a, Signals, option.unwrap(html.name("search_open")), Root, fn(
-                mut e) {
-                html.js(mut e, b"false")
-            })
-            datastar.ds_key(mut a, Signals, option.unwrap(html.name("search_query")), Root, fn(
-                mut e) {
-                html.js(mut e, b"''")
-            })
-            datastar.ds_key(mut a, Signals, option.unwrap(html.name("search_cat")), Root, fn(
-                mut e) {
-                html.js(mut e, b"'all'")
-            })
             datastar.ds_key(mut a, Signals, option.unwrap(html.name("theme")), Root, fn(mut e) {
                 html.js(mut e, b"'light'")
             })
         }, fn(mut root) {
             rocket.declare_theme_toggle(mut root)
             rocket.declare_copy_button(mut root)
-            rocket.declare_search_palette(mut root)
             html.header(mut root, html.plain, fn(mut hd) {
                 html.button_text(mut hd, fn(mut a) {
                     html.class(mut a, "wm wmfont")
@@ -617,7 +604,7 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                         "Hirsel is for humans and coding agents. Complete signatures let both read a function on its own. Run hirsel explain primer for the rules your installed compiler uses.")
                 })
             })
-            rocket.render_search_palette(mut root, data.search_total)
+            rocket.render_search_palette(mut root, data.quick_jumps, layout.index_url(data))
         })
     })?
     // Hirsel gap: hirsel.ai/html@2 lacks a typed <script type="application/ld+json"> head helper.
@@ -633,545 +620,355 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
     Ok(())
 }
 
-// ---- 2. /docs/ ------------------------------------------------------------------------------
-pub fn render_docs(mut out: Bytes, data: model.SiteData) -> Result[(), html.Error] {
+// ---- 2. Docs routes: guides, std, spec (one manifest; see tools/site_routes.py) ------------
+fn section_heading(mut h: html.Writer, id: String, text: String) {
+    let mut frag = string.from("#")
+    string.push(mut frag, id)
+    html.h2(mut h, fn(mut a) {
+        blocks.set_id_safe(mut a, id)
+    }, fn(mut hh) {
+        html.text(mut hh, text)
+        html.a_text(mut hh, fn(mut a) {
+            html.class(mut a, "anchor")
+            blocks.set_href_safe(mut a, frag)
+            html.aria(mut a, ARIA_LABEL, "Link to this section")
+        }, "#")
+    })
+}
+
+/// Where a page comes from: its source file at the pinned ref, its Markdown alternate and
+/// its edit link. Std module pages lead with their scope and operation count.
+fn render_doc_meta(mut h: html.Writer, data: model.SiteData, page: model.DocPage) {
+    let has_source = string.byte_len(page.source_path) > 0
+    if !has_source && string.byte_len(page.alt_url) == 0 && list.len(page.ops) == 0 {
+        return
+    }
+    html.p(mut h, fn(mut a) {
+        html.class(mut a, "doc-meta")
+    }, fn(mut p) {
+        if page.extends_core {
+            html.span_text(mut p, fn(mut a) {
+                html.class(mut a, "tag")
+            }, "extends core")
+        }
+        if list.len(page.ops) > 0 {
+            html.span(mut p, html.plain, fn(mut sp) {
+                html.text_u64(mut sp, list.len(page.ops))
+                html.text(mut sp, if list.len(page.ops) == 1 {
+                    " operation"
+                } else {
+                    " operations"
+                })
+            })
+        }
+        if has_source {
+            html.span(mut p, html.plain, fn(mut sp) {
+                html.text(mut sp, "Source ")
+                html.a_text(mut sp, fn(mut a) {
+                    blocks.set_href_safe(mut a, page.source_url)
+                }, page.source_path)
+                html.text(mut sp, " at ")
+                html.text(mut sp, data.ref_name)
+            })
+        }
+        if string.byte_len(page.alt_url) > 0 {
+            html.a_text(mut p, fn(mut a) {
+                blocks.set_href_safe(mut a, page.alt_url)
+            }, "Markdown")
+        }
+        if string.byte_len(page.edit_url) > 0 {
+            html.a_text(mut p, fn(mut a) {
+                blocks.set_href_safe(mut a, page.edit_url)
+            }, "Edit on GitHub")
+        }
+        if list.len(page.meta_links) > 0 {
+            html.span(mut p, html.plain, fn(mut sp) {
+                blocks.render_inlines(mut sp, page.meta_links)
+            })
+        }
+    })
+}
+
+fn render_std_ops(mut h: html.Writer, ops: List[model.StdOp]) {
+    section_heading(mut h, "operations", "Operations")
+    html.ul(mut h, fn(mut a) {
+        html.class(mut a, "std-ops")
+    }, fn(mut ul) {
+        for op in ops {
+            let mut id = string.from("op-")
+            string.push(mut id, op.name)
+            html.li(mut ul, fn(mut a) {
+                blocks.set_id_safe(mut a, id)
+            }, fn(mut li) {
+                html.code(mut li, html.plain, fn(mut c) {
+                    html.span_text(mut c, fn(mut a) {
+                        html.class(mut a, "nm")
+                    }, op.name)
+                    html.text(mut c, op.signature)
+                })
+            })
+        }
+    })
+}
+
+fn std_filter_pill(mut h: html.Writer, key: String, label: String, n: u32) {
+    html.button(mut h, fn(mut a) {
+        html.class(mut a, "pill-btn")
+        html.button_type(mut a, Button)
+        html.data(mut a, option.unwrap(html.name("filter")), key)
+        html.toggle(mut a, AriaPressed, key == "all")
+    }, fn(mut b) {
+        html.text(mut b, label)
+        html.text(mut b, " (")
+        html.text_u64(mut b, int.widen(n))
+        html.text(mut b, ")")
+    })
+}
+
+/// The std index: every module, filtered in the page by docs.js, then related contracts and
+/// the CLI command that prints exact local signatures.
+fn render_std_index(mut h: html.Writer, std_data: model.StdPageData) {
+    section_heading(mut h, "modules", "All modules")
+    html.p(mut h, html.plain, fn(mut p) {
+        html.text(mut p, "Modules are called directly by path (")
+        html.code_text(mut p, html.plain, "std.json.parse")
+        html.text(mut p, ", ")
+        html.code_text(mut p, html.plain, "std.http.serve")
+        html.text(mut p, ") with no imports. Modules marked ")
+        html.strong_text(mut p, html.plain, "extends core")
+        html.text(mut p, " merge into their core module name, for example ")
+        html.code_text(mut p, html.plain, "list.sort")
+        html.text(mut p, ".")
+    })
+    html.div(mut h, fn(mut a) {
+        html.class(mut a, "std-controls")
+    }, fn(mut ctrl) {
+        let mut ph = string.from("Filter ")
+        string.push_u64(mut ph, int.widen(std_data.total_modules))
+        string.push(mut ph, " modules or ")
+        string.push_u64(mut ph, int.widen(std_data.total_ops))
+        string.push(mut ph, " operations")
+        html.input(mut ctrl, fn(mut a) {
+            html.class(mut a, "std-search")
+            blocks.set_id_safe(mut a, "stdFilter")
+            html.input_type(mut a, Search)
+            html.attr(mut a, Placeholder, ph)
+            html.attr(mut a, Autocomplete, "off")
+            html.aria(mut a, ARIA_LABEL, "Filter standard library modules and operations")
+            html.flag(mut a, Hidden, true)
+        })
+        html.div(mut ctrl, fn(mut a) {
+            html.class(mut a, "std-filters")
+            blocks.set_id_safe(mut a, "stdFilters")
+            html.role(mut a, ROLE_GROUP)
+            html.aria(mut a, ARIA_LABEL, "Module filter")
+            html.flag(mut a, Hidden, true)
+        }, fn(mut flt) {
+            std_filter_pill(mut flt, "all", "All", std_data.total_modules)
+            std_filter_pill(mut flt, "ext", "Extends core", std_data.total_extends)
+        })
+    })
+    html.p(mut h, fn(mut a) {
+        html.class(mut a, "std-count")
+        blocks.set_id_safe(mut a, "stdCount")
+        html.aria(mut a, ARIA_LIVE, "polite")
+    }, fn(mut p) {
+        html.text_u64(mut p, int.widen(std_data.total_modules))
+        html.text(mut p, " modules")
+    })
+    html.div(mut h, fn(mut a) {
+        html.class(mut a, "table-scroll")
+        html.role(mut a, ROLE_REGION)
+        html.aria(mut a, ARIA_LABEL, "Module")
+        html.tabindex(mut a, 0)
+    }, fn(mut tw) {
+        html.table(mut tw, fn(mut a) {
+            blocks.set_id_safe(mut a, "stdTable")
+        }, fn(mut t) {
+            html.thead(mut t, html.plain, fn(mut hd) {
+                html.tr(mut hd, html.plain, fn(mut tr) {
+                    html.th_text(mut tr, html.plain, "Module")
+                    html.th_text(mut tr, html.plain, "Scope")
+                    html.th_text(mut tr, html.plain, "Ops")
+                    html.th_text(mut tr, html.plain, "Operations")
+                })
+            })
+            html.tbody(mut t, html.plain, fn(mut tb) {
+                for m in std_data.modules {
+                    html.tr(mut tb, fn(mut a) {
+                        blocks.set_id_safe(mut a, m.anchor)
+                        html.data(mut a, option.unwrap(html.name("ext")), if m.extends_core {
+                            "yes"
+                        } else {
+                            "no"
+                        })
+                    }, fn(mut tr) {
+                        html.td(mut tr, html.plain, fn(mut td) {
+                            html.a_text(mut td, fn(mut a) {
+                                html.class(mut a, "mod-link")
+                                blocks.set_href_safe(mut a, m.href)
+                            }, m.name)
+                        })
+                        html.td(mut tr, html.plain, fn(mut td) {
+                            if m.extends_core {
+                                html.span_text(mut td, fn(mut a) {
+                                    html.class(mut a, "ext-badge")
+                                }, "extends core")
+                            }
+                        })
+                        html.td(mut tr, fn(mut a) {
+                            html.class(mut a, "ops-num")
+                        }, fn(mut td) {
+                            html.text_u64(mut td, int.widen(m.ops_count))
+                        })
+                        html.td_text(mut tr, fn(mut a) {
+                            html.class(mut a, "ops-cell")
+                        }, m.ops)
+                    })
+                }
+            })
+        })
+    })
+    html.p_text(mut h, fn(mut a) {
+        html.class(mut a, "std-empty")
+        blocks.set_id_safe(mut a, "stdEmpty")
+        html.flag(mut a, Hidden, true)
+    }, "No module or operation matches the filter.")
+    section_heading(mut h, "related", "Related module contracts")
+    html.ul(mut h, html.plain, fn(mut ul) {
+        for card in std_data.related {
+            html.li(mut ul, html.plain, fn(mut li) {
+                html.a(mut li, fn(mut a) {
+                    blocks.set_href_safe(mut a, card.href)
+                }, fn(mut c) {
+                    html.code_text(mut c, html.plain, card.title)
+                })
+            })
+        }
+    })
+    section_heading(mut h, "inspect", "Exact signatures from your binary")
+    html.p_text(mut h, html.plain,
+        "Your installed toolchain prints the exact declarations and types it compiles against:")
+    blocks.render_code_card(mut h, std_data.inspect_code)
+}
+
+fn pager_link(card: Option[model.CardLink]) -> Option[layout.PagerLink] {
+    match card {
+        Some(c) => Some(layout.PagerLink(href: string.from(c.href), title: string.from(c.title))),
+        None => None,
+    }
+}
+
+/// One docs route from the manifest.
+pub fn render_doc_page(mut out: Bytes, data: model.SiteData, pos: u64) -> Result[(), html.Error] {
+    let page = data.doc_pages[pos]
+    let mut title = string.from(page.title)
+    string.push(mut title, " | Hirsel docs")
     let chrome = layout.PageChrome(
-        title: "Hirsel docs: architecture, install, language, cookbook, tooling, and packages",
-        description: "Install the toolchain, see how one compiled binary unifies your backend and database, work through checked cookbook recipes, and audit signed packages from https://pkg.hirsel.ai. Continuous integration checks every code block on this page.",
-        nav_key: "docs",
+        title: take title,
+        description: blocks.plain_text(page.lead),
+        nav_key: string.from(page.section),
         nav_mode: "docs",
         shell_mode: "sidebar",
         main_class: "",
         ref_name: string.from(data.ref_name),
-        search_total: data.search_total,
+        group: string.from(page.group),
+        crumb: string.from(page.title),
+        extra_css: "",
+        extra_js: "",
+        prev: pager_link(page.prev),
+        next: pager_link(page.next),
+    )
+    layout.render_shell(mut out, data, chrome, fn(mut sh) {
+        layout.render_nav(mut sh, data.nav, page.route, page.toc)
+    }, page.title, "", fn(mut ld) {
+        blocks.render_inlines(mut ld, page.lead)
+    }, fn(mut m) {
+        render_doc_meta(mut m, data, page)
+        let write_body: scoped fn(mut html.Writer) = fn(mut b) {
+            if list.len(page.banner) > 0 {
+                html.div(mut b, fn(mut a) {
+                    html.class(mut a, "release-note")
+                }, fn(mut rn) {
+                    blocks.render_inlines(mut rn, page.banner)
+                })
+            }
+            if list.len(page.ops) > 0 {
+                render_std_ops(mut b, page.ops)
+            }
+            if page.kind == "std" && page.route == "/docs/std/" {
+                render_std_index(mut b, data.std_page)
+            }
+            blocks.render_blocks(mut b, page.blocks)
+        }
+        if let Some(ck) = page.check {
+            html.div(mut m, fn(mut a) {
+                html.class(mut a, "has-check")
+            }, fn(mut hc) {
+                html.div(mut hc, fn(mut a) {
+                    html.class(mut a, "part-body")
+                }, write_body)
+                rocket.render_reading_check(mut hc, ck, blocks.render_inlines)
+            })
+        } else {
+            write_body(mut m)
+        }
+    })
+}
+
+/// The styled 404 page, served with status 404 for every path the site does not have.
+pub fn render_not_found(mut out: Bytes, data: model.SiteData) -> Result[(), html.Error] {
+    let chrome = layout.PageChrome(
+        title: "Page not found | Hirsel",
+        description: "This page does not exist on hirsel.ai.",
+        nav_key: "",
+        nav_mode: "site",
+        shell_mode: "reading",
+        main_class: "not-found",
+        ref_name: string.from(data.ref_name),
+        group: "",
+        crumb: "",
         extra_css: "",
         extra_js: "",
         prev: None,
-        next: Some(layout.PagerLink(href: "/docs/std/", title: "Standard library")),
+        next: None,
     )
-    let empty_toc: List[model.TocItem] = list.new()
-    let empty_ch: List[model.SpecChapter] = list.new()
-    layout.render_shell(mut out, chrome, fn(mut sh) {
-        layout.render_docs_sidebar(mut sh, data.docs_groups, "docs", empty_toc, empty_ch, "")
-    }, "Hirsel docs", "", fn(mut ld) {
-        html.text(mut ld,
-            "Install the toolchain, see how one compiled binary unifies your backend and database, work through checked cookbook recipes, and audit signed packages from ")
-        html.a(mut ld, fn(mut a) {
-            blocks.set_href_safe(mut a, "https://pkg.hirsel.ai")
+    layout.render_shell(mut out, data, chrome, html.empty, "", "", html.empty, fn(mut m) {
+        html.div(mut m, fn(mut a) {
+            html.class(mut a, "col")
         }, fn(mut c) {
-            html.code_text(mut c, html.plain, "https://pkg.hirsel.ai")
-        })
-        html.text(mut ld, ". Continuous integration checks every code block on this page.")
-    }, fn(mut m) {
-        for part in data.docs_parts {
-            let has_ck = match part.check {
-                Some(_) => true,
-                None => false,
-            }
-            let mut scls = string.from("part")
-            if part.number == 1 {
-                string.push(mut scls, " first")
-            }
-            if has_ck {
-                string.push(mut scls, " has-check")
-            }
-            let mut num_str = string.new()
-            push_two_digits(mut num_str, part.number)
-            html.section(mut m, fn(mut a) {
-                html.class(mut a, scls)
-                if let Some(take id) = html.id(string.from(part.id)) {
-                    html.idref(mut a, Labelledby, id)
-                }
-            }, fn(mut sec) {
-                let write_part_inner: scoped fn(mut html.Writer) = fn(mut w) {
-                    html.p_text(mut w, fn(mut a) {
-                        html.class(mut a, "part-no")
-                    }, num_str)
-                    html.h2_text(mut w, fn(mut a) {
-                        html.class(mut a, "part-title")
-                        blocks.set_id_safe(mut a, part.id)
-                    }, part.title)
-                    html.p(mut w, fn(mut a) {
-                        html.class(mut a, "part-lead")
-                    }, fn(mut pl) {
-                        blocks.render_inlines(mut pl, part.lead)
-                    })
-                    if list.len(part.banner) > 0 {
-                        html.div(mut w, fn(mut a) {
-                            html.class(mut a, "release-note")
-                        }, fn(mut rn) {
-                            blocks.render_inlines(mut rn, part.banner)
-                        })
-                    }
-                    blocks.render_blocks(mut w, part.blocks)
-                }
-                if let Some(ck) = part.check {
-                    html.div(mut sec, fn(mut a) {
-                        html.class(mut a, "part-body")
-                    }, write_part_inner)
-                    rocket.render_reading_check(mut sec, ck, blocks.render_inlines)
-                } else {
-                    write_part_inner(mut sec)
-                }
-            })
-        }
-    })
-}
-
-// ---- 3. /docs/std/ + SSE /_ds/std -----------------------------------------------------------
-pub fn render_std_results(mut h: html.Writer, std_data: model.StdPageData, raw_query: String,
-    raw_filter: String) {
-    let q_lower = ascii_lower(string.from(string.trim_ascii(raw_query)))
-    let only_ext = raw_filter == "ext"
-    let mut matched: List[u64] = list.new()
-    for i in 0u64 .. list.len(std_data.modules) {
-        let m = std_data.modules[i]
-        if only_ext && !m.extends_core {
-            continue
-        }
-        if string.byte_len(q_lower) > 0 && !string.contains(m.search_blob, q_lower) {
-            continue
-        }
-        list.push(mut matched, i)
-    }
-    html.div(mut h, fn(mut a) {
-        blocks.set_id_safe(mut a, "std-results")
-    }, fn(mut w) {
-        html.p(mut w, fn(mut a) {
-            html.class(mut a, "std-count")
-            blocks.set_id_safe(mut a, "stdCount")
-        }, fn(mut p) {
-            html.text_u64(mut p, list.len(matched))
-            html.text(mut p, " of ")
-            html.text_u64(mut p, int.widen(std_data.total_modules))
-            html.text(mut p, " modules shown")
-        })
-        html.div(mut w, fn(mut a) {
-            html.class(mut a, "table-wrap")
-        }, fn(mut tw) {
-            html.table(mut tw, fn(mut a) {
-                blocks.set_id_safe(mut a, "stdTable")
-            }, fn(mut t) {
-                html.thead(mut t, html.plain, fn(mut hd) {
-                    html.tr(mut hd, html.plain, fn(mut tr) {
-                        html.th_text(mut tr, html.plain, "Module")
-                        html.th_text(mut tr, html.plain, "Scope")
-                        html.th_text(mut tr, html.plain, "Ops")
-                        html.th_text(mut tr, html.plain, "Operations")
-                    })
-                })
-                html.tbody(mut t, html.plain, fn(mut tb) {
-                    for idx in matched {
-                        let m = std_data.modules[idx]
-                        html.tr(mut tb, fn(mut a) {
-                            blocks.set_id_safe(mut a, m.anchor)
-                            html.data(mut a, option.unwrap(html.name("mod")), m.name)
-                            html.data(mut a, option.unwrap(html.name("ext")), if m.extends_core {
-                                "yes"
-                            } else {
-                                "no"
-                            })
-                        }, fn(mut tr) {
-                            html.td(mut tr, html.plain, fn(mut td) {
-                                html.a_text(mut td, fn(mut a) {
-                                    html.class(mut a, "mod-link")
-                                    blocks.set_href_safe(mut a, m.href)
-                                }, m.name)
-                            })
-                            html.td(mut tr, html.plain, fn(mut td) {
-                                if m.extends_core {
-                                    html.span_text(mut td, fn(mut a) {
-                                        html.class(mut a, "ext-badge")
-                                    }, "extends core")
-                                }
-                            })
-                            html.td(mut tr, fn(mut a) {
-                                html.class(mut a, "ops-num")
-                            }, fn(mut td) {
-                                html.text_u64(mut td, int.widen(m.ops_count))
-                            })
-                            html.td_text(mut tr, fn(mut a) {
-                                html.class(mut a, "ops-cell")
-                            }, m.ops)
-                        })
-                    }
-                })
-            })
-        })
-    })
-}
-
-pub fn render_std_page(mut out: Bytes, data: model.SiteData) -> Result[(), html.Error] {
-    let chrome = layout.PageChrome(
-        title: "Hirsel Standard Library — Module & Operation Index",
-        description: "Browse all Hirsel standard library modules and operations with instant filtering and links to every module contract.",
-        nav_key: "std",
-        nav_mode: "docs",
-        shell_mode: "sidebar",
-        main_class: "",
-        ref_name: string.from(data.ref_name),
-        search_total: data.search_total,
-        extra_css: "",
-        extra_js: "",
-        prev: Some(layout.PagerLink(href: "/docs/", title: "Docs")),
-        next: Some(layout.PagerLink(href: "/docs/spec/", title: "Spec reference")),
-    )
-    let mut toc: List[model.TocItem] = list.new()
-    let mut mod_lbl = string.from("All modules (")
-    string.push_u64(mut mod_lbl, int.widen(data.std_page.total_modules))
-    string.push(mut mod_lbl, ")")
-    list.push(mut toc, model.TocItem(anchor: "modules", text: [model.InlineNode(kind: "text",
-        text: take mod_lbl, href: "", num: 0, children: list.new())]))
-    list.push(mut toc, model.TocItem(anchor: "related", text: [model.InlineNode(kind: "text",
-        text: "Related contracts", href: "", num: 0, children: list.new())]))
-    list.push(mut toc, model.TocItem(anchor: "inspect", text: [model.InlineNode(kind: "text",
-        text: "CLI inspection", href: "", num: 0, children: list.new())]))
-    let empty_ch: List[model.SpecChapter] = list.new()
-    layout.render_shell(mut out, chrome, fn(mut sh) {
-        layout.render_docs_sidebar(mut sh, data.docs_groups, "std", toc, empty_ch, "")
-    }, "Standard library", "", fn(mut ld) {
-        html.text(mut ld, "Every ")
-        html.code_text(mut ld, html.plain, "std")
-        html.text(mut ld, " module and operation in Hirsel (")
-        html.text_u64(mut ld, int.widen(data.std_page.total_modules))
-        html.text(mut ld, " modules, ")
-        html.text_u64(mut ld, int.widen(data.std_page.total_extends))
-        html.text(mut ld, " core extensions, ")
-        html.text_u64(mut ld, int.widen(data.std_page.total_ops))
-        html.text(mut ld, " operations). Filter live below or run ")
-        html.code_text(mut ld, fn(mut a) {
-            html.class(mut a, "w")
-        }, "hirsel inspect --std --interface")
-        html.text(mut ld, " for exact local signatures.")
-    }, fn(mut m) {
-        let write_body: scoped fn(mut html.Writer) = fn(mut b) {
-            html.div(mut b, fn(mut a) {
-                datastar.ds_key(mut a, Signals, option.unwrap(html.name("std_q")), Root, fn(mut e) {
-                    html.js(mut e, b"''")
-                })
-                datastar.ds_key(mut a, Signals, option.unwrap(html.name("std_filter")), Root, fn(
-                    mut e) {
-                    html.js(mut e, b"'all'")
-                })
-            }, fn(mut s) {
-                html.h2(mut s, fn(mut a) {
-                    blocks.set_id_safe(mut a, "modules")
-                }, fn(mut h) {
-                    html.text(mut h, "All modules")
-                    html.a_text(mut h, fn(mut a) {
-                        html.class(mut a, "anchor")
-                        blocks.set_href_safe(mut a, "#modules")
-                        html.aria(mut a, ARIA_LABEL, "Link to section")
-                    }, "#")
-                })
-                html.p(mut s, html.plain, fn(mut p) {
-                    html.text(mut p, "Modules are called directly by path (")
-                    html.code_text(mut p, html.plain, "std.json.parse")
-                    html.text(mut p, ", ")
-                    html.code_text(mut p, html.plain, "std.http.serve")
-                    html.text(mut p, ") with no imports. Modules marked ")
-                    html.strong_text(mut p, html.plain, "extends core")
-                    html.text(mut p, " merge into their core module name (for example, ")
-                    html.code_text(mut p, html.plain, "list.sort")
-                    html.text(mut p, "). Read the ")
-                    html.a_text(mut p, fn(mut a) {
-                        blocks.set_href_safe(mut a, data.std_page.overview_url)
-                    }, "API overview on GitHub")
-                    html.text(mut p, " or click any module for its full contract.")
-                })
-                html.div(mut s, fn(mut a) {
-                    html.class(mut a, "std-controls")
-                }, fn(mut ctrl) {
-                    let mut ph = string.from("Filter ")
-                    string.push_u64(mut ph, int.widen(data.std_page.total_modules))
-                    string.push(mut ph, " modules or ")
-                    string.push_u64(mut ph, int.widen(data.std_page.total_ops))
-                    string.push(mut ph, " operations")
-                    html.input(mut ctrl, fn(mut a) {
-                        html.class(mut a, "std-search")
-                        blocks.set_id_safe(mut a, "stdSearch")
-                        html.input_type(mut a, Search)
-                        html.attr(mut a, Placeholder, ph)
-                        html.aria(mut a, ARIA_LABEL,
-                            "Filter standard library modules and operations")
-                        datastar.signal(mut a, Bind, option.unwrap(html.name("std_q")), Root)
-                        datastar.on(mut a, INPUT_DEBOUNCE, fn(mut e) {
-                            html.js(mut e,
-                                b"@get('/_ds/std?q=' + encodeURIComponent($std_q || '') + '&filter=' + encodeURIComponent($std_filter || 'all'))")
-                        })
-                    })
-                    html.div(mut ctrl, fn(mut a) {
-                        html.class(mut a, "std-filters")
-                        html.role(mut a, ROLE_GROUP)
-                        html.aria(mut a, ARIA_LABEL, "Module filter")
-                    }, fn(mut flt) {
-                        html.button(mut flt, fn(mut a) {
-                            html.class(mut a, "pill-btn")
-                            html.button_type(mut a, Button)
-                            html.data(mut a, option.unwrap(html.name("filter")), "all")
-                            datastar.ds_key(mut a, Attr, ARIA_PRESSED, Local, fn(mut e) {
-                                html.js(mut e, b"$std_filter === 'all' ? 'true' : 'false'")
-                            })
-                            datastar.on(mut a, CLICK, fn(mut e) {
-                                html.js(mut e,
-                                    b"$std_filter = 'all'; @get('/_ds/std?q=' + encodeURIComponent($std_q || '') + '&filter=all')")
-                            })
-                        }, fn(mut btn) {
-                            html.text(mut btn, "All (")
-                            html.text_u64(mut btn, int.widen(data.std_page.total_modules))
-                            html.text(mut btn, ")")
-                        })
-                        html.button(mut flt, fn(mut a) {
-                            html.class(mut a, "pill-btn")
-                            html.button_type(mut a, Button)
-                            html.data(mut a, option.unwrap(html.name("filter")), "ext")
-                            datastar.ds_key(mut a, Attr, ARIA_PRESSED, Local, fn(mut e) {
-                                html.js(mut e, b"$std_filter === 'ext' ? 'true' : 'false'")
-                            })
-                            datastar.on(mut a, CLICK, fn(mut e) {
-                                html.js(mut e,
-                                    b"$std_filter = 'ext'; @get('/_ds/std?q=' + encodeURIComponent($std_q || '') + '&filter=ext')")
-                            })
-                        }, fn(mut btn) {
-                            html.text(mut btn, "Extends core (")
-                            html.text_u64(mut btn, int.widen(data.std_page.total_extends))
-                            html.text(mut btn, ")")
-                        })
-                    })
-                })
-                render_std_results(mut s, data.std_page, "", "all")
-                html.h2(mut s, fn(mut a) {
-                    blocks.set_id_safe(mut a, "related")
-                }, fn(mut h) {
-                    html.text(mut h, "Related module contracts")
-                    html.a_text(mut h, fn(mut a) {
-                        html.class(mut a, "anchor")
-                        blocks.set_href_safe(mut a, "#related")
-                        html.aria(mut a, ARIA_LABEL, "Link to section")
-                    }, "#")
-                })
-                html.ul(mut s, html.plain, fn(mut ul) {
-                    for card in data.std_page.related {
-                        html.li(mut ul, html.plain, fn(mut li) {
-                            html.a(mut li, fn(mut a) {
-                                blocks.set_href_safe(mut a, card.href)
-                            }, fn(mut c) {
-                                html.code_text(mut c, html.plain, card.title)
-                            })
-                        })
-                    }
-                })
-                html.h2(mut s, fn(mut a) {
-                    blocks.set_id_safe(mut a, "inspect")
-                }, fn(mut h) {
-                    html.text(mut h, "Exact signatures from your binary")
-                    html.a_text(mut h, fn(mut a) {
-                        html.class(mut a, "anchor")
-                        blocks.set_href_safe(mut a, "#inspect")
-                        html.aria(mut a, ARIA_LABEL, "Link to section")
-                    }, "#")
-                })
-                html.p_text(mut s, html.plain,
-                    "Your installed toolchain prints the exact declarations and types it compiles against:")
-                blocks.render_code_card(mut s, data.std_page.inspect_code)
-            })
-        }
-        if let Some(ck) = data.std_page.check {
-            html.div(mut m, fn(mut a) {
-                html.class(mut a, "has-check")
-            }, fn(mut hc) {
-                html.div(mut hc, fn(mut a) {
-                    html.class(mut a, "part-body")
-                }, write_body)
-                rocket.render_reading_check(mut hc, ck, blocks.render_inlines)
-            })
-        } else {
-            write_body(mut m)
-        }
-    })
-}
-
-// ---- 4. /docs/spec/ & /docs/spec/<stem>/ ----------------------------------------------------
-pub fn render_spec_index(mut out: Bytes, data: model.SiteData) -> Result[(), html.Error] {
-    let next_p = if list.len(data.spec_index.chapters) > 0 {
-        let mut h = string.from("/docs/spec/")
-        string.push(mut h, data.spec_index.chapters[0].stem)
-        string.push(mut h, "/")
-        Some(layout.PagerLink(href: take h, title: string.from(data.spec_index.chapters[0].title)))
-    } else {
-        None
-    }
-    let chrome = layout.PageChrome(
-        title: "Hirsel Specification Reference",
-        description: "Normative Hirsel specification: syntax, ownership, memory, budgets, capabilities, CLI, packages, and protocols.",
-        nav_key: "spec",
-        nav_mode: "docs",
-        shell_mode: "sidebar",
-        main_class: "",
-        ref_name: string.from(data.ref_name),
-        search_total: data.search_total,
-        extra_css: "",
-        extra_js: "",
-        prev: Some(layout.PagerLink(href: "/docs/std/", title: "Standard library")),
-        next: take next_p,
-    )
-    layout.render_shell(mut out, chrome, fn(mut sh) {
-        layout.render_docs_sidebar(mut sh, data.docs_groups, "spec", data.spec_index.toc,
-            data.spec_index.chapters, "")
-    }, "Specification reference", "", fn(mut ld) {
-        if list.len(data.spec_index.lead) > 0 {
-            blocks.render_inlines(mut ld, data.spec_index.lead)
-        } else {
-            html.text(mut ld,
-                "The normative specification for Hirsel, its core language, runtime, CLI, packages, and protocols.")
-        }
-    }, fn(mut m) {
-        let write_body: scoped fn(mut html.Writer) = fn(mut b) {
-            if list.len(data.spec_index.banner) > 0 {
-                html.div(mut b, fn(mut a) {
-                    html.class(mut a, "release-note")
-                }, fn(mut rn) {
-                    blocks.render_inlines(mut rn, data.spec_index.banner)
-                })
-            }
-            html.h2(mut b, fn(mut a) {
-                blocks.set_id_safe(mut a, "chapters")
-            }, fn(mut h) {
-                html.text(mut h, "All specification chapters (")
-                html.text_u64(mut h, list.len(data.spec_index.chapters))
-                html.text(mut h, ")")
-                html.a_text(mut h, fn(mut a) {
-                    html.class(mut a, "anchor")
-                    blocks.set_href_safe(mut a, "#chapters")
-                    html.aria(mut a, ARIA_LABEL, "Link to section")
-                }, "#")
-            })
-            html.div(mut b, fn(mut a) {
-                html.class(mut a, "spec-grid")
-            }, fn(mut g) {
-                for ch in data.spec_index.chapters {
-                    let mut href = string.from("/docs/spec/")
-                    string.push(mut href, ch.stem)
-                    string.push(mut href, "/")
-                    let mut file_lbl = string.from("docs/spec/")
-                    string.push(mut file_lbl, ch.filename)
-                    html.a(mut g, fn(mut a) {
-                        html.class(mut a, "spec-card")
-                        blocks.set_href_safe(mut a, href)
-                    }, fn(mut c) {
-                        html.span_text(mut c, fn(mut a) {
-                            html.class(mut a, "sc-title")
-                        }, ch.title)
-                        html.span_text(mut c, fn(mut a) {
-                            html.class(mut a, "sc-file")
-                        }, file_lbl)
-                    })
-                }
-            })
-            blocks.render_blocks(mut b, data.spec_index.blocks)
-        }
-        if let Some(ck) = data.spec_index.check {
-            html.div(mut m, fn(mut a) {
-                html.class(mut a, "has-check")
-            }, fn(mut hc) {
-                html.div(mut hc, fn(mut a) {
-                    html.class(mut a, "part-body")
-                }, write_body)
-                rocket.render_reading_check(mut hc, ck, blocks.render_inlines)
-            })
-        } else {
-            write_body(mut m)
-        }
-    })
-}
-
-pub fn render_spec_chapter(mut out: Bytes, data: model.SiteData, pos: u64) -> Result[(),
-    html.Error] {
-    let ch = data.spec_index.chapters[pos]
-    let prev_p = if pos == 0 {
-        Some(layout.PagerLink(href: "/docs/spec/", title: "Spec overview"))
-    } else {
-        let mut h = string.from("/docs/spec/")
-        string.push(mut h, data.spec_index.chapters[pos - 1].stem)
-        string.push(mut h, "/")
-        Some(layout.PagerLink(href: take h, title: string.from(data.spec_index.chapters[pos -
-            1].title)))
-    }
-    let next_p = if pos + 1 < list.len(data.spec_index.chapters) {
-        let mut h = string.from("/docs/spec/")
-        string.push(mut h, data.spec_index.chapters[pos + 1].stem)
-        string.push(mut h, "/")
-        Some(layout.PagerLink(href: take h, title: string.from(data.spec_index.chapters[pos +
-            1].title)))
-    } else {
-        None
-    }
-    let mut title = string.from(ch.title)
-    string.push(mut title, " — Hirsel Specification")
-    let mut desc = string.from("Hirsel specification chapter: ")
-    string.push(mut desc, ch.title)
-    let chrome = layout.PageChrome(
-        title: take title,
-        description: take desc,
-        nav_key: "spec",
-        nav_mode: "docs",
-        shell_mode: "sidebar",
-        main_class: "",
-        ref_name: string.from(data.ref_name),
-        search_total: data.search_total,
-        extra_css: "",
-        extra_js: "",
-        prev: take prev_p,
-        next: take next_p,
-    )
-    layout.render_shell(mut out, chrome, fn(mut sh) {
-        layout.render_docs_sidebar(mut sh, data.docs_groups, "spec", ch.toc,
-            data.spec_index.chapters, ch.stem)
-    }, ch.title, ch.heading_id, fn(mut ld) {
-        if list.len(ch.lead) > 0 {
-            blocks.render_inlines(mut ld, ch.lead)
-        } else {
-            html.text(mut ld, "Normative specification chapter ")
-            let mut fnm = string.from("docs/spec/")
-            string.push(mut fnm, ch.filename)
-            html.code_text(mut ld, html.plain, fnm)
-            html.text(mut ld, ".")
-        }
-    }, fn(mut m) {
-        let write_body: scoped fn(mut html.Writer) = fn(mut b) {
-            if list.len(ch.banner) > 0 {
-                html.div(mut b, fn(mut a) {
-                    html.class(mut a, "release-note")
-                }, fn(mut rn) {
-                    blocks.render_inlines(mut rn, ch.banner)
-                })
-            }
-            html.p(mut b, fn(mut a) {
-                html.class(mut a, "spec-source")
+            html.p_text(mut c, fn(mut a) {
+                html.class(mut a, "kicker")
+            }, "404")
+            html.h1_text(mut c, html.plain, "Page not found")
+            html.p(mut c, fn(mut a) {
+                html.class(mut a, "lead")
             }, fn(mut p) {
-                html.text(mut p, "Source: ")
-                let mut fnm = string.from("docs/spec/")
-                string.push(mut fnm, ch.filename)
-                html.a(mut p, fn(mut a) {
-                    blocks.set_href_safe(mut a, ch.source_url)
-                }, fn(mut c) {
-                    html.code_text(mut c, html.plain, fnm)
+                html.text(mut p, "Nothing lives at this address. Search the site with ")
+                html.kbd_text(mut p, html.plain, "/")
+                html.text(mut p, ", or start from one of these pages.")
+            })
+            html.ul(mut c, fn(mut a) {
+                html.class(mut a, "nf-links")
+            }, fn(mut ul) {
+                for j in data.quick_jumps {
+                    if string.byte_len(j.href) > 0 {
+                        html.li(mut ul, html.plain, fn(mut li) {
+                            html.a_text(mut li, fn(mut a) {
+                                blocks.set_href_safe(mut a, j.href)
+                            }, j.title)
+                            html.text(mut li, ": ")
+                            html.text(mut li, j.excerpt)
+                        })
+                    }
+                }
+                html.li(mut ul, html.plain, fn(mut li) {
+                    html.a_text(mut li, fn(mut a) {
+                        blocks.set_href_safe(mut a, "/")
+                    }, "Home")
                 })
             })
-            blocks.render_blocks(mut b, ch.blocks)
-        }
-        if let Some(ck) = ch.check {
-            html.div(mut m, fn(mut a) {
-                html.class(mut a, "has-check")
-            }, fn(mut hc) {
-                html.div(mut hc, fn(mut a) {
-                    html.class(mut a, "part-body")
-                }, write_body)
-                rocket.render_reading_check(mut hc, ck, blocks.render_inlines)
-            })
-        } else {
-            write_body(mut m)
-        }
+        })
     })
 }
 
@@ -1185,13 +982,14 @@ pub fn render_gallery_index(mut out: Bytes, data: model.SiteData) -> Result[(), 
         shell_mode: "sidebar",
         main_class: "",
         ref_name: string.from(data.ref_name),
-        search_total: data.search_total,
+        group: "",
+        crumb: "",
         extra_css: "",
         extra_js: "",
         prev: None,
         next: Some(layout.PagerLink(href: "/blog/", title: "Blog")),
     )
-    layout.render_shell(mut out, chrome, fn(mut sh) {
+    layout.render_shell(mut out, data, chrome, fn(mut sh) {
         layout.render_gallery_sidebar(mut sh, data.gallery_groups)
     }, "Built in Hirsel", "", fn(mut ld) {
         html.text(mut ld,
@@ -1315,13 +1113,14 @@ pub fn render_gallery_page(mut out: Bytes, data: model.SiteData, gp: model.Galle
         shell_mode: "reading",
         main_class: "gallery-page",
         ref_name: string.from(data.ref_name),
-        search_total: data.search_total,
+        group: "",
+        crumb: "",
         extra_css: string.from(gp.css_href),
         extra_js: string.from(gp.js_href),
         prev: Some(layout.PagerLink(href: "/gallery/", title: "Gallery")),
         next: None,
     )
-    layout.render_shell(mut out, chrome, html.empty, "", "", html.empty, fn(mut m) {
+    layout.render_shell(mut out, data, chrome, html.empty, "", "", html.empty, fn(mut m) {
         blocks.render_dom_nodes(mut m, gp.nodes, gp.source_tabs)
     })
 }
@@ -1336,13 +1135,14 @@ pub fn render_blog_index(mut out: Bytes, data: model.SiteData) -> Result[(), htm
         shell_mode: "reading",
         main_class: "blog-index",
         ref_name: string.from(data.ref_name),
-        search_total: data.search_total,
+        group: "",
+        crumb: "",
         extra_css: "",
         extra_js: "",
         prev: None,
         next: None,
     )
-    layout.render_shell(mut out, chrome, html.empty, "", "", html.empty, fn(mut m) {
+    layout.render_shell(mut out, data, chrome, html.empty, "", "", html.empty, fn(mut m) {
         html.div(mut m, fn(mut a) {
             html.class(mut a, "col")
         }, fn(mut col) {
@@ -1429,13 +1229,14 @@ pub fn render_blog_post(mut out: Bytes, data: model.SiteData, pos: u64) -> Resul
         shell_mode: "reading",
         main_class: "post-page",
         ref_name: string.from(data.ref_name),
-        search_total: data.search_total,
+        group: "",
+        crumb: "",
         extra_css: "",
         extra_js: "",
         prev: take prev_p,
         next: take next_p,
     )
-    layout.render_shell(mut out, chrome, html.empty, "", "", html.empty, fn(mut m) {
+    layout.render_shell(mut out, data, chrome, html.empty, "", "", html.empty, fn(mut m) {
         html.article(mut m, fn(mut a) {
             html.class(mut a, "col post")
         }, fn(mut art) {
@@ -1636,13 +1437,14 @@ pub fn render_releases_page(mut out: Bytes, data: model.SiteData) -> Result[(), 
         shell_mode: "reading",
         main_class: "",
         ref_name: string.from(data.ref_name),
-        search_total: data.search_total,
+        group: "",
+        crumb: "",
         extra_css: "",
         extra_js: "",
         prev: None,
         next: None,
     )
-    layout.render_shell(mut out, chrome, html.empty, "", "", html.empty, fn(mut m) {
+    layout.render_shell(mut out, data, chrome, html.empty, "", "", html.empty, fn(mut m) {
         html.div(mut m, fn(mut a) {
             html.class(mut a, "col rel")
             datastar.ds_key(mut a, Signals, option.unwrap(html.name("rel_ch")), Root, fn(mut e) {
@@ -1871,31 +1673,8 @@ pub fn render_releases_page(mut out: Bytes, data: model.SiteData) -> Result[(), 
 
 // ---- 8. SSE Reading Check Grader (GET /_ds/check?qid=...&choice=...) -----------------------
 fn find_question(data: model.SiteData, qid: String) -> Option[View[model.CheckQuestion]] in data {
-    for part in data.docs_parts {
-        if let Some(ck) = part.check {
-            for q in ck.questions {
-                if q.id == qid {
-                    return Some(q)
-                }
-            }
-        }
-    }
-    if let Some(ck) = data.std_page.check {
-        for q in ck.questions {
-            if q.id == qid {
-                return Some(q)
-            }
-        }
-    }
-    if let Some(ck) = data.spec_index.check {
-        for q in ck.questions {
-            if q.id == qid {
-                return Some(q)
-            }
-        }
-    }
-    for ch in data.spec_index.chapters {
-        if let Some(ck) = ch.check {
+    for page in data.doc_pages {
+        if let Some(ck) = page.check {
             for q in ck.questions {
                 if q.id == qid {
                     return Some(q)

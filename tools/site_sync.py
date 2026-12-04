@@ -22,10 +22,9 @@ import sys
 
 import site_data
 import site_routes
-from site_routes import ORIGIN, Manifest, Route, resolve_doc_link
+from site_routes import ORIGIN, Manifest, Route, expand_site_source, release_banner, resolve_doc_link
 
 GITHUB = "https://github.com/hirsel-lang/hirsel/"
-RECORDS = pathlib.Path(__file__).resolve().parents[1] / "releases"
 
 FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
 LINK_RE = re.compile(r"(\]\()([^)\s]+)(\))")
@@ -46,17 +45,6 @@ GUIDE_NOTES = {
     "/docs/building/": "build, run, test, profile and cross-compile",
     "/docs/recording/": "record runs to tapes and replay them offline",
 }
-
-
-def bootstrap_tag() -> str:
-    return (RECORDS / "bootstrap-tag").read_text(encoding="utf-8").strip()
-
-
-def release_banner(ref: str) -> str:
-    return (
-        f"> Documentation for Hirsel `{ref}`. Always run `hirsel explain primer` from your installed "
-        "binary as the exact authority for your installed version."
-    )
 
 
 def rewrite_links(text: str, fn) -> str:
@@ -90,13 +78,6 @@ def stamp_release_banner(doc: str, banner: str) -> str:
     if lines and lines[0].startswith("# "):
         return lines[0] + "\n" + banner + "\n" + "".join(lines[1:])
     return banner + "\n\n" + doc
-
-
-def expand_site_source(text: str, ref: str, install_sh: str) -> str:
-    """Fill the release-dependent values of a site-authored guide (content/docs/*.md)."""
-    pin = ref if ref != "main" else bootstrap_tag()
-    quiesced = " --quiesced" if "\n# bootstrap_tag=" in install_sh else ""
-    return text.replace("{{pin_tag}}", pin).replace("{{uninstall_flags}}", quiesced)
 
 
 def alternate_text(man: Manifest, route: Route, install_sh: str) -> str:
@@ -280,7 +261,15 @@ def build_site_docs(ref: str, lastmod: str, install_sh: str) -> tuple[dict[str, 
     docs["llms.txt"] = llms.encode("utf-8")
     docs["llms-full.txt"] = llms_full.encode("utf-8")
     docs["sitemap.xml"] = render_sitemap(sitemap_entries(man, lastmod, content))
-    return docs, man
+    return docs, man, alternate_rules(man, content)
+
+
+def alternate_rules(man: Manifest, content: site_data.Content) -> str:
+    """One `_headers` rule per page that has a Markdown alternate, docs and blog posts alike.
+    html@2 has no `rel="alternate"` link element, so the alternate travels as a Link header."""
+    pairs = [(r.route, r.alt) for r in man.alternates()]
+    pairs += [(f"/blog/{p.slug}/", f"/blog/{p.slug}.md") for p in content.posts]
+    return "".join(f'\n{page}\n  Link: <{alt}>; rel="alternate"; type="text/markdown"\n' for page, alt in pairs)
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -298,7 +287,7 @@ def main() -> int:
         sys.stderr.write(f"site_sync: {install} is missing; copy the release installer first\n")
         return 1
     try:
-        docs, man = build_site_docs(args.ref, args.lastmod or ref_date(args.ref), install.read_text(encoding="utf-8"))
+        docs, man, rules = build_site_docs(args.ref, args.lastmod or ref_date(args.ref), install.read_text(encoding="utf-8"))
     except (ValueError, OSError) as error:
         sys.stderr.write(str(error) + "\n")
         return 1
@@ -308,6 +297,8 @@ def main() -> int:
         dest = args.out_dir / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
+    with (args.out_dir / "_headers").open("a", encoding="utf-8") as headers:
+        headers.write(rules)
     return 0
 
 

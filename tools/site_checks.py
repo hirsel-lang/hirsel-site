@@ -24,6 +24,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+import site_routes
+from site_routes import GUIDES
+
 HOME_TRAILS = {
     "stack": ["handler", "places", "store", "reactive", "durable", "packing", "fleet", "simulation", "packages"],
     "language": ["safe", "parallel", "memory", "bounded", "deterministic", "authority", "local", "fast"],
@@ -212,17 +215,6 @@ HOME = {
 }
 
 DOCS = {
-    'architecture': [
-        Q(
-            'A program can reach native `Foreign` code. Can its runs be recorded and replayed?',
-            [
-                ('Yes, like any other run.', 'The tape cannot capture what native code does.'),
-                ('No.', 'A program that can reach native code has no recording and no replay.'),
-                ('Yes, but replay may diverge.', 'Hirsel refuses to record it at all.'),
-            ],
-            1,
-        ),
-    ],
     'language': [
         Q(
             '`read` returns `Result[u64, ReadError]` and calls `half`, which returns `Result[u64, ParseError]`. Which operator propagates the error?',
@@ -254,7 +246,7 @@ DOCS = {
             2,
         ),
     ],
-    'tooling': [
+    'recording': [
         Q(
             'What does `hirsel tape replay` need from the host?',
             [
@@ -967,9 +959,10 @@ def laws(trails: dict[str, list[str]] | None = None) -> list[str]:
     docs_pages["std"] = STD
     docs_pages["spec-index"] = SPEC_INDEX
     docs_pages.update({f"spec:{k}": v for k, v in CHAPTERS.items()})
-    for part in DOCS:
-        if part not in ("architecture", "language", "cookbook", "tooling", "packages"):
-            errs.append(f"DOCS: no /docs/ Part named {part!r} takes questions")
+    guide_slugs = {r.slug for r in GUIDES if r.kind == "guide"}
+    for slug in DOCS:
+        if slug not in guide_slugs:
+            errs.append(f"DOCS: no docs guide has the slug {slug!r} (tools/site_routes.py GUIDES)")
     for where, qs in docs_pages.items():
         if not 1 <= len(qs) <= 4:
             errs.append(f"{where}: {len(qs)} questions, want 1-4")
@@ -995,8 +988,6 @@ LIVE_ROUTES = frozenset({
     "/healthz",
     "/datastar/datastar-rocket.js",
     "/datastar/register.js",
-    "/_ds/search",
-    "/_ds/std",
     "/_ds/check",
     "/_ds/release",
     "/_ds/theme",
@@ -1112,6 +1103,11 @@ def _validate_hirsel_invocation(
     return None
 
 
+# Docs whose inline `hirsel ...` prose is checked against the CLI table. Other Hirsel docs name
+# planned commands (`<!-- doc-ref: planned -->`) in prose; their shell blocks are still checked.
+CLI_PROSE_SOURCES = frozenset({"docs/PRIMER.md", "docs/COOKBOOK.md"})
+
+
 def check_site_cli_commands(site_data: dict[str, Any], hirsel_repo: Path) -> list[str]:
     valid, namespaces = load_cli_commands(hirsel_repo)
     errs: list[str] = []
@@ -1122,7 +1118,7 @@ def check_site_cli_commands(site_data: dict[str, Any], hirsel_repo: Path) -> lis
             if err:
                 errs.append(err)
 
-    def walk(node: Any, path: str) -> None:
+    def walk(node: Any, path: str, prose: bool) -> None:
         if isinstance(node, dict):
             if "lang_label" in node and isinstance(node.get("lines"), list):
                 lang = str(node.get("lang_label", "")).lower()
@@ -1131,40 +1127,87 @@ def check_site_cli_commands(site_data: dict[str, Any], hirsel_repo: Path) -> lis
                         if isinstance(ln, dict) and isinstance(ln.get("spans"), list):
                             text = "".join(str(sp.get("text", "")) for sp in ln["spans"] if isinstance(sp, dict))
                             check_shell_line(f"{path}[{idx}]", text)
-            elif node.get("kind") == "code" and isinstance(node.get("text"), str):
-                # Check inline `hirsel ...` commands in all site-authored content (skipping
-                # upstream spec_index inline prose, which includes wire domain strings and
-                # historical/planned references outside this repo; shell code blocks everywhere
-                # are still checked above).
-                if not path.startswith("site_data.spec_index"):
-                    txt = node["text"].strip()
-                    if txt.startswith("hirsel "):
-                        check_shell_line(path, txt)
+            elif prose and node.get("kind") == "code" and isinstance(node.get("text"), str):
+                txt = node["text"].strip()
+                if txt.startswith("hirsel "):
+                    check_shell_line(path, txt)
             for k, v in node.items():
-                walk(v, f"{path}.{k}")
+                walk(v, f"{path}.{k}", prose)
         elif isinstance(node, list):
             for idx, item in enumerate(node):
-                walk(item, f"{path}[{idx}]")
+                walk(item, f"{path}[{idx}]", prose)
 
-    walk(site_data, "site_data")
+    for key, value in site_data.items():
+        if key == "doc_pages":
+            for idx, page in enumerate(value):
+                src = page.get("source_path", "")
+                walk(page, f"site_data.doc_pages[{idx}]({page.get('route')})",
+                     src.startswith("content/") or src in CLI_PROSE_SOURCES or not src)
+        else:
+            walk(value, f"site_data.{key}", True)
     return errs
 
 
-def check_internal_hrefs(out_dir: Path, site_data: dict[str, Any]) -> list[str]:
+def page_ids(page: dict[str, Any], std_page: dict[str, Any]) -> set[str]:
+    """The ids a docs page renders: block and card ids, operation rows and the std index's
+    generated sections."""
+    ids: set[str] = set()
+
+    def walk(node: Any) -> None:
+        if isinstance(node, dict):
+            if node.get("kind") in ("heading", "rule", "anchor") and node.get("id"):
+                ids.add(node["id"])
+            if node.get("kind") == "nav_cards":
+                ids.update(c["extra"] for c in node.get("cards", []) if c.get("extra"))
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    walk(page.get("blocks", []))
+    ids.update(f"op-{op['name']}" for op in page.get("ops", []))
+    if page.get("ops"):
+        ids.add("operations")
+    if page.get("route") == "/docs/std/":
+        ids.update({"modules", "related", "inspect"})
+        ids.update(m["anchor"] for m in std_page.get("modules", []))
+    return ids
+
+
+# Fragments the Hirsel docs at the pinned ref name but no longer define (renamed headings or a
+# bold label without an anchor). Verified by hand against the sources at cac38d2b; any other
+# fragment miss fails the build.
+# hirsel.ai/html@2 `html.id` grammar; `blocks.set_id_safe` silently skips anything else.
+HTML_ID_RE = re.compile(r"[A-Za-z][A-Za-z0-9_.:-]*")
+
+UPSTREAM_STALE_FRAGMENTS = {
+    ("/docs/spec/packages/", "minimum-hirsel"),  # "**Minimum Hirsel.**" is a bold label, not a heading
+    ("/docs/spec/budgets/", "mem-24-allocation-sizes"),  # now "MEM-24: Logical charges"
+    ("/docs/spec/budgets/", "mem-26-growth"),  # now "MEM-26: Growth charges the current limit"
+    ("/docs/spec/tls/", "tls-2-io-and-effects"),  # now "TLS-2: Plaintext on a TLS stream"
+    ("/docs/spec/release-statements/", "promote-v043-pre-and-later-releases"),  # now v0.4.4-pre
+}
+
+
+def check_internal_hrefs(out_dir: Path, site_data: dict[str, Any], warnings: list[str] | None = None) -> list[str]:
+    """Every internal href in site-data.json names a route, a built file or a live endpoint,
+    and every fragment into a docs page names an id that page renders. A Hirsel doc's own
+    stale fragment (a renamed heading upstream) goes to `warnings`: the Compiler owns it."""
+    pages = {p["route"]: p for p in site_data.get("doc_pages", [])}
+    ids = {route: page_ids(p, site_data.get("std_page", {})) for route, p in pages.items()}
+    errs_ids = [f"{route}: id {i!r} is not an html@2 id; the renderer would drop it"
+                for route, page_ids_ in ids.items() for i in sorted(page_ids_) if not HTML_ID_RE.fullmatch(i)]
     valid_paths: set[str] = {
         "/",
-        "/docs/",
-        "/docs/std/",
-        "/docs/spec/",
         "/gallery/",
         "/blog/",
         "/releases/",
+        *pages,
         *LIVE_ROUTES,
         "/releases/v2/channels.json",
         "/releases/v2/keys.json",
     }
-    for ch in site_data.get("spec_index", {}).get("chapters", []):
-        valid_paths.add(f"/docs/spec/{ch['stem']}/")
     for gp in site_data.get("gallery_pages", []):
         valid_paths.add(f"/gallery/{gp['slug']}/")
     for bp in site_data.get("blog_posts", []):
@@ -1180,13 +1223,15 @@ def check_internal_hrefs(out_dir: Path, site_data: dict[str, Any]) -> list[str]:
             continue
         valid_paths.add("/" + rel)
 
-    errs: list[str] = []
+    errs: list[str] = errs_ids
 
-    def check_url(where: str, raw: str) -> None:
-        if not raw or raw.startswith("#") or raw.startswith("mailto:") or raw.startswith("//"):
+    def check_url(where: str, raw: str, here: str, upstream: bool) -> None:
+        if not raw or raw.startswith("mailto:") or raw.startswith("//"):
             return
         parsed = urlsplit(raw)
-        if parsed.scheme in ("http", "https"):
+        if raw.startswith("#"):
+            target = here
+        elif parsed.scheme in ("http", "https"):
             if parsed.netloc not in ("hirsel.ai", "www.hirsel.ai"):
                 return
             target = parsed.path or "/"
@@ -1197,24 +1242,42 @@ def check_internal_hrefs(out_dir: Path, site_data: dict[str, Any]) -> list[str]:
         else:
             errs.append(f"{where}: non-root-relative internal href {raw!r}")
             return
+        if not target:
+            return
         if target not in valid_paths:
             errs.append(f"{where}: unresolved internal href {raw!r} (path {target!r})")
+        elif parsed.fragment and target in ids and parsed.fragment not in ids[target]:
+            msg = f"{where}: {raw!r} names no id on {target}"
+            if upstream and warnings is not None and (target, parsed.fragment) in UPSTREAM_STALE_FRAGMENTS:
+                warnings.append(msg)
+            else:
+                errs.append(msg)
 
-    def walk(node: Any, path: str) -> None:
+    def walk(node: Any, path: str, here: str, upstream: bool = False) -> None:
         if isinstance(node, dict):
             for key in ("href", "url", "enter_href", "demo_href", "css_href", "js_href", "src", "src_dark"):
                 val = node.get(key)
                 if isinstance(val, str) and val:
-                    check_url(f"{path}.{key}", val)
+                    check_url(f"{path}.{key}", val, here, upstream)
             if node.get("name") == "href" and isinstance(node.get("value"), str):
-                check_url(f"{path}.href", node["value"])
+                check_url(f"{path}.href", node["value"], here, upstream)
             for k, v in node.items():
-                walk(v, f"{path}.{k}")
+                walk(v, f"{path}.{k}", here, upstream)
         elif isinstance(node, list):
             for idx, item in enumerate(node):
-                walk(item, f"{path}[{idx}]")
+                walk(item, f"{path}[{idx}]", here, upstream)
 
-    walk(site_data, "site_data")
+    for key, value in site_data.items():
+        if key == "doc_pages":
+            for idx, page in enumerate(value):
+                upstream = bool(page["source_path"]) and not page["source_path"].startswith("content/")
+                walk(page["blocks"], f"site_data.doc_pages[{idx}]({page['route']}).blocks", page["route"], upstream)
+                walk({k: v for k, v in page.items() if k != "blocks"}, f"site_data.doc_pages[{idx}]({page['route']})", page["route"])
+                for t in page.get("toc", []):
+                    if t["anchor"] not in ids[page["route"]]:
+                        errs.append(f"{page['route']}: contents entry #{t['anchor']} names no id")
+        else:
+            walk(value, f"site_data.{key}", "")
     return errs
 
 
@@ -1267,6 +1330,21 @@ def check_external_github_links(site_data: dict[str, Any] | None = None) -> list
     return errs
 
 
+GALLERY_HELD = re.compile(r"/gallery/(?:glass|ramshoot)[a-z0-9-]*/|#(?:glass|ramshoot)", re.I)
+
+
+def expected_sitemap(ref: str) -> set[str]:
+    """The public URL set, from the route manifest and the content directories."""
+    man = site_routes.manifest(ref)
+    urls = {"/", "/gallery/", "/blog/", "/releases/", "/llms.txt", "/llms-full.txt", "/install.sh"}
+    urls |= {r.route for r in man.routes} | set(man.group_routes()) | {r.alt for r in man.alternates()}
+    for post in (ROOT / "content" / "blog").glob("*.md"):
+        urls |= {f"/blog/{post.stem}/", f"/blog/{post.stem}.md"}
+    for page in (ROOT / "content" / "gallery").glob("*/page.html"):
+        urls.add(f"/gallery/{page.parent.name}/")
+    return {f"https://hirsel.ai{u}" for u in urls}
+
+
 def check_sitemap(out_dir: Path, site_data: dict[str, Any]) -> list[str]:
     errs: list[str] = []
     sitemap_path = out_dir / "sitemap.xml"
@@ -1287,36 +1365,33 @@ def check_sitemap(out_dir: Path, site_data: dict[str, Any]) -> list[str]:
         if loc_el is None or not (loc_el.text and loc_el.text.strip()):
             errs.append("sitemap.xml contains <url> without <loc>")
             continue
-        loc = loc_el.text.strip()
-        if not loc.startswith("https://hirsel.ai/"):
-            errs.append(f"sitemap.xml non-canonical <loc>: {loc!r}")
-        locs.append(loc)
+        locs.append(loc_el.text.strip())
     if len(locs) != len(set(locs)):
         errs.append("sitemap.xml contains duplicate <loc> entries")
-    loc_set = set(locs)
-    required = [
-        "https://hirsel.ai/",
-        "https://hirsel.ai/docs/",
-        "https://hirsel.ai/docs/std/",
-        "https://hirsel.ai/docs/spec/",
-        "https://hirsel.ai/gallery/",
-        "https://hirsel.ai/blog/",
-        "https://hirsel.ai/releases/",
-    ]
-    for ch in site_data.get("spec_index", {}).get("chapters", []):
-        required.append(f"https://hirsel.ai/docs/spec/{ch['stem']}/")
-    for gp in site_data.get("gallery_pages", []):
-        required.append(f"https://hirsel.ai/gallery/{gp['slug']}/")
-    for bp in site_data.get("blog_posts", []):
-        required.append(f"https://hirsel.ai/blog/{bp['slug']}/")
-    for want in required:
-        if want not in loc_set:
-            errs.append(f"sitemap.xml missing canonical route {want!r}")
+    want = expected_sitemap(site_data["ref_name"])
+    got = set(locs)
+    for loc in sorted(got - want):
+        errs.append(f"sitemap.xml lists {loc!r}, which is no public route")
+    for loc in sorted(want - got):
+        errs.append(f"sitemap.xml is missing {loc!r}")
+    for loc in sorted(got):
+        if "/404" in loc or "/_ds/" in loc or GALLERY_HELD.search(loc):
+            errs.append(f"sitemap.xml lists a held or non-page URL {loc!r}")
     robots_path = out_dir / "robots.txt"
     if not robots_path.is_file():
         errs.append(f"missing {robots_path}")
     elif "Sitemap: https://hirsel.ai/sitemap.xml" not in robots_path.read_text(encoding="utf-8"):
         errs.append("robots.txt missing `Sitemap: https://hirsel.ai/sitemap.xml`")
+    return errs
+
+
+def check_alternates(out_dir: Path, site_data: dict[str, Any]) -> list[str]:
+    """Every present route's Markdown alternate is on disk, the three published names among them."""
+    man = site_routes.manifest(site_data["ref_name"])
+    errs = [f"missing Markdown alternate {r.alt} for {r.route}" for r in man.alternates() if not (out_dir / r.alt.lstrip("/")).is_file()]
+    for kept in ("primer.md", "cookbook.md", "api-index.md"):
+        if not (out_dir / kept).is_file():
+            errs.append(f"missing published alternate /{kept}")
     return errs
 
 
@@ -1382,7 +1457,7 @@ def check_headers_csp() -> list[str]:
     return errs
 
 
-def check_built_site(out_dir: Path, hirsel_repo: Path) -> list[str]:
+def check_built_site(out_dir: Path, hirsel_repo: Path, warnings: list[str] | None = None) -> list[str]:
     data_path = out_dir / "data" / "site-data.json"
     if not data_path.is_file():
         return [f"missing built site data: {data_path}"]
@@ -1397,8 +1472,9 @@ def check_built_site(out_dir: Path, hirsel_repo: Path) -> list[str]:
             errs.append(f"site-data.json releases.latest_tag={data_tag!r} != releases/bootstrap-tag={boot_tag!r}")
     errs.extend(check_headers_csp())
     errs.extend(check_external_github_links(site_data))
-    errs.extend(check_internal_hrefs(out_dir, site_data))
+    errs.extend(check_internal_hrefs(out_dir, site_data, warnings))
     errs.extend(check_sitemap(out_dir, site_data))
+    errs.extend(check_alternates(out_dir, site_data))
     errs.extend(check_site_cli_commands(site_data, hirsel_repo))
     return errs
 
@@ -1413,7 +1489,11 @@ def main() -> None:
     if args.check_built is not None:
         if args.hirsel_repo is None:
             sys.exit("site_checks: --check-built requires --hirsel-repo or HIRSEL_REPO")
-        errs.extend(check_built_site(args.check_built, args.hirsel_repo.resolve()))
+        os.environ["HIRSEL_REPO"] = str(args.hirsel_repo.resolve())
+        warnings: list[str] = []
+        errs.extend(check_built_site(args.check_built, args.hirsel_repo.resolve(), warnings))
+        for w in warnings:
+            print(f"site_checks: upstream: {w}", file=sys.stderr)
     if errs:
         sys.exit("site_checks:\n  " + "\n  ".join(errs))
     extra = f", built site {args.check_built} verified (internal hrefs + external links + sitemap + CLI commands)" if args.check_built else ""

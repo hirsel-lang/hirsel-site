@@ -82,7 +82,7 @@ pub type ListItem: codec + shareable + send {
 pub type Block: codec + shareable + send {
     // "heading" | "para" | "rule" | "outcome" | "code" | "table" | "ul" | "ol" |
     // "blockquote" | "hr" | "callout" | "figure" | "diagram" | "details_code" |
-    // "info_grid" | "proof" | "spec_grid" | "source_note"
+    // "proof" | "spec_grid" | "nav_cards" | "anchor"
     kind: String,
     id: String,
     level: u32,
@@ -131,20 +131,49 @@ pub type TocItem: codec + shareable + send {
     text: List[InlineNode],
 }
 
-pub type SidebarGroup: codec + shareable + send {
+pub type NavItem: codec + shareable + send {
+    href: String,
     label: String,
-    part_id: String,
-    items: List[TocItem],
+    tag: String,
+    count: u32,
+    children: List[NavItem],
 }
 
-pub type DocsPart: codec + shareable + send {
-    number: u32,
-    id: String,
+pub type NavGroup: codec + shareable + send {
+    label: String,
+    items: List[NavItem],
+}
+
+pub type StdOp: codec + shareable + send {
+    name: String,
+    signature: String,
+}
+
+// One docs route: a guide, the hub, a std module or index, or a spec chapter or index.
+pub type DocPage: codec + shareable + send {
+    route: String,
+    // "guide" | "std" | "spec" | "site"
+    kind: String,
+    // top-nav key: "docs" | "std" | "spec"
+    section: String,
+    // sidebar group label, shown in the location strip
+    group: String,
     title: String,
     lead: List[InlineNode],
     banner: List[InlineNode],
+    // a source's leading link line (std contracts), shown in the page meta
+    meta_links: List[InlineNode],
     blocks: List[Block],
+    toc: List[TocItem],
+    source_path: String,
+    source_url: String,
+    edit_url: String,
+    alt_url: String,
+    ops: List[StdOp],
+    extends_core: bool,
     check: Option[CheckGroup],
+    prev: Option[CardLink],
+    next: Option[CardLink],
 }
 
 pub type StdModule: codec + shareable + send {
@@ -154,40 +183,15 @@ pub type StdModule: codec + shareable + send {
     extends_core: bool,
     ops_count: u32,
     ops: String,
-    search_blob: String,
 }
 
 pub type StdPageData: codec + shareable + send {
     total_modules: u32,
     total_extends: u32,
     total_ops: u32,
-    overview_url: String,
     modules: List[StdModule],
     related: List[CardLink],
     inspect_code: CodeCard,
-    check: Option[CheckGroup],
-}
-
-pub type SpecChapter: codec + shareable + send {
-    stem: String,
-    filename: String,
-    title: String,
-    heading_id: String,
-    source_url: String,
-    lead: List[InlineNode],
-    banner: List[InlineNode],
-    blocks: List[Block],
-    toc: List[TocItem],
-    check: Option[CheckGroup],
-}
-
-pub type SpecIndexData: codec + shareable + send {
-    lead: List[InlineNode],
-    banner: List[InlineNode],
-    blocks: List[Block],
-    toc: List[TocItem],
-    chapters: List[SpecChapter],
-    check: Option[CheckGroup],
 }
 
 pub type GalleryLink: codec + shareable + send {
@@ -305,32 +309,25 @@ pub type ReleasesData: codec + shareable + send {
     rows: List[ReleaseRow],
 }
 
-pub type SearchEntry: codec + shareable + send {
-    url: String,
+pub type QuickJump: codec + shareable + send {
     title: String,
-    kind: String,
-    cat: String,
-    crumb: String,
+    href: String,
     excerpt: String,
-    terms: String,
-    rule_id: String,
-    sym: String,
-    is_code: bool,
-    is_top: bool,
     copy_text: String,
     copy_done: String,
 }
 
 pub type SiteData: codec + shareable + send {
     ref_name: String,
-    search_total: u32,
-    docs_groups: List[SidebarGroup],
-    docs_parts: List[DocsPart],
+    nav: List[NavGroup],
+    doc_pages: List[DocPage],
     std_page: StdPageData,
-    spec_index: SpecIndexData,
+    quick_jumps: List[QuickJump],
+    // first 12 hex digits of sha256(search.js ++ search-index.json), and of docs.js
+    search_digest: String,
+    docs_digest: String,
     gallery_groups: List[GalleryGroup],
     gallery_pages: List[GalleryPageData],
     blog_posts: List[BlogPost],
     releases: ReleasesData,
-    search_entries: List[SearchEntry],
 }

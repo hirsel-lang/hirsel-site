@@ -14,7 +14,7 @@ caption = "One binary holds the Runner routes and the Store. Clients connect ove
 
 [[links]]
 label = "Store in the cookbook"
-href  = "/docs/#4-store-typed-table-secondary-index-and-transactions"
+href  = "/docs/cookbook/#sec-4-store-typed-table-secondary-index-and-transactions"
 
 [[links]]
 label = "HTTP spec"

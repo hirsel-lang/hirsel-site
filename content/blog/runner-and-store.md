@@ -12,7 +12,7 @@ caption = "One binary holds the Runner routes and the Store. Browsers and genera
 
 [[next]]
 label = "Store in the cookbook"
-href  = "/docs/#4-store-typed-table-secondary-index-and-transactions"
+href  = "/docs/cookbook/#sec-4-store-typed-table-secondary-index-and-transactions"
 
 [[next]]
 label = "Launch spec"
@@ -58,7 +58,7 @@ fn accounts(clock: Clock, random: Random) -> Result[(), store.Error] waits {
 
 `store.memory` keeps this example in RAM. For durable storage on disk, `store.open(tasks, dir, clock, random, opts)` takes a directory capability instead.[^cookbook]
 
-[^cookbook]: Section 4 of the [cookbook](/docs/#4-store-typed-table-secondary-index-and-transactions), which defines `Account`, its codec and `account_tiers` and then reads the row back through the `by_tier` index.
+[^cookbook]: Section 4 of the [cookbook](/docs/cookbook/#4-store-typed-table-secondary-index-and-transactions), which defines `Account`, its codec and `account_tiers` and then reads the row back through the `by_tier` index.
 
 ## Indexes
 

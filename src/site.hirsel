@@ -24,6 +24,10 @@ pub fn default_csp() -> String {
     take s
 }
 
+/// The 404 body when the site has no typed data to render the styled page from.
+pub const FALLBACK_404: String =
+    "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Page not found | Hirsel</title><h1>Page not found</h1><p><a href=\"/\">Hirsel home</a></p></html>\n"
+
 /// The rules file. It configures the server and is never served.
 pub const HEADERS_FILE: String = "_headers"
 
@@ -53,7 +57,9 @@ pub type Rule: shareable + send {
 pub type Site: shareable + send {
     files: Map[String, Asset],
     rules: List[Rule],
-    data: Option[model.SiteData]
+    data: Option[model.SiteData],
+    // the styled 404 page, served for every Missing path
+    not_found: Arc[Bytes]
 }
 
 /// Where a request path leads.
@@ -278,23 +284,11 @@ fn prerender_all(mut files: Map[String, Asset], data: model.SiteData) -> Result[
         return Error(string.from("failed to render /"))
     }
     insert_html(mut files, "index.html", replace(mut buf, list.with_capacity(65536)))
-    if let Error(_) = pages.render_docs(mut buf, data) {
-        return Error(string.from("failed to render /docs/"))
-    }
-    insert_html(mut files, "docs/index.html", replace(mut buf, list.with_capacity(32768)))
-    if let Error(_) = pages.render_std_page(mut buf, data) {
-        return Error(string.from("failed to render /docs/std/"))
-    }
-    insert_html(mut files, "docs/std/index.html", replace(mut buf, list.with_capacity(32768)))
-    if let Error(_) = pages.render_spec_index(mut buf, data) {
-        return Error(string.from("failed to render /docs/spec/"))
-    }
-    insert_html(mut files, "docs/spec/index.html", replace(mut buf, list.with_capacity(32768)))
-    for pos in 0u64 .. list.len(data.spec_index.chapters) {
-        let mut key = string.from("docs/spec/")
-        string.push(mut key, data.spec_index.chapters[pos].stem)
-        string.push(mut key, "/index.html")
-        if let Error(_) = pages.render_spec_chapter(mut buf, data, pos) {
+    for pos in 0u64 .. list.len(data.doc_pages) {
+        let route = data.doc_pages[pos].route
+        let mut key = string.from(string.slice(route, 1u64, string.byte_len(route)))
+        string.push(mut key, "index.html")
+        if let Error(_) = pages.render_doc_page(mut buf, data, pos) {
             return Error(failed("failed to render", key))
         }
         insert_html(mut files, key, replace(mut buf, list.with_capacity(32768)))
@@ -338,6 +332,7 @@ pub fn load(root: Dir) -> Result[Site, String] waits {
     let mut files: Map[String, Asset] = map.new()
     let mut rules: List[Rule] = list.new()
     let mut site_data: Option[model.SiteData] = None
+    let mut not_found: Bytes = std.http.copy_bytes(string.as_bytes(FALLBACK_404))
     let mut walker = std.dir.walk(root, None)
     loop {
         let entry = match std.dir.next(mut walker) {
@@ -375,6 +370,11 @@ pub fn load(root: Dir) -> Result[Site, String] waits {
                 Error(_) => return Error(string.from("cannot parse data/site-data.json")),
             }
             prerender_all(mut files, parsed)?
+            let mut nf_page: Bytes = list.with_capacity(16384)
+            if let Error(_) = pages.render_not_found(mut nf_page, parsed) {
+                return Error(string.from("failed to render the 404 page"))
+            }
+            not_found = take nf_page
             site_data = Some(take parsed)
             continue
         }
@@ -386,7 +386,8 @@ pub fn load(root: Dir) -> Result[Site, String] waits {
         let asset = Asset(body: arc.new(take body), media: media_type(entry.name))
         map.insert(mut files, string.from(entry.name), take asset)
     }
-    Ok(Site(files: take files, rules: take rules, data: take site_data))
+    Ok(Site(files: take files, rules: take rules, data: take site_data,
+        not_found: arc.new(take not_found)))
 }
 
 fn failed(what: String, path: String) -> String {
@@ -442,7 +443,7 @@ pub fn respond(req: std.http.Request, s: Site) -> Result[std.http.Response, std.
     let mut reply = match resolve(s, segments, trailing) {
         Serve(key) => {
             let Some(asset) = map.get(s.files, key) else {
-                return plain(404, "404 not found\n")
+                return not_found_reply(s, found)
             }
             let mut reply = std.http.response_shared(200, arc.share(asset.body), false)?
             let media = match field_value(found, "Content-Type") {
@@ -469,11 +470,30 @@ pub fn respond(req: std.http.Request, s: Site) -> Result[std.http.Response, std.
             set_field(mut reply, "Location", target)?
             take reply
         },
-        Missing => plain(404, "404 not found\n")?,
+        Missing => return not_found_reply(s, found),
         Refused => plain(400, "400 bad request\n")?,
     }
     for f in found {
         if !string.eq_ignore_case(f.name, "Content-Type") {
+            set_field(mut reply, f.name, f.value)?
+        }
+    }
+    if field_value(found, "Content-Security-Policy") == None {
+        set_field(mut reply, "Content-Security-Policy", default_csp())?
+    }
+    Ok(take reply)
+}
+
+/// The styled 404 page: never cached, with the path's `_headers` fields other than its
+/// media type and cache policy.
+fn not_found_reply(s: Site, found: List[Field]) -> Result[std.http.Response,
+    std.http.HandlerError] {
+    let mut reply = std.http.response_shared(404, arc.share(s.not_found), false)?
+    set_field(mut reply, "Content-Type", "text/html; charset=utf-8")?
+    set_field(mut reply, "Cache-Control", "no-store")?
+    for f in found {
+        if !string.eq_ignore_case(f.name, "Content-Type") &&
+            !string.eq_ignore_case(f.name, "Cache-Control") {
             set_field(mut reply, f.name, f.value)?
         }
     }
@@ -513,45 +533,6 @@ fn ds_register(req: std.http.Request, scratch: Region, mut out: std.http.Respond
     set_field(mut reply, "X-Content-Type-Options", "nosniff")?
     set_field(mut reply, "Content-Security-Policy", API_CSP)?
     Ok(Reply(take reply))
-}
-
-fn ds_search(req: std.http.Request, scratch: Region, mut out: std.http.Responder, s: Site) ->
-    Result[std.http.Outcome, std.http.HandlerError] {
-    let q = get_query_param(req, "q")
-    let cat = get_query_param(req, "cat")
-    let mut reply = match s.data {
-        Some(d) => {
-            datastar.elements_reply(200u16, datastar.patch_options(), fn(mut h) {
-                search.render_results(mut h, d.search_entries, q, cat)
-            }) ?=> map_patch_err
-        },
-        None => {
-            let empty: List[model.SearchEntry] = list.new()
-            datastar.elements_reply(200u16, datastar.patch_options(), fn(mut h) {
-                search.render_results(mut h, empty, q, cat)
-            }) ?=> map_patch_err
-        },
-    }
-    set_field(mut reply, "X-Content-Type-Options", "nosniff")?
-    set_field(mut reply, "Content-Security-Policy", API_CSP)?
-    Ok(Reply(take reply))
-}
-
-fn ds_std(req: std.http.Request, scratch: Region, mut out: std.http.Responder, s: Site) -> Result[
-    std.http.Outcome, std.http.HandlerError] {
-    let q = get_query_param(req, "q")
-    let flt = get_query_param(req, "filter")
-    match s.data {
-        Some(d) => {
-            let mut reply = datastar.elements_reply(200u16, datastar.patch_options(), fn(mut h) {
-                pages.render_std_results(mut h, d.std_page, q, flt)
-            }) ?=> map_patch_err
-            set_field(mut reply, "X-Content-Type-Options", "nosniff")?
-            set_field(mut reply, "Content-Security-Policy", API_CSP)?
-            Ok(Reply(take reply))
-        },
-        None => Ok(Reply(plain(404, "no site data\n")?)),
-    }
 }
 
 fn ds_check(req: std.http.Request, scratch: Region, mut out: std.http.Responder, s: Site) -> Result[
@@ -621,12 +602,6 @@ pub fn routes() -> Option[std.router.Router[Site]] {
     }
     if let Error(_) = std.router.add(mut b, "GET", "/datastar/register.js",
         std.router.raw(ds_register)) {
-        return None
-    }
-    if let Error(_) = std.router.add(mut b, "GET", "/_ds/search", std.router.raw(ds_search)) {
-        return None
-    }
-    if let Error(_) = std.router.add(mut b, "GET", "/_ds/std", std.router.raw(ds_std)) {
         return None
     }
     if let Error(_) = std.router.add(mut b, "GET", "/_ds/check", std.router.raw(ds_check)) {

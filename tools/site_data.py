@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import gzip
 import hashlib
 import html
 import json
@@ -40,16 +41,14 @@ from site_checks import STD as CHECK_STD
 from site_checks import Q as CheckQ
 from site_checks import laws as check_laws
 from site_checks import qid as check_qid
-from site_paths import HIRSEL
+import site_routes
 from site_typography import smart_quotes, smart_quotes_html
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTENT = ROOT / "content"
 GALLERY = CONTENT / "gallery"
 HISTORY = ROOT / "releases" / "history.json"
-SPEC_DIR = HIRSEL / "docs" / "spec"
 ORIGIN = "https://hirsel.ai"
-GITHUB_REPO = "https://github.com/hirsel-lang/hirsel"
 INDEX_NAME = "search-index.json"
 
 GROUPS = {
@@ -79,6 +78,8 @@ DOC_REF_COMMENT = re.compile(r"\s*<!--\s*doc-ref:[^>]*-->")
 FENCE_RE = re.compile(r"^([ \t]*)(`{3,}|~{3,})([^\r\n]*)$")
 HEADING_RE = re.compile(r"^(#{1,4})\s+(.*)$")
 BULLET_RE = re.compile(r"^- (.*)$")
+HTML_ANCHOR_RE = re.compile(r'^<a id="([A-Za-z0-9_-]+)"></a>$')
+LIST_ITEM_RE = re.compile(r"^( *)(?:(-)|(\d+)\.) (.*)$")
 ORDERED_RE = re.compile(r"^(\d+)\. (.*)$")
 TABLE_SEP_RE = re.compile(r"^\|?[\s:-]+\|[\s|:-]*$")
 RULE_PARA_RE = re.compile(r"^\*\*([A-Z][A-Z0-9]*-\d+[a-z]?\. [^*]+?)\.?\*\*")
@@ -269,31 +270,6 @@ PAGES = (
 )
 
 # ---- Spec & content helpers -----------------------------------------------------------------
-
-def list_spec_files(ref: str) -> list[str]:
-    if ref == "main":
-        return sorted(p.name for p in SPEC_DIR.glob("*.md") if p.is_file())
-    proc = subprocess.run(
-        ["git", "ls-tree", "--name-only", ref, "docs/spec/"],
-        cwd=HIRSEL, capture_output=True, text=True,
-    )
-    if proc.returncode != 0:
-        return []
-    return sorted(
-        line.strip().removeprefix("docs/spec/")
-        for line in proc.stdout.splitlines()
-        if line.strip().removeprefix("docs/spec/").endswith(".md")
-        and "/" not in line.strip().removeprefix("docs/spec/")
-    )
-
-
-def read_spec_file(ref: str, filename: str) -> str | None:
-    if ref == "main":
-        p = SPEC_DIR / filename
-        return p.read_text(encoding="utf-8") if p.is_file() else None
-    proc = subprocess.run(["git", "show", f"{ref}:docs/spec/{filename}"], cwd=HIRSEL, capture_output=True)
-    return proc.stdout.decode("utf-8") if proc.returncode == 0 else None
-
 
 def split_front_matter(text: str, path: Path) -> tuple[dict, str]:
     if not text.startswith("+++\n"):
@@ -625,6 +601,7 @@ def parse_inlines(text: str, ref: str, href_rewriter=None, sidenotes: dict[str, 
             href = tok[split + 2 : -1]
             if href_rewriter:
                 href = href_rewriter(href, ref)
+            href = site_href(href)
             nodes.append(inl_node("link", href=href, children=parse_inlines(label, ref, href_rewriter, sidenotes)))
         pos = m.end()
     if pos < len(text):
@@ -712,6 +689,16 @@ def make_code_card(lines: list[str], info: str, parser, query, label: str, *, to
     }
 
 
+def line_indent(line: str) -> int:
+    expanded = line.expandtabs(4)
+    return len(expanded) - len(expanded.lstrip(" "))
+
+
+def dedent_lines(lines: list[str]) -> list[str]:
+    cut = min((line_indent(ln) for ln in lines if ln.strip()), default=0)
+    return [ln.expandtabs(4)[cut:] for ln in lines]
+
+
 def empty_block(kind: str, **kw: Any) -> dict:
     blk = {
         "kind": kind,
@@ -734,6 +721,21 @@ def empty_block(kind: str, **kw: Any) -> dict:
     return blk
 
 
+def html_id(slug: str) -> str:
+    """The id a GitHub-style slug renders as. hirsel.ai/html@2 accepts only ids that start with
+    a letter (`[A-Za-z][A-Za-z0-9_.:-]*`) and drops any other, so a numbered heading such as
+    "4. Store" (`4-store`) renders as `sec-4-store`, and every site link to it says the same."""
+    return slug if slug[:1].isascii() and slug[:1].isalpha() else f"sec-{slug}"
+
+
+def site_href(href: str) -> str:
+    """`href` with its fragment mapped through `html_id` when it points into this site."""
+    base, sep, frag = href.partition("#")
+    if not sep or not frag or not (base == "" or (base.startswith("/") and not base.startswith("//"))):
+        return href
+    return f"{base}#{html_id(frag)}"
+
+
 def slugify_github(text: str) -> str:
     plain = re.sub(r"`([^`]+)`", r"\1", text)
     plain = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", plain)
@@ -741,59 +743,6 @@ def slugify_github(text: str) -> str:
     plain = re.sub(r"[^a-z0-9 -]+", "", plain).strip()
     plain = re.sub(r" ", "-", plain)
     return plain or "section"
-
-
-def rewrite_human_href(url: str, ref: str, spec_files: set[str] | None = None) -> str:
-    base, has_hash, frag = url.partition("#")
-    if base in ("PRIMER.md", "https://hirsel.ai/primer.md", "/primer.md"):
-        return f"/docs/#{frag}" if has_hash and frag else "/docs/#language"
-    if base in ("COOKBOOK.md", "https://hirsel.ai/cookbook.md", "/cookbook.md"):
-        return f"/docs/#{frag}" if has_hash and frag else "/docs/#cookbook"
-    if base in ("https://hirsel.ai/api-index.md", "/api-index.md"):
-        return f"/docs/std/#{frag}" if has_hash and frag else "/docs/std/"
-    if url in ("https://hirsel.ai/install.sh", "/install.sh"):
-        return "/docs/#install"
-    gh_spec = re.match(r"^https://github\.com/hirsel-lang/hirsel/blob/[^/]+/docs/spec/([a-z0-9_-]+\.md)(#.*)?$", url)
-    if gh_spec:
-        fname, frag = gh_spec.group(1), gh_spec.group(2) or ""
-        if spec_files is None or fname in spec_files:
-            return f"/docs/spec/{frag}" if fname == "index.md" else f"/docs/spec/{fname[:-3]}/{frag}"
-    if url.startswith("spec/"):
-        path_part, hash_sep, frag = url[5:].partition("#")
-        anchor = f"#{frag}" if hash_sep else ""
-        if path_part == "index.md":
-            return f"/docs/spec/{anchor}"
-        if path_part.endswith(".md") and (spec_files is None or path_part in spec_files):
-            return f"/docs/spec/{path_part[:-3]}/{anchor}"
-        return f"{GITHUB_REPO}/blob/{ref}/docs/{url}"
-    if url.startswith("api/") or url == "API.md":
-        return f"{GITHUB_REPO}/blob/{ref}/core/std/{url}"
-    if url.startswith("../"):
-        return f"{GITHUB_REPO}/blob/{ref}/{url[3:]}"
-    return url
-
-
-def rewrite_spec_href(url: str, ref: str, spec_files: set[str]) -> str:
-    if "://" in url or url.startswith("#") or url.startswith("/"):
-        gh_spec = re.match(r"^https://github\.com/hirsel-lang/hirsel/blob/[^/]+/docs/spec/([a-z0-9_-]+\.md)(#.*)?$", url)
-        if gh_spec and gh_spec.group(1) in spec_files:
-            fname, frag = gh_spec.group(1), gh_spec.group(2) or ""
-            return f"/docs/spec/{frag}" if fname == "index.md" else f"/docs/spec/{fname[:-3]}/{frag}"
-        return url
-    path_part, hash_sep, frag = url.partition("#")
-    anchor = f"#{frag}" if hash_sep else ""
-    if path_part == "index.md":
-        return f"/docs/spec/{anchor}"
-    if path_part in spec_files:
-        return f"/docs/spec/{path_part[:-3]}/{anchor}"
-    if path_part.startswith("spec/") and path_part[5:] in spec_files:
-        fname = path_part[5:]
-        return f"/docs/spec/{anchor}" if fname == "index.md" else f"/docs/spec/{fname[:-3]}/{anchor}"
-    if path_part.startswith("../../"):
-        return f"{GITHUB_REPO}/blob/{ref}/{path_part[6:]}{anchor}"
-    if path_part.startswith("../"):
-        return f"{GITHUB_REPO}/blob/{ref}/docs/{path_part[3:]}{anchor}"
-    return f"{GITHUB_REPO}/blob/{ref}/docs/spec/{path_part}{anchor}"
 
 
 def parse_markdown_blocks(
@@ -870,6 +819,10 @@ def parse_markdown_blocks(
             if not s:
                 i += 1
                 continue
+            if am := HTML_ANCHOR_RE.match(s):
+                out.append(empty_block("anchor", id=unique_id(html_id(am.group(1)))))
+                i += 1
+                continue
             if s == "---" or s == "***":
                 out.append(empty_block("hr"))
                 i += 1
@@ -905,7 +858,7 @@ def parse_markdown_blocks(
                     lifted_h1 = True
                     i += 1
                     continue
-                hid = unique_id(slugify_github(raw_title))
+                hid = unique_id(html_id(slugify_github(raw_title)))
                 inls = parse_inlines(raw_title, ref, href_rewriter, sidenotes)
                 out.append(empty_block("heading", id=hid, level=max(2, lvl), look=max(2, lvl), inlines=inls))
                 if lvl == 2:
@@ -988,25 +941,38 @@ def parse_markdown_blocks(
                     i += 1
                 out.append(empty_block("table", headers=hdrs, rows=rows))
                 continue
-            # Unordered list
-            if BULLET_RE.match(s):
+            # List, nested through ListItem.blocks: an item owns every following line indented
+            # past its marker, and a nested list or code fence among them parses as its blocks.
+            if lm := LIST_ITEM_RE.match(line.expandtabs(4)):
+                base, ordered = len(lm.group(1)), lm.group(3) is not None
                 items: list[dict] = []
-                while i < n and (bm := BULLET_RE.match(lines[i].strip())):
-                    item_text = [bm.group(1)]
+                while i < n and (im := LIST_ITEM_RE.match(lines[i].expandtabs(4))) and len(im.group(1)) == base and (im.group(3) is not None) == ordered:
+                    item_text = [im.group(4)]
+                    body: list[str] = []
                     i += 1
-                    while i < n and lines[i].startswith("  ") and lines[i].strip() and not BULLET_RE.match(lines[i].strip()):
-                        item_text.append(lines[i].strip())
+                    while i < n:
+                        ln = lines[i].expandtabs(4)
+                        if not ln.strip():
+                            j = i
+                            while j < n and not lines[j].strip():
+                                j += 1
+                            if j < n and line_indent(lines[j]) > base:
+                                body.extend(lines[i:j])
+                                i = j
+                                continue
+                            break
+                        if line_indent(ln) <= base:
+                            break
+                        if not body and not LIST_ITEM_RE.match(ln) and not FENCE_RE.match(ln) and not ln.strip().startswith("|"):
+                            item_text.append(ln.strip())
+                        else:
+                            body.append(ln)
                         i += 1
-                    items.append({"inlines": parse_inlines(" ".join(item_text), ref, href_rewriter, sidenotes), "blocks": []})
-                out.append(empty_block("ul", items=items))
-                continue
-            # Ordered list
-            if ORDERED_RE.match(s):
-                items = []
-                while i < n and (om := ORDERED_RE.match(lines[i].strip())):
-                    items.append({"inlines": parse_inlines(om.group(2), ref, href_rewriter, sidenotes), "blocks": []})
-                    i += 1
-                out.append(empty_block("ol", items=items))
+                    items.append({
+                        "inlines": parse_inlines(" ".join(item_text), ref, href_rewriter, sidenotes),
+                        "blocks": parse_range(dedent_lines(body), False) if body else [],
+                    })
+                out.append(empty_block("ol" if ordered else "ul", items=items))
                 continue
             # Paragraph
             para_lines = [s]
@@ -1025,7 +991,7 @@ def parse_markdown_blocks(
                 continue
             if rm := RULE_PARA_RE.match(joined):
                 rule_title = rm.group(1).strip()
-                rid = unique_id(slugify_github(rule_title))
+                rid = unique_id(html_id(slugify_github(rule_title)))
                 out.append(empty_block("rule", id=rid, inlines=inls))
                 plain_txt = inlines_plain(inls)
                 sections.append({"anchor": rid, "title": rule_title, "level": 5, "text": plain_txt[:200], "terms": []})
@@ -1181,15 +1147,6 @@ class GalleryDomParser(HTMLParser):
 
 # ---- Stdlib signature reader ----------------------------------------------------------------
 
-def read_std_source(module: str, ref: str) -> str:
-    rel = f"core/std/{module.replace('.', '/')}.hirsel"
-    if ref == "main":
-        p = HIRSEL / rel
-        return p.read_text(encoding="utf-8") if p.is_file() else ""
-    proc = subprocess.run(["git", "show", f"{ref}:{rel}"], cwd=HIRSEL, capture_output=True)
-    return proc.stdout.decode("utf-8") if proc.returncode == 0 else ""
-
-
 def extract_signatures(source: str) -> dict[str, str]:
     out: dict[str, str] = {}
     for m in PUB_FN_RE.finditer(source):
@@ -1204,10 +1161,453 @@ def extract_signatures(source: str) -> dict[str, str]:
                 break
             j += 1
         sig = " ".join(source[m.end() : j].split())
-        if len(sig) > 120:
-            sig = sig[:119].rstrip() + "…"
         out.setdefault(m.group(1), sig)
     return out
+
+
+# ---- Docs pages from the route manifest -----------------------------------------------------
+
+SITE_GITHUB = "https://github.com/hirsel-lang/hirsel-site"
+# Ids the page chrome and the generated sections own; source headings never take them.
+CHROME_IDS = frozenset({
+    "content", "sidebar", "backdrop", "menuBtn", "drawerClose", "locStrip", "searchTg", "themeTg",
+    "copyInstall", "ctFoot", "cmdk", "cmdkInput", "cmdk-list", "cmdk-label", "cmdk-status",
+    "operations", "modules", "related", "inspect", "contracts", "chapters", "stdFilter",
+    "stdTable", "stdCount", "stdEmpty",
+})
+STD_TOTAL_RE = re.compile(r"^\|\s*\*\*total\*\*\s*\|\s*\*\*(\d+)\s+of\s+(\d+)\*\*\s*\|\s*\*\*(\d+)\*\*")
+EXCERPT_MAX = 140
+INSTALL_CMD = "curl -fsSL https://hirsel.ai/install.sh | sh"
+
+
+def text_node(text: str) -> dict:
+    return inl_node("text", text)
+
+
+def excerpt(text: str, limit: int = EXCERPT_MAX) -> str:
+    """At most `limit` characters, cut at a word boundary."""
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1]
+    if " " in cut:
+        cut = cut[: cut.rindex(" ")]
+    return cut.rstrip(" ,;:.") + "…"
+
+
+def first_sentence(text: str) -> str:
+    text = " ".join(text.split())
+    m = re.search(r"(?<=[.!?])\s", text)
+    return excerpt(text[: m.start()] if m else text)
+
+
+def doc_section(route: str) -> str:
+    if route.startswith("/docs/std/"):
+        return "std"
+    if route.startswith("/docs/spec/"):
+        return "spec"
+    return "docs"
+
+
+def doc_group(r: site_routes.Route) -> str:
+    if r.kind == "std" and r.route != "/docs/std/":
+        return "Reference › Standard library"
+    if r.kind == "spec" and r.route != "/docs/spec/":
+        return "Reference › Specification"
+    return r.group
+
+
+def source_urls(ref: str, r: site_routes.Route) -> tuple[str, str]:
+    """The source at the ref, and its edit page on the default branch."""
+    if not r.source:
+        return "", ""
+    if r.origin == "site":
+        return f"{SITE_GITHUB}/blob/main/{r.source}", f"{SITE_GITHUB}/edit/main/{r.source}"
+    return site_routes.github_url(ref, r.source), f"{site_routes.GITHUB_REPO}/edit/main/{r.source}"
+
+
+def split_link_line(md: str) -> tuple[str, str]:
+    """Remove a std contract's leading `[API overview](...)` paragraph and return it apart."""
+    lines = md.splitlines()
+    i = 0
+    while i < len(lines) and not lines[i].startswith("# "):
+        i += 1
+    i += 1
+    while i < len(lines) and not lines[i].strip():
+        i += 1
+    j = i
+    while j < len(lines) and lines[j].strip():
+        j += 1
+    para = " ".join(ln.strip() for ln in lines[i:j])
+    if not para.startswith("[API overview]("):
+        return md, ""
+    return "\n".join(lines[:i] + lines[j:]), para
+
+
+def strip_h1(md: str) -> str:
+    lines = md.splitlines()
+    for i, ln in enumerate(lines):
+        if ln.startswith("# "):
+            return "\n".join(lines[:i] + lines[i + 1 :])
+    return md
+
+
+def std_signatures(ref: str, sources: dict[str, list[str]], name: str) -> dict[str, str]:
+    """Every `pub fn` signature across the files that make up std module `name`."""
+    text = "\n".join(site_routes.read_source(ref, p) or "" for p in site_routes.std_source_paths(sources, name))
+    return extract_signatures(text)
+
+
+def heading_block(hid: str, text: str) -> dict:
+    return empty_block("heading", id=hid, level=2, look=2, inlines=[text_node(text)])
+
+
+def toc_item(anchor: str, text: str) -> dict:
+    return {"anchor": anchor, "text": [text_node(text)]}
+
+
+def card(title: str, subtitle: str, href: str, extra: str = "") -> dict:
+    return {"title": title, "subtitle": subtitle, "href": href, "extra": extra}
+
+
+def pager_link(r: site_routes.Route | None) -> dict | None:
+    return card(r.label, "", r.route) if r else None
+
+
+def sections_of(secs: list[dict]) -> list[dict]:
+    """Search sections: h2 and h3 headings, and spec rules wherever they sit."""
+    out = []
+    for sec in secs:
+        rule = RULE_RE.match(sec["title"] + " ")
+        if sec["level"] in (2, 3) or sec["level"] == 5 or (sec["level"] == 4 and rule):
+            out.append({**sec, "rule_id": rule.group(1) if rule else ""})
+    return out
+
+
+@dataclass
+class DocsBuild:
+    pages: list[dict]
+    nav: list[dict]
+    std_page: dict
+    secs: dict[str, list[dict]]  # route -> search sections
+
+
+def build_docs(man: site_routes.Manifest, ref: str, install_sh: str, ts_parser, ts_query) -> DocsBuild:
+    std_sources = site_routes.std_sources(ref)
+    std_by_name = {row.name: row for row in man.std}
+    index_md = man.texts["/docs/std/"]
+    pages: dict[str, dict] = {}
+    secs: dict[str, list[dict]] = {}
+
+    def parse(r: site_routes.Route, text: str, used: set[str], *, article: bool = False):
+        rw = lambda h, _r: site_routes.resolve_doc_link(man, r.source, h, origin=r.origin)
+        return parse_markdown_blocks(
+            text, parser=ts_parser, query=ts_query, ref=ref, label=r.source or r.route, used_ids=used,
+            href_rewriter=rw, article=article, tolerant=r.kind != "guide",
+        )
+
+    def page(r: site_routes.Route, **kw) -> dict:
+        src_url, edit_url = source_urls(ref, r)
+        base = {
+            "route": r.route, "kind": r.kind, "section": doc_section(r.route), "group": doc_group(r),
+            "title": r.label, "lead": [], "banner": [], "meta_links": [], "blocks": [], "toc": [],
+            "source_path": r.source, "source_url": src_url, "edit_url": edit_url, "alt_url": r.alt,
+            "ops": [], "extends_core": False, "check": None, "prev": None, "next": None,
+        }
+        base.update(kw)
+        return base
+
+    def release_banner_inlines(r: site_routes.Route, banner: list[dict]) -> list[dict]:
+        if banner or ref == "main" or r.origin != "hirsel":
+            return banner
+        return parse_inlines(site_routes.release_banner(ref)[2:], ref)
+
+    # Guides: the h1 is the title, the first paragraph the lead.
+    for r in man.of_kind("guide"):
+        text = man.texts[r.route]
+        if r.origin == "site":
+            text = site_routes.expand_site_source(text, ref, install_sh)
+        lead, blocks, toc, banner, s = parse(r, text, set(CHROME_IDS))
+        for k, blk in enumerate(blocks):
+            if blk["kind"] == "para" and inlines_plain(blk["inlines"]).strip() == "@installer":
+                blocks[k] = empty_block(
+                    "details_code", text=f"{len(install_sh.splitlines())} lines · POSIX sh",
+                    code=make_code_card(install_sh.splitlines(), "sh", ts_parser, ts_query, "install-sh"),
+                )
+        pages[r.route] = page(
+            r, title=site_routes.first_heading(text, r.label), lead=lead, blocks=blocks, toc=toc,
+            banner=release_banner_inlines(r, banner),
+            check=build_check_group("docs", r.slug, CHECK_DOCS.get(r.slug, []), ref),
+        )
+        secs[r.route] = sections_of(s)
+
+    # Std module contracts: operations first, then the contract prose.
+    for r in man.of_kind("std"):
+        if r.route == "/docs/std/":
+            continue
+        row = std_by_name[r.slug]
+        text, link_line = split_link_line(man.texts[r.route])
+        used = set(CHROME_IDS) | {f"op-{op}" for op in row.ops}
+        lead, blocks, toc, banner, s = parse(r, text, used)
+        sigs = std_signatures(ref, std_sources, row.name)
+        ops = [{"name": op, "signature": sigs.get(op, "")} for op in row.ops]
+        if ops:
+            toc = [toc_item("operations", "Operations")] + toc
+        pages[r.route] = page(
+            r, lead=lead, blocks=blocks, toc=toc, banner=release_banner_inlines(r, banner), ops=ops,
+            extends_core=row.extends_core,
+            meta_links=parse_inlines(link_line, ref, lambda h, _r: site_routes.resolve_doc_link(man, r.source, h)) if link_line else [],
+        )
+        secs[r.route] = sections_of(s)
+
+    # The std index: module table, related contracts and inspection (rendered by Hirsel from
+    # StdPageData), then API.md's shared prose under "Contracts".
+    total_mod = total_ext = total_ops = 0
+    for line in index_md.splitlines():
+        if tm := STD_TOTAL_RE.match(line.strip()):
+            total_ext, total_mod, total_ops = int(tm.group(1)), int(tm.group(2)), int(tm.group(3))
+    table_rows = [row for row in man.std if not row.related]
+    if not total_mod:
+        total_mod = len(table_rows)
+        total_ext = sum(row.extends_core for row in table_rows)
+        total_ops = sum(row.ops_count for row in table_rows)
+    std_route = man.get("/docs/std/")
+    overview_md = site_routes.read_source(ref, site_routes.STD_OVERVIEW) or ""
+    overview_src = site_routes.Route(std_route.route, site_routes.STD_OVERVIEW, "", "Reference", 30, True, "std", "")
+    _l, api_blocks, api_toc, _b, api_s = parse(overview_src, strip_h1(overview_md), set(CHROME_IDS), article=True)
+    pages["/docs/std/"] = page(
+        std_route,
+        lead=[text_node(f"Every std module and its operations: {total_mod} modules, {total_ext} of them extending core, and {total_ops} operations. Run "),
+              inl_node("code_w", "hirsel inspect --std --interface"), text_node(" for the exact signatures your installed binary compiles against.")],
+        banner=release_banner_inlines(std_route, []),
+        blocks=[heading_block("contracts", "Contracts")] + api_blocks,
+        toc=[toc_item("modules", "Modules"), toc_item("related", "Related contracts"),
+             toc_item("inspect", "Exact signatures"), toc_item("contracts", "Contracts")] + api_toc,
+        check=build_check_group("std", "std", CHECK_STD, ref),
+    )
+    secs["/docs/std/"] = sections_of(api_s)
+    std_page = {
+        "total_modules": total_mod,
+        "total_extends": total_ext,
+        "total_ops": total_ops,
+        "modules": [
+            {"name": row.name, "anchor": "std-" + row.name.replace("/", "-"), "href": f"/docs/std/{row.name}/",
+             "extends_core": row.extends_core, "ops_count": row.ops_count, "ops": ", ".join(row.ops)}
+            for row in table_rows
+        ],
+        "related": [card(row.name, "", f"/docs/std/{row.name}/") for row in man.std if row.related],
+        "inspect_code": make_code_card([
+            "hirsel inspect --core --interface   # exact core signatures",
+            "hirsel inspect --std --interface    # exact std signatures and core extensions",
+        ], "sh", ts_parser, ts_query, "std-inspect"),
+    }
+
+    # Std directories without a contract of their own (sim/) list their modules.
+    for group in man.std_groups:
+        rows = [row for row in man.std if row.name.startswith(f"{group}/")]
+        route = f"/docs/std/{group}/"
+        gr = site_routes.Route(route, "", "", "Reference", 31, True, "std", group)
+        header = [{"numeric": False, "inlines": [text_node(h)]} for h in ("Module", "Extends", "Ops", "Operations")]
+        body = [[
+            {"numeric": False, "inlines": [inl_node("link", href=f"/docs/std/{row.name}/", children=[inl_node("code", row.name)])]},
+            {"numeric": False, "inlines": [text_node("yes" if row.extends_core else "")]},
+            {"numeric": True, "inlines": [text_node(str(row.ops_count))]},
+            {"numeric": False, "inlines": [text_node(", ".join(row.ops))]},
+        ] for row in rows]
+        pages[route] = page(
+            gr, lead=[text_node(f"The {len(rows)} "), inl_node("code", f"{group}/"), text_node(" modules. Each has its own contract.")],
+            blocks=[heading_block("modules", "Modules"), empty_block("table", headers=header, rows=body)],
+            toc=[toc_item("modules", "Modules")],
+        )
+        secs[route] = []
+
+    # The spec index lists its chapters before index.md's prose; chapters follow.
+    spec_route = man.get("/docs/spec/")
+    chapters = man.of_kind("spec")[1:]
+    lead, blocks, toc, banner, s = parse(spec_route, man.texts["/docs/spec/"], set(CHROME_IDS))
+    pages["/docs/spec/"] = page(
+        spec_route, lead=lead, banner=release_banner_inlines(spec_route, banner),
+        blocks=[heading_block("chapters", f"All chapters ({len(chapters)})"),
+                empty_block("spec_grid", cards=[card(c.label, c.source, c.route) for c in chapters])] + blocks,
+        toc=[toc_item("chapters", f"All chapters ({len(chapters)})")] + toc,
+        check=build_check_group("spec-index", "spec-index", CHECK_SPEC_INDEX, ref),
+    )
+    secs["/docs/spec/"] = sections_of(s)
+    for r in chapters:
+        lead, blocks, toc, banner, s = parse(r, man.texts[r.route], set(CHROME_IDS))
+        pages[r.route] = page(
+            r, lead=lead, blocks=blocks, toc=toc, banner=release_banner_inlines(r, banner),
+            check=build_check_group("spec", r.slug, CHECK_CHAPTERS.get(r.slug, []), ref),
+        )
+        secs[r.route] = sections_of(s)
+
+    # The hub: one card grid per sidebar group, each card's id its slug, so links to the old
+    # single page's parts (/docs/#language) land on the part's card.
+    hub = man.get("/docs/")
+    hub_blocks: list[dict] = []
+    for group in site_routes.GROUPS:
+        routes = [r for r in man.routes if r.group == group and r.route != "/docs/" and (r.kind != "std" or r.route == "/docs/std/") and (r.kind != "spec" or r.route == "/docs/spec/")]
+        if not routes:
+            continue
+        cards = []
+        for r in routes:
+            if r.route == "/docs/std/":
+                sub = f"Contracts and operations for all {total_mod} modules."
+            elif r.route == "/docs/spec/":
+                sub = f"The normative rules, in {len(chapters)} chapters."
+            else:
+                sub = first_sentence(inlines_plain(pages[r.route]["lead"]))
+            cards.append(card(r.label, sub, r.route, r.slug))
+        hub_blocks.append(heading_block(group.lower(), group))
+        hub_blocks.append(empty_block("nav_cards", cards=cards))
+    agents_md = (
+        "**For coding agents.** Start from [`llms.txt`](/llms.txt), or fetch everything in one file from "
+        "[`llms-full.txt`](/llms-full.txt). The language, the cookbook and the std index are plain Markdown at "
+        "[`/primer.md`](/primer.md), [`/cookbook.md`](/cookbook.md) and [`/api-index.md`](/api-index.md), and "
+        "every docs page links its own Markdown under its title. Run `hirsel explain primer` from your installed binary."
+    )
+    hub_blocks.append(empty_block("callout", text="callout note", blocks=[empty_block("para", inlines=parse_inlines(agents_md, ref))]))
+    pages["/docs/"] = page(
+        hub, title="Documentation",
+        lead=[text_node("Install Hirsel, learn the language, and look up any std module or spec rule.")],
+        blocks=hub_blocks,
+        toc=[toc_item(g.lower(), g) for g in site_routes.GROUPS if any(b["id"] == g.lower() for b in hub_blocks)],
+    )
+    secs["/docs/"] = []
+
+    # Pagers: guides and the two indexes in sidebar order; std modules alphabetically after the
+    # std index; spec chapters in chapter order after the spec index.
+    main_seq = [r for r in man.routes if r.kind in ("guide", "site") or r.route in ("/docs/std/", "/docs/spec/")]
+    std_seq = [std_route] + [r for r in man.of_kind("std") if r.route != "/docs/std/"]
+    spec_seq = [spec_route] + chapters
+    for seq, skip_first in ((main_seq, False), (std_seq, True), (spec_seq, True)):
+        for k, r in enumerate(seq):
+            if skip_first and k == 0:
+                continue
+            pages[r.route]["prev"] = pager_link(seq[k - 1] if k > 0 else None)
+            pages[r.route]["next"] = pager_link(seq[k + 1] if k + 1 < len(seq) else None)
+
+    # Sidebar: guides by group; std and spec as trees under Reference.
+    def item(href: str, label: str, count: int = 0, children: list[dict] | None = None) -> dict:
+        return {"href": href, "label": label, "tag": "", "count": count, "children": children or []}
+
+    std_children = [item("/docs/std/", "Overview")]
+    for r in sorted([r for r in man.of_kind("std") if r.route != "/docs/std/"] + [
+        site_routes.Route(f"/docs/std/{g}/", "", "", "Reference", 31, True, "std", g) for g in man.std_groups
+    ], key=lambda r: r.label):
+        std_children.append(item(r.route, r.label))
+    nav: list[dict] = []
+    for group in site_routes.GROUPS:
+        items = []
+        for r in man.routes:
+            if r.group != group:
+                continue
+            if r.route == "/docs/std/":
+                items.append(item(r.route, r.label, len(man.std), std_children))
+            elif r.route == "/docs/spec/":
+                items.append(item(r.route, r.label, len(chapters), [item(r.route, "Overview")] + [item(c.route, c.label) for c in chapters]))
+            elif r.kind in ("guide", "site"):
+                items.append(item(r.route, r.label))
+        if items:
+            nav.append({"label": group, "items": items})
+
+    order = {r.route: k for k, r in enumerate(man.routes)}
+    ordered = sorted(pages.values(), key=lambda p: (order.get(p["route"], len(order)), p["route"]))
+    return DocsBuild(ordered, nav, std_page, secs)
+
+
+QUICK_JUMPS = (
+    ("Language", "/docs/language/", "The whole language on one page: syntax, ownership, capabilities and budgets", "", ""),
+    ("Cookbook", "/docs/cookbook/", "Tested, task-shaped recipes", "", ""),
+    ("Specification", "/docs/spec/", "The normative chapters and every rule ID", "", ""),
+    ("Standard library", "/docs/std/", "Every std module and its operations", "", ""),
+    ("Packages", "https://pkg.hirsel.ai", "The package registry: signed, capability-audited libraries", "", ""),
+    ("Copy install command", "", INSTALL_CMD, INSTALL_CMD, "Install command copied"),
+    ("Gallery", "/gallery/", "Systems and live Wasm playgrounds built in Hirsel", "", ""),
+    ("Releases", "/releases/", "Toolchain channels, signing keys and tagged releases", "", ""),
+    ("Blog", "/blog/", "Notes on Hirsel's language, compiler and runtime", "", ""),
+)
+
+FLAG_CODE = 1
+FLAG_TOP = 2
+SEARCH_BUDGET_RAW = 640 * 1000
+# Compressed budget, measured with gzip -9: never smaller than brotli for this JSON, so a
+# conservative bound for what the CDN serves.
+SEARCH_BUDGET_COMPRESSED = 200 * 1000
+
+
+def build_search_index(ref: str, docs: DocsBuild, content: "Content", blog_secs: dict[str, list[dict]]) -> dict:
+    """Search index v2 (pages, then entries pointing at them), in docs, std, spec, blog, gallery
+    order, so ties in ranking keep that order."""
+    p: list[list] = []
+    e: list[list] = []
+
+    def add_page(url: str, title: str, cat: str, crumb: str) -> int:
+        p.append([url, title, cat, crumb])
+        return len(p) - 1
+
+    def add_secs(pi: int, sections: list[dict], cat: str) -> None:
+        for sec in sections:
+            flags = 0
+            e.append([pi, sec["anchor"], sec["title"], excerpt(sec["text"]), "", flags, sec.get("rule_id", ""), ""])
+
+    by_section = {"docs": [], "std": [], "spec": []}
+    for page in docs.pages:
+        by_section[page["section"]].append(page)
+    for page in by_section["docs"]:
+        pi = add_page(page["route"], page["title"], "docs", page["group"])
+        e.append([pi, "", page["title"], excerpt(inlines_plain(page["lead"])), "", FLAG_TOP, "", ""])
+        add_secs(pi, docs.secs[page["route"]], "docs")
+    for page in by_section["std"]:
+        pi = add_page(page["route"], page["title"], "std", page["group"])
+        if page["route"] == "/docs/std/":
+            e.append([pi, "", page["title"], excerpt(inlines_plain(page["lead"])), "std stdlib", FLAG_TOP, "", ""])
+        else:
+            names = [op["name"] for op in page["ops"]]
+            summary = f"{len(names)} operations: {', '.join(names)}" if names else inlines_plain(page["lead"])
+            e.append([pi, "", page["title"], excerpt(summary), " ".join(names), FLAG_CODE | FLAG_TOP, "", page["title"]])
+            for op in page["ops"]:
+                e.append([pi, f"op-{op['name']}", f"{page['title']}.{op['name']}", excerpt(op["name"] + op["signature"]),
+                          page["title"], FLAG_CODE, "", op["name"]])
+        add_secs(pi, docs.secs[page["route"]], "std")
+    for page in by_section["spec"]:
+        pi = add_page(page["route"], page["title"], "spec", page["group"])
+        e.append([pi, "", page["title"], excerpt(inlines_plain(page["lead"])), "spec", FLAG_TOP, "", ""])
+        add_secs(pi, docs.secs[page["route"]], "spec")
+    pi = add_page("/blog/", "Blog", "blog", "Blog")
+    e.append([pi, "", "Blog", "Notes on Hirsel's language, compiler, runtime, and the systems built with it.", "", FLAG_TOP, "", ""])
+    for post in content.posts:
+        pi = add_page(f"/blog/{post.slug}/", post.meta["title"], "blog", "Blog")
+        e.append([pi, "", post.meta["title"], excerpt(post.meta["lede"]), " ".join(post.meta["tags"]), FLAG_TOP, "", ""])
+        add_secs(pi, sections_of(blog_secs[post.slug]), "blog")
+    gi = add_page("/gallery/", "Built in Hirsel", "gallery", "Gallery")
+    e.append([gi, "", "Built in Hirsel", "Systems, libraries and live browser playgrounds built in Hirsel.", "gallery", FLAG_TOP, "", ""])
+    for entry in content.entries:
+        e.append([gi, entry.slug, entry.meta["title"], excerpt(entry.meta["summary"]), "", 0, "", ""])
+    for gp in PAGES:
+        pi = add_page(f"/gallery/{gp.slug}/", gp.title, "gallery", "Gallery")
+        e.append([pi, "", gp.title, excerpt(gp.description), "", FLAG_TOP, "", ""])
+    ri = add_page("/releases/", "Releases", "docs", "Releases")
+    e.append([ri, "", "Releases", "Toolchain channels, signing keys and tagged releases.", "download", FLAG_TOP, "", ""])
+    return {"v": 2, "ref": ref, "n": len(e), "p": p, "e": e}
+
+
+def write_search_index(out_dir: Path, index: dict) -> bytes:
+    raw = json.dumps(index, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    if len(raw) > SEARCH_BUDGET_RAW:
+        raise SystemExit(f"site_data: {INDEX_NAME} is {len(raw)} bytes, over the {SEARCH_BUDGET_RAW}-byte budget")
+    packed = len(gzip.compress(raw, 9))
+    if packed > SEARCH_BUDGET_COMPRESSED:
+        raise SystemExit(f"site_data: {INDEX_NAME} is {packed} bytes gzipped, over the {SEARCH_BUDGET_COMPRESSED}-byte budget")
+    (out_dir / INDEX_NAME).write_bytes(raw)
+    return raw
+
+
+def asset_digest(*parts: bytes) -> str:
+    h = hashlib.sha256()
+    for part in parts:
+        h.update(part)
+    return h.hexdigest()[:12]
 
 
 # ---- Main builder ---------------------------------------------------------------------------
@@ -1223,257 +1623,14 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
             print(f"site_data: {e}", file=sys.stderr)
         sys.exit(f"site_data: {len(errors) + len(ck_errs)} breach(es)")
 
-    primer_md = (out_dir / "primer.md").read_text(encoding="utf-8")
-    cookbook_md = (out_dir / "cookbook.md").read_text(encoding="utf-8")
-    api_index_md = (out_dir / "api-index.md").read_text(encoding="utf-8")
     install_sh = (out_dir / "install.sh").read_text(encoding="utf-8")
-
-    spec_files = list_spec_files(ref)
-    spec_set = set(spec_files)
-    human_href = lambda url, r: rewrite_human_href(url, r, spec_set)
-    spec_href = lambda url, r: rewrite_spec_href(url, r, spec_set)
+    man = site_routes.manifest(ref)
 
     with tempfile.TemporaryDirectory(prefix="site-data-") as temp:
         _g, ts_parser, ts_query = load_grammar(temp)
 
-        # ---- 1. Docs parts ------------------------------------------------------------------
-        used_docs_ids: set[str] = {
-            "architecture", "install", "language", "cookbook", "tooling", "packages",
-            "collapsed-backend-and-store", "checked-capabilities",
-            "deterministic-simulation-and-replay", "fast-output-and-hard-caps",
-            "first-place", "first-project", "options", "source",
-            "hirsel-explain", "hirsel-prof", "record-and-replay", "aarch64-cross-compiling",
-            "browsing-and-adding", "auditing-authority", "enrolling-and-publishing",
-        }
-        primer_lead, primer_blocks, primer_toc, primer_banner, primer_secs = parse_markdown_blocks(
-            primer_md, parser=ts_parser, query=ts_query, ref=ref, label="docs/PRIMER.md",
-            used_ids=used_docs_ids, href_rewriter=human_href,
-        )
-        cook_lead, cook_blocks, cook_toc, cook_banner, cook_secs = parse_markdown_blocks(
-            cookbook_md, parser=ts_parser, query=ts_query, ref=ref, label="docs/COOKBOOK.md",
-            used_ids=used_docs_ids, href_rewriter=human_href,
-        )
-
-        card = lambda lines, lang, lbl: empty_block("code", code=make_code_card(lines, lang, ts_parser, ts_query, lbl))
-        h2 = lambda hid, md: empty_block("heading", id=hid, level=2, look=2, inlines=parse_inlines(md, ref, human_href))
-        p_blk = lambda md: empty_block("para", inlines=parse_inlines(md, ref, human_href))
-
-        tag_ex = ref if ref != "main" else "v0.4.2-pre"
-        maint = " --quiesced" if "\n# bootstrap_tag=" in install_sh else ""
-        arch_blocks = [
-            h2("collapsed-backend-and-store", "Collapsed backend and store"),
-            p_blk("A Runner Place compiles your schema and endpoints alongside live queries and periodic jobs using `store@1`, a copy-on-write B+tree engine written in Hirsel. Reads run on snapshots while a single fenced writer orders mutations through a checksummed journal. Durability beyond local disk relies on S3-compatible object storage alone, giving you point-in-time recovery without running a database cluster on the side."),
-            h2("checked-capabilities", "Checked capabilities"),
-            p_blk("Every host resource enters as an explicit parameter: `Dir`, `Net`, `Clock`, `Random`, `Secret`, `Env`, `Tasks`, and `Foreign`. Functions without a capability parameter cannot reach that host surface, and `hirsel.hcfg` lists the exact grants a program receives at launch."),
-            h2("deterministic-simulation-and-replay", "Deterministic simulation and replay"),
-            p_blk("One build behaves identically for the same inputs and limits, including step counts and where it runs out of memory, unless it calls native `Foreign` code or a run stop ends it. Replace host capabilities with `std.sim` and run `hirsel test --sim --seeds 100` to exercise crashes, network splits and S3 recovery without a network or a disk. Capture production runs with `hirsel run --record` and reproduce them offline with `hirsel tape replay`, which takes no grants."),
-            h2("fast-output-and-hard-caps", "Fast output and hard caps"),
-            p_blk("Dev builds use Cranelift, release output uses LLVM, and neither needs a garbage collector or lifetime annotations. Wrap untrusted work in `bound bytes` and `bound steps` so runaway inputs return catchable errors instead of killing the host."),
-        ]
-        install_blocks = [
-            card(["curl -fsSL https://hirsel.ai/install.sh | sh"], "sh", "install-one-liner"),
-            empty_block("info_grid", cards=[
-                {"title": "Linux", "subtitle": "x86_64 with glibc 2.28+. Linux on musl is not yet supported.", "href": "", "extra": ""},
-                {"title": "macOS", "subtitle": "Apple Silicon (aarch64-apple-darwin), macOS 26 or later. Ad-hoc signed; curl | sh needs no extra step.", "href": "", "extra": ""},
-            ]),
-            h2("first-place", "Your first Place"),
-            p_blk("Run `hirsel new app --place` to create a stateful backend with a durable table, a live browser view, local JWT auth, simulated S3 storage, and tests. Use `hirsel new hello` when you want a small standalone binary without Runner."),
-            card(["hirsel new app --place", "cd app", "hirsel test", "hirsel sdk ts . --output .bindings", "hirsel dev"], "sh", "install-first-place"),
-            h2("first-project", "Your first project"),
-            p_blk("`hirsel new` scaffolds a package with `hirsel.hcfg`, `main.hirsel` and `tests.hirsel`:"),
-            card(["hirsel new hello && cd hello", "hirsel check     # types, ownership, capabilities and bounds", "hirsel test      # every @test in its own process", "hirsel run       # build a native binary and run it", "hirsel build --release -o hello"], "sh", "install-quickstart"),
-            h2("options", "Pin a version or uninstall"),
-            p_blk("Pin a release, choose an install prefix, or leave your shell rc files alone:"),
-            card([
-                "# Pin a specific release tag",
-                f"curl -fsSL https://hirsel.ai/install.sh | env HIRSEL_VERSION={tag_ex} sh",
-                "",
-                "# Custom install directory (default: $HOME/.hirsel)",
-                'curl -fsSL https://hirsel.ai/install.sh | env HIRSEL_INSTALL_DIR="$HOME/my hirsel" sh',
-                "",
-                "# Skip editing shell rc files (.bashrc / .zshrc / fish)",
-                "curl -fsSL https://hirsel.ai/install.sh | sh -s -- --no-modify-path",
-            ], "sh", "install-options"),
-            card([f"curl -fsSL https://hirsel.ai/install.sh | sh -s -- --uninstall{maint}"], "sh", "install-uninstall"),
-            h2("source", "Read the installer"),
-            p_blk("The installer served at `https://hirsel.ai/install.sh` is shown verbatim below."),
-            empty_block("details_code", text=f"{len(install_sh.splitlines())} lines · POSIX sh", code=make_code_card(install_sh.splitlines(), "sh", ts_parser, ts_query, "install-sh")),
-        ]
-        tooling_blocks = [
-            h2("hirsel-explain", "`hirsel explain`"),
-            p_blk("When the compiler refuses code, it prints a short rule code (such as `OWN-7`). Run `hirsel explain RULE` to print the rule and a refused example from the installed binary. See the [diagnostics specification](/docs/spec/diagnostics/)."),
-            card([
-                "hirsel explain OWN-7               # normative rule + refused example",
-                "hirsel explain clock               # find core & std module declarations",
-                "hirsel explain --list              # list every rule ID (--json supported)",
-                "hirsel inspect --std --interface   # exact std signatures for this binary",
-            ], "sh", "tooling-explain"),
-            h2("hirsel-prof", "`hirsel prof`"),
-            p_blk("`hirsel prof` captures portable SQLite profiles (`.hprof`) from live runs and deterministic tape replays (`prof replay --mem=exact`). See the [profiling specification](/docs/spec/profiling/)."),
-            card([
-                "hirsel prof run . --release --pmu cycles,branch-misses --out run1.hprof -- ARGS",
-                "hirsel prof replay . --tape run.tape --mem=exact --out mem.hprof",
-                "hirsel prof top run1.hprof --limit 10",
-            ], "sh", "tooling-prof"),
-            h2("record-and-replay", "Record and replay"),
-            p_blk(f"Pass `--record FILE.tape` to record every host provider input and delivery of a run into an owner-only tape file. Replay the tape with `hirsel tape replay`, which takes no grants. Full rules live in [docs/recording.md]({GITHUB_REPO}/blob/{ref}/docs/recording.md)."),
-            card([
-                "hirsel run app --record session.tape --dir inputs --grant Stdout -- input.json",
-                "hirsel tape replay app --tape session.tape",
-                "hirsel test app --replay",
-            ], "sh", "tooling-replay"),
-            h2("aarch64-cross-compiling", "AArch64 cross-compiling"),
-            p_blk("The installed toolchain ships runtime archives and link kits for `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu` and `aarch64-apple-darwin`. See [the CLI specification](/docs/spec/cli/)."),
-            card([
-                "hirsel build app --release --target aarch64-unknown-linux-gnu -o app-arm64",
-                "hirsel build app --release --target aarch64-apple-darwin -o app-mac",
-            ], "sh", "tooling-aarch64"),
-        ]
-        packages_blocks = [
-            h2("browsing-and-adding", "Browsing and adding packages"),
-            p_blk("Inspect any library in the browser at `https://pkg.hirsel.ai/p/<name>@<major>`, or search at [`https://pkg.hirsel.ai/search`](https://pkg.hirsel.ai/search). No configuration is needed: Hirsel's built-in registry route already points at `https://pkg.hirsel.ai`."),
-            card(["hirsel add hirsel.ai/archive@1", "hirsel update"], "sh", "packages-add"),
-            h2("auditing-authority", "Auditing package authority"),
-            p_blk("Every package row in `hirsel.hcfg` declares an `authority` list. Pure libraries work with `authority: []`. Run `hirsel audit` to check the entire closure against its declared ceilings."),
-            card(["hirsel audit", "hirsel audit --json"], "sh", "packages-audit"),
-            h2("enrolling-and-publishing", "Enrolling a scope and publishing"),
-            p_blk("Once enrolled, publish a single member or a full workspace in dependency order. Read the [registry specification](/docs/spec/registry/) and [packages specification](/docs/spec/packages/)."),
-            card(["hirsel publish", "hirsel publish --workspace"], "sh", "packages-publish"),
-        ]
-
-        docs_parts = [
-            {"number": 1, "id": "architecture", "title": "Architecture", "lead": parse_inlines("Hirsel collapses your HTTP server, database, live subscriptions, and scheduled jobs into one executable. Four design choices hold the stack together.", ref), "banner": [], "blocks": arch_blocks, "check": build_check_group("docs", "architecture", CHECK_DOCS["architecture"], ref)},
-            {"number": 2, "id": "install", "title": "Install", "lead": parse_inlines("One toolchain bundles Cranelift, LLVM, the standard library, the simulation runtime, the profiler, and a link kit alongside `store@1` and `runner@1`.", ref), "banner": [], "blocks": install_blocks, "check": None},
-            {"number": 3, "id": "language", "title": "Language", "lead": primer_lead, "banner": primer_banner, "blocks": primer_blocks, "check": build_check_group("docs", "language", CHECK_DOCS["language"], ref)},
-            {"number": 4, "id": "cookbook", "title": "Cookbook", "lead": cook_lead, "banner": cook_banner, "blocks": cook_blocks, "check": build_check_group("docs", "cookbook", CHECK_DOCS["cookbook"], ref)},
-            {"number": 5, "id": "tooling", "title": "Tooling", "lead": parse_inlines("Built-in CLI tools for inspecting rules, sampling CPU and replay memory, recording and replaying runs, and cross-compiling.", ref), "banner": [], "blocks": tooling_blocks, "check": build_check_group("docs", "tooling", CHECK_DOCS["tooling"], ref)},
-            {"number": 6, "id": "packages", "title": "Packages and registry", "lead": parse_inlines("The public registry at [`https://pkg.hirsel.ai`](https://pkg.hirsel.ai) serves signed, content-addressed libraries with verified public interfaces and capability audits.", ref), "banner": [], "blocks": packages_blocks, "check": build_check_group("docs", "packages", CHECK_DOCS["packages"], ref)},
-        ]
-
-        mk_toc = lambda pairs: [{"anchor": a, "text": parse_inlines(t, ref)} for a, t in pairs]
-        docs_groups = [
-            {"label": "Architecture", "part_id": "architecture", "items": mk_toc([("collapsed-backend-and-store", "Collapsed backend and store"), ("checked-capabilities", "Checked capabilities"), ("deterministic-simulation-and-replay", "Deterministic simulation and replay"), ("fast-output-and-hard-caps", "Fast output and hard caps")])},
-            {"label": "Install", "part_id": "install", "items": mk_toc([("first-place", "Your first Place"), ("first-project", "Your first project"), ("options", "Pin a version or uninstall"), ("source", "Read the installer")])},
-            {"label": "Language", "part_id": "language", "items": primer_toc},
-            {"label": "Cookbook", "part_id": "cookbook", "items": cook_toc},
-            {"label": "Tooling", "part_id": "tooling", "items": mk_toc([("hirsel-explain", "`hirsel explain`"), ("hirsel-prof", "`hirsel prof`"), ("record-and-replay", "Record & replay"), ("aarch64-cross-compiling", "AArch64 cross-compiling")])},
-            {"label": "Packages", "part_id": "packages", "items": mk_toc([("browsing-and-adding", "Browsing and adding packages"), ("auditing-authority", "Auditing package authority"), ("enrolling-and-publishing", "Enrolling a scope and publishing")])},
-        ]
-
-        # ---- 2. Std page --------------------------------------------------------------------
-        row_re = re.compile(r"^\|\s*\[([^\]]+)\]\(([^)]+)\)\s*\|\s*(yes|)\s*\|\s*(\d+)\s*\|\s*(.*?)\s*\|$")
-        total_re = re.compile(r"^\|\s*\*\*total\*\*\s*\|\s*\*\*(\d+)\s+of\s+(\d+)\*\*\s*\|\s*\*\*(\d+)\*\*")
-        rel_re = re.compile(r"^-\s*\[([^\]]+)\]\(([^)]+)\)$")
-        std_modules: list[dict] = []
-        std_related: list[dict] = []
-        std_search_index: list[list] = []
-        total_mod = total_ext = total_ops = 0
-        in_rel = False
-        for line in api_index_md.splitlines():
-            s = line.strip()
-            if s.startswith("## Related module contracts"):
-                in_rel = True
-                continue
-            if in_rel:
-                if rm := rel_re.match(s):
-                    std_related.append({"title": rm.group(1), "subtitle": "", "href": rewrite_human_href(rm.group(2), ref, spec_set), "extra": ""})
-                continue
-            if m := row_re.match(s):
-                mod, href, ext, ops_n, ops = m.groups()
-                anchor = f"std-{mod}"
-                std_modules.append({
-                    "name": mod,
-                    "anchor": anchor,
-                    "href": rewrite_human_href(href, ref, spec_set),
-                    "extends_core": ext == "yes",
-                    "ops_count": int(ops_n),
-                    "ops": ops,
-                    "search_blob": f"{mod} {ops}".lower(),
-                })
-                sigs = extract_signatures(read_std_source(mod, ref))
-                flat: list[str] = []
-                for op in (o.strip() for o in ops.split(",") if o.strip()):
-                    flat.extend([op, sigs.get(op, "")])
-                std_search_index.append([mod, anchor, flat])
-                continue
-            if tm := total_re.match(s):
-                total_ext, total_mod, total_ops = int(tm.group(1)), int(tm.group(2)), int(tm.group(3))
-        if not total_mod:
-            total_mod = len(std_modules)
-            total_ext = sum(1 for m in std_modules if m["extends_core"])
-            total_ops = sum(m["ops_count"] for m in std_modules)
-
-        std_page = {
-            "total_modules": total_mod,
-            "total_extends": total_ext,
-            "total_ops": total_ops,
-            "overview_url": f"{GITHUB_REPO}/blob/{ref}/core/std/API.md",
-            "modules": std_modules,
-            "related": std_related,
-            "inspect_code": make_code_card([
-                "hirsel inspect --core --interface   # exact core signatures",
-                "hirsel inspect --std --interface    # exact std signatures and core extensions",
-            ], "sh", ts_parser, ts_query, "std-inspect"),
-            "check": build_check_group("std", "std", CHECK_STD, ref),
-        }
-
-        # ---- 3. Spec index + chapters -------------------------------------------------------
-        raw_spec: dict[str, str] = {}
-        for fname in spec_files:
-            txt = read_spec_file(ref, fname)
-            if txt is not None:
-                raw_spec[fname] = txt
-        index_md = raw_spec.get("index.md", "# Hirsel Specification\n")
-        avail = {f for f in raw_spec if f != "index.md"}
-        ordered: list[str] = []
-        seen_ch: set[str] = set()
-        for m in re.finditer(r"\]\(([a-z0-9_-]+\.md)(?:#[^)]*)?\)", index_md):
-            if m.group(1) in avail and m.group(1) not in seen_ch:
-                ordered.append(m.group(1))
-                seen_ch.add(m.group(1))
-        for f in sorted(avail):
-            if f not in seen_ch:
-                ordered.append(f)
-
-        idx_used: set[str] = {"chapters"}
-        idx_lead, idx_blocks, idx_toc, idx_banner, idx_secs = parse_markdown_blocks(
-            index_md, parser=ts_parser, query=ts_query, ref=ref, label="docs/spec/index.md",
-            used_ids=idx_used, href_rewriter=spec_href, tolerant=True,
-        )
-        chapters_data: list[dict] = []
-        chapter_secs_map: dict[str, list[dict]] = {}
-        for fname in ordered:
-            stem = fname[:-3]
-            md_txt = raw_spec[fname]
-            title = next((ln.strip()[2:].strip() for ln in md_txt.splitlines() if ln.strip().startswith("# ")), stem.replace("-", " ").title())
-            hid = slugify_github(title)
-            ch_used = {hid}
-            ch_lead, ch_blocks, ch_toc, ch_banner, ch_secs = parse_markdown_blocks(
-                md_txt, parser=ts_parser, query=ts_query, ref=ref, label=f"docs/spec/{fname}",
-                used_ids=ch_used, href_rewriter=spec_href, tolerant=True,
-            )
-            chapter_secs_map[stem] = ch_secs
-            chapters_data.append({
-                "stem": stem,
-                "filename": fname,
-                "title": title,
-                "heading_id": hid,
-                "source_url": f"{GITHUB_REPO}/blob/{ref}/docs/spec/{fname}",
-                "lead": ch_lead,
-                "banner": ch_banner,
-                "blocks": ch_blocks,
-                "toc": ch_toc,
-                "check": build_check_group("spec", stem, CHECK_CHAPTERS.get(stem, []), ref),
-            })
-
-        spec_index = {
-            "lead": idx_lead,
-            "banner": idx_banner,
-            "blocks": idx_blocks,
-            "toc": [{"anchor": "chapters", "text": [inl_node("text", f"All chapters ({len(chapters_data)})")]}] + idx_toc,
-            "chapters": chapters_data,
-            "check": build_check_group("spec-index", "spec-index", CHECK_SPEC_INDEX, ref),
-        }
+        # ---- 1-3. Docs pages, the sidebar and the std index from the route manifest ----------
+        docs = build_docs(man, ref, install_sh, ts_parser, ts_query)
 
         # ---- 4. Gallery pages (E7: checkout pinned repos + build Wasm SDKs!) ----------------
         gallery_pages_data: list[dict] = []
@@ -1749,77 +1906,14 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
             "rows": rel_rows,
         }
 
-        # ---- 8. Search index (both _site/search-index.json and SiteData.search_entries) -----
-        s_pages: list[list] = [
-            ["/", "Hirsel", "Home", "home", "Your backend, database, queues, realtime and auth compile into one native binary.", "Home"],
-            ["/docs/", "Hirsel docs", "Docs", "docs", "Architecture, install, language, cookbook, tooling, and packages.", "Docs"],
-            ["/docs/std/", "Standard library", "Stdlib", "std", f"Every std module and operation ({total_mod} modules, {total_ops} operations).", "Stdlib"],
-            ["/docs/spec/", "Specification reference", "Spec", "spec", f"Normative Hirsel specification across {len(chapters_data)} chapters.", "Spec"],
-            ["/gallery/", "Built in Hirsel", "Gallery", "gallery", "Systems, libraries, and live browser playgrounds built in Hirsel.", "Gallery"],
-            ["/blog/", "Blog", "Blog", "blog", "Notes on Hirsel's language, compiler, runtime, and the systems built with it.", "Blog"],
-            ["/releases/", "Releases", "Releases", "docs", "Install the Hirsel toolchain and verify signed releases.", "Releases"],
+        # ---- 8. Search index v2 and the asset digests that version it ------------------------
+        index_raw = write_search_index(out_dir, build_search_index(ref, docs, content, blog_secs_map))
+        search_digest = asset_digest((ROOT / "site" / "search.js").read_bytes(), index_raw)
+        docs_digest = asset_digest((ROOT / "site" / "docs.js").read_bytes())
+        quick_jumps = [
+            {"title": t, "href": h, "excerpt": x, "copy_text": c, "copy_done": d}
+            for t, h, x, c, d in QUICK_JUMPS
         ]
-        s_secs: list[list] = []
-
-        # Docs sections
-        for g in docs_groups:
-            s_secs.append([1, g["part_id"], g["label"], -1, "", ""])
-            p_idx = len(s_secs) - 1
-            for it in g["items"]:
-                s_secs.append([1, it["anchor"], inlines_plain(it["text"]), p_idx, "", ""])
-        for sec in primer_secs + cook_secs:
-            if not any(s[0] == 1 and s[1] == sec["anchor"] for s in s_secs):
-                s_secs.append([1, sec["anchor"], sec["title"], -1, sec["text"][:150], ""])
-
-        # Spec chapters & rules
-        for ch in chapters_data:
-            p_no = len(s_pages)
-            s_pages.append([f"/docs/spec/{ch['stem']}/", ch["title"], "Spec", "spec", f"Specification chapter: {ch['title']}", f"Spec › {ch['title']}"])
-            for sec in chapter_secs_map[ch["stem"]]:
-                s_secs.append([p_no, sec["anchor"], sec["title"], -1, sec["text"][:150], ""])
-
-        # Gallery entries & pages
-        for e in content.entries:
-            s_secs.append([4, e.slug, e.meta["title"], -1, e.meta["summary"][:150], ""])
-        for gp in PAGES:
-            s_pages.append([f"/gallery/{gp.slug}/", gp.title, "Gallery", "gallery", gp.description, f"Gallery › {gp.title}"])
-
-        # Blog posts
-        for post in content.posts:
-            p_no = len(s_pages)
-            s_pages.append([f"/blog/{post.slug}/", post.meta["title"], "Blog", "blog", post.meta["lede"], f"Blog › {post.meta['title']}"])
-            for sec in blog_secs_map[post.slug]:
-                s_secs.append([p_no, sec["anchor"], sec["title"], -1, sec["text"][:150], ""])
-
-        search_index = {"v": 1, "pages": s_pages, "secs": s_secs, "std": std_search_index}
-        (out_dir / INDEX_NAME).write_bytes(json.dumps(search_index, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
-
-        # Expanded SearchEntry list for Hirsel server's /_ds/search SSE endpoint
-        cat_of = {"home": "docs", "docs": "docs", "spec": "docs", "rule": "docs", "std": "std", "blog": "blog", "gallery": "gallery", "act": "act"}
-        install_cmd = "curl -fsSL https://hirsel.ai/install.sh | sh"
-        search_entries: list[dict] = [
-            {"url": "/docs/#language", "title": "Primer", "kind": "act", "cat": "act", "crumb": "Action", "excerpt": "The whole language in one page: syntax, ownership, capabilities, budgets", "terms": "primer language", "rule_id": "", "sym": "", "is_code": False, "is_top": True, "copy_text": "", "copy_done": ""},
-            {"url": "/docs/#cookbook", "title": "Cookbook", "kind": "act", "cat": "act", "crumb": "Action", "excerpt": "Tested, task-shaped recipes", "terms": "cookbook recipes", "rule_id": "", "sym": "", "is_code": False, "is_top": True, "copy_text": "", "copy_done": ""},
-            {"url": "/docs/spec/", "title": "Spec reference", "kind": "act", "cat": "act", "crumb": "Action", "excerpt": "The normative chapters and every rule ID", "terms": "spec rules", "rule_id": "", "sym": "", "is_code": False, "is_top": True, "copy_text": "", "copy_done": ""},
-            {"url": "/docs/std/", "title": "Standard library", "kind": "act", "cat": "act", "crumb": "Action", "excerpt": "Every std module and its operations", "terms": "std stdlib", "rule_id": "", "sym": "", "is_code": False, "is_top": True, "copy_text": "", "copy_done": ""},
-            {"url": "https://pkg.hirsel.ai", "title": "pkg.hirsel.ai", "kind": "act", "cat": "act", "crumb": "Action", "excerpt": "The package registry: signed, capability-audited libraries", "terms": "packages registry", "rule_id": "", "sym": "", "is_code": False, "is_top": True, "copy_text": "", "copy_done": ""},
-            {"url": "", "title": "Copy install command", "kind": "act", "cat": "act", "crumb": "Action", "excerpt": install_cmd, "terms": "install curl", "rule_id": "", "sym": "", "is_code": False, "is_top": True, "copy_text": install_cmd, "copy_done": "Install command copied"},
-            {"url": "/gallery/", "title": "Gallery", "kind": "act", "cat": "act", "crumb": "Action", "excerpt": "Systems and live Wasm playgrounds built in Hirsel", "terms": "gallery wasm", "rule_id": "", "sym": "", "is_code": False, "is_top": True, "copy_text": "", "copy_done": ""},
-            {"url": "/releases/", "title": "Releases", "kind": "act", "cat": "act", "crumb": "Action", "excerpt": "Toolchain channels, signing keys and tagged releases", "terms": "releases download", "rule_id": "", "sym": "", "is_code": False, "is_top": True, "copy_text": "", "copy_done": ""},
-            {"url": "/blog/", "title": "Blog", "kind": "act", "cat": "act", "crumb": "Action", "excerpt": "Notes on Hirsel's language, compiler, and runtime", "terms": "blog posts", "rule_id": "", "sym": "", "is_code": False, "is_top": True, "copy_text": "", "copy_done": ""},
-        ]
-        for u, t, c, k, x, _tr in s_pages:
-            search_entries.append({"url": u, "title": t, "kind": k, "cat": cat_of[k], "crumb": c, "excerpt": x, "terms": "", "rule_id": "", "sym": "", "is_code": False, "is_top": True, "copy_text": "", "copy_done": ""})
-        for pno, anc, ttl, _par, ex, w in s_secs:
-            pg = s_pages[pno]
-            rm = RULE_RE.match(ttl + " ")
-            k = "rule" if rm else pg[3]
-            search_entries.append({"url": f"{pg[0]}#{anc}", "title": ttl, "kind": k, "cat": cat_of[k], "crumb": pg[5], "excerpt": ex, "terms": w, "rule_id": rm.group(1) if rm else "", "sym": "", "is_code": False, "is_top": False, "copy_text": "", "copy_done": ""})
-        for mod, anc, flat in std_search_index:
-            names = flat[0::2]
-            search_entries.append({"url": f"/docs/std/#{anc}", "title": mod, "kind": "std", "cat": "std", "crumb": "Stdlib", "excerpt": f"{len(names)} operations: {', '.join(names[:12])}", "terms": " ".join(names), "rule_id": "", "sym": mod, "is_code": True, "is_top": True, "copy_text": "", "copy_done": ""})
-            for j in range(0, len(flat), 2):
-                search_entries.append({"url": f"/docs/std/#{anc}", "title": f"{mod}.{flat[j]}", "kind": "std", "cat": "std", "crumb": f"Stdlib › {mod}", "excerpt": f"{flat[j]}{flat[j + 1]}", "terms": mod, "rule_id": "", "sym": flat[j], "is_code": True, "is_top": False, "copy_text": "", "copy_done": ""})
 
         # Copy images & diagrams
         for img in sorted(images):
@@ -1836,24 +1930,24 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
 
         site_data = {
             "ref_name": ref,
-            "search_total": len(search_entries),
-            "docs_groups": docs_groups,
-            "docs_parts": docs_parts,
-            "std_page": std_page,
-            "spec_index": spec_index,
+            "nav": docs.nav,
+            "doc_pages": docs.pages,
+            "std_page": docs.std_page,
+            "quick_jumps": quick_jumps,
+            "search_digest": search_digest,
+            "docs_digest": docs_digest,
             "gallery_groups": gallery_groups,
             "gallery_pages": gallery_pages_data,
             "blog_posts": blog_posts_data,
             "releases": releases_data,
-            "search_entries": search_entries,
         }
         (out_dir / "data").mkdir(parents=True, exist_ok=True)
         (out_dir / "data" / "site-data.json").write_bytes(
             json.dumps(site_data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         )
         print(
-            f"site_data: wrote data/site-data.json ({len(search_entries)} search entries, "
-            f"{len(chapters_data)} spec chapters, {len(gallery_pages_data)} gallery pages, "
+            f"site_data: wrote data/site-data.json ({len(docs.pages)} docs pages, "
+            f"{len(index_raw)}-byte search index, {len(gallery_pages_data)} gallery pages, "
             f"wasm={wasm_sizes})",
             file=sys.stderr,
         )
