@@ -386,6 +386,33 @@ pub type QuickJump: codec + shareable + send {
     excerpt: String,
 }
 
+// The homepage hero: two tabs of code cut from the checked examples in examples/hero/, the
+// Decimal audit excerpt, and the Verification Loop timings measured on those examples.
+pub type HeroTab: codec + shareable + send {
+    id: String,
+    label: String,
+    // Each card's lang_label is the example file it is cut from.
+    cards: List[CodeCard],
+}
+
+pub type HeroTimings: codec + shareable + send {
+    cli_check: String,
+    place_check: String,
+    audit: String,
+    cli_test: String,
+    place_test: String,
+    place_test_run: String,
+    cli_build: String,
+    cli_size: String,
+    measured_on: String,
+}
+
+pub type HomeHero: codec + shareable + send {
+    tabs: List[HeroTab],
+    audit: CodeCard,
+    timings: HeroTimings,
+}
+
 pub type SiteData: codec + shareable + send {
     ref_name: String,
     nav: List[NavGroup],
@@ -400,4 +427,5 @@ pub type SiteData: codec + shareable + send {
     gallery_pages: List[GalleryPageData],
     blog_posts: List[BlogPost],
     releases: ReleasesData,
+    home: HomeHero,
 }

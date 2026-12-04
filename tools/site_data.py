@@ -50,6 +50,7 @@ from site_typography import smart_quotes, smart_quotes_html
 ROOT = Path(__file__).resolve().parents[1]
 CONTENT = ROOT / "content"
 GALLERY = CONTENT / "gallery"
+HERO = ROOT / "examples" / "hero"
 HISTORY = ROOT / "releases" / "history.json"
 ORIGIN = "https://hirsel.ai"
 INDEX_NAME = "search-index.json"
@@ -674,6 +675,116 @@ def make_code_card(lines: list[str], info: str, parser, query, label: str, *, to
         "is_output": is_output,
         "has_refusal": has_refusal,
         "lines": code_lines,
+    }
+
+
+# ---- The homepage hero: code cut from the checked examples in examples/hero/ -----------------
+HERO_BEGIN = "// hero:begin"
+HERO_END = "// hero:end"
+
+
+def hero_cut(rel: str) -> list[str]:
+    """The lines a hero card shows: the region between `// hero:begin` and `// hero:end`, or the
+    whole file when it has no markers. The Docker server stage checks and tests these files."""
+    lines = (HERO / rel).read_text(encoding="utf-8").splitlines()
+    marks = [i for i, ln in enumerate(lines) if ln.strip() in (HERO_BEGIN, HERO_END)]
+    if not marks:
+        return lines
+    if len(marks) != 2 or lines[marks[0]].strip() != HERO_BEGIN:
+        sys.exit(f"site_data: {rel} needs exactly one `{HERO_BEGIN}` ... `{HERO_END}` region")
+    cut = lines[marks[0] + 1 : marks[1]]
+    while cut and not cut[-1].strip():
+        cut.pop()
+    return cut
+
+
+def hero_hcfg_line(rel: str, field: str) -> list[str]:
+    hits = [ln.strip() for ln in (HERO / rel).read_text(encoding="utf-8").splitlines()
+            if ln.strip().startswith(f"{field}:")]
+    if len(hits) != 1:
+        sys.exit(f"site_data: {rel} needs exactly one `{field}:` line, found {len(hits)}")
+    return hits
+
+
+def hero_audit_lines() -> list[str]:
+    """Four verbatim lines of the saved `hirsel audit` run: the carried authority heading, the
+    reached-kinds heading and its first kind, then the verdict. The kinds in between are elided
+    with a count; the Docker server stage re-runs the audit and compares the saved file."""
+    lines = (HERO / "audit-decimal.txt").read_text(encoding="utf-8").splitlines()
+    try:
+        carried = lines.index("  carried authority")
+        reached = lines.index("  reached kinds", carried + 1)
+    except ValueError:
+        sys.exit("site_data: audit-decimal.txt lacks the carried-authority or reached-kinds heading")
+    if reached != carried + 1:
+        sys.exit("site_data: audit-decimal.txt carries authority; the hero shows an empty list")
+    kinds = []
+    for ln in lines[reached + 1 :]:
+        if not ln.startswith("    "):
+            break
+        if not ln.endswith(": []"):
+            sys.exit(f"site_data: audit-decimal.txt reaches authority: {ln.strip()}")
+        kinds.append(ln)
+    verdict = lines[reached + 1 + len(kinds)] if reached + 1 + len(kinds) < len(lines) else ""
+    if verdict != "  verdict: pure" or not kinds:
+        sys.exit(f"site_data: audit-decimal.txt verdict is {verdict.strip()!r}, not `verdict: pure`")
+    shown = [lines[carried], lines[reached], kinds[0]]
+    if len(kinds) > 1:
+        shown.append(f"    \u22ee {len(kinds) - 1} more kinds, each []")
+    shown.append(verdict)
+    return shown
+
+
+def seconds(v: float) -> str:
+    return f"{v:.2f} s" if v < 1 else f"{v:.1f} s"
+
+
+def build_home_hero(parser, query) -> dict:
+    measured = json.loads((HERO / "measured.json").read_text(encoding="utf-8"))
+    runs = measured["runs"]
+
+    def card(file: str, lines: list[str], info: str) -> dict:
+        out = make_code_card(lines, info, parser, query, f"hero/{file}")
+        out["lang_label"] = file
+        return out
+
+    def hirsel_card(rel: str) -> dict:
+        # Highlight the whole file, then keep the region's lines, so a cut never tokenizes alone.
+        full = (HERO / rel).read_text(encoding="utf-8").splitlines()
+        cut = hero_cut(rel)
+        start = next(i for i in range(len(full)) if full[i : i + len(cut)] == cut)
+        out = card(rel.split("/", 1)[1], full, "hirsel")
+        out["lines"] = out["lines"][start : start + len(cut)]
+        return out
+
+    audit = card("hirsel audit", hero_audit_lines(), "output")
+    for ln in audit["lines"]:
+        if ln["spans"] and "\u22ee" in ln["spans"][0]["text"]:
+            ln["spans"] = [{"cls": "c", "text": ln["spans"][0]["text"]}]
+    size = measured["cli_release_bytes"]
+    return {
+        "tabs": [
+            {"id": "cli", "label": "Standalone CLI", "cards": [
+                card("hirsel.hcfg", hero_hcfg_line("cli/hirsel.hcfg", "program"), "hcfg"),
+                hirsel_card("cli/main.hirsel"),
+            ]},
+            {"id": "place", "label": "Durable Place", "cards": [
+                hirsel_card("place/main.hirsel"),
+                hirsel_card("place/tests.hirsel"),
+            ]},
+        ],
+        "audit": audit,
+        "timings": {
+            "cli_check": seconds(runs["cli_check"]["seconds"]),
+            "place_check": seconds(runs["place_check"]["seconds"]),
+            "audit": seconds(runs["audit"]["seconds"]),
+            "cli_test": seconds(runs["cli_test"]["seconds"]),
+            "place_test": seconds(runs["place_test"]["seconds"]),
+            "place_test_run": seconds(runs["place_test_run"]["seconds"]),
+            "cli_build": seconds(runs["cli_build"]["seconds"]),
+            "cli_size": f"{size / 1_000_000:.1f} MB",
+            "measured_on": measured["measured_on"],
+        },
     }
 
 
@@ -2089,6 +2200,7 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
             "gallery_pages": gallery_pages_data,
             "blog_posts": blog_posts_data,
             "releases": releases_data,
+            "home": build_home_hero(ts_parser, ts_query),
         }
         (out_dir / "data").mkdir(parents=True, exist_ok=True)
         (out_dir / "data" / "site-data.json").write_bytes(

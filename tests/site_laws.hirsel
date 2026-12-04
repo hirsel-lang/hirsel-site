@@ -150,6 +150,10 @@ fn sample_site_data() -> model.SiteData {
         gallery_pages: [take gp],
         blog_posts: list.new(),
         releases: take rel,
+        home: model.HomeHero(tabs: list.new(), audit: model.CodeCard(lang_label: "output",
+            is_output: true, has_refusal: false, lines: list.new()), timings: model.HeroTimings(
+            cli_check: "", place_check: "", audit: "", cli_test: "", place_test: "",
+            place_test_run: "", cli_build: "", cli_size: "", measured_on: "")),
     )
 }
 

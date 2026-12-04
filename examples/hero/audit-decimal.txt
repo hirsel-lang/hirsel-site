@@ -1,0 +1,20 @@
+hirsel.ai/decimal@1 1.0.0 sha256:2bcf0023b294eee8f0e63d5a918d84ac9ce6881f86f99d57cd96a37e6e33cc82 (registry:https://pkg.hirsel.ai)
+  ./hirsel.hcfg: dependencies.decimal authority = []
+hirsel.ai/decimal@1: active; single-operator signed-log wipeable preview (quorum 0), unwitnessed
+  carried authority
+  reached kinds
+    decimal/Fixed: []
+    decimal/add: []
+    decimal/coefficient_parts: []
+    decimal/compare: []
+    decimal/div: []
+    decimal/max_scale: []
+    decimal/mul: []
+    decimal/numeric_eq: []
+    decimal/parse: []
+    decimal/print: []
+    decimal/rescale: []
+    decimal/same_representation: []
+    decimal/scale: []
+    decimal/sub: []
+  verdict: pure

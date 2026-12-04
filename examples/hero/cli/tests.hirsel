@@ -1,0 +1,42 @@
+type Disk: send {
+    clock: Clock,
+    ready: Sender[Dir],
+}
+
+// Serves a Dir from an in-memory filesystem until every handle to it is dropped.
+fn serve(take disk: Disk) waits {
+    let Disk(clock, ready: take ready) = take disk
+    let (d, port) = provide.dir(bytes 65536u64)
+    let _ = channel.try_send(ready, d)
+    drop(take ready)
+    let mut image = std.sim.fs.new()
+    let mut plan = std.sim.world.plan(1u64)
+    std.sim.fs.serve(mut image, mut plan, clock, take port)
+}
+
+// Serves a captured stream until it closes and returns what was written to it.
+fn collect(take captured: std.sim.io.Captured) -> Bytes waits {
+    let mut printed: Bytes = list.new()
+    std.sim.io.collect(take captured, mut printed)
+    take printed
+}
+
+@test
+fn counts_nested_files_and_their_bytes(tasks: Tasks) -> Result[(), ()] waits {
+    let (time, _hand) = provide.clock(0u64, 0u64)
+    let (ready, wait_ready): (Sender[Dir], Receiver[Dir]) = channel.new(1u64)
+    let server = task.spawn(tasks, bytes 4194304u64, Disk(clock: time, ready: take ready), serve)
+    let here = result.unwrap(channel.receive(wait_ready))
+    result.unwrap(host.mkdir(here, "src"))
+    result.unwrap(host.mkdir(here, "src/deep"))
+    result.unwrap(std.file.write(here, "notes.txt", b"hello"))
+    result.unwrap(std.file.write(here, "src/deep/main.hirsel", b"123456789"))
+    let (out, captured) = std.sim.io.capture(bytes 4096u64, None)
+    let collector = task.spawn(tasks, bytes 65536u64, take captured, collect)
+    result.unwrap(main(out, here))
+    drop(take out)
+    assert(result.unwrap(task.join(take collector)) == b"2 files, 14 bytes\n")
+    drop(take here)
+    let _ = task.join(take server)
+    Ok(())
+}

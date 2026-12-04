@@ -1,0 +1,15 @@
+// Counts the files below the current directory and their bytes on disk.
+const FAILED: Exit = Exit(status: 1u8)
+
+pub fn main(out: Stdout, here: Dir) -> Result[(), Exit] waits {
+    let mut walk = std.dir.walk(here, None)
+    let mut files = 0u64
+    let mut size = 0u64
+    while let Some(entry) = std.dir.next(mut walk) ?=> |_| FAILED {
+        if let File = entry.kind {
+            files += 1u64
+            size += (host.stat(here, entry.name) ?=> |_| FAILED).size
+        }
+    }
+    Ok(stdout.write(out, "\(files) files, \(size) bytes\n") ?=> |_| FAILED)
+}

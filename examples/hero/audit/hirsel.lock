@@ -1,0 +1,24 @@
+// hirsel.lock: written by hirsel; do not edit.
+pkg_v1.Lock(
+    packages: [
+        ("hirsel.ai/decimal@1", LockRow(
+            kind: Published(
+                version: "1.0.0",
+                root: "sha256:2bcf0023b294eee8f0e63d5a918d84ac9ce6881f86f99d57cd96a37e6e33cc82",
+                source: Registry("https://pkg.hirsel.ai"),
+            ),
+            edges: ["std@1"],
+        )),
+        ("local/audit_decimal@1", LockRow(
+            kind: Member(
+                version: "1.0.0",
+                dir: ".",
+            ),
+            edges: ["hirsel.ai/decimal@1", "std@1"],
+        )),
+        ("std@1", LockRow(
+            kind: Toolchain,
+            edges: [],
+        )),
+    ],
+)

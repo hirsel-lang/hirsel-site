@@ -1,0 +1,14 @@
+pkg_v1.Package(
+    name: "local/notes",
+    version: "1.0.0",
+    min_hirsel: "0.4.4",
+    charge: ChargeV1,
+    sources: [("main.hirsel", "main")],
+    dependencies: [
+        ("std", Toolchain(package: "std", major: 1, authority: [])),
+        ("store", Toolchain(package: "store", major: 1, authority: [])),
+        ("runner", Toolchain(package: "runner", major: 1, authority: [])),
+    ],
+    tests: Some(Tests(sources: [("tests.hirsel", "main"), ("sim_disk.hirsel", "sim_disk")],
+        root_limit: Some(268435456), grants: [Tasks], runs: [])),
+)

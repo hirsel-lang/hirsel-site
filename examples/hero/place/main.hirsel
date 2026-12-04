@@ -1,0 +1,39 @@
+// A Place that keeps notes until they expire.
+// hero:begin
+type Note: codec + send {
+    text: String,
+    until_ms: u64,
+}
+
+pub type Notes = store.Table[u32, Note]
+
+pub fn save(mut tx: store.Tx, notes: Notes, _who: runner.Caller, take note: (u32, Note)) -> Result[
+    (), String] {
+    Ok(store.put(mut tx, notes, note.0, note.1) ?=> |_| "could not save the note")
+}
+
+fn all_notes(_tx: store.Tx, notes: Notes, take _input: ()) -> Result[runner.Answer[()], Capacity] {
+    runner.table_answer("notes", notes, Unbounded, Unbounded)
+}
+
+pub fn place(mut reg: runner.Registry[(), Notes]) -> Result[(), runner.RegisterError] {
+    runner.transact_recovered(mut reg, code.describe(save), 65536u64, runner.DEFAULT_STEPS)?
+    let slots = runner.table_slot("notes", code.describe(notes_table))?
+    runner.query(mut reg, code.describe(all_notes), take slots, 1048576u64, runner.DEFAULT_STEPS)
+}
+
+// hero:end
+fn notes_table(notes: Notes) -> Notes {
+    clone(notes)
+}
+
+fn expires(_id: u32, note: Note) -> Option[u64] {
+    Some(note.until_ms)
+}
+
+pub fn schema(mut d: store.Declare) -> Result[Notes, store.Error] {
+    let value: std.codec.Codec[Note] = std.codec.of()
+    let mut notes = store.declare_table(mut d, "notes", std.codec.key_u32(), value)?
+    store.expire_rows(mut d, mut notes, code.describe(expires))?
+    store.finish(mut d, take notes)
+}

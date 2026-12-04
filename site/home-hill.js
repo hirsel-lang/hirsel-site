@@ -2927,7 +2927,7 @@ function renderDom(v, quiet) {
   const hill = v === 'hill', t = trailOf(v), c = COPY[v], wasHill = $('panel').hidden;
   document.documentElement.classList.toggle('walk-mode', !hill);
   document.body.classList.toggle('in-walk', !hill);
-  $('wm').hidden = hill; $('idx').hidden = hill; $('land').hidden = !hill; $('footStrip').hidden = !hill; $('about').hidden = !hill;
+  $('wm').hidden = hill; $('idx').hidden = hill; $('land').hidden = !hill; $('footStrip').hidden = !hill; $('hero').hidden = !hill; $('about').hidden = !hill;
   $('panel').hidden = hill; $('bar').hidden = hill;
   if (!hill) layTrail(t);
   [...strip.querySelectorAll('button'), ...listBtns()].forEach(b => { const on = b.dataset.v === v; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
