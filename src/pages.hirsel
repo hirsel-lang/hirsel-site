@@ -114,9 +114,9 @@ fn find_bytes(haystack: Bytes, needle: Bytes) -> Option[u64] {
 
 pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Error] {
     let desc =
-        "Your backend, database, queues, realtime and auth compile into one native binary. Every run stays inside the capabilities it was granted and the memory and step limits you set, and a recorded run replays exactly. Beyond local disk, you need only S3."
+        "Hirsel unifies the language, database, actor runtime, deterministic simulator, and deployment fleet under one compiler and one capability model."
     let mut doc: Bytes = list.with_capacity(16384)
-    html.document(mut doc, LANG_EN, "Hirsel — Your whole backend in one native binary", fn(mut hd) {
+    html.document(mut doc, LANG_EN, "Hirsel | Good fences make fast systems", fn(mut hd) {
         layout.write_head(mut hd, desc, "/home.css", "/home-hill.js")
     }, fn(mut bd) {
         html.div(mut bd, fn(mut a) {
@@ -279,6 +279,11 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                 html.toggle(mut a, AriaHidden, true)
                             }, "→")
                         })
+                        html.button_text(mut ac, fn(mut a) {
+                            html.class(mut a, "in alt")
+                            blocks.set_id_safe(mut a, "aboutOpen")
+                            html.button_type(mut a, Button)
+                        }, "About Hirsel")
                     })
                 })
                 html.div(mut st, fn(mut a) {
@@ -572,6 +577,45 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                     html.class(mut a, "code")
                     blocks.set_id_safe(mut a, "leanCode")
                 }, html.empty)
+            })
+            html.dialog(mut root, fn(mut a) {
+                html.class(mut a, "lean about-hirsel")
+                blocks.set_id_safe(mut a, "aboutHirsel")
+                html.aria(mut a, ARIA_LABEL, "About Hirsel")
+            }, fn(mut dl) {
+                html.div(mut dl, fn(mut a) {
+                    html.class(mut a, "top")
+                }, fn(mut top) {
+                    html.h2_text(mut top, html.plain, "About Hirsel")
+                    html.button(mut top, fn(mut a) {
+                        html.class(mut a, "x")
+                        blocks.set_id_safe(mut a, "aboutClose")
+                        html.button_type(mut a, Button)
+                        html.aria(mut a, ARIA_LABEL, "Close")
+                    }, fn(mut b) {
+                        icons.close_icon(mut b)
+                    })
+                })
+                html.ul(mut dl, html.plain, fn(mut ul) {
+                    html.li_text(mut ul, html.plain,
+                        "Rust-class speed with memory and concurrency safety. Checked Hirsel has no undefined behavior and no data races, provided native foreign code honors its contract. It needs no garbage collector or lifetime annotations. It compiles through Cranelift and LLVM for native code and targets Wasm32 for compute.")
+                    html.li_text(mut ul, html.plain,
+                        "Capabilities enter through parameters and grants. Byte and step budgets bound execution. Run hirsel audit to see which authority your dependencies can reach.")
+                    html.li_text(mut ul, html.plain,
+                        "A Place pairs an actor with an embedded B+tree database. Store supports typed tables, application-defined secondary index keys, S3-backed archival, and point-in-time restore. Search and Vector add BM25 and vector indexes. Runner serves live query diffs, Rooms, and scheduled jobs.")
+                    html.li_text(mut ul, html.plain,
+                        "Test under deterministic simulation and replay recorded runs. Lean 4 proves properties of CoreIR ownership. TLA+ models check Store, Runner, and Fleet protocol invariants.")
+                    html.li(mut ul, html.plain, fn(mut li) {
+                        html.text(mut li,
+                            "Deploy Places across hosts and cut over to new builds with Fleet. Generate TypeScript and Swift SDKs for clients. Find versioned packages at ")
+                        html.a_text(mut li, fn(mut a) {
+                            blocks.set_href_safe(mut a, "https://pkg.hirsel.ai")
+                        }, "pkg.hirsel.ai")
+                        html.text(mut li, ".")
+                    })
+                    html.li_text(mut ul, html.plain,
+                        "Hirsel is for humans and coding agents. Complete signatures let both read a function on its own. Run hirsel explain primer for the rules your installed compiler uses.")
+                })
             })
             rocket.render_search_palette(mut root, data.search_total)
         })

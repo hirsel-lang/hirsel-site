@@ -3042,6 +3042,9 @@ leanD.addEventListener('close', () => {
   b.setAttribute('aria-expanded', 'false'); if (b.isConnected && b.offsetParent) b.focus({ preventScroll: true });
 });
 $('leanX').addEventListener('click', () => leanD.close());
+const aboutHirsel = $('aboutHirsel');
+$('aboutOpen').addEventListener('click', () => aboutHirsel.showModal());
+$('aboutClose').addEventListener('click', () => aboutHirsel.close());
 leanD.addEventListener('click', e => { const r = leanD.getBoundingClientRect(); if (e.target === leanD && (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right)) leanD.close(); });
 /* replay: wind the run back and play it again over the prints already on the ground */
 $('replayBtn').addEventListener('click', () => {

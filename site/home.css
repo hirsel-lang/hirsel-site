@@ -387,6 +387,8 @@ header .menu:active{background:rgb(var(--ink-rgb) / .06)}
 .lean .x:hover,.lean .x:focus-visible{color:var(--ink);background:rgb(var(--ink-rgb) / .06)}
 .lean>p{margin:12px 0 0;font-size:var(--fs-aside);line-height:1.55;color:var(--body);max-width:52ch;text-wrap:pretty}
 .lean .code{margin-top:16px;padding-top:14px;border-top:1px solid var(--rule);overflow:visible}
+.about-hirsel ul{margin:14px 0 0;padding-inline-start:1.35em}
+.about-hirsel li+li{margin-block-start:12px}
 .lean .code+.code{margin-top:14px}
 .lean .src{margin-top:14px}
 @media (max-width:700px){.lean{padding:16px 18px 18px}.lean h2{font-size:var(--fs-subhead)}.lean>p{font-size:var(--fs-ui)}}

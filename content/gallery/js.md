@@ -1,7 +1,7 @@
 +++
 title   = "JavaScript & TypeScript VM"
 group   = "live"
-order   = 17
+order   = 1
 status  = "live"
 kicker  = "live · Code Mode VM · hirsel-lang/js"
 summary = "Built for agent Code Mode: instead of burning a dozen sequential tool calls, a model runs one short JS or TypeScript script in a sandboxed VM and returns plain JSON. Written in 21,066 lines of pure Hirsel and compiled to a single 7,496,096-byte Wasm32 module with zero imports, every run executes deterministically under hard step, memory, and call-depth budgets."

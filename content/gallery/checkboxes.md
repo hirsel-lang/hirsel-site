@@ -1,7 +1,7 @@
 +++
 title   = "One million checkboxes"
 group   = "live"
-order   = 18
+order   = 2
 status  = "live"
 kicker  = "live · checkboxes.hirsel.ai · Runner and Store · hirsel sdk ts"
 summary = "A shared board of a million checkboxes, served by one native Hirsel binary on Fly with its Store on a local volume. Each toggle commits in a Store transaction and reaches every open tab through a live feed. There is no Node process, separate database, Redis or reverse proxy in the image."

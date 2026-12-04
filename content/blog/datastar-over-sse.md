@@ -71,7 +71,7 @@ A managed subscription route installs a `runner.HttpRenderer` built by `datastar
 Two choices keep deltas small and per-connection memory flat:
 
 1. **Elided query values.** `HttpRenderBatch.value` is an `Option[View[Bytes]]`. When a commit changes rows without changing the query's scalar return value, Runner passes `None` and `datastar.render` skips `{region}-value`.
-2. **Key-only connection image.** The `image: Bytes` kept between deltas stores only `(slot: u16 LE, key_len: u32 LE, key)` in sorted `(slot, key)` order — never row payloads.
+2. **Key-only connection image.** Between deltas, `image: Bytes` stores only `(slot: u16 LE, key_len: u32 LE, key)` in sorted `(slot, key)` order.
 
 Each row gets a stable ID from `datastar.row_id`: `{region}-{slot}-{lowercase hex of key}`. The ID is fixed for the row's lifetime, so focus, selection and in-progress input survive patches to sibling rows. Each `HttpRenderRow` in a delta maps to one patch:
 
@@ -110,7 +110,7 @@ data: elements <div id="t-0-64" title="D2"><span>D2</span></div>
 - **Protected root IDs.** `attr` refuses `id` on a `Value` or `Row` root element, so callers cannot collide with key-derived row IDs.
 - **Line-safe escaping.** `datastar.escape` escapes `&`, `<`, `>`, `"`, `'`, replaces NUL with U+FFFD, and encodes CR and LF as `&#13;` and `&#10;`, so untrusted text cannot break out of an SSE `data:` line. Any tag left open by `draw` closes automatically when the part ends.
 
-Commands follow the same rule for signals. `datastar.reply(status, signals)` sends one `datastar-patch-signals` SSE response whose strings escape control bytes, quotes, backslashes, `<`, `>` and `&` as `\u00XX`. Signals travel only in the HTTP reply to the command that ran — never on the subscription — so another user's write cannot clear your local `_`-prefixed draft.[^signals]
+Commands follow the same rule for signals. `datastar.reply(status, signals)` sends one `datastar-patch-signals` SSE response whose strings escape control bytes, quotes, backslashes, `<`, `>` and `&` as `\u00XX`. Signals travel only in the HTTP reply to the command that ran. A write from another user leaves your local `_`-prefixed draft intact.[^signals]
 
 [^signals]: In `examples/dispatch`, the selected ticket (`$_sel`) and draft note (`$_note`) stay in client signals; only `post_note`'s own `datastar.reply` clears `$_note` after commit.
 
