@@ -102,7 +102,7 @@ pub fn main(n: Net, root: Dir, c: Clock, tasks: Tasks, e: Env, a: Args, process:
         StopWatch(process: process, clock: c, to: take to), watch_stop)
     let mut listeners: List[Listener] = list.new()
     list.push(mut listeners, take listener)
-    let served = std.http.serve_with_stop(Listeners(take listeners), c, tasks, errors,
+    let served = std.http.serve_with_stop(Listeners(take listeners, None), c, tasks, errors,
         std.http.defaults(), take routes, take loaded, take from)
     task.cancel(mut watcher)
     let _ = task.join(take watcher)

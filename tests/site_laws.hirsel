@@ -434,7 +434,7 @@ fn serve_fixture(take job: ServerJob) waits {
     let Some(take table) = routes() else {
         fail("routes")
     }
-    let _ = std.http.serve(Listeners(take listeners), c, tasks, err, std.http.defaults(),
+    let _ = std.http.serve(Listeners(take listeners, None), c, tasks, err, std.http.defaults(),
         take table, take loaded)
 }
 
