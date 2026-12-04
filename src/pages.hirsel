@@ -591,23 +591,23 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                 })
                 html.ul(mut dl, html.plain, fn(mut ul) {
                     html.li_text(mut ul, html.plain,
-                        "Rust-class speed with memory and concurrency safety. Checked Hirsel has no undefined behavior and no data races, provided native foreign code honors its contract. It needs no garbage collector or lifetime annotations. It compiles through Cranelift and LLVM for native code and targets Wasm32 for compute.")
+                        "Rust-class execution with memory and concurrency safety when native foreign code honors its contract. Cranelift compiles quickly during development, and LLVM builds optimized releases. Hirsel targets Wasm32 for compute.")
                     html.li_text(mut ul, html.plain,
-                        "Capabilities enter through parameters and grants. Byte and step budgets bound execution. Run hirsel audit to see which authority your dependencies can reach.")
+                        "A compact runtime and compact Places keep memory use low without a garbage collector. Explicit byte and step budgets bound execution. Capabilities come from parameters and grants. Run hirsel audit to see what your dependencies can access.")
                     html.li_text(mut ul, html.plain,
-                        "A Place pairs an actor with an embedded B+tree database. Store supports typed tables, application-defined secondary index keys, S3-backed archival, and point-in-time restore. Search and Vector add BM25 and vector indexes. Runner serves live query diffs, Rooms, and scheduled jobs.")
+                        "A Place pairs an actor with an embedded B+tree database. Store has typed tables, secondary indexes, S3-backed archival, and point-in-time restore. Search and Vector add BM25 and vector indexes. Runner serves live query diffs, Rooms, and scheduled jobs.")
                     html.li_text(mut ul, html.plain,
-                        "Test under deterministic simulation and replay recorded runs. Lean 4 proves properties of CoreIR ownership. TLA+ models check Store, Runner, and Fleet protocol invariants.")
+                        "Test with deterministic simulation and replay recorded runs. Lean 4 proves CoreIR ownership properties. TLA+ models check Store, Runner, and Fleet protocol invariants.")
                     html.li(mut ul, html.plain, fn(mut li) {
                         html.text(mut li,
-                            "Deploy Places across hosts and cut over to new builds with Fleet. Generate TypeScript and Swift SDKs for clients. Find versioned packages at ")
+                            "Deploy Places across hosts and roll out new builds with Fleet. Generate TypeScript and Swift SDKs. Find versioned packages at ")
                         html.a_text(mut li, fn(mut a) {
                             blocks.set_href_safe(mut a, "https://pkg.hirsel.ai")
                         }, "pkg.hirsel.ai")
                         html.text(mut li, ".")
                     })
                     html.li_text(mut ul, html.plain,
-                        "Hirsel is for humans and coding agents. Complete signatures let both read a function on its own. Run hirsel explain primer for the rules your installed compiler uses.")
+                        "Complete signatures let humans and coding agents read each function on its own. Run hirsel explain primer for the rules your installed compiler uses.")
                 })
             })
             rocket.render_search_palette(mut root, data.quick_jumps, layout.index_url(data))
