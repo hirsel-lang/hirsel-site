@@ -55,6 +55,8 @@ fn sample_site_data() -> model.SiteData {
         extends_core: false,
         ops_count: 3u32,
         ops: "accept, read, write",
+        ops_head: "accept, read, write",
+        ops_more: 0u32,
     )
     let std_ext = model.StdModule(
         name: "char",
@@ -63,6 +65,8 @@ fn sample_site_data() -> model.SiteData {
         extends_core: true,
         ops_count: 2u32,
         ops: "is_letter, is_digit",
+        ops_head: "is_letter",
+        ops_more: 1u32,
     )
     let inspect_card = model.CodeCard(lang_label: "sh", is_output: false, has_refusal: false,
         lines: [model.CodeLine(refused: false,
@@ -123,7 +127,7 @@ fn sample_site_data() -> model.SiteData {
         rows: [take rel_row],
     )
     let json_ops: List[model.StdOp] = [model.StdOp(name: "parse",
-        signature: "(r: Region, s: String) -> Result[Node, Error]")]
+        signature: "(r: Region, s: String) -> Result[Node, Error]", prose: "")]
     let pages: List[model.DocPage] = [
         doc_page("/docs/", "site", "docs", "Start", "Documentation", Some(take ck), list.new()),
         doc_page("/docs/std/", "std", "std", "Reference", "Standard library", None, list.new()),

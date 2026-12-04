@@ -68,6 +68,7 @@ MAX_IMAGE_BYTES = 450 * 1000
 MAX_POSTS = 30
 WORDS_PER_MINUTE = 230
 MAX_CODE_LINES = 10
+STD_INDEX_OPS = 10  # operations an std index row shows before "+N more"
 VERMILION = "#CB271F"
 
 FENCE_LINE_RE = re.compile(r"^\s*(```|~~~)")
@@ -1237,6 +1238,133 @@ def strip_h1(md: str) -> str:
     return md
 
 
+# ---- Std signature layout (the registry's `pretty`, directory_html.hirsel) --------------------
+
+PRETTY_WIDTH = 72
+
+
+def _sig_splits(sig: str, lo: int, hi: int, sep: str) -> list[int]:
+    """Offsets of `sep` in sig[lo:hi] outside brackets and string literals."""
+    found, depth, quoted, i = [], 0, False, lo
+    while i < hi:
+        b = sig[i]
+        if quoted:
+            if b == "\\":
+                i += 1
+            elif b == '"':
+                quoted = False
+        elif b == '"':
+            quoted = True
+        elif b in "([{":
+            depth += 1
+        elif b in ")]}" and depth > 0:
+            depth -= 1
+        elif depth == 0 and b == sep:
+            found.append(i)
+        i += 1
+    return found
+
+
+def _sig_first_group(sig: str) -> tuple[int, int] | None:
+    """The first top-level (...) or {...} group, skipping [type parameters]."""
+    depth, lo, quoted, i = 0, None, False, 0
+    while i < len(sig):
+        b = sig[i]
+        if quoted:
+            if b == "\\":
+                i += 1
+            elif b == '"':
+                quoted = False
+        elif b == '"':
+            quoted = True
+        elif b in "([{":
+            if depth == 0 and b != "[":
+                lo = i
+            depth += 1
+        elif b in ")]}" and depth > 0:
+            depth -= 1
+            if depth == 0 and lo is not None:
+                return lo, i
+        i += 1
+    return None
+
+
+def pretty_signature(sig: str) -> list[str]:
+    """A long signature as lines: one per top-level `|` arm, else one per parameter with a
+    hanging indent. Signatures that fit PRETTY_WIDTH stay on one line."""
+    n = len(sig)
+    if n <= PRETTY_WIDTH or "\n" in sig:
+        return [sig]
+    bars = _sig_splits(sig, 0, n, "|")
+    if bars:
+        lines, start = [], 0
+        for at in bars:
+            part = sig[start:at]
+            lines.append(part.strip() if start == 0 else "    | " + part.strip())
+            start = at + 1
+        lines.append("    | " + sig[start:].strip())
+        return lines
+    group = _sig_first_group(sig)
+    if group is None:
+        return [sig]
+    lo, hi = group
+    commas = _sig_splits(sig, lo + 1, hi, ",")
+    if not commas:
+        return [sig]
+    lines, start = [sig[: lo + 1].strip()], lo + 1
+    for at in commas:
+        lines.append("    " + sig[start:at].strip() + ",")
+        start = at + 1
+    if last := sig[start:hi].strip():
+        lines.append("    " + last)
+    lines.append(sig[hi:].strip())
+    return lines
+
+
+def std_op_signature(name: str, sig: str) -> str:
+    """The signature an std operation row prints after its name, laid out by pretty_signature."""
+    laid = "\n".join(pretty_signature(name + sig))
+    if not laid.startswith(name):
+        raise SystemExit(f"std signature for {name!r} does not start with its name: {laid!r}")
+    return laid[len(name):]
+
+
+def flat_signature(laid: str) -> str:
+    """One line again, for search excerpts."""
+    return " ".join(laid.replace("(\n    ", "(").replace("{\n    ", "{").replace("\n)", ")").replace("\n}", "}").split())
+
+
+def link_std_prose(name: str, blocks: list[dict], ops: list[dict], used: set[str]) -> None:
+    """Link each code span in a contract paragraph that names one of the module's operations
+    to its `op-<name>` row, and point each operation row at the first paragraph naming it."""
+    by_name = {op["name"]: op for op in ops}
+    leaf = name.split("/")[-1]
+    span_re = re.compile(rf"^(?:(?:std\.)?{re.escape(leaf)}\.)?([a-z_][a-z0-9_]*)(?![a-z0-9_.])")
+    for blk in blocks:
+        if blk["kind"] != "para":
+            continue
+        named = []
+        for k, node in enumerate(blk["inlines"]):
+            if node["kind"] not in ("code", "code_w"):
+                continue
+            m = span_re.match(node["text"])
+            if m and m.group(1) in by_name:
+                blk["inlines"][k] = inl_node("link", href=f"#op-{m.group(1)}", children=[node])
+                named.append(m.group(1))
+        if not named:
+            continue
+        if not blk["id"]:
+            pid = f"about-{named[0]}"
+            n = 2
+            while pid in used:
+                pid, n = f"about-{named[0]}-{n}", n + 1
+            used.add(pid)
+            blk["id"] = pid
+        for op_name in named:
+            if not by_name[op_name]["prose"]:
+                by_name[op_name]["prose"] = blk["id"]
+
+
 def std_signatures(ref: str, sources: dict[str, list[str]], name: str) -> dict[str, str]:
     """Every `pub fn` signature across the files that make up std module `name`."""
     text = "\n".join(site_routes.read_source(ref, p) or "" for p in site_routes.std_source_paths(sources, name))
@@ -1335,7 +1463,9 @@ def build_docs(man: site_routes.Manifest, ref: str, install_sh: str, ts_parser, 
         used = set(CHROME_IDS) | {f"op-{op}" for op in row.ops}
         lead, blocks, toc, banner, s = parse(r, text, used)
         sigs = std_signatures(ref, std_sources, row.name)
-        ops = [{"name": op, "signature": sigs.get(op, "")} for op in row.ops]
+        ops = [{"name": op, "signature": std_op_signature(op, sigs[op]) if sigs.get(op) else "", "prose": ""}
+               for op in row.ops]
+        link_std_prose(row.name, blocks, ops, used)
         if ops:
             toc = [toc_item("operations", "Operations")] + toc
         pages[r.route] = page(
@@ -1377,7 +1507,8 @@ def build_docs(man: site_routes.Manifest, ref: str, install_sh: str, ts_parser, 
         "total_ops": total_ops,
         "modules": [
             {"name": row.name, "anchor": "std-" + row.name.replace("/", "-"), "href": f"/docs/std/{row.name}/",
-             "extends_core": row.extends_core, "ops_count": row.ops_count, "ops": ", ".join(row.ops)}
+             "extends_core": row.extends_core, "ops_count": row.ops_count, "ops": ", ".join(row.ops),
+             "ops_head": ", ".join(row.ops[:STD_INDEX_OPS]), "ops_more": max(0, len(row.ops) - STD_INDEX_OPS)}
             for row in table_rows
         ],
         "related": [card(row.name, "", f"/docs/std/{row.name}/") for row in man.std if row.related],
@@ -1552,7 +1683,7 @@ def build_search_index(ref: str, docs: DocsBuild, content: "Content", blog_secs:
             summary = f"{len(names)} operations: {', '.join(names)}" if names else inlines_plain(page["lead"])
             e.append([pi, "", page["title"], excerpt(summary), " ".join(names), FLAG_CODE | FLAG_TOP, "", page["title"]])
             for op in page["ops"]:
-                e.append([pi, f"op-{op['name']}", f"{page['title']}.{op['name']}", excerpt(op["name"] + op["signature"]),
+                e.append([pi, f"op-{op['name']}", f"{page['title']}.{op['name']}", excerpt(op["name"] + flat_signature(op["signature"])),
                           page["title"], FLAG_CODE, "", op["name"]])
         add_secs(pi, docs.secs[page["route"]], "std")
     for page in by_section["spec"]:

@@ -31,7 +31,8 @@ canvas#ground{opacity:0}
 header{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:24px;padding:calc(20px + var(--sat)) max(48px,var(--sar)) 14px max(48px,var(--sal));z-index:20;background:transparent}
 .walk-mode header{position:fixed}
 header .wm{font-size:var(--fs-subhead);line-height:1;flex:none}
-header .ov-nav{margin-left:auto;display:flex;align-items:center;gap:24px;font-size:var(--fs-ui);font-weight:500;white-space:nowrap;flex:none}
+header .ov-nav{margin:-6px -4px -6px auto;padding:6px 4px;display:flex;align-items:center;gap:24px;font-size:var(--fs-ui);font-weight:500;white-space:nowrap;flex:0 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+header .ov-nav::-webkit-scrollbar{display:none}
 header .ov-nav a{position:relative;color:var(--mute);text-decoration:none;padding:4px 0 5px;transition:color var(--t-state) var(--ease);flex:none}
 header .ov-nav a::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1.5px;background:currentColor;transform:scaleX(0);transform-origin:left;opacity:.35;transition:transform var(--t-state) var(--ease),opacity var(--t-state) var(--ease)}
 header .ov-nav a:hover,header .ov-nav a:focus-visible{color:var(--ink)}

@@ -38,7 +38,6 @@ pub type PageChrome {
     title: String,
     description: String,
     nav_key: String,
-    nav_mode: String,
     shell_mode: String,
     main_class: String,
     ref_name: String,
@@ -105,6 +104,18 @@ fn nav_link(mut h: html.Writer, key: String, active_key: String, href: String, l
     }, label)
 }
 
+// The one primary link set every hirsel.ai page renders; the registry's site_header
+// mirrors it.
+pub fn site_nav_links(mut nv: html.Writer, active_key: String) {
+    nav_link(mut nv, "docs", active_key, "/docs/", "Docs")
+    nav_link(mut nv, "std", active_key, "/docs/std/", "Std")
+    nav_link(mut nv, "spec", active_key, "/docs/spec/", "Spec")
+    nav_link(mut nv, "packages", active_key, "https://pkg.hirsel.ai", "Packages")
+    nav_link(mut nv, "gallery", active_key, "/gallery/", "Gallery")
+    nav_link(mut nv, "releases", active_key, "/releases/", "Releases")
+    nav_link(mut nv, "blog", active_key, "/blog/", "Blog")
+}
+
 fn render_top_header(mut h: html.Writer, chrome: PageChrome) {
     html.header(mut h, fn(mut a) {
         html.class(mut a, "top")
@@ -133,27 +144,9 @@ fn render_top_header(mut h: html.Writer, chrome: PageChrome) {
         })
         html.nav(mut hd, fn(mut a) {
             html.class(mut a, "nav")
-            html.aria(mut a, ARIA_LABEL, if chrome.nav_mode == "docs" {
-                "Documentation"
-            } else {
-                "Site"
-            })
+            html.aria(mut a, ARIA_LABEL, "Site")
         }, fn(mut nv) {
-            if chrome.nav_mode == "docs" {
-                nav_link(mut nv, "docs", chrome.nav_key, "/docs/", "Docs")
-                nav_link(mut nv, "std", chrome.nav_key, "/docs/std/", "Std")
-                nav_link(mut nv, "spec", chrome.nav_key, "/docs/spec/", "Spec")
-                nav_link(mut nv, "packages", chrome.nav_key, "https://pkg.hirsel.ai", "Packages")
-                nav_link(mut nv, "gallery", chrome.nav_key, "/gallery/", "Gallery")
-                nav_link(mut nv, "releases", chrome.nav_key, "/releases/", "Releases")
-                nav_link(mut nv, "blog", chrome.nav_key, "/blog/", "Blog")
-            } else {
-                nav_link(mut nv, "docs", chrome.nav_key, "/docs/", "Docs")
-                nav_link(mut nv, "packages", chrome.nav_key, "https://pkg.hirsel.ai", "Packages")
-                nav_link(mut nv, "gallery", chrome.nav_key, "/gallery/", "Gallery")
-                nav_link(mut nv, "releases", chrome.nav_key, "/releases/", "Releases")
-                nav_link(mut nv, "blog", chrome.nav_key, "/blog/", "Blog")
-            }
+            site_nav_links(mut nv, chrome.nav_key)
         })
         html.div(mut hd, fn(mut a) {
             html.class(mut a, "right")
@@ -364,8 +357,8 @@ fn nav_item_link(mut h: html.Writer, item: model.NavItem, route: String) {
     })
 }
 
-fn nav_items(mut h: html.Writer, items: List[model.NavItem], route: String,
-    toc: List[model.TocItem]) {
+fn nav_items(mut h: html.Writer, items: List[model.NavItem], route: String, toc: List[
+    model.TocItem]) {
     html.ul(mut h, fn(mut a) {
         html.class(mut a, "side-list")
     }, fn(mut ul) {
@@ -399,8 +392,8 @@ fn nav_items(mut h: html.Writer, items: List[model.NavItem], route: String,
 
 /// The docs sidebar: one manifest of groups for every docs route. Std and Spec fold into
 /// trees that are open only on their own pages; the current page lists its sections.
-pub fn render_nav(mut h: html.Writer, nav: List[model.NavGroup], route: String,
-    toc: List[model.TocItem]) {
+pub fn render_nav(mut h: html.Writer, nav: List[model.NavGroup], route: String, toc: List[
+    model.TocItem]) {
     drawer(mut h, "hirsel docs", "Documentation navigation", fn(mut s) {
         for g in nav {
             html.div(mut s, fn(mut a) {

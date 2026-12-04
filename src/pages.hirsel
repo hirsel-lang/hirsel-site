@@ -175,21 +175,7 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                     blocks.set_id_safe(mut a, "ovNav")
                     html.aria(mut a, ARIA_LABEL, "Site")
                 }, fn(mut nv) {
-                    html.a_text(mut nv, fn(mut a) {
-                        blocks.set_href_safe(mut a, "/docs/")
-                    }, "Docs")
-                    html.a_text(mut nv, fn(mut a) {
-                        blocks.set_href_safe(mut a, "https://pkg.hirsel.ai")
-                    }, "Packages")
-                    html.a_text(mut nv, fn(mut a) {
-                        blocks.set_href_safe(mut a, "/gallery/")
-                    }, "Gallery")
-                    html.a_text(mut nv, fn(mut a) {
-                        blocks.set_href_safe(mut a, "/releases/")
-                    }, "Releases")
-                    html.a_text(mut nv, fn(mut a) {
-                        blocks.set_href_safe(mut a, "/blog/")
-                    }, "Blog")
+                    layout.site_nav_links(mut nv, "")
                     html.a_text(mut nv, fn(mut a) {
                         blocks.set_href_safe(mut a, GITHUB_REPO)
                     }, "GitHub")
@@ -719,9 +705,18 @@ fn render_std_ops(mut h: html.Writer, ops: List[model.StdOp]) {
                 blocks.set_id_safe(mut a, id)
             }, fn(mut li) {
                 html.code(mut li, html.plain, fn(mut c) {
-                    html.span_text(mut c, fn(mut a) {
-                        html.class(mut a, "nm")
-                    }, op.name)
+                    if string.byte_len(op.prose) > 0 {
+                        let mut prose_href = string.from("#")
+                        string.push(mut prose_href, op.prose)
+                        html.a_text(mut c, fn(mut a) {
+                            html.class(mut a, "nm")
+                            blocks.set_href_safe(mut a, prose_href)
+                        }, op.name)
+                    } else {
+                        html.span_text(mut c, fn(mut a) {
+                            html.class(mut a, "nm")
+                        }, op.name)
+                    }
                     html.text(mut c, op.signature)
                 })
             })
@@ -815,6 +810,7 @@ fn render_std_index(mut h: html.Writer, std_data: model.StdPageData) {
                 for m in std_data.modules {
                     html.tr(mut tb, fn(mut a) {
                         blocks.set_id_safe(mut a, m.anchor)
+                        html.data(mut a, option.unwrap(html.name("ops")), m.ops)
                         html.data(mut a, option.unwrap(html.name("ext")), if m.extends_core {
                             "yes"
                         } else {
@@ -839,9 +835,23 @@ fn render_std_index(mut h: html.Writer, std_data: model.StdPageData) {
                         }, fn(mut td) {
                             html.text_u64(mut td, int.widen(m.ops_count))
                         })
-                        html.td_text(mut tr, fn(mut a) {
+                        html.td(mut tr, fn(mut a) {
                             html.class(mut a, "ops-cell")
-                        }, m.ops)
+                        }, fn(mut td) {
+                            html.text(mut td, m.ops_head)
+                            if m.ops_more > 0u32 {
+                                let mut more_href = string.from(m.href)
+                                string.push(mut more_href, "#operations")
+                                let mut more = string.from("+")
+                                string.push_u64(mut more, int.widen(m.ops_more))
+                                string.push(mut more, " more")
+                                html.text(mut td, " ")
+                                html.a_text(mut td, fn(mut a) {
+                                    html.class(mut a, "ops-more")
+                                    blocks.set_href_safe(mut a, more_href)
+                                }, more)
+                            }
+                        })
                     })
                 }
             })
@@ -886,7 +896,6 @@ pub fn render_doc_page(mut out: Bytes, data: model.SiteData, pos: u64) -> Result
         title: take title,
         description: blocks.plain_text(page.lead),
         nav_key: string.from(page.section),
-        nav_mode: "docs",
         shell_mode: "sidebar",
         main_class: "",
         ref_name: string.from(data.ref_name),
@@ -940,7 +949,6 @@ pub fn render_not_found(mut out: Bytes, data: model.SiteData) -> Result[(), html
         title: "Page not found | Hirsel",
         description: "This page does not exist on hirsel.ai.",
         nav_key: "",
-        nav_mode: "site",
         shell_mode: "reading",
         main_class: "not-found",
         ref_name: string.from(data.ref_name),
@@ -996,7 +1004,6 @@ pub fn render_gallery_index(mut out: Bytes, data: model.SiteData) -> Result[(), 
         title: "Gallery — Hirsel",
         description: "Systems, libraries, and live browser playgrounds built in Hirsel.",
         nav_key: "gallery",
-        nav_mode: "site",
         shell_mode: "sidebar",
         main_class: "",
         ref_name: string.from(data.ref_name),
@@ -1127,7 +1134,6 @@ pub fn render_gallery_page(mut out: Bytes, data: model.SiteData, gp: model.Galle
         title: take title,
         description: string.from(gp.description),
         nav_key: "gallery",
-        nav_mode: "site",
         shell_mode: "reading",
         main_class: "gallery-page",
         ref_name: string.from(data.ref_name),
@@ -1149,7 +1155,6 @@ pub fn render_blog_index(mut out: Bytes, data: model.SiteData) -> Result[(), htm
         title: "Blog — Hirsel",
         description: "Notes on Hirsel's language, compiler, runtime, and the systems built with it.",
         nav_key: "blog",
-        nav_mode: "site",
         shell_mode: "reading",
         main_class: "blog-index",
         ref_name: string.from(data.ref_name),
@@ -1243,7 +1248,6 @@ pub fn render_blog_post(mut out: Bytes, data: model.SiteData, pos: u64) -> Resul
         title: take title,
         description: string.from(post.lede),
         nav_key: "blog",
-        nav_mode: "site",
         shell_mode: "reading",
         main_class: "post-page",
         ref_name: string.from(data.ref_name),
@@ -1470,7 +1474,6 @@ pub fn render_releases_page(mut out: Bytes, data: model.SiteData) -> Result[(), 
         title: "Releases — Hirsel",
         description: "Download Hirsel toolchain archives from GitHub or verify a release through the signed catalog.",
         nav_key: "releases",
-        nav_mode: "site",
         shell_mode: "reading",
         main_class: "",
         ref_name: string.from(data.ref_name),

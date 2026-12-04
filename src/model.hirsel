@@ -146,7 +146,10 @@ pub type NavGroup: codec + shareable + send {
 
 pub type StdOp: codec + shareable + send {
     name: String,
+    // laid out one parameter per line once it passes the layout width
     signature: String,
+    // id of the first contract paragraph naming the operation; empty for none
+    prose: String,
 }
 
 // One docs route: a guide, the hub, a std module or index, or a spec chapter or index.
@@ -182,7 +185,11 @@ pub type StdModule: codec + shareable + send {
     href: String,
     extends_core: bool,
     ops_count: u32,
+    // every operation name, matched by the in-page filter
     ops: String,
+    // the first operations the index row shows, then "+ops_more more"
+    ops_head: String,
+    ops_more: u32,
 }
 
 pub type StdPageData: codec + shareable + send {

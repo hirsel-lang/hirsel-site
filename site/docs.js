@@ -113,7 +113,7 @@
     var count = doc.getElementById("stdCount");
     var empty = doc.getElementById("stdEmpty");
     var rows = Array.prototype.slice.call(table.tBodies[0].rows).map(function (tr) {
-      return { tr: tr, text: tr.textContent.toLowerCase(), ext: tr.getAttribute("data-ext") === "yes" };
+      return { tr: tr, text: (tr.textContent + " " + (tr.getAttribute("data-ops") || "")).toLowerCase(), ext: tr.getAttribute("data-ext") === "yes" };
     });
     var only = "all";
     var apply = function () {

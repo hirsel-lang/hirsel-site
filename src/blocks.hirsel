@@ -385,7 +385,11 @@ pub fn render_blocks(mut h: html.Writer, list_blocks: List[model.Block]) {
         if blk.kind == "heading" {
             render_heading_tag(mut h, blk.level, blk.look, blk.id, blk.inlines)
         } else if blk.kind == "para" {
-            html.p(mut h, html.plain, fn(mut p) {
+            html.p(mut h, fn(mut a) {
+                if string.byte_len(blk.id) > 0 {
+                    set_id_safe(mut a, blk.id)
+                }
+            }, fn(mut p) {
                 render_inlines(mut p, blk.inlines)
             })
         } else if blk.kind == "rule" {

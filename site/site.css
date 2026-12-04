@@ -115,10 +115,14 @@ main.doc:focus{outline:0}
 :where(main.doc) .doc-meta a:hover{color:var(--ink);border-bottom-color:var(--ink)}
 .doc-meta .tag{padding:2px 8px;border:1px solid var(--rule);border-radius:999px}
 .std-ops{list-style:none;margin:0 0 28px;padding:6px 0;background:var(--code-bg);border:1px solid var(--rule);border-radius:10px}
-.std-ops li{padding:5px 16px;overflow-x:auto;white-space:nowrap;font:400 var(--fs-meta)/1.6 var(--mono);color:var(--body)}
+.std-ops li{padding:5px 16px;white-space:pre-wrap;overflow-wrap:anywhere;font:400 var(--fs-meta)/1.6 var(--mono);color:var(--body);scroll-margin-top:78px}
 .std-ops li:target{background:rgb(var(--ink-rgb) / .05)}
-.std-ops code{font:inherit;color:inherit;background:none;border:0;padding:0}
+.std-ops code{display:block;font:inherit;color:inherit;background:none;border:0;padding:0;white-space:inherit;overflow-wrap:inherit}
 .std-ops .nm{color:var(--ink);font-weight:600}
+.std-ops a.nm{text-decoration:underline;text-decoration-color:rgb(var(--red-rgb) / .42);text-underline-offset:3px}
+.std-ops a.nm:hover{text-decoration-color:var(--red)}
+main.doc p[id]{scroll-margin-top:78px}
+main.doc p:target{background:rgb(var(--red-rgb) / .07);box-shadow:-10px 0 0 rgb(var(--red-rgb) / .07),10px 0 0 rgb(var(--red-rgb) / .07)}
 .hub-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0 32px}
 .hub-cards .nav-card .sub{font-size:var(--fs-small);line-height:1.45;color:var(--body)}
 @media (max-width:640px){.hub-cards{grid-template-columns:1fr}}
@@ -396,6 +400,8 @@ td code{white-space:nowrap}
 .ops-cell{font:400 var(--fs-meta)/1.6 var(--mono);color:var(--body);word-break:break-word}
 .ops-num{font:500 var(--fs-small)/1.4 var(--mono);color:var(--mute);text-align:right;white-space:nowrap}
 #stdTable tr[id]{scroll-margin-top:78px}
+.ops-more{font-family:var(--sans);font-weight:500;white-space:nowrap}
+@media (max-width:700px){#stdTable th:nth-child(4),#stdTable .ops-cell{display:none}}
 #stdTable tr:target td{background:rgb(var(--red-rgb) / .07)}
 #stdTable tr:target td:first-child{box-shadow:inset 2px 0 0 var(--red)}
 
