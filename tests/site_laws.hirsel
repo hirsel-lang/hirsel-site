@@ -146,6 +146,8 @@ fn sample_site_data() -> model.SiteData {
         search_digest: "0123456789ab",
         docs_digest: "ba9876543210",
         css_digest: "a0b1c2d3e4f5",
+        home_css: "/home.css?v=0123456789ab",
+        home_js: "/home-hill.js?v=0123456789ab",
         gallery_groups: list.new(),
         gallery_pages: [take gp],
         blog_posts: list.new(),

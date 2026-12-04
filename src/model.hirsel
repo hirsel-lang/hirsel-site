@@ -423,6 +423,9 @@ pub type SiteData: codec + shareable + send {
     search_digest: String,
     docs_digest: String,
     css_digest: String,
+    // the homepage's stylesheet and script URLs, keyed by content digest
+    home_css: String,
+    home_js: String,
     gallery_groups: List[GalleryGroup],
     gallery_pages: List[GalleryPageData],
     blog_posts: List[BlogPost],

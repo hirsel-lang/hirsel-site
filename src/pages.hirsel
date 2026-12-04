@@ -129,7 +129,7 @@ fn find_bytes(haystack: Bytes, needle: Bytes) -> Option[u64] {
 pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Error] {
     let mut doc: Bytes = list.with_capacity(16384)
     html.document(mut doc, LANG_EN, "Hirsel | Good fences make fast systems", fn(mut hd) {
-        layout.write_head(mut hd, data, HOME_DESCRIPTION, "/home.css", "/home-hill.js", false)
+        layout.write_head(mut hd, data, HOME_DESCRIPTION, data.home_css, data.home_js, false)
     }, fn(mut bd) {
         html.div(mut bd, fn(mut a) {
             html.class(mut a, "home-shell")

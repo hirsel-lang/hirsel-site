@@ -1862,6 +1862,11 @@ def asset_digest(*parts: bytes) -> str:
     return h.hexdigest()[:12]
 
 
+def versioned_href(href: str, source: Path) -> str:
+    """The asset's URL keyed by its content, so the edge's day-long cache never serves a stale copy."""
+    return f"{href}?v={asset_digest(source.read_bytes())}"
+
+
 # ---- Main builder ---------------------------------------------------------------------------
 
 def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Path, matrix: dict) -> None:
@@ -1909,7 +1914,7 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
             js_href = ""
             if (GALLERY / gp.slug / "page.js").is_file():
                 shutil.copyfile(GALLERY / gp.slug / "page.js", dest_gp / "page.js")
-                js_href = f"/gallery/{gp.slug}/page.js"
+                js_href = versioned_href(f"/gallery/{gp.slug}/page.js", GALLERY / gp.slug / "page.js")
 
             # Read pinned upstream .hirsel files directly from checkout (zero duplicate copies in hirsel-site!)
             src_lines: dict[str, list[str]] = {}
@@ -1959,7 +1964,7 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
                 "commit": gp.commit,
                 "commit_short": gp.commit[:7],
                 "has_worker": gp.worker is not None,
-                "css_href": f"/gallery/{gp.slug}/page.css",
+                "css_href": versioned_href(f"/gallery/{gp.slug}/page.css", GALLERY / gp.slug / "page.css"),
                 "js_href": js_href,
                 "nodes": dom_parser.root,
                 "source_tabs": tabs,
@@ -2196,6 +2201,8 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
             "search_digest": search_digest,
             "docs_digest": docs_digest,
             "css_digest": css_digest,
+            "home_css": versioned_href("/home.css", ROOT / "site" / "home.css"),
+            "home_js": versioned_href("/home-hill.js", ROOT / "site" / "home-hill.js"),
             "gallery_groups": gallery_groups,
             "gallery_pages": gallery_pages_data,
             "blog_posts": blog_posts_data,
