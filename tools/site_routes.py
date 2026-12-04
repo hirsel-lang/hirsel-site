@@ -194,11 +194,11 @@ def expand_site_source(text: str, install_sh: str) -> str:
 def _replace_once(text: str, pattern: str, repl: str, route: str, flags: int = 0) -> str:
     out, n = re.subn(pattern, repl, text, count=1, flags=flags)
     if n != 1:
-        raise SystemExit(f"site_routes: {route} no longer matches {pattern!r}; update published_guide")
+        raise SystemExit(f"site_routes: {route} no longer matches {pattern!r}; update published_doc")
     return out
 
 
-def published_guide(ref: str, route: str, text: str) -> str:
+def published_doc(ref: str, route: str, text: str) -> str:
     """Direct readers of the GitHub-only tag to the site's verified install steps, and point the
     tag's quickstart at a library the preview registry publishes (hirsel.ai/json@1 is not
     published). A full SemVer bypasses the registry's automatic-selection wait."""
@@ -233,6 +233,15 @@ def published_guide(ref: str, route: str, text: str) -> str:
             route,
             flags=re.S,
         )
+    if route == "/docs/recording/":
+        return _replace_once(
+            text,
+            r"`hirsel debug anchors`",
+            "`hirsel debug anchors`<!-- doc-ref: planned -->",
+            route,
+        )
+    if route == "/docs/std/runner/":
+        return _replace_once(text, r"`hirsel decide`", "`hirsel op decide`", route)
     return text
 
 
@@ -359,7 +368,7 @@ def manifest(ref: str) -> Manifest:
             m.pending.append(g)
             continue
         m.routes.append(g)
-        m.texts[g.route] = published_guide(ref, g.route, text)
+        m.texts[g.route] = published_doc(ref, g.route, text)
 
     # Std modules: one route per API-INDEX.md row (table and related contracts). Every row
     # needs its api/ file and every api/ file needs a row.
@@ -379,7 +388,7 @@ def manifest(ref: str) -> Manifest:
         src = f"core/std/api/{name}.md"
         r = Route(f"/docs/std/{name}/", src, f"/docs/std/{name}.md", "Reference", order, True, "std", name)
         m.routes.append(r)
-        m.texts[r.route] = read_source(ref, src) or ""
+        m.texts[r.route] = published_doc(ref, r.route, read_source(ref, src) or "")
     m.std_groups = sorted({n.split("/", 1)[0] for n in names if "/" in n} - set(names))
 
     # Spec chapters, in index.md order, after the spec index.

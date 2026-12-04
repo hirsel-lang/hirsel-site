@@ -104,6 +104,7 @@ def main() -> None:
         sys.executable, str(TOOLS / "site_checks.py"),
         "--check-built", str(out),
         "--hirsel-repo", str(repo),
+        "--hirsel", args.hirsel,
     ], check=True)
 
 

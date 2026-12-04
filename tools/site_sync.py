@@ -22,6 +22,7 @@ import sys
 
 import site_data
 import site_routes
+from site_checks import render_cli_status
 from site_routes import ORIGIN, Manifest, Route, expand_site_source, release_banner, resolve_doc_link
 
 GITHUB = "https://github.com/hirsel-lang/hirsel/"
@@ -66,7 +67,7 @@ def rewrite_links(text: str, fn) -> str:
         if rd := REF_DEF_RE.match(line.rstrip("\n")):
             out.append(rd.group(1) + fn(rd.group(2)) + rd.group(3) + ("\n" if line.endswith("\n") else ""))
             continue
-        parts = CODE_SPAN_RE.split(line)
+        parts = CODE_SPAN_RE.split(render_cli_status(line))
         for i in range(0, len(parts), 2):
             parts[i] = LINK_RE.sub(lambda m: m.group(1) + fn(m.group(2)) + m.group(3), parts[i])
         out.append("".join(parts))

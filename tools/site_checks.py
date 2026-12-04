@@ -17,6 +17,7 @@ import json
 import os
 import re
 import shlex
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -999,6 +1000,14 @@ CLI_ENTRY_RE = re.compile(
     r'"([a-z0-9][a-z0-9 -]*)"\s*,\s*"(?:\\.|[^"\\])*"\s*,\s*"(?:\\.|[^"\\])*"\s*;\s*([^;]+);',
     re.S,
 )
+FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
+INLINE_CODE_RE = re.compile(r"(?<!`)(?P<ticks>`+)(?!`)(?P<code>[^\n]+?)(?<!`)(?P=ticks)(?!`)")
+CLI_STATUS_RE = re.compile(r" \((planned|historical)\)(?=$|[^\w])")
+DOC_REF_STATUS_RE = re.compile(
+    r"(?P<marker>[ \t]*<!--\s*doc-ref:\s*(?P<status>planned|historical)\s*-->)"
+    r"(?: \((?P=status)\))?"
+)
+RETIRED_CLI_RE = re.compile(r"\bhirsel(?:[ \t]+(?:primer|replay)\b|\.toml\b)")
 PLACEHOLDER_RE = re.compile(r"^(?:<.*>|\.\.\.|…|[A-Z][A-Z0-9_-]*|\$[A-Za-z_][A-Za-z0-9_]*)$")
 
 
@@ -1066,87 +1075,146 @@ def _split_shell_segments(line: str) -> list[str]:
     return out
 
 
-def _validate_hirsel_invocation(
+def render_cli_status(text: str) -> str:
+    """Expose explicit doc-ref status in published prose, keeping the source marker."""
+    parts: list[str] = []
+    start = 0
+    for span in INLINE_CODE_RE.finditer(text):
+        code = span["code"]
+        if not (code.lstrip().startswith("hirsel ") or RETIRED_CLI_RE.search(code)):
+            continue
+        if marker := DOC_REF_STATUS_RE.match(text, span.end()):
+            parts.append(text[start:span.end()])
+            parts.append(f" ({marker['status']}){marker['marker']}")
+            start = marker.end()
+    parts.append(text[start:])
+    return "".join(parts)
+
+
+def _record_hirsel_invocation(
     where: str,
     raw: str,
-    valid: set[tuple[str, ...]],
+    children: dict[tuple[str, ...], set[str]],
     namespaces: set[tuple[str, ...]],
-) -> str | None:
+    commands: dict[tuple[str, ...], str],
+    errs: list[str],
+    *,
+    inline: bool = False,
+) -> None:
     try:
         tokens = shlex.split(raw)
     except ValueError:
         tokens = raw.split()
-    while tokens and tokens[0] in ("$", "env") or (tokens and "=" in tokens[0] and not tokens[0].startswith("-")):
+    while tokens and (tokens[0] in ("$", "env") or re.match(r"[A-Za-z_]\w*=", tokens[0])):
         tokens.pop(0)
-    if not tokens or tokens[0] != "hirsel":
-        return None
+    if not tokens or tokens[0] != "hirsel" or len(tokens) == 1:
+        return
     rest = tokens[1:]
-    if not rest:
-        return None
     first = rest[0]
-    if first.startswith("-") or first.endswith(":") or PLACEHOLDER_RE.match(first):
-        return None
-    all_paths = valid | namespaces
-    matched: tuple[str, ...] | None = None
-    for k in range(min(3, len(rest)), 0, -1):
-        cand = tuple(rest[:k])
-        if cand in all_paths:
-            matched = cand
+    if first.startswith("-") or PLACEHOLDER_RE.fullmatch(first):
+        return
+    if inline and not re.fullmatch(r"[a-z0-9][a-z0-9-]*", first):
+        return  # Domain strings such as `hirsel secret.wrap 2` are data.
+    path: tuple[str, ...] = ()
+    for word in rest:
+        choices = children.get(path, set())
+        if word in choices:
+            path += (word,)
+        else:
             break
-    if matched is None:
-        return f"{where}: unknown hirsel command {raw!r}"
-    if matched in namespaces:
-        if len(rest) == len(matched):
-            return None
-        nxt = rest[len(matched)]
-        if nxt.startswith("-") or PLACEHOLDER_RE.match(nxt) or "|" in nxt:
-            return None
-        return f"{where}: invalid subcommand {(' '.join(rest[:len(matched) + 1]))!r} in {raw!r}"
-    return None
+    if not path:
+        errs.append(f"{where}: unknown hirsel command {raw!r}")
+    elif path in namespaces and len(rest) > len(path) and not (
+        rest[len(path)].startswith(("-", "[")) or PLACEHOLDER_RE.fullmatch(rest[len(path)])
+    ):
+        invalid = " ".join(rest[:len(path) + 1])
+        errs.append(f"{where}: invalid subcommand {invalid!r} in {raw!r}")
+    else:
+        commands.setdefault(path, where)
 
 
-# Docs whose inline `hirsel ...` prose is checked against the CLI table. Other Hirsel docs name
-# planned commands (`<!-- doc-ref: planned -->`) in prose; their shell blocks are still checked.
-CLI_PROSE_SOURCES = frozenset({"docs/PRIMER.md", "docs/COOKBOOK.md"})
-
-
-def check_site_cli_commands(site_data: dict[str, Any], hirsel_repo: Path) -> list[str]:
+def check_site_cli_commands(out_dir: Path, site_data: dict[str, Any], hirsel_repo: Path, hirsel: str) -> list[str]:
     valid, namespaces = load_cli_commands(hirsel_repo)
+    children: dict[tuple[str, ...], set[str]] = {}
+    for path in valid | namespaces:
+        children.setdefault(path[:-1], set()).add(path[-1])
     errs: list[str] = []
+    commands: dict[tuple[str, ...], str] = {}
 
-    def check_shell_line(where: str, line: str) -> None:
-        for seg in _split_shell_segments(line):
-            err = _validate_hirsel_invocation(where, seg, valid, namespaces)
-            if err:
-                errs.append(err)
+    def check_retired(where: str, text: str) -> bool:
+        retired = [m[0] for m in RETIRED_CLI_RE.finditer(text)]
+        errs.extend(f"{where}: retired Hirsel spelling {value!r} in current copy" for value in retired)
+        return bool(retired)
 
-    def walk(node: Any, path: str, prose: bool) -> None:
+    def check_code_line(where: str, line: str, shell: bool) -> None:
+        if not check_retired(where, line) and shell:
+            for seg in _split_shell_segments(line):
+                _record_hirsel_invocation(where, seg, children, namespaces, commands, errs)
+
+    def check_inline(where: str, text: str) -> None:
+        if not check_retired(where, text):
+            _record_hirsel_invocation(where, text, children, namespaces, commands, errs, inline=True)
+
+    def walk(node: Any, where: str, *, marked: bool = False) -> None:
         if isinstance(node, dict):
             if "lang_label" in node and isinstance(node.get("lines"), list):
-                lang = str(node.get("lang_label", "")).lower()
-                if lang in SHELL_LANGS:
-                    for idx, ln in enumerate(node["lines"]):
-                        if isinstance(ln, dict) and isinstance(ln.get("spans"), list):
-                            text = "".join(str(sp.get("text", "")) for sp in ln["spans"] if isinstance(sp, dict))
-                            check_shell_line(f"{path}[{idx}]", text)
-            elif prose and node.get("kind") == "code" and isinstance(node.get("text"), str):
-                txt = node["text"].strip()
-                if txt.startswith("hirsel "):
-                    check_shell_line(path, txt)
-            for k, v in node.items():
-                walk(v, f"{path}.{k}", prose)
+                shell = node["lang_label"].lower() in SHELL_LANGS and not node.get("is_output")
+                for idx, line in enumerate(node["lines"], 1):
+                    check_code_line(f"{where}:{idx}", "".join(sp["text"] for sp in line["spans"]), shell)
+                return
+            if node.get("kind") in {"code", "code_w"} and isinstance(node.get("text"), str):
+                if not marked:
+                    check_inline(where, node["text"])
+            elif node.get("kind") == "text" and isinstance(node.get("text"), str):
+                check_retired(where, node["text"])
+            for key, value in node.items():
+                walk(value, f"{where}.{key}")
         elif isinstance(node, list):
             for idx, item in enumerate(node):
-                walk(item, f"{path}[{idx}]", prose)
+                following = node[idx + 1] if idx + 1 < len(node) else None
+                marked = (isinstance(following, dict) and following.get("kind") == "text"
+                          and CLI_STATUS_RE.match(following["text"]) is not None)
+                label = item.get("route", idx) if isinstance(item, dict) else idx
+                walk(item, f"{where}[{label}]", marked=marked)
 
-    for key, value in site_data.items():
-        if key == "doc_pages":
-            for idx, page in enumerate(value):
-                src = page.get("source_path", "")
-                walk(page, f"site_data.doc_pages[{idx}]({page.get('route')})",
-                     src.startswith("content/") or src in CLI_PROSE_SOURCES or not src)
-        else:
-            walk(value, f"site_data.{key}", True)
+    walk(site_data, "site-data.json")
+
+    for path in sorted([*out_dir.rglob("*.md"), *out_dir.glob("llms*.txt")]):
+        fence = ""
+        shell = False
+        for line_num, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            where = f"{path.relative_to(out_dir)}:{line_num}"
+            if match := FENCE_RE.match(line):
+                mark, info = match.groups()
+                if not fence:
+                    fence = mark
+                    lang, *attrs = info.split() or [""]
+                    shell = lang.lower() in SHELL_LANGS and "output" not in attrs
+                elif mark[0] == fence[0] and len(mark) >= len(fence) and not info.strip():
+                    fence = ""
+                continue
+            if fence:
+                check_code_line(where, line, shell)
+                continue
+            for match in INLINE_CODE_RE.finditer(line):
+                if not CLI_STATUS_RE.match(line, match.end()):
+                    check_inline(where, match["code"])
+            check_retired(where, INLINE_CODE_RE.sub("", line))
+
+    if not commands:
+        return errs + ["CLI help: the built site serves no current Hirsel command paths"]
+    for path, where in sorted(commands.items()):
+        # Only tokens in the CLI command table become arguments. Sample arguments and
+        # shell syntax are never forwarded, and the subprocess never starts a shell.
+        try:
+            result = subprocess.run([hirsel, *path, "--help"], capture_output=True, text=True)
+        except OSError as error:
+            return errs + [f"CLI help: cannot run {hirsel}: {error}"]
+        if result.returncode:
+            detail = (result.stderr or result.stdout).strip()
+            errs.append(f"{where}: hirsel {' '.join(path)} --help exited {result.returncode}: {detail}")
+    if not errs:
+        print(f"site_checks: released CLI help passed for {len(commands)} distinct command paths")
     return errs
 
 
@@ -1492,7 +1560,7 @@ def check_registry_adds(out_dir: Path) -> list[str]:
     return errs
 
 
-def check_built_site(out_dir: Path, hirsel_repo: Path) -> list[str]:
+def check_built_site(out_dir: Path, hirsel_repo: Path, hirsel: str) -> list[str]:
     data_path = out_dir / "data" / "site-data.json"
     if not data_path.is_file():
         return [f"missing built site data: {data_path}"]
@@ -1510,7 +1578,7 @@ def check_built_site(out_dir: Path, hirsel_repo: Path) -> list[str]:
     errs.extend(check_internal_hrefs(out_dir, site_data))
     errs.extend(check_sitemap(out_dir, site_data))
     errs.extend(check_alternates(out_dir, site_data))
-    errs.extend(check_site_cli_commands(site_data, hirsel_repo))
+    errs.extend(check_site_cli_commands(out_dir, site_data, hirsel_repo, hirsel))
     errs.extend(check_registry_adds(out_dir))
     return errs
 
@@ -1520,13 +1588,14 @@ def main() -> None:
     parser.add_argument("--check", action="store_true", help="check reading questions, CSP headers, and release catalog consistency")
     parser.add_argument("--check-built", type=Path, metavar="OUT_DIR", help="verify internal hrefs and hirsel CLI commands in a built site directory")
     parser.add_argument("--hirsel-repo", type=Path, default=Path(os.environ["HIRSEL_REPO"]) if os.environ.get("HIRSEL_REPO") else None, help="path to hirsel-lang/hirsel checkout (for CLI command table)")
+    parser.add_argument("--hirsel", default=os.environ.get("HIRSEL", "hirsel"), help="release binary to run for each documented command path")
     args = parser.parse_args()
     errs = laws() + check_release_catalog_consistency() + check_headers_csp() + check_external_github_links()
     if args.check_built is not None:
         if args.hirsel_repo is None:
             sys.exit("site_checks: --check-built requires --hirsel-repo or HIRSEL_REPO")
         os.environ["HIRSEL_REPO"] = str(args.hirsel_repo.resolve())
-        errs.extend(check_built_site(args.check_built, args.hirsel_repo.resolve()))
+        errs.extend(check_built_site(args.check_built, args.hirsel_repo.resolve(), args.hirsel))
     if errs:
         sys.exit("site_checks:\n  " + "\n  ".join(errs))
     extra = f", built site {args.check_built} verified (internal hrefs + external links + sitemap + CLI commands + registry adds)" if args.check_built else ""

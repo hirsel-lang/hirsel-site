@@ -36,11 +36,13 @@ from typing import Any
 
 from site_checks import CHAPTERS as CHECK_CHAPTERS
 from site_checks import DOCS as CHECK_DOCS
+from site_checks import INLINE_CODE_RE
 from site_checks import SPEC_INDEX as CHECK_SPEC_INDEX
 from site_checks import STD as CHECK_STD
 from site_checks import Q as CheckQ
 from site_checks import laws as check_laws
 from site_checks import qid as check_qid
+from site_checks import render_cli_status
 import site_routes
 from site_typography import smart_quotes, smart_quotes_html
 
@@ -85,7 +87,8 @@ TABLE_SEP_RE = re.compile(r"^\|?[\s:-]+\|[\s|:-]*$")
 RULE_PARA_RE = re.compile(r"^\*\*([A-Z][A-Z0-9]*-\d+[a-z]?\. [^*]+?)\.?\*\*")
 RULE_RE = re.compile(r"^([A-Z][A-Z0-9]*-\d+[a-z]?)[:.]\s")
 INLINE_RE = re.compile(
-    r"(`[^`]+`|\*\*[^*]+\*\*|\*[^*\n]+\*|\[\^[A-Za-z0-9-]+\](?!:)|\[(?:`[^`]+`|[^\]`])+\]\([^)]+\))"
+    INLINE_CODE_RE.pattern
+    + r"|\*\*[^*]+\*\*|\*[^*\n]+\*|\[\^[A-Za-z0-9_-]+\](?!:)|\[(?:`[^`]+`|[^\]`])+\]\([^)]+\)"
 )
 
 SDK_FILES = ("compute.wasm", "index.js", "index.d.ts", "codec.js", "package.json")
@@ -555,7 +558,7 @@ def inl_node(kind: str, text: str = "", href: str = "", num: int = 0, children: 
 
 
 def parse_inlines(text: str, ref: str, href_rewriter=None, sidenotes: dict[str, tuple[int, list[dict]]] | None = None) -> list[dict]:
-    text = DOC_REF_COMMENT.sub("", text)
+    text = DOC_REF_COMMENT.sub("", render_cli_status(text))
     nodes: list[dict] = []
     pos = 0
     for m in INLINE_RE.finditer(text):
@@ -563,8 +566,9 @@ def parse_inlines(text: str, ref: str, href_rewriter=None, sidenotes: dict[str, 
             chunk = smart_quotes(text[pos : m.start()], text[pos - 1 : pos] if pos else "", text[m.start() : m.start() + 1])
             nodes.append(inl_node("text", chunk))
         tok = m.group(0)
-        if tok.startswith("`"):
-            body = tok[1:-1]
+        if (body := m["code"]) is not None:
+            if body.startswith(" ") and body.endswith(" ") and body.strip():
+                body = body[1:-1]
             nodes.append(inl_node("code_w" if len(body) > 28 else "code", body))
         elif tok.startswith("**"):
             nodes.append(inl_node("strong", children=parse_inlines(tok[2:-2], ref, href_rewriter, sidenotes)))
