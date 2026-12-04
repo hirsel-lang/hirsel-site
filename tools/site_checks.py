@@ -1181,19 +1181,9 @@ def page_ids(page: dict[str, Any], std_page: dict[str, Any]) -> set[str]:
 # hirsel.ai/html@2 `html.id` grammar; `blocks.set_id_safe` silently skips anything else.
 HTML_ID_RE = re.compile(r"[A-Za-z][A-Za-z0-9_.:-]*")
 
-UPSTREAM_STALE_FRAGMENTS = {
-    ("/docs/spec/packages/", "minimum-hirsel"),  # "**Minimum Hirsel.**" is a bold label, not a heading
-    ("/docs/spec/budgets/", "mem-24-allocation-sizes"),  # now "MEM-24: Logical charges"
-    ("/docs/spec/budgets/", "mem-26-growth"),  # now "MEM-26: Growth charges the current limit"
-    ("/docs/spec/tls/", "tls-2-io-and-effects"),  # now "TLS-2: Plaintext on a TLS stream"
-    ("/docs/spec/release-statements/", "promote-v043-pre-and-later-releases"),  # now v0.4.4-pre
-}
-
-
-def check_internal_hrefs(out_dir: Path, site_data: dict[str, Any], warnings: list[str] | None = None) -> list[str]:
+def check_internal_hrefs(out_dir: Path, site_data: dict[str, Any]) -> list[str]:
     """Every internal href in site-data.json names a route, a built file or a live endpoint,
-    and every fragment into a docs page names an id that page renders. A Hirsel doc's own
-    stale fragment (a renamed heading upstream) goes to `warnings`: the Compiler owns it."""
+    and every fragment into a docs page names an id that page renders."""
     pages = {p["route"]: p for p in site_data.get("doc_pages", [])}
     ids = {route: page_ids(p, site_data.get("std_page", {})) for route, p in pages.items()}
     errs_ids = [f"{route}: id {i!r} is not an html@2 id; the renderer would drop it"
@@ -1225,7 +1215,7 @@ def check_internal_hrefs(out_dir: Path, site_data: dict[str, Any], warnings: lis
 
     errs: list[str] = errs_ids
 
-    def check_url(where: str, raw: str, here: str, upstream: bool) -> None:
+    def check_url(where: str, raw: str, here: str) -> None:
         if not raw or raw.startswith("mailto:") or raw.startswith("//"):
             return
         parsed = urlsplit(raw)
@@ -1247,32 +1237,26 @@ def check_internal_hrefs(out_dir: Path, site_data: dict[str, Any], warnings: lis
         if target not in valid_paths:
             errs.append(f"{where}: unresolved internal href {raw!r} (path {target!r})")
         elif parsed.fragment and target in ids and parsed.fragment not in ids[target]:
-            msg = f"{where}: {raw!r} names no id on {target}"
-            if upstream and warnings is not None and (target, parsed.fragment) in UPSTREAM_STALE_FRAGMENTS:
-                warnings.append(msg)
-            else:
-                errs.append(msg)
+            errs.append(f"{where}: {raw!r} names no id on {target}")
 
-    def walk(node: Any, path: str, here: str, upstream: bool = False) -> None:
+    def walk(node: Any, path: str, here: str) -> None:
         if isinstance(node, dict):
             for key in ("href", "url", "enter_href", "demo_href", "css_href", "js_href", "src", "src_dark"):
                 val = node.get(key)
                 if isinstance(val, str) and val:
-                    check_url(f"{path}.{key}", val, here, upstream)
+                    check_url(f"{path}.{key}", val, here)
             if node.get("name") == "href" and isinstance(node.get("value"), str):
-                check_url(f"{path}.href", node["value"], here, upstream)
+                check_url(f"{path}.href", node["value"], here)
             for k, v in node.items():
-                walk(v, f"{path}.{k}", here, upstream)
+                walk(v, f"{path}.{k}", here)
         elif isinstance(node, list):
             for idx, item in enumerate(node):
-                walk(item, f"{path}[{idx}]", here, upstream)
+                walk(item, f"{path}[{idx}]", here)
 
     for key, value in site_data.items():
         if key == "doc_pages":
             for idx, page in enumerate(value):
-                upstream = bool(page["source_path"]) and not page["source_path"].startswith("content/")
-                walk(page["blocks"], f"site_data.doc_pages[{idx}]({page['route']}).blocks", page["route"], upstream)
-                walk({k: v for k, v in page.items() if k != "blocks"}, f"site_data.doc_pages[{idx}]({page['route']})", page["route"])
+                walk(page, f"site_data.doc_pages[{idx}]({page['route']})", page["route"])
                 for t in page.get("toc", []):
                     if t["anchor"] not in ids[page["route"]]:
                         errs.append(f"{page['route']}: contents entry #{t['anchor']} names no id")
@@ -1457,7 +1441,7 @@ def check_headers_csp() -> list[str]:
     return errs
 
 
-def check_built_site(out_dir: Path, hirsel_repo: Path, warnings: list[str] | None = None) -> list[str]:
+def check_built_site(out_dir: Path, hirsel_repo: Path) -> list[str]:
     data_path = out_dir / "data" / "site-data.json"
     if not data_path.is_file():
         return [f"missing built site data: {data_path}"]
@@ -1472,7 +1456,7 @@ def check_built_site(out_dir: Path, hirsel_repo: Path, warnings: list[str] | Non
             errs.append(f"site-data.json releases.latest_tag={data_tag!r} != releases/bootstrap-tag={boot_tag!r}")
     errs.extend(check_headers_csp())
     errs.extend(check_external_github_links(site_data))
-    errs.extend(check_internal_hrefs(out_dir, site_data, warnings))
+    errs.extend(check_internal_hrefs(out_dir, site_data))
     errs.extend(check_sitemap(out_dir, site_data))
     errs.extend(check_alternates(out_dir, site_data))
     errs.extend(check_site_cli_commands(site_data, hirsel_repo))
@@ -1490,10 +1474,7 @@ def main() -> None:
         if args.hirsel_repo is None:
             sys.exit("site_checks: --check-built requires --hirsel-repo or HIRSEL_REPO")
         os.environ["HIRSEL_REPO"] = str(args.hirsel_repo.resolve())
-        warnings: list[str] = []
-        errs.extend(check_built_site(args.check_built, args.hirsel_repo.resolve(), warnings))
-        for w in warnings:
-            print(f"site_checks: upstream: {w}", file=sys.stderr)
+        errs.extend(check_built_site(args.check_built, args.hirsel_repo.resolve()))
     if errs:
         sys.exit("site_checks:\n  " + "\n  ".join(errs))
     extra = f", built site {args.check_built} verified (internal hrefs + external links + sitemap + CLI commands)" if args.check_built else ""
