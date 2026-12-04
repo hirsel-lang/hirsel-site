@@ -386,6 +386,14 @@ def edge_injection(served: bytes, frozen: bytes) -> bytes | None:
     return None
 
 
+def difference(headers, served: bytes, frozen: bytes) -> str:
+    """Where served first departs from frozen, with the fields an intermediary would change."""
+    at = next((i for i, (x, y) in enumerate(zip(served, frozen)) if x != y), min(len(served), len(frozen)))
+    fields = {k: headers.get(k) for k in ("Content-Type", "Content-Encoding", "Content-Length", "cf-cache-status", "Server", "Age")}
+    return (f"    {len(served)} served vs {len(frozen)} frozen bytes, first difference at {at}; {fields}\n"
+            f"    served {served[max(0, at - 60): at + 240]!r}\n    frozen {frozen[max(0, at - 60): at + 240]!r}")
+
+
 def verify(live: str, origin: str) -> int:
     """Every edition file is served with its manifest digest by the origin and through the edge;
     an edition page negotiates. The edge may add one logged /cdn-cgi/ insertion to HTML."""
@@ -406,16 +414,17 @@ def verify(live: str, origin: str) -> int:
                 code, headers, body = fetch(base + url, {"Accept": "text/html"})
                 if code == 200 and sha256(body) == manifest["files"][name]:
                     continue
-                chunk = edge_injection(body, (root / name).read_bytes()) if base == live and code == 200 and name.endswith(".html") else None
+                frozen = (root / name).read_bytes()
+                chunk = edge_injection(body, frozen) if base == live and code == 200 and name.endswith(".html") else None
                 if chunk is None:
-                    return f"{base}{url}: {code}, {sha256(body)} != {manifest['files'][name]}"
+                    return f"{base}{url}: {code}, {sha256(body)} != {manifest['files'][name]}\n" + difference(headers, body, frozen)
                 injected.append(f"{url}: +{len(chunk)} bytes {chunk[:160]!r}")
             return None
 
         with concurrent.futures.ThreadPoolExecutor(8) as pool:
             bad = [e for e in pool.map(one, names) if e]
         if bad:
-            sys.exit(f"docs_edition verify: {tag}: {len(bad)} files differ live:\n  " + "\n  ".join(bad[:20]))
+            sys.exit(f"docs_edition verify: {tag}: {len(bad)} files differ live:\n  " + "\n  ".join(bad[:3]))
         if "language/index.html" in manifest["files"] and "language.md" in manifest["files"]:
             code, headers, body = fetch(live + p + "language/", {"Accept": "text/markdown"})
             if code != 200 or sha256(body) != manifest["files"]["language.md"] or "Accept" not in headers.get("Vary", ""):
