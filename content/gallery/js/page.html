@@ -128,7 +128,7 @@
 
     <p class="cm-prose">Each run starts fresh inside <code>hirsel.ai/js@1</code> with only the bindings placed on <code>tools</code> and no filesystem, network, clock, or environment. When a script awaits a tool, <code>codemode_poll</code> yields the requested intents and parks the VM cleanly. The host checks permissions, runs any human approvals or sibling tools, then resumes execution via <code>codemode_deliver</code>.</p>
 
-    <div class="table-wrap">
+    <div class="table-scroll">
       <table class="cb-table cmp-table">
         <thead>
           <tr>

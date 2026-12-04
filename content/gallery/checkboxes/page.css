@@ -105,7 +105,7 @@ a.cb-mat:hover .cb-badge,a.cb-mat:focus-visible .cb-badge{color:var(--on-red);bo
 .cb-facts dd a{color:inherit}
 
 /* ---- Tables and notes --------------------------------------------------------------------- */
-.pl-body .table-wrap{margin:0 0 14px;background:var(--pl-card)}
+.pl-body .table-scroll{margin:0 0 14px;background:var(--pl-card)}
 .cb-table{font-size:var(--fs-ui)}
 .cb-table tbody th,.cb-table tfoot th{padding:11px 14px;text-align:left;vertical-align:top;font-weight:600;color:var(--ink);border-top:1px solid var(--rule)}
 .cb-table tbody tr:first-child th{border-top:0}

@@ -282,7 +282,7 @@ fn quick_jump_body(mut o: html.Writer, kind: String, title: String, excerpt: Str
 }
 
 /// The search dialog. Its quick jumps are server-rendered so the empty query works before
-/// the index loads; `index_url` carries the digest that search.js checks against the index.
+/// the index loads; `index_url` carries the digest, so a new search.js or index changes the URL.
 pub fn render_search_palette(mut h: html.Writer, jumps: List[model.QuickJump], index_url: String) {
     html.dialog(mut h, fn(mut a) {
         html.class(mut a, "cmdk")

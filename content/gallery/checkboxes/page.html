@@ -32,7 +32,7 @@
     <p class="part-no">01</p>
     <h2 id="rep-title" class="pl-h2">What one Hirsel Place replaces</h2>
     <p class="pl-lead">Nolen Royalty's original launched in 2024 with nginx serving the page and forwarding to Flask/gunicorn workers. Redis held the bitset and carried pub/sub events, and clients got periodic full snapshots. The team later added a Redis replica and rewrote the workers in Go. Each of those jobs is a few lines of one Hirsel Place here. The counts below are code lines in <a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/main.hirsel">main.hirsel</a> at <code>{{commit_short}}</code>: nonempty lines, without whole-line comments.</p>
-    <div class="table-wrap">
+    <div class="table-scroll">
       <table class="cb-table rep-table">
         <thead><tr><th scope="col">Job</th><th scope="col">The original stack</th><th scope="col">The Hirsel Place</th><th scope="col" class="num">Lines</th></tr></thead>
         <tbody>
@@ -81,7 +81,7 @@
     <p class="part-no">02</p>
     <h2 id="bench-title" class="pl-h2">Matched benchmark: Hirsel and hand-written Rust</h2>
     <p class="pl-lead">The Goal Board drives two servers with the same <code>wire-load</code> binary and the same checkbox identities: the Hirsel checkbox program and <code>wire-reference</code>, a Rust/Tokio server written by hand for this protocol. These are the recorded figures from the last complete board, 2026-11-25 23:13&nbsp;UTC. Nothing was rerun for this page.</p>
-    <div class="table-wrap">
+    <div class="table-scroll">
       <table class="cb-table">
         <thead><tr><th scope="col">Same driver, 64 live sessions</th><th scope="col" class="num">Hirsel</th><th scope="col" class="num">Rust / Tokio</th><th scope="col" class="num">Hirsel ÷ Rust</th></tr></thead>
         <tbody>
@@ -92,7 +92,7 @@
       </table>
     </div>
     <p class="cb-note">The better figure in each row is marked. Rust completed more toggles per second and used fewer additional bytes per unsubscribed session. For a subscribed session Hirsel used 18.54% of Rust's additional RSS; Rust used 5.39× as many additional bytes.</p>
-    <div class="table-wrap">
+    <div class="table-scroll">
       <table class="cb-table">
         <thead><tr><th scope="col">Process RSS, from the same samples</th><th scope="col" class="num">Hirsel idle</th><th scope="col" class="num">Hirsel loaded</th><th scope="col" class="num">Rust idle</th><th scope="col" class="num">Rust loaded</th></tr></thead>
         <tbody>
@@ -115,7 +115,7 @@
     <p class="part-no">03</p>
     <h2 id="others-title" class="pl-h2">How other stacks build it</h2>
     <p class="pl-lead">Five published versions of the board, each read at a pinned commit. Only the two servers above ran the matched workload. None of these sources gives a comparable 64-client RSS or convergence rate. Lines are Tokei 14 code counts for the named files, and their scopes differ: platform code, dependencies, generated clients and frontends are not counted.</p>
-    <div class="table-wrap">
+    <div class="table-scroll">
       <table class="cb-table others-table">
         <thead><tr><th scope="col">Project</th><th scope="col">What serves and stores the board</th><th scope="col">Durability of a toggle</th><th scope="col">Code counted</th></tr></thead>
         <tbody>

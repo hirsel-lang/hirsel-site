@@ -204,7 +204,7 @@ main.doc .pl-h2{margin:0 0 12px;padding:0;border:0;font-size:clamp(26px,3.2vw,34
 .cm-prose{font-size:var(--fs-aside);line-height:1.65;max-width:72ch!important;margin:0 0 24px!important;color:var(--body)}
 
 /* Comparison table (matches hirsel.ai editorial tables) */
-.pl-body .table-wrap{margin:0 0 28px;background:var(--pl-card);border:1px solid var(--rule);border-radius:10px;overflow-x:auto}
+.pl-body .table-scroll{margin:0 0 28px;background:var(--pl-card);border:1px solid var(--rule);border-radius:10px;overflow-x:auto}
 .cb-table{width:100%;border-collapse:collapse;font-size:var(--fs-ui);line-height:1.5}
 .cb-table thead th{padding:11px 14px;text-align:left;font:600 var(--fs-meta)/1.3 var(--sans);color:var(--mute);border-bottom:1px solid var(--rule);white-space:nowrap}
 .cb-table tbody th{padding:12px 14px;text-align:left;vertical-align:top;font-weight:600;color:var(--ink);border-top:1px solid var(--rule);white-space:nowrap}

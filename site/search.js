@@ -230,7 +230,7 @@
         return;
       }
       load();
-      list.textContent = "";
+      showJumps();
       clearTimeout(slowTimer);
       slowTimer = setTimeout(function () {
         if (!index && !failed && dlg.open) setLabel("Loading the index");
