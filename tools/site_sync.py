@@ -9,17 +9,22 @@ tag, the working tree for main). Site-authored guides come from content/docs/. T
 blog rows of llms.txt and sitemap.xml come from this repository's content/ and the gallery
 pages named in tools/site_data.py. Nothing is written into either repository.
 
-Usage: tools/site_sync.py --ref REF --out-dir DIR [--lastmod YYYY-MM-DD]
+The install selector's commands come from --install-matrix (tools/install_matrix.py, written by
+build_site.py).
+
+Usage: tools/site_sync.py --ref REF --out-dir DIR --install-matrix JSON [--lastmod YYYY-MM-DD]
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import pathlib
 import re
 import subprocess
 import sys
 
+import install_matrix
 import site_data
 import site_routes
 from site_checks import render_cli_status
@@ -81,11 +86,12 @@ def stamp_release_banner(doc: str, banner: str) -> str:
     return banner + "\n\n" + doc
 
 
-def alternate_text(man: Manifest, route: Route, install_sh: str) -> str:
+def alternate_text(man: Manifest, route: Route, install_sh: str, matrix: dict) -> str:
     text = man.texts[route.route]
     if route.origin == "site":
         text = expand_site_source(text, install_sh)
         text = text.replace("\n@installer\n", f"\nRead it at {ORIGIN}/install.sh.\n")
+        text = text.replace("\n@install-matrix\n", "\n" + install_matrix.markdown(matrix))
         return rewrite_links(text, lambda h: resolve_doc_link(man, route.source, h, absolute=True, origin="site"))
     text = rewrite_links(text, lambda h: resolve_doc_link(man, route.source, h, absolute=True))
     if man.ref != "main":
@@ -237,7 +243,7 @@ def ref_date(ref: str) -> str:
     return proc.stdout.strip()
 
 
-def build_site_docs(ref: str, lastmod: str, install_sh: str) -> tuple[dict[str, bytes], Manifest]:
+def build_site_docs(ref: str, lastmod: str, install_sh: str, matrix: dict) -> tuple[dict[str, bytes], Manifest]:
     man = site_routes.manifest(ref)
     skill = site_routes.read_source(ref, "skills/hirsel/SKILL.md")
     if skill is None:
@@ -248,7 +254,7 @@ def build_site_docs(ref: str, lastmod: str, install_sh: str) -> tuple[dict[str, 
 
     docs: dict[str, bytes] = {}
     for r in man.alternates():
-        docs[alt_file(r.alt)] = alternate_text(man, r, install_sh).encode("utf-8")
+        docs[alt_file(r.alt)] = alternate_text(man, r, install_sh, matrix).encode("utf-8")
 
     content = site_data.load_or_exit()
     llms = llms_header(man, content) + readme_catalog(readme, ref)
@@ -277,6 +283,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ref", required=True, help="a release tag, or main for the working tree")
     parser.add_argument("--out-dir", type=pathlib.Path, metavar="DIR", required=True)
+    parser.add_argument("--install-matrix", type=pathlib.Path, metavar="JSON", required=True)
     parser.add_argument("--lastmod", help="sitemap date; default: the commit date of --ref")
     return parser.parse_args(argv)
 
@@ -288,7 +295,9 @@ def main() -> int:
         sys.stderr.write(f"site_sync: {install} is missing; copy the release installer first\n")
         return 1
     try:
-        docs, man, rules = build_site_docs(args.ref, args.lastmod or ref_date(args.ref), install.read_text(encoding="utf-8"))
+        matrix = json.loads(args.install_matrix.read_text(encoding="utf-8"))
+        docs, man, rules = build_site_docs(args.ref, args.lastmod or ref_date(args.ref),
+                                           install.read_text(encoding="utf-8"), matrix)
     except (ValueError, OSError) as error:
         sys.stderr.write(str(error) + "\n")
         return 1

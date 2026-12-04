@@ -45,6 +45,11 @@ def etag(content):
     return f'"{sha(content)}"'
 
 
+def installer_targets_of(install_sh):
+    """The host triples an installer script selects (its `target=` arms)."""
+    return set(re.findall(r"^\s*target=([A-Za-z0-9_.-]+)\s*$", install_sh, re.M))
+
+
 def verified_installer(tag):
     match = re.fullmatch(rf"v{NUMBER}\.{NUMBER}\.{NUMBER}(?:-({IDS}))?(?:\+{IDS})?", tag)
     pre = (match[1] or "").split(".") if match else []

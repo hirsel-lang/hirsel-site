@@ -1462,7 +1462,7 @@ pub fn render_release_panel(mut h: html.Writer, rel: model.ReleasesData, raw_ch:
         } else {
             html.p(mut p, html.plain, fn(mut note) {
                 html.a_text(mut note, fn(mut a) {
-                    blocks.set_href_safe(mut a, "/docs/install/#linux")
+                    blocks.set_href_safe(mut a, "/docs/install/#start-locally")
                 }, "Install from the GitHub archives")
             })
         }

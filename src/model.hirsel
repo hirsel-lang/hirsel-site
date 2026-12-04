@@ -98,6 +98,68 @@ pub type Block: codec + shareable + send {
     diagram: Option[DiagramData],
     proof: Option[ProofStrip],
     cards: List[CardLink],
+    matrix: Option[InstallMatrix],
+}
+
+// The install selector (tools/install_matrix.py): one choice per option in the four rows, and one
+// cell per build × OS × architecture × method combination, enabled or carrying its reason.
+pub type InstallChoice: codec + shareable + send {
+    // "build" | "os" | "arch" | "method"
+    dim: String,
+    key: String,
+    label: String,
+    // the label shown while macOS is selected; empty when it does not change
+    alt_label: String,
+    checked: bool,
+}
+
+pub type InstallCell: codec + shareable + send {
+    build: String,
+    os: String,
+    arch: String,
+    method: String,
+    // "Pre-release · Linux · x86-64 · Shell (curl)"
+    label: String,
+    available: bool,
+    tag: String,
+    // the command, when available; its card's Copy button copies exactly these lines
+    code: Option[CodeCard],
+    check: String,
+    expect: String,
+    source: String,
+    digest: String,
+    note: List[InlineNode],
+    // why the cell is unavailable; empty when available
+    reason: String,
+    // a signed pointer's expiry (ISO 8601), after which docs.js shows expired_reason instead
+    valid_until: String,
+    valid_until_label: String,
+    expired_reason: String,
+}
+
+pub type InstallGap: codec + shareable + send {
+    build: String,
+    target: String,
+    reason: String,
+}
+
+pub type EditorLink: codec + shareable + send {
+    label: String,
+    sub: String,
+    href: String,
+}
+
+pub type InstallMatrix: codec + shareable + send {
+    choices: List[InstallChoice],
+    cells: List[InstallCell],
+    gaps: List[InstallGap],
+    // the PowerShell prerequisite shown above every Windows (WSL2) command
+    wsl_code: CodeCard,
+    wsl_step: String,
+    wsl_caveat: String,
+    resolved_at: String,
+    resolved_label: String,
+    editors: List[EditorLink],
 }
 
 pub type CardLink: codec + shareable + send {

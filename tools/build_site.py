@@ -2,6 +2,8 @@
 """Build the deployed site directory (--out):
   - static assets from site/ (CSS, JS, fonts, icons, .well-known, _headers)
   - release install.sh (checked against SUPPORTED_TARGETS)
+  - the /docs/install/ selector, resolved by tools/install_matrix.py against the signed release
+    catalog (or --catalog-fixture DIR at --now SECONDS, to qualify absent and expired states)
   - agent Markdown/XML documents via tools/site_sync.py
   - typed JSON content bundle (_site/data/site-data.json), search index (_site/search-index.json),
     images, diagrams, and gallery Wasm SDKs built from pinned upstream repos via tools/site_data.py
@@ -10,16 +12,19 @@ Zero HTML files are emitted here — the Hirsel server pre-renders every page at
 hirsel.ai/html + hirsel.ai/datastar Rocket v1.0.5.
 
 Usage: tools/build_site.py --hirsel-repo PATH --installer INSTALL_SH [--out _site] [--release-tag TAG] [--hirsel BIN]
+                           [--catalog-fixture DIR] [--now SECONDS]
 """
 import argparse
+import json
 import os
-import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
-from release_channels import RECORDS, etag
+from install_matrix import build_matrix
+from release_channels import RECORDS, etag, installer_targets_of
 
 TOOLS = Path(__file__).resolve().parent
 SITE = TOOLS.parent / "site"
@@ -53,10 +58,6 @@ def latest_release_tag(repo: Path) -> str:
     return tags[0] if tags else "main"
 
 
-def installer_targets(install_sh: str) -> set[str]:
-    return set(re.findall(r"^\s*target=([A-Za-z0-9_.-]+)\s*$", install_sh, re.M))
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--hirsel-repo", type=Path, default=os.environ.get("HIRSEL_REPO"))
@@ -64,6 +65,9 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=Path("_site"))
     parser.add_argument("--release-tag", metavar="TAG")
     parser.add_argument("--hirsel", default=os.environ.get("HIRSEL", shutil.which("hirsel") or "hirsel"))
+    parser.add_argument("--catalog-fixture", type=Path, metavar="DIR",
+                        help="read the release catalog from DIR/catalog/ instead of hirsel.ai")
+    parser.add_argument("--now", type=int, metavar="SECONDS", help="the Unix time the catalog is verified at")
     parser.add_argument("--gallery-cache", type=Path, default=Path(os.environ.get("HIRSEL_GALLERY_CACHE", "/tmp/hirsel-gallery-cache")))
     args = parser.parse_args()
     if args.hirsel_repo is None:
@@ -81,7 +85,7 @@ def main() -> None:
             sys.exit(f"build_site: site/{generated}/ must not exist")
 
     install_sh = args.installer.read_text(encoding="utf-8")
-    targets = installer_targets(install_sh)
+    targets = installer_targets_of(install_sh)
     if targets != SUPPORTED_TARGETS:
         sys.exit(f"build_site: installer targets {sorted(targets)} != {sorted(SUPPORTED_TARGETS)}")
 
@@ -91,14 +95,19 @@ def main() -> None:
         shutil.rmtree(out)
     shutil.copytree(SITE, out)
     shutil.copyfile(args.installer, out / "install.sh")
-    subprocess.run([sys.executable, str(TOOLS / "site_sync.py"), "--ref", ref, "--out-dir", str(out)], check=True)
-    subprocess.run([
-        sys.executable, str(TOOLS / "site_data.py"),
-        "--out-dir", str(out),
-        "--release-tag", ref,
-        "--hirsel", args.hirsel,
-        "--gallery-cache", str(args.gallery_cache),
-    ], check=True)
+    with tempfile.TemporaryDirectory(prefix="install-matrix-") as temp:
+        matrix = Path(temp) / "install-matrix.json"
+        matrix.write_text(json.dumps(build_matrix(install_sh, args.now, args.catalog_fixture)), encoding="utf-8")
+        subprocess.run([sys.executable, str(TOOLS / "site_sync.py"), "--ref", ref, "--out-dir", str(out),
+                        "--install-matrix", str(matrix)], check=True)
+        subprocess.run([
+            sys.executable, str(TOOLS / "site_data.py"),
+            "--out-dir", str(out),
+            "--install-matrix", str(matrix),
+            "--release-tag", ref,
+            "--hirsel", args.hirsel,
+            "--gallery-cache", str(args.gallery_cache),
+        ], check=True)
     write_cache_validators(out)
     subprocess.run([
         sys.executable, str(TOOLS / "site_checks.py"),

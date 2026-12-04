@@ -30,7 +30,7 @@ The release image builds with the GitHub toolchain and docs tag pinned in the Do
 local build, install that toolchain and check out the matching Hirsel source tag.
 
 ```sh
-pip install tree-sitter==0.25.2     # also install a C compiler
+pip install tree-sitter==0.25.2 cryptography   # also install a C compiler
 installer_dir=$(mktemp -d)
 python3 tools/release_channels.py fetch-installer "$(cat releases/bootstrap-tag)" "$installer_dir/install.sh"
 python3 tools/build_site.py --hirsel-repo ../hirsel --installer "$installer_dir/install.sh" \
@@ -42,6 +42,12 @@ SITE_DIR=_site HIRSEL_REPO=../hirsel RELEASE_TAG=v0.4.4-pre python3 -m unittest 
 its bytes against that release's `SHA256SUMS`. The build fails if the installer's platform
 arms differ from the platforms the site's copy names (`SUPPORTED_TARGETS` in
 `tools/build_site.py`); change that copy and the set together.
+
+The install selector on `/docs/install/` comes from `tools/install_matrix.py`. It verifies the
+signed release catalog at `dl.hirsel.ai` and reads `releases/qualified.json` for the GitHub
+pre-release archives and the Homebrew tap. Commands appear only for targets that verify; the rest
+are listed with the reason. To render other catalog states, pass `--catalog-fixture DIR` (a local
+copy of the catalog tree) and `--now SECONDS` (the clock used for pointer validity).
 
 ## Typed HTML, Datastar Rocket & SSE
 

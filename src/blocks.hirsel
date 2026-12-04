@@ -516,6 +516,10 @@ pub fn render_blocks(mut h: html.Writer, list_blocks: List[model.Block]) {
                     render_code_card(mut d, card)
                 }
             })
+        } else if blk.kind == "install_matrix" {
+            if let Some(m) = blk.matrix {
+                render_install_matrix(mut h, m)
+            }
         } else if blk.kind == "anchor" {
             html.span(mut h, fn(mut a) {
                 html.class(mut a, "anchor-target")
@@ -800,4 +804,293 @@ pub fn render_dom_nodes(mut h: html.Writer, nodes: List[model.DomNode], tabs: Li
             }
         }
     }
+}
+
+// ---- The install selector (/docs/install/) -------------------------------------------------
+// Four native radio rows and one cell per combination. site.css shows the cell matching the
+// checked radios with :has(), so the page works without script; site/docs.js disables the
+// impossible pairs, applies a signed pointer's expiry on the reader's clock and announces the
+// selection.
+const DATA_IM: html.Name = option.unwrap(html.name("im"))
+
+const DATA_IM_STATUS: html.Name = option.unwrap(html.name("im-status"))
+
+const DATA_IM_EXPIRED: html.Name = option.unwrap(html.name("im-expired"))
+
+const DATA_IM_LIVE: html.Name = option.unwrap(html.name("im-live"))
+
+const DATA_LABEL: html.Name = option.unwrap(html.name("label"))
+
+const DATA_TAG: html.Name = option.unwrap(html.name("tag"))
+
+const DATA_AVAILABLE: html.Name = option.unwrap(html.name("available"))
+
+const DATA_VALID_UNTIL: html.Name = option.unwrap(html.name("valid-until"))
+
+const ROLE_NOTE: html.Name = option.unwrap(html.name("note"))
+
+fn im_legend(dim: String) -> String {
+    if dim == "build" {
+        "Build"
+    } else if dim == "os" {
+        "Your OS"
+    } else if dim == "arch" {
+        "Architecture"
+    } else {
+        "Install with"
+    }
+}
+
+fn im_choice_id(dim: String, key: String) -> String {
+    let mut id = string.from("im-")
+    string.push(mut id, dim)
+    string.push(mut id, "-")
+    string.push(mut id, key)
+    id
+}
+
+fn im_cell_class(cell: model.InstallCell) -> String {
+    let mut cls = string.from("im-cell p-build-")
+    string.push(mut cls, cell.build)
+    string.push(mut cls, " p-os-")
+    string.push(mut cls, cell.os)
+    string.push(mut cls, " p-arch-")
+    string.push(mut cls, cell.arch)
+    string.push(mut cls, " p-method-")
+    string.push(mut cls, cell.method)
+    cls
+}
+
+fn render_im_row(mut h: html.Writer, m: model.InstallMatrix, dim: String) {
+    html.fieldset(mut h, fn(mut a) {
+        html.class(mut a, "im-row")
+    }, fn(mut f) {
+        html.legend(mut f, fn(mut a) {
+            html.class(mut a, "im-legend")
+        }, fn(mut l) {
+            html.text(mut l, im_legend(dim))
+        })
+        html.div(mut f, fn(mut a) {
+            html.class(mut a, "im-opts")
+        }, fn(mut o) {
+            for c in m.choices {
+                if c.dim == dim {
+                    let id = im_choice_id(c.dim, c.key)
+                    let mut group = string.from("im-")
+                    string.push(mut group, c.dim)
+                    html.input(mut o, fn(mut a) {
+                        html.class(mut a, "im-radio")
+                        html.input_type(mut a, Radio)
+                        set_id_safe(mut a, id)
+                        html.attr(mut a, FieldName, group)
+                        html.attr(mut a, Value, c.key)
+                        html.flag(mut a, Checked, c.checked)
+                    })
+                    html.label(mut o, fn(mut a) {
+                        html.class(mut a, "im-opt")
+                        if let Some(take for_id) = html.id(string.from(id)) {
+                            html.idref(mut a, For, for_id)
+                        }
+                    }, fn(mut l) {
+                        if string.byte_len(c.alt_label) > 0 {
+                            html.span_text(mut l, fn(mut a) {
+                                html.class(mut a, "im-std")
+                            }, c.label)
+                            html.span_text(mut l, fn(mut a) {
+                                html.class(mut a, "im-alt")
+                            }, c.alt_label)
+                        } else {
+                            html.text(mut l, c.label)
+                        }
+                    })
+                }
+            }
+        })
+    })
+}
+
+fn render_im_unavailable(mut h: html.Writer, reason: String, expired: bool) {
+    html.div(mut h, fn(mut a) {
+        html.class(mut a, "im-off")
+        html.role(mut a, ROLE_NOTE)
+        if expired {
+            html.data(mut a, DATA_IM_EXPIRED, "")
+            html.flag(mut a, Hidden, true)
+        }
+    }, fn(mut d) {
+        html.p(mut d, html.plain, fn(mut p) {
+            html.strong_text(mut p, html.plain, "Not available. ")
+            html.text(mut p, reason)
+        })
+    })
+}
+
+fn render_im_cell(mut h: html.Writer, m: model.InstallMatrix, cell: model.InstallCell) {
+    html.section(mut h, fn(mut a) {
+        html.class(mut a, im_cell_class(cell))
+        html.data(mut a, DATA_LABEL, cell.label)
+        html.data(mut a, DATA_TAG, cell.tag)
+        html.data(mut a, DATA_AVAILABLE, if cell.available {
+            "true"
+        } else {
+            "false"
+        })
+        if string.byte_len(cell.valid_until) > 0 {
+            html.data(mut a, DATA_VALID_UNTIL, cell.valid_until)
+        }
+    }, fn(mut s) {
+        html.h3(mut s, fn(mut a) {
+            html.class(mut a, "im-h")
+        }, fn(mut t) {
+            html.span_text(mut t, fn(mut a) {
+                html.class(mut a, "im-h-txt")
+            }, if cell.available {
+                "Run this command"
+            } else {
+                "Not available"
+            })
+            html.span_text(mut t, fn(mut a) {
+                html.class(mut a, "sr-only")
+            }, cell.label)
+        })
+        if cell.available {
+            html.div(mut s, fn(mut a) {
+                html.data(mut a, DATA_IM_LIVE, "")
+            }, fn(mut live) {
+                if cell.os == "wsl" {
+                    html.p_text(mut live, fn(mut a) {
+                        html.class(mut a, "im-step")
+                    }, m.wsl_step)
+                    render_code_card(mut live, m.wsl_code)
+                    html.p_text(mut live, fn(mut a) {
+                        html.class(mut a, "im-step")
+                    }, "Then run this command in the Ubuntu shell:")
+                }
+                if let Some(card) = cell.code {
+                    render_code_card(mut live, card)
+                }
+                html.p(mut live, fn(mut a) {
+                    html.class(mut a, "im-check")
+                }, fn(mut p) {
+                    html.text(mut p, "Check the install: ")
+                    html.code_text(mut p, html.plain, cell.check)
+                    html.text(mut p, " prints ")
+                    html.code_text(mut p, html.plain, cell.expect)
+                    html.text(mut p, " on its first line, followed by the toolchain's provenance digests.")
+                })
+                html.p(mut live, fn(mut a) {
+                    html.class(mut a, "im-note")
+                }, fn(mut p) {
+                    render_inlines(mut p, cell.note)
+                })
+                html.p(mut live, fn(mut a) {
+                    html.class(mut a, "im-prov")
+                }, fn(mut p) {
+                    html.text(mut p, cell.source)
+                    html.text(mut p, " · SHA-256 ")
+                    html.code_text(mut p, fn(mut a) {
+                        html.class(mut a, "w")
+                    }, cell.digest)
+                    if string.byte_len(cell.valid_until) > 0 {
+                        html.text(mut p, " · pointer valid until ")
+                        html.time(mut p, fn(mut a) {
+                            html.attr(mut a, Datetime, cell.valid_until)
+                        }, fn(mut tm) {
+                            html.text(mut tm, cell.valid_until_label)
+                        })
+                    }
+                })
+            })
+            if string.byte_len(cell.valid_until) > 0 {
+                render_im_unavailable(mut s, cell.expired_reason, true)
+            }
+        } else {
+            render_im_unavailable(mut s, cell.reason, false)
+        }
+        if cell.os == "wsl" {
+            html.p(mut s, fn(mut a) {
+                html.class(mut a, "im-caveat")
+            }, fn(mut p) {
+                html.text(mut p, m.wsl_caveat)
+                html.text(mut p, " ")
+                html.a_text(mut p, fn(mut a) {
+                    set_href_safe(mut a, "/docs/faq/#ubuntu-on-wsl2")
+                }, "WSL2 steps in the FAQ")
+            })
+        }
+    })
+}
+
+pub fn render_install_matrix(mut h: html.Writer, m: model.InstallMatrix) {
+    html.div(mut h, fn(mut a) {
+        html.class(mut a, "im")
+        html.data(mut a, DATA_IM, "")
+    }, fn(mut im) {
+        render_im_row(mut im, m, "build")
+        render_im_row(mut im, m, "os")
+        render_im_row(mut im, m, "arch")
+        render_im_row(mut im, m, "method")
+        html.p(mut im, fn(mut a) {
+            html.class(mut a, "sr-only")
+            html.role(mut a, ROLE_STATUS)
+            html.aria(mut a, ARIA_LIVE, "polite")
+            html.data(mut a, DATA_IM_STATUS, "")
+        }, html.empty)
+        html.div(mut im, fn(mut a) {
+            html.class(mut a, "im-cells")
+        }, fn(mut cs) {
+            for cell in m.cells {
+                render_im_cell(mut cs, m, cell)
+            }
+        })
+        html.p(mut im, fn(mut a) {
+            html.class(mut a, "im-verified")
+        }, fn(mut p) {
+            html.text(mut p, "Commands verified against the signed release catalog and GitHub on ")
+            html.time(mut p, fn(mut a) {
+                html.attr(mut a, Datetime, m.resolved_at)
+            }, fn(mut tm) {
+                html.text(mut tm, m.resolved_label)
+            })
+            html.text(mut p, ".")
+        })
+        html.h3_text(mut im, fn(mut a) {
+            html.class(mut a, "im-sub")
+        }, "Not available yet")
+        html.ul(mut im, fn(mut a) {
+            html.class(mut a, "im-gaps")
+        }, fn(mut ul) {
+            for g in m.gaps {
+                html.li(mut ul, html.plain, fn(mut li) {
+                    html.strong(mut li, html.plain, fn(mut st) {
+                        html.text(mut st, g.build)
+                        html.text(mut st, ", ")
+                        html.text(mut st, g.target)
+                    })
+                    html.text(mut li, ". ")
+                    html.text(mut li, g.reason)
+                })
+            }
+        })
+        html.h3_text(mut im, fn(mut a) {
+            html.class(mut a, "im-sub")
+        }, "Editor support")
+        html.div(mut im, fn(mut a) {
+            html.class(mut a, "im-editors")
+        }, fn(mut g) {
+            for e in m.editors {
+                html.a(mut g, fn(mut a) {
+                    html.class(mut a, "nav-card")
+                    set_href_safe(mut a, e.href)
+                }, fn(mut c) {
+                    html.span_text(mut c, fn(mut a) {
+                        html.class(mut a, "title")
+                    }, e.label)
+                    html.span_text(mut c, fn(mut a) {
+                        html.class(mut a, "sub")
+                    }, e.sub)
+                })
+            }
+        })
+    })
 }

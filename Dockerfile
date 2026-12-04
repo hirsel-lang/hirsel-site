@@ -40,7 +40,7 @@ COPY --from=toolchain-download /opt/hirsel/ /
 FROM debian:bookworm-slim AS site
 ARG HIRSEL_REF
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates git gcc libc6-dev python3 python3-pip \
+        ca-certificates git gcc libc6-dev python3 python3-cryptography python3-pip \
     && rm -rf /var/lib/apt/lists/* \
     && pip3 install --break-system-packages --no-cache-dir 'tree-sitter==0.25.2'
 COPY --from=hirsel-toolchain / /opt/hirsel/
@@ -51,11 +51,12 @@ COPY tools/ tools/
 COPY releases/ releases/
 COPY site/ site/
 COPY content/ content/
-COPY tests/test_site_search.py tests/test_site_cli.py tests/
+COPY tests/test_site_search.py tests/test_site_cli.py tests/test_install_matrix.py tests/
+COPY tests/release-catalog/ tests/release-catalog/
 COPY --from=installer /installer/install.sh /installer/install.sh
 ENV HIRSEL_REPO=/src/hirsel HIRSEL=/opt/hirsel/hirsel
 RUN python3 tools/build_site.py --release-tag "${HIRSEL_REF}" --installer /installer/install.sh --out /out/_site \
-    && SITE_DIR=/out/_site RELEASE_TAG="${HIRSEL_REF}" python3 -m unittest tests/test_site_search.py tests/test_site_cli.py
+    && SITE_DIR=/out/_site RELEASE_TAG="${HIRSEL_REF}" python3 -m unittest tests/test_site_search.py tests/test_site_cli.py tests/test_install_matrix.py
 
 # ---- The server: laws, then a release build ---------------------------------------------
 FROM debian:bookworm-slim AS server

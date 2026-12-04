@@ -1,0 +1,8 @@
+{
+  "tag": "v0.4.4-pre",
+  "archives": {
+    "x86_64-unknown-linux-gnu": "5c2233b2098f8f5be8e4e52f1a4720c9e563e03883ef8142515718d26c50f7dd",
+    "aarch64-unknown-linux-gnu": "35265f9c03f29065b80ee735fcc8b9e9ed31ab9eb8533e183c04926e955f5c7a"
+  },
+  "homebrew": ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
+}

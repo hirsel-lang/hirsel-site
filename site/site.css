@@ -406,6 +406,62 @@ td code{white-space:nowrap}
 #stdTable tr:target td:first-child{box-shadow:inset 2px 0 0 var(--red)}
 
 /* Source drawer */
+/* Install selector (/docs/install/): four radio rows pick one command cell. The :has() rules show
+   the matching cell without script; docs.js adds the constraints, expiry and announcement. */
+.im{margin:18px 0 32px}
+.im-row{margin:0;padding:10px 0;border:0;border-top:1px solid var(--rule);min-width:0}
+.im-row:first-child{border-top:0;padding-top:2px}
+.im-row::after{content:"";display:table;clear:both}
+.im-legend{float:left;width:8.5rem;padding:7px 12px 0 0;font:600 var(--fs-small)/1.3 var(--sans);color:var(--ink)}
+.im-opts{position:relative;display:flex;flex-wrap:wrap;gap:6px;margin-left:8.5rem}
+.im-radio{position:absolute;left:0;top:0;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
+.im-opt{
+  flex:1 1 0;min-width:max-content;display:inline-flex;align-items:center;justify-content:center;
+  padding:7px 12px;border-radius:999px;border:1px solid var(--rule);background:var(--cream);
+  font:500 var(--fs-small)/1.3 var(--sans);color:var(--mute);text-align:center;cursor:pointer;user-select:none;
+  transition:color var(--t-state) var(--ease),background-color var(--t-state) var(--ease),border-color var(--t-state) var(--ease);
+}
+.im-opt:hover{color:var(--ink);border-color:var(--rule-strong)}
+.im-opt.is-off{border-style:dashed}
+.im-radio:checked+.im-opt{color:var(--ink);background:var(--ground);border-color:var(--ink)}
+.im-radio:focus-visible+.im-opt{outline:2px solid var(--ink);outline-offset:2px}
+.im-radio:disabled+.im-opt{color:var(--faint);background:none;border-style:dashed;border-color:var(--rule);cursor:not-allowed}
+.im-alt{display:none}
+.im:has(#im-os-macos:checked) .im-std{display:none}
+.im:has(#im-os-macos:checked) .im-alt{display:inline}
+.im:has(#im-build-pre:checked) .im-cell:not(.p-build-pre),
+.im:has(#im-build-canary:checked) .im-cell:not(.p-build-canary),
+.im:has(#im-os-macos:checked) .im-cell:not(.p-os-macos),
+.im:has(#im-os-linux:checked) .im-cell:not(.p-os-linux),
+.im:has(#im-os-wsl:checked) .im-cell:not(.p-os-wsl),
+.im:has(#im-arch-arm64:checked) .im-cell:not(.p-arch-arm64),
+.im:has(#im-arch-x64:checked) .im-cell:not(.p-arch-x64),
+.im:has(#im-method-shell:checked) .im-cell:not(.p-method-shell),
+.im:has(#im-method-brew:checked) .im-cell:not(.p-method-brew),
+.im:has(#im-method-tarball:checked) .im-cell:not(.p-method-tarball){display:none}
+.im-cells{margin-top:6px;padding-top:4px;border-top:1px solid var(--rule)}
+main.doc .im-h{margin:16px 0 8px;font:600 var(--fs-aside)/1.35 var(--sans);letter-spacing:0;color:var(--ink)}
+.im-cell .code-block{margin:8px 0 12px}
+main.doc .im-step{margin:0 0 4px;font-size:var(--fs-aside)}
+main.doc .im-check{margin:0 0 8px;font-size:var(--fs-aside)}
+main.doc :is(.im-note,.im-prov,.im-caveat,.im-verified){margin:0 0 6px;font-size:var(--fs-small);line-height:1.5;color:var(--mute)}
+main.doc .im-prov code{font-size:var(--fs-meta);overflow-wrap:anywhere;-webkit-box-decoration-break:slice;box-decoration-break:slice}
+main.doc .im-verified{margin-top:12px}
+.im-off{margin:8px 0 12px;padding:12px 16px;max-width:var(--measure);background:var(--paper);border:1px solid var(--rule);border-radius:8px;font-size:var(--fs-aside)}
+main.doc .im-off p{margin:0}
+main.doc .im-sub{margin:26px 0 8px;font:600 var(--fs-aside)/1.35 var(--sans);letter-spacing:0}
+main.doc .im-gaps{font-size:var(--fs-small);line-height:1.5}
+main.doc .im-gaps li{margin:0 0 6px}
+.im-editors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:8px 0 0}
+.im-editors .nav-card{padding:12px 15px}
+.im-editors .nav-card .title{font-size:var(--fs-ui)}
+.im-editors .nav-card .sub{font-size:var(--fs-small);line-height:1.4;color:var(--mute)}
+@media (max-width:640px){
+  .im-legend{float:none;width:auto;padding:0 0 6px}
+  .im-opts{margin-left:0}
+  .im-editors{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){.im-opt{transition:none}}
 .source-drawer{
   margin:22px 0 0;border:1px solid var(--rule);border-radius:10px;background:var(--paper);overflow:hidden;
 }

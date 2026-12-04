@@ -144,4 +144,75 @@
     }
     filter.addEventListener("input", apply);
   }
+
+  /* ---- Install selector (/docs/install/) -------------------------------------------------- */
+  /* site.css already shows the cell for the checked radios. This adds what CSS cannot: the
+     impossible pair (x86-64 on macOS) is disabled, options that lead to an unavailable cell are
+     marked, a signed pointer past its expiry on this clock turns its cell unavailable, and each
+     change is announced. */
+  var im = doc.querySelector("[data-im]");
+  if (im) {
+    var dims = ["build", "os", "arch", "method"];
+    var imStatus = im.querySelector("[data-im-status]");
+    var cells = Array.prototype.slice.call(im.querySelectorAll(".im-cell"));
+    var radios = Array.prototype.slice.call(im.querySelectorAll(".im-radio"));
+    var x64 = doc.getElementById("im-arch-x64");
+    var arm64 = doc.getElementById("im-arch-arm64");
+    var picked = function () {
+      var sel = {};
+      dims.forEach(function (d) {
+        var r = im.querySelector('input[name="im-' + d + '"]:checked');
+        sel[d] = r ? r.value : "";
+      });
+      return sel;
+    };
+    var cellFor = function (sel) {
+      for (var i = 0; i < cells.length; i++) {
+        var c = cells[i], all = true;
+        for (var k = 0; k < dims.length; k++) {
+          if (!c.classList.contains("p-" + dims[k] + "-" + sel[dims[k]])) { all = false; break; }
+        }
+        if (all) return c;
+      }
+      return null;
+    };
+    var expire = function (c) {
+      var until = Date.parse(c.getAttribute("data-valid-until") || "");
+      if (isNaN(until) || Date.now() < until) return;
+      c.setAttribute("data-available", "false");
+      var live = c.querySelector("[data-im-live]");
+      var gone = c.querySelector("[data-im-expired]");
+      var head = c.querySelector(".im-h-txt");
+      if (live) live.hidden = true;
+      if (gone) gone.hidden = false;
+      if (head) head.textContent = "Not available";
+    };
+    var update = function (announce) {
+      var sel = picked();
+      if (x64 && arm64) {
+        x64.disabled = sel.os === "macos";
+        x64.title = x64.disabled ? "macOS builds target Apple Silicon only" : "";
+        if (x64.disabled && x64.checked) { arm64.checked = true; sel.arch = "arm64"; }
+      }
+      var cur = cellFor(sel);
+      cells.forEach(function (c) { c.hidden = c !== cur; });
+      radios.forEach(function (r) {
+        var alt = {};
+        dims.forEach(function (d) { alt[d] = sel[d]; });
+        alt[r.name.slice(3)] = r.value;
+        var c = cellFor(alt);
+        var lbl = r.nextElementSibling;
+        if (lbl) lbl.classList.toggle("is-off", !r.disabled && !!c && c.getAttribute("data-available") !== "true");
+      });
+      if (announce && imStatus && cur) {
+        var ok = cur.getAttribute("data-available") === "true";
+        imStatus.textContent = cur.getAttribute("data-label") + ": " +
+          (ok ? "installs " + cur.getAttribute("data-tag") : "not available");
+      }
+    };
+    cells.forEach(expire);
+    im.addEventListener("change", function () { update(true); });
+    window.addEventListener("pageshow", function () { update(false); });
+    update(false);
+  }
 })();

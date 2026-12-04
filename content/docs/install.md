@@ -2,41 +2,11 @@
 
 One toolchain bundles Cranelift, LLVM, the standard library, the simulation runtime, the profiler and a link kit, alongside `store@1` and `runner@1`.
 
-Linux installs Hirsel `v0.4.4-pre` from GitHub, through Homebrew or the release archive. macOS installs `{{bootstrap_tag}}` from the signed release channel until the `v0.4.4-pre` macOS build is qualified.
+## Start locally
 
-## Linux
+Choose a build, your platform and an install method to get the exact command. Every enabled command was checked against the signed release catalog or its GitHub release when this page was built.
 
-Hirsel `v0.4.4-pre` is available on [GitHub](https://github.com/hirsel-lang/hirsel/releases/tag/v0.4.4-pre) for x86_64 and ARM64 with glibc 2.28 or later.
-
-### Homebrew
-
-The [Hirsel tap](https://github.com/hirsel-lang/homebrew-tap) installs the newest GitHub release, `v0.4.4-pre`, and checks its archive against the release's SHA-256 checksums.
-
-```sh
-brew install hirsel-lang/tap/hirsel
-```
-
-### Release archive
-
-Download the archive, check it against its GitHub SHA-256 checksum and add it to your `PATH`.
-
-```sh
-{{linux_archive_install}}
-```
-
-Add the same directory to your shell's `PATH` for future sessions. Run `hirsel --version` to confirm the installed tag. With this archive, the first line reads `hirsel 0.4.4-pre`, followed by the toolchain's provenance digests.
-
-## macOS
-
-The `v0.4.4-pre` macOS build is pending qualification. On Apple Silicon with macOS 26 or later, install `{{bootstrap_tag}}` with the hosted script. Its macOS binaries carry ad-hoc signatures.
-
-```sh
-{{bootstrap_install}}
-```
-
-## Windows
-
-Windows 11 with Ubuntu on WSL2 is pending a desktop smoke test. Try the Linux toolchain in the guest. The FAQ has the [WSL2 steps](/docs/faq/#ubuntu-on-wsl2).
+@install-matrix
 
 ## Your first project
 
@@ -75,7 +45,7 @@ curl -fsSL https://hirsel.ai/install.sh | env HIRSEL_VERSION={{bootstrap_tag}} H
 
 ## Uninstall
 
-Remove a Homebrew install with Homebrew. To remove a release archive install, delete the directory you extracted and remove it from your shell's `PATH`. Remove a hosted installer install with the same pinned installer:
+Remove a Homebrew install with Homebrew. To remove a tarball install, delete its `$HOME/.local/opt/hirsel-<tag>` directory and remove it from your shell's `PATH`. Remove a hosted installer install with the same pinned installer:
 
 ```sh
 brew uninstall hirsel
