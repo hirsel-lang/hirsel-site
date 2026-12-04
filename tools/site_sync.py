@@ -22,7 +22,7 @@ import sys
 
 import site_data
 import site_routes
-from site_routes import ORIGIN, Manifest, Route, expand_site_source, release_banner, resolve_doc_link
+from site_routes import ORIGIN, Manifest, Route, bootstrap_install_command, expand_site_source, release_banner, resolve_doc_link
 
 GITHUB = "https://github.com/hirsel-lang/hirsel/"
 
@@ -83,7 +83,7 @@ def stamp_release_banner(doc: str, banner: str) -> str:
 def alternate_text(man: Manifest, route: Route, install_sh: str) -> str:
     text = man.texts[route.route]
     if route.origin == "site":
-        text = expand_site_source(text, man.ref, install_sh)
+        text = expand_site_source(text, install_sh)
         text = text.replace("\n@installer\n", f"\nRead it at {ORIGIN}/install.sh.\n")
         return rewrite_links(text, lambda h: resolve_doc_link(man, route.source, h, absolute=True, origin="site"))
     text = rewrite_links(text, lambda h: resolve_doc_link(man, route.source, h, absolute=True))
@@ -125,8 +125,10 @@ Collapse your backend and database into one compiled program. Write durable tabl
 
 ## Quick start
 
+Follow the [install guide]({ORIGIN}/docs/install/) for the Linux x86_64 and ARM64 GitHub archives.
+
 ```sh
-curl -fsSL https://hirsel.ai/install.sh | sh   # Linux x86_64 (glibc 2.28+) or macOS 26+ on Apple Silicon
+{bootstrap_install_command()}   # Linux x86_64 (glibc 2.28+) or macOS 26+ on Apple Silicon
 hirsel new app --place
 cd app
 hirsel test

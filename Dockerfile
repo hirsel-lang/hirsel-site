@@ -4,7 +4,8 @@
 # Hirsel executable. Gallery Wasm playgrounds are built from pinned upstream repos at image build
 # time instead of committing prebuilt .wasm binaries.
 
-ARG HIRSEL_VERSION=0.4.2-pre
+# The GitHub toolchain and docs pin can advance independently of the hosted bootstrap.
+ARG HIRSEL_VERSION=0.4.4-pre
 ARG HIRSEL_REF=v${HIRSEL_VERSION}
 
 # ---- The installer, independently pinned to its published release -----------------------
@@ -66,7 +67,9 @@ WORKDIR /work
 COPY hirsel.hcfg hirsel.lock ./
 COPY src/ src/
 COPY tests/ tests/
-RUN hirsel test --locked && hirsel build --release -o /out/hirsel-site
+RUN hirsel test --locked --rerun -j 2 \
+    && mkdir -p /out \
+    && hirsel build --release -o /out/hirsel-site
 
 # ---- Runtime: the executable and the site, nothing else --------------------------------
 FROM debian:bookworm-slim

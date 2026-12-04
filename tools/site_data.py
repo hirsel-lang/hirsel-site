@@ -1177,7 +1177,7 @@ CHROME_IDS = frozenset({
 })
 STD_TOTAL_RE = re.compile(r"^\|\s*\*\*total\*\*\s*\|\s*\*\*(\d+)\s+of\s+(\d+)\*\*\s*\|\s*\*\*(\d+)\*\*")
 EXCERPT_MAX = 140
-INSTALL_CMD = "curl -fsSL https://hirsel.ai/install.sh | sh"
+INSTALL_CMD = site_routes.bootstrap_install_command()
 
 
 def text_node(text: str) -> dict:
@@ -1326,7 +1326,7 @@ def build_docs(man: site_routes.Manifest, ref: str, install_sh: str, ts_parser, 
     for r in man.of_kind("guide"):
         text = man.texts[r.route]
         if r.origin == "site":
-            text = site_routes.expand_site_source(text, ref, install_sh)
+            text = site_routes.expand_site_source(text, install_sh)
         lead, blocks, toc, banner, s = parse(r, text, set(CHROME_IDS))
         for k, blk in enumerate(blocks):
             if blk["kind"] == "para" and inlines_plain(blk["inlines"]).strip() == "@installer":
@@ -1899,7 +1899,7 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
             for r in hist
         ]
         releases_data = {
-            "latest_tag": hist[0]["tag"],
+            "latest_tag": site_routes.bootstrap_tag(),
             "shown_channel": shown_ch,
             "root_fingerprint": ROOT_FINGERPRINT,
             "last_without_channel": LAST_WITHOUT_CHANNEL_FLAG,

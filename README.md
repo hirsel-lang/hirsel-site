@@ -3,13 +3,13 @@
 The website of the [Hirsel](https://github.com/hirsel-lang/hirsel) programming language, and
 the Hirsel program that serves it. It runs on [Fly.io](https://fly.io).
 
-Hirsel installs on Linux x86_64 (glibc 2.28+) and on macOS 26+ on Apple Silicon:
+See the [install guide](https://hirsel.ai/docs/install/) for the Linux x86_64 and ARM64
+GitHub archives. The hosted installer can pin `v0.4.2-pre` on Linux x86_64 and macOS 26+
+on Apple Silicon.
 
 ```sh
-curl -fsSL https://hirsel.ai/install.sh | sh
+curl -fsSL https://hirsel.ai/install.sh | env HIRSEL_VERSION=v0.4.2-pre sh
 ```
-
-The toolchain is ad-hoc signed, not notarized; `curl | sh` installs it on macOS with no extra step.
 
 ## Layout
 
@@ -26,20 +26,20 @@ The toolchain is ad-hoc signed, not notarized; `curl | sh` installs it on macOS 
 
 ## Building the site
 
-The docs come from a checkout of `hirsel-lang/hirsel`, aligned to its newest `v*` tag by default:
+The release image builds with the GitHub toolchain and docs tag pinned in the Dockerfile. For a
+local build, install that toolchain and check out the matching Hirsel source tag.
 
 ```sh
-pip install tree-sitter==0.25.2     # and a C compiler
-mkdir -p /tmp/hirsel-installer && cd /tmp/hirsel-installer
-gh release download v0.4.2-pre --repo hirsel-lang/hirsel -p install.sh -p SHA256SUMS
-grep ' install\.sh$' SHA256SUMS | sha256sum -c --strict - && cd -
-python3 tools/build_site.py --hirsel-repo ../hirsel --installer /tmp/hirsel-installer/install.sh \
-    --release-tag main --out _site
-SITE_DIR=_site HIRSEL_REPO=../hirsel RELEASE_TAG=main python3 -m unittest tests/test_site_search.py
+pip install tree-sitter==0.25.2     # also install a C compiler
+installer_dir=$(mktemp -d)
+python3 tools/release_channels.py fetch-installer "$(cat releases/bootstrap-tag)" "$installer_dir/install.sh"
+python3 tools/build_site.py --hirsel-repo ../hirsel --installer "$installer_dir/install.sh" \
+    --release-tag v0.4.4-pre --out _site
+SITE_DIR=_site HIRSEL_REPO=../hirsel RELEASE_TAG=v0.4.4-pre python3 -m unittest tests/test_site_search.py
 ```
 
-`/install.sh` has one source: the `install.sh` asset of the Hirsel release, checked against that
-release's `SHA256SUMS`. This repo keeps no copy of it. The build fails if the installer's platform
+`/install.sh` comes from the GitHub release named in `releases/bootstrap-tag`. The build checks
+its bytes against that release's `SHA256SUMS`. The build fails if the installer's platform
 arms differ from the platforms the site's copy names (`SUPPORTED_TARGETS` in
 `tools/build_site.py`); change that copy and the set together.
 

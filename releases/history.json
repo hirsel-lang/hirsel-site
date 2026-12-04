@@ -1,4 +1,5 @@
 [
+  {"tag": "v0.4.4-pre", "commit": "100ed067e82f6dcc842d214f905483d031c6ed02", "published": "2026-12-04T09:09:41Z", "hosts": ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"], "record": false},
   {"tag": "v0.4.2-pre", "commit": "5be3f166f2b02e6f37ee98e0c2a0b8f0d1ef5ba7", "published": "2026-11-30T03:58:04Z", "hosts": ["x86_64-unknown-linux-gnu", "aarch64-apple-darwin"], "record": true},
   {"tag": "v0.4.1-pre", "commit": "4f23031c4c04c51d12253e2f96e03dd9b15eb36c", "published": "2026-11-29T00:16:16Z", "hosts": ["x86_64-unknown-linux-gnu", "aarch64-apple-darwin"], "record": false},
   {"tag": "v0.4.0-pre", "commit": "9993576bf3603e984b34145ea02c6e81b2b57f82", "published": "2026-11-28T16:24:23Z", "hosts": ["x86_64-unknown-linux-gnu", "aarch64-apple-darwin"], "record": false},

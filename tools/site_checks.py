@@ -1391,17 +1391,14 @@ def check_release_catalog_consistency() -> list[str]:
     if not history:
         errs.append("releases/history.json is empty")
         return errs
-    hist_tag = history[0].get("tag")
     v1_tag = (v1.get("latest") or {}).get("tag")
-    if hist_tag != v1_tag:
-        errs.append(
-            f"release catalog mismatch: releases/history.json[0].tag={hist_tag!r} != site/releases/v1/channels.json latest.tag={v1_tag!r}"
-        )
+    if not any(row.get("tag") == v1_tag and row.get("record") for row in history):
+        errs.append(f"release catalog mismatch: signed latest {v1_tag!r} has no signed history row")
     if boot_path.is_file():
         boot_tag = boot_path.read_text(encoding="utf-8").strip()
-        if hist_tag != boot_tag:
+        if v1_tag != boot_tag:
             errs.append(
-                f"release catalog mismatch: releases/history.json[0].tag={hist_tag!r} != releases/bootstrap-tag={boot_tag!r}"
+                f"release catalog mismatch: site/releases/v1/channels.json latest.tag={v1_tag!r} != releases/bootstrap-tag={boot_tag!r}"
             )
     pages_path = ROOT / "src" / "pages.hirsel"
     if pages_path.is_file():

@@ -19,7 +19,12 @@ const CLICK: html.Name = option.unwrap(html.name("click"))
 
 const INPUT_DEBOUNCE: html.Name = option.unwrap(html.name("input__debounce.90ms"))
 
-const INSTALL_CMD: String = "curl -fsSL https://hirsel.ai/install.sh | sh"
+fn bootstrap_install_command(tag: String) -> String {
+    let mut cmd = string.from("curl -fsSL https://hirsel.ai/install.sh | env HIRSEL_VERSION=")
+    string.push(mut cmd, tag)
+    string.push(mut cmd, " sh")
+    take cmd
+}
 
 const GITHUB_REPO: String = "https://github.com/hirsel-lang/hirsel"
 
@@ -277,7 +282,8 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                     html.class(mut a, "foot-strip")
                     blocks.set_id_safe(mut a, "footStrip")
                 }, fn(mut fs) {
-                    rocket.render_install_copy_button(mut fs, INSTALL_CMD)
+                    rocket.render_install_copy_button(mut fs,
+                        bootstrap_install_command(data.releases.latest_tag))
                     html.a_text(mut fs, fn(mut a) {
                         html.class(mut a, "rel-link")
                         blocks.set_href_safe(mut a, "/releases/")
@@ -1310,11 +1316,7 @@ fn find_release_for_channel(rel: model.ReleasesData, ch: String) -> Option[View[
             return Some(row)
         }
     }
-    if list.len(rel.rows) > 0 {
-        Some(rel.rows[0])
-    } else {
-        None
-    }
+    None
 }
 
 pub fn render_release_panel(mut h: html.Writer, rel: model.ReleasesData, raw_ch: String) {
@@ -1410,28 +1412,36 @@ pub fn render_release_panel(mut h: html.Writer, rel: model.ReleasesData, raw_ch:
                 }
             })
         })
-        let mut upg_cmd = string.from("hirsel upgrade --version ")
-        string.push(mut upg_cmd, row.tag)
-        html.div(mut p, fn(mut a) {
-            html.class(mut a, "upg")
-        }, fn(mut u) {
-            html.span_text(mut u, html.plain, "Upgrade an installed toolchain")
-            html.div(mut u, fn(mut a) {
-                html.class(mut a, "code-block one")
-            }, fn(mut cb) {
-                html.pre(mut cb, html.plain, fn(mut pr) {
-                    html.code_text(mut pr, html.plain, upg_cmd)
+        if row.has_record {
+            let mut upg_cmd = string.from("hirsel upgrade --version ")
+            string.push(mut upg_cmd, row.tag)
+            html.div(mut p, fn(mut a) {
+                html.class(mut a, "upg")
+            }, fn(mut u) {
+                html.span_text(mut u, html.plain, "Upgrade an installed toolchain")
+                html.div(mut u, fn(mut a) {
+                    html.class(mut a, "code-block one")
+                }, fn(mut cb) {
+                    html.pre(mut cb, html.plain, fn(mut pr) {
+                        html.code_text(mut pr, html.plain, upg_cmd)
+                    })
+                    rocket.render_copy_button(mut cb, upg_cmd, "Copy", "Copied", false, "code")
                 })
-                rocket.render_copy_button(mut cb, upg_cmd, "Copy", "Copied", false, "code")
             })
-        })
+        } else {
+            html.p(mut p, html.plain, fn(mut note) {
+                html.a_text(mut note, fn(mut a) {
+                    blocks.set_href_safe(mut a, "/docs/install/#linux")
+                }, "Install from the GitHub archives")
+            })
+        }
     })
 }
 
 pub fn render_releases_page(mut out: Bytes, data: model.SiteData) -> Result[(), html.Error] {
     let chrome = layout.PageChrome(
         title: "Releases — Hirsel",
-        description: "Install the Hirsel toolchain, download the latest release for Linux and macOS, and verify it against the signed release catalog.",
+        description: "Download Hirsel toolchain archives from GitHub or verify a release through the signed catalog.",
         nav_key: "releases",
         nav_mode: "site",
         shell_mode: "reading",
@@ -1459,26 +1469,24 @@ pub fn render_releases_page(mut out: Bytes, data: model.SiteData) -> Result[(), 
                 html.p(mut hd, fn(mut a) {
                     html.class(mut a, "lead")
                 }, fn(mut ld) {
-                    html.text(mut ld,
-                        "Every Hirsel toolchain, signed. The installer fetches the newest release, currently ")
+                    html.text(mut ld, "The signed release channel is on ")
                     html.code_text(mut ld, html.plain, data.releases.latest_tag)
-                    html.text(mut ld, ", and checks it before it unpacks anything.")
+                    html.text(mut ld, ". The hosted installer can install that exact version.")
                 })
+                let install_cmd = bootstrap_install_command(data.releases.latest_tag)
                 html.div(mut hd, fn(mut a) {
                     html.class(mut a, "code-block one")
                 }, fn(mut cb) {
                     html.pre(mut cb, html.plain, fn(mut pr) {
-                        html.code_text(mut pr, html.plain, INSTALL_CMD)
+                        html.code_text(mut pr, html.plain, install_cmd)
                     })
-                    rocket.render_copy_button(mut cb, INSTALL_CMD, "Copy", "Copied", false, "code")
+                    rocket.render_copy_button(mut cb, install_cmd, "Copy", "Copied", false, "code")
                 })
                 html.p(mut hd, fn(mut a) {
                     html.class(mut a, "req")
                 }, fn(mut rq) {
                     html.text(mut rq,
-                        "Runs on Linux x86_64 (glibc 2.28+) and macOS 26+ on Apple Silicon. Set ")
-                    html.code_text(mut rq, html.plain, "HIRSEL_VERSION")
-                    html.text(mut rq, " to pin a release.")
+                        "This command supports Linux x86_64 (glibc 2.28+) and macOS 26+ on Apple Silicon.")
                 })
             })
             html.section(mut col, fn(mut a) {
@@ -1489,7 +1497,7 @@ pub fn render_releases_page(mut out: Bytes, data: model.SiteData) -> Result[(), 
                 }, fn(mut sh) {
                     html.h2_text(mut sh, fn(mut a) {
                         blocks.set_id_safe(mut a, "latest")
-                    }, "Latest release")
+                    }, "GitHub downloads")
                     html.div(mut sh, fn(mut a) {
                         html.class(mut a, "chs")
                         blocks.set_id_safe(mut a, "chs")
@@ -1527,7 +1535,7 @@ pub fn render_releases_page(mut out: Bytes, data: model.SiteData) -> Result[(), 
                 }, fn(mut sh) {
                     html.h2_text(mut sh, fn(mut a) {
                         blocks.set_id_safe(mut a, "history")
-                    }, "All releases")
+                    }, "GitHub release history")
                 })
                 html.div(mut sec, fn(mut a) {
                     html.class(mut a, "hist-wrap")
@@ -1633,9 +1641,9 @@ pub fn render_releases_page(mut out: Bytes, data: model.SiteData) -> Result[(), 
                     html.text(mut p,
                         "Every channel pointer and release record is signed with Ed25519 by a key that the offline release root authorizes and served from the v2 release catalog at ")
                     html.code_text(mut p, html.plain, "hirsel.ai/releases/v2/")
-                    html.text(mut p, ". The installer and ")
+                    html.text(mut p, ". On installations that use signed releases, ")
                     html.code_text(mut p, html.plain, "hirsel upgrade")
-                    html.text(mut p, " check that chain before they unpack anything.")
+                    html.text(mut p, " checks that chain before it unpacks anything.")
                 })
                 html.div(mut sec, fn(mut a) {
                     html.class(mut a, "root")

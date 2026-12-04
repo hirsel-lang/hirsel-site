@@ -130,6 +130,10 @@ def bootstrap_tag() -> str:
     return (SITE_REPO / "releases" / "bootstrap-tag").read_text(encoding="utf-8").strip()
 
 
+def bootstrap_install_command() -> str:
+    return f"curl -fsSL {ORIGIN}/install.sh | env HIRSEL_VERSION={bootstrap_tag()} sh"
+
+
 def release_banner(ref: str) -> str:
     return (
         f"> Documentation for Hirsel `{ref}`. Always run `hirsel explain primer` from your installed "
@@ -137,11 +141,34 @@ def release_banner(ref: str) -> str:
     )
 
 
-def expand_site_source(text: str, ref: str, install_sh: str) -> str:
+def expand_site_source(text: str, install_sh: str) -> str:
     """Fill the release-dependent values of a site-authored guide (content/docs/*.md)."""
-    pin = ref if ref != "main" else bootstrap_tag()
     quiesced = " --quiesced" if "\n# bootstrap_tag=" in install_sh else ""
-    return text.replace("{{pin_tag}}", pin).replace("{{uninstall_flags}}", quiesced)
+    return (text.replace("{{bootstrap_tag}}", bootstrap_tag())
+            .replace("{{bootstrap_install}}", bootstrap_install_command())
+            .replace("{{uninstall_flags}}", quiesced))
+
+
+def published_guide(ref: str, route: str, text: str) -> str:
+    """Direct readers of the GitHub-only tag to the site's verified install steps."""
+    if ref != "v0.4.4-pre":
+        return text
+    if route == "/docs/quickstart/":
+        return re.sub(
+            r"(?<=## Install\n\n)Run the \[installer\].*?(?=\n\n)",
+            "Follow the [install guide](/docs/install/) for your platform. Confirm that the CLI is on your PATH.",
+            text,
+            count=1,
+        )
+    if route == "/docs/building/":
+        return re.sub(
+            r"(?<=## The installation\n\n)Install the toolchain.*?(?=An installation is a relocatable prefix)",
+            "See the [install guide](/docs/install/) for the Linux GitHub archives and the hosted macOS installer.\n\n",
+            text,
+            count=1,
+            flags=re.S,
+        )
+    return text
 
 
 # ---- Std and spec rows ------------------------------------------------------------------------
@@ -267,7 +294,7 @@ def manifest(ref: str) -> Manifest:
             m.pending.append(g)
             continue
         m.routes.append(g)
-        m.texts[g.route] = text
+        m.texts[g.route] = published_guide(ref, g.route, text)
 
     # Std modules: one route per API-INDEX.md row (table and related contracts). Every row
     # needs its api/ file and every api/ file needs a row.

@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Verify the deployed docs, browser search assets and public release panel."""
+
+import argparse
+import hashlib
+import json
+import re
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+from release_channels import LIVE, RECORDS
+
+
+def smoke(base):
+    history = json.loads((RECORDS / "history.json").read_text(encoding="utf-8"))
+    release = history[0]
+    tag = release["tag"]
+    bootstrap = (RECORDS / "bootstrap-tag").read_text(encoding="utf-8").strip()
+
+    def get(path, status=200):
+        req = Request(base + path, headers={"User-Agent": "Hirsel-Site-Deploy/1", "Cache-Control": "no-cache"})
+        try:
+            response = urlopen(req, timeout=30)
+        except HTTPError as error:
+            response = error
+        with response:
+            assert response.code == status, f"{path} returned {response.code}, expected {status}"
+            return response.headers, response.read()
+
+    headers, events = get("/_ds/release?ch=pre")
+    assert headers.get_content_type() == "text/event-stream"
+    assert b"datastar-patch-elements" in events
+    assert all(f"hirsel-{tag}-{host}.tar.gz".encode() in events for host in release["hosts"])
+    if not release["record"]:
+        assert f"hirsel upgrade --version {tag}".encode() not in events
+        assert b'href="/docs/install/#linux"' in events
+    print(f"GitHub release panel serves {tag} archives over SSE")
+
+    headers, hub = get("/docs/")
+    assert "Content-Security-Policy" in headers
+    assert b'id="sidebar"' in hub and b'id="content"' in hub
+    assert b'href="/docs/install/"' in hub and b'href="/docs/quickstart/"' in hub
+    assert b'id="cmdk"' in hub
+    search_path = re.search(rb'src="(/search\.js\?v=([a-f0-9]{12}))"', hub)
+    index_path = re.search(rb'data-index="(/search-index\.json\?v=([a-f0-9]{12}))"', hub)
+    assert search_path and index_path, "/docs/ missing versioned search assets"
+    _, script = get(search_path[1].decode())
+    headers, raw = get(index_path[1].decode())
+    assert headers.get_content_type() == "application/json"
+    digest = hashlib.sha256(script + raw).hexdigest()[:12].encode()
+    assert digest == search_path[2] == index_path[2], "served search assets disagree with the docs hub"
+    index = json.loads(raw)
+    assert index["v"] == 2 and index["ref"] == tag
+    json_page = next(i for i, page in enumerate(index["p"]) if page[0] == "/docs/std/json/")
+    assert any(entry[:2] == [json_page, "op-parse"] for entry in index["e"])
+    print(f"Docs hub serves CSP, navigation and search index v2 for {tag}")
+
+    headers, guide = get("/docs/install/")
+    assert 'rel="alternate"; type="text/markdown"' in headers.get("Link", "")
+    assert f"HIRSEL_VERSION={bootstrap}".encode() in guide
+    assert f'releases/tag/{tag}"'.encode() in guide
+    assert b"sha256sum" in guide
+    headers, language = get("/docs/language/")
+    assert "Content-Security-Policy" in headers
+    assert b"<hirsel-reading-check" in language
+    print(f"Install guide pins hosted {bootstrap}, and language guide serves reading checks")
+
+    for path in ("/404.html", "/docs/nope/"):
+        headers, page = get(path, 404)
+        assert headers.get("Cache-Control") == "no-store"
+        assert headers.get_content_type() == "text/html"
+        assert b"<title>Page not found | Hirsel</title>" in page
+        assert b'href="/docs/language/"' in page
+    print("Explicit and missing docs paths serve the styled no-store 404")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base", default=LIVE)
+    smoke(parser.parse_args().base.rstrip("/"))

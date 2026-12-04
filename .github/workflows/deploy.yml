@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: superfly/flyctl-actions/setup-flyctl@v1
       - name: Build, deploy and verify the site
@@ -25,23 +25,4 @@ jobs:
           set -euo pipefail
           flyctl deploy --remote-only --strategy bluegreen
           python3 tools/release_channels.py verify-live "$(cat releases/bootstrap-tag)"
-          python3 - <<'PY'
-          import urllib.request
-
-          def get(url):
-              req = urllib.request.Request(url, headers={"User-Agent": "Hirsel-Site-Deploy/1", "Cache-Control": "no-cache"})
-              with urllib.request.urlopen(req, timeout=30) as resp:
-                  return resp.status, {k.lower(): v for k, v in resp.headers.items()}, resp.read().decode("utf-8", errors="replace")
-
-          status, hdrs, body = get("https://hirsel.ai/_ds/release?ch=pre")
-          assert status == 200, f"/_ds/release status={status}"
-          assert "text/event-stream" in hdrs.get("content-type", ""), f"/_ds/release content-type={hdrs.get('content-type')!r}"
-          assert "datastar-patch-elements" in body, "/_ds/release missing datastar-patch-elements"
-          print("HTTPS verified /_ds/release?ch=pre (200 SSE)")
-
-          status, hdrs, body = get("https://hirsel.ai/docs/")
-          assert status == 200, f"/docs/ status={status}"
-          assert "content-security-policy" in hdrs, "/docs/ missing Content-Security-Policy header"
-          assert "hirsel-reading-check" in body, "/docs/ missing hirsel-reading-check component"
-          print("HTTPS verified /docs/ (200 HTML, CSP + hirsel-reading-check)")
-          PY
+          python3 tools/smoke_site.py
