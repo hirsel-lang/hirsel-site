@@ -15,6 +15,7 @@ from __future__ import annotations
 import posixpath
 import re
 import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -191,7 +192,8 @@ def expand_site_source(text: str, install_sh: str) -> str:
             .replace("{{uninstall_flags}}", quiesced))
 
 
-def _replace_once(text: str, pattern: str, repl: str, route: str, flags: int = 0) -> str:
+def _replace_once(text: str, pattern: str, repl: str | Callable[[re.Match[str]], str],
+                  route: str, flags: int = 0) -> str:
     out, n = re.subn(pattern, repl, text, count=1, flags=flags)
     if n != 1:
         raise SystemExit(f"site_routes: {route} no longer matches {pattern!r}; update published_doc")
@@ -218,6 +220,21 @@ def published_doc(ref: str, route: str, text: str) -> str:
             route,
         )
         text = _replace_once(text, r"hirsel add hirsel\.ai/json@1\n", "hirsel add hirsel.ai/decimal@1.0.0\n", route)
+        text = _replace_once(
+            text,
+            r"(?=## Publish a library\n)",
+            "To share an archive or prepare a closure for guest compilation, follow "
+            "[Pack a library offline](/docs/packages/#pack-a-library-offline).\n\n",
+            route,
+        )
+        text = _replace_once(
+            text,
+            r"Press Ctrl-C in the dev terminal to stop it\.",
+            "Press Ctrl-C in the dev terminal to stop it. Follow the "
+            "[Store query and transaction example](/docs/places/#add-a-recovered-transaction) "
+            "to extend the starter.",
+            route,
+        )
         return _replace_once(
             text,
             r"The built-in route resolves this package through the preview registry\.",
@@ -225,6 +242,9 @@ def published_doc(ref: str, route: str, text: str) -> str:
             "takes a release before the registry's automatic-selection wait has passed.",
             route,
         )
+    if route == "/docs/places/":
+        example = (SITE_REPO / "content/docs/place-store.md").read_text(encoding="utf-8").rstrip()
+        return _replace_once(text, r"(?=## Add a Room or a scheduled job\n)", lambda _: f"{example}\n\n", route)
     if route == "/docs/building/":
         return _replace_once(
             text,

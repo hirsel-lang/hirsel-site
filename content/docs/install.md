@@ -24,7 +24,7 @@ Download the archive, check it against its GitHub SHA-256 checksum and add it to
 {{linux_archive_install}}
 ```
 
-Add the same directory to your shell's `PATH` for future sessions. Run `hirsel --version` to confirm the installed tag: it prints the version `0.4.4-pre`.
+Add the same directory to your shell's `PATH` for future sessions. Run `hirsel --version` to confirm the installed tag. With this archive, the first line reads `hirsel 0.4.4-pre`, followed by the toolchain's provenance digests.
 
 ## macOS
 
@@ -47,7 +47,7 @@ hirsel new hello && cd hello
 hirsel check     # types, ownership, capabilities and bounds
 hirsel test      # every @test in its own process
 hirsel run       # build a native binary and run it
-hirsel build --release -o hello
+hirsel build --release --set build.root_limit=67108864 -o hello
 ```
 
 ## Your first Place
