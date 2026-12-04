@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import re
+import secrets
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -70,6 +71,9 @@ def smoke(base):
     assert b"<hirsel-reading-check" in language
     print(f"Install guide pins hosted {bootstrap} and qualified {qualified}, and language guide serves reading checks")
 
+    negotiate(base, "/docs/language/", "/primer.md")
+    print("/docs/language/ negotiates HTML and Markdown on Accept in both cache orders")
+
     for path in ("/404.html", "/docs/nope/"):
         headers, page = get(path, 404)
         assert headers.get("Cache-Control") == "no-store"
@@ -77,6 +81,34 @@ def smoke(base):
         assert b"<title>Page not found | Hirsel</title>" in page
         assert b'href="/docs/language/"' in page
     print("Explicit and missing docs paths serve the styled no-store 404")
+
+
+def negotiate(base, page, alternate):
+    """A negotiated page answers each request with the representation its Accept selects, in
+    both orders on fresh edge cache keys, and both representations carry Vary: Accept."""
+    browser = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+    markdown = "text/markdown"
+
+    def fetch(path, accept):
+        req = Request(base + path, headers={"User-Agent": "Hirsel-Site-Deploy/1", "Accept": accept})
+        with urlopen(req, timeout=30) as response:
+            assert response.code == 200, f"{path} returned {response.code}"
+            return response.headers, response.read()
+
+    _, direct = fetch(alternate, markdown)
+    for order in ((browser, markdown, browser), (markdown, browser, markdown)):
+        path = f"{page}?probe={secrets.token_hex(8)}"
+        for accept in order:
+            headers, body = fetch(path, accept)
+            step = f"{path} with Accept: {accept} (cf-cache-status {headers.get('cf-cache-status')})"
+            assert "Accept" in [v.strip() for v in headers.get("Vary", "").split(",")], f"{step}: no Vary: Accept"
+            if accept == markdown:
+                assert headers.get_content_type() == "text/markdown", f"{step}: {headers.get_content_type()}"
+                assert body == direct, f"{step}: body differs from {alternate}"
+                assert headers.get("Content-Location") == alternate, f"{step}: Content-Location"
+            else:
+                assert headers.get_content_type() == "text/html", f"{step}: {headers.get_content_type()}"
+                assert b"<!doctype html>" in body[:64].lower(), f"{step}: not the HTML page"
 
 
 if __name__ == "__main__":

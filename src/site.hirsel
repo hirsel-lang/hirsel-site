@@ -433,16 +433,175 @@ fn map_patch_err(take err: datastar.PatchError) -> std.http.HandlerError {
     }
 }
 
-/// Answers one GET (or HEAD, which the router serves from GET without the body).
+/// The Markdown alternate a page's `_headers` Link field names, as a URL path, when the field is
+/// `<path>; rel="alternate"; type="text/markdown"`.
+pub fn markdown_alternate(fields: List[Field]) -> Option[String] {
+    let Some(link) = field_value(fields, "Link") else {
+        return None
+    }
+    if !string.starts_with(link, "</") || !string.contains(link, "rel=\"alternate\"") ||
+        !string.contains(link, "type=\"text/markdown\"") {
+        return None
+    }
+    let Some(close) = string.find(link, 1u64, ">") else {
+        return None
+    }
+    Some(string.from(string.slice(link, 1u64, close)))
+}
+
+/// The weight an Accept quality value gives, in thousandths: `0`, `1` or either with up to three
+/// decimals (RFC 9110 `qvalue`). None for anything else, so the range is ignored.
+fn milli(value: String) -> Option[u64] {
+    let b = string.as_bytes(value)
+    let n = list.len(b)
+    if n == 0 || n > 5 || (b[0] != b'0' && b[0] != b'1') {
+        return None
+    }
+    let mut q: u64 = if b[0] == b'1' {
+        1000u64
+    } else {
+        0u64
+    }
+    if n == 1 {
+        return Some(q)
+    }
+    if b[1] != b'.' {
+        return None
+    }
+    let mut scale: u64 = 100
+    for i in 2u64 .. n {
+        if !int.is_ascii_digit(b[i]) {
+            return None
+        }
+        q += int.widen(b[i] - b'0') * scale
+        scale = scale / 10
+    }
+    if q > 1000 {
+        return None
+    }
+    Some(q)
+}
+
+/// The weight of one media range: its `q` parameter, or 1000 without one.
+fn range_weight(params: String) -> Option[u64] {
+    let n = string.byte_len(params)
+    let mut at: u64 = 0
+    while at < n {
+        let end = match string.find(params, at, ";") {
+            Some(i) => i,
+            None => n,
+        }
+        let param = string.from(string.slice(params, at, end))
+        if let Some((name, value)) = string.split_once(param, "=") {
+            if string.eq_ignore_case(string.from(string.trim_ascii(name)), "q") {
+                return milli(string.from(string.trim_ascii(value)))
+            }
+        }
+        at = end + 1
+    }
+    Some(1000u64)
+}
+
+fn raise(mut slot: Option[u64], weight: u64) {
+    if let Some(old) = slot {
+        if old >= weight {
+            return
+        }
+    }
+    slot = Some(weight)
+}
+
+/// Whether a request's Accept field values choose a page's Markdown alternate over its HTML:
+/// some range names `text/markdown` with a nonzero weight, and no greater weight goes to
+/// `text/html` from the most specific range matching it (`text/html`, then `text/*`, then
+/// `*/*`). Wildcards alone, or no Accept field, choose HTML.
+pub fn wants_markdown(accept: List[String]) -> bool {
+    let mut markdown: Option[u64] = None
+    let mut html_exact: Option[u64] = None
+    let mut text_any: Option[u64] = None
+    let mut any: Option[u64] = None
+    for value in accept {
+        let n = string.byte_len(value)
+        let mut at: u64 = 0
+        while at < n {
+            let end = match string.find(value, at, ",") {
+                Some(i) => i,
+                None => n,
+            }
+            let range = string.from(string.slice(value, at, end))
+            at = end + 1
+            let (media, weight) = match string.split_once(range, ";") {
+                Some((m, p)) => (string.from(string.trim_ascii(m)), range_weight(string.from(p))),
+                None => (string.from(string.trim_ascii(range)), Some(1000u64)),
+            }
+            let Some(w) = weight else {
+                continue
+            }
+            if string.eq_ignore_case(media, "text/markdown") {
+                raise(mut markdown, w)
+            } else if string.eq_ignore_case(media, "text/html") {
+                raise(mut html_exact, w)
+            } else if string.eq_ignore_case(media, "text/*") {
+                raise(mut text_any, w)
+            } else if media == "*/*" {
+                raise(mut any, w)
+            }
+        }
+    }
+    let Some(md) = markdown else {
+        return false
+    }
+    let html = match html_exact {
+        Some(w) => w,
+        None => match text_any {
+            Some(w) => w,
+            None => match any {
+                Some(w) => w,
+                None => 0u64,
+            },
+        },
+    }
+    md > 0 && md >= html
+}
+
+fn accept_values(req: std.http.Request) -> List[String] {
+    let mut out: List[String] = list.new()
+    let mut i: u64 = 0
+    while let Some(value) = std.http.field_at(req, string.as_bytes("accept"), i) {
+        if let Ok(text) = string.from_utf8(std.http.copy_bytes(value)) {
+            list.push(mut out, take text)
+        }
+        i += 1
+    }
+    take out
+}
+
+/// Answers one GET (or HEAD, which the router serves from GET without the body). A page whose
+/// `_headers` Link field names a Markdown alternate is negotiated: `Accept` picks the HTML or
+/// the alternate's bytes at the page's own URL, and both carry `Vary: Accept`.
 pub fn respond(req: std.http.Request, s: Site) -> Result[std.http.Response, std.http.HandlerError] {
     let raw = std.http.path(req)
     let trailing = list.len(raw) > 0 && raw[list.len(raw) - 1] == b'/'
     let segments = std.http.segments(req)
     let url = url_of(segments, trailing)
-    let found = declared(s.rules, url)
+    let mut found = declared(s.rules, url)
+    let mut negotiated = false
+    let mut alternate_url = string.new()
     let mut reply = match resolve(s, segments, trailing) {
         Serve(key) => {
-            let Some(asset) = map.get(s.files, key) else {
+            let mut chosen = string.from(key)
+            if let Some(alt) = markdown_alternate(found) {
+                let alt_key = string.from(string.slice(alt, 1u64, string.byte_len(alt)))
+                if map.contains(s.files, alt_key) {
+                    negotiated = true
+                    if wants_markdown(accept_values(req)) {
+                        found = declared(s.rules, alt)
+                        chosen = take alt_key
+                        alternate_url = take alt
+                    }
+                }
+            }
+            let Some(asset) = map.get(s.files, chosen) else {
                 return not_found_reply(s, found)
             }
             let mut reply = std.http.response_shared(200, arc.share(asset.body), false)?
@@ -480,6 +639,12 @@ pub fn respond(req: std.http.Request, s: Site) -> Result[std.http.Response, std.
     }
     if field_value(found, "Content-Security-Policy") == None {
         set_field(mut reply, "Content-Security-Policy", default_csp())?
+    }
+    if negotiated {
+        set_field(mut reply, "Vary", "Accept")?
+    }
+    if string.byte_len(alternate_url) > 0 {
+        set_field(mut reply, "Content-Location", alternate_url)?
     }
     Ok(take reply)
 }

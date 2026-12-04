@@ -67,7 +67,10 @@ Every HTML page on the site is rendered directly in Hirsel using `hirsel.ai/html
   it locally inside the server-rendered `<dialog>`. `site/docs.js` owns the docs drawer, the
   section scroll-spy and the std module filter. Every page renders complete without either script.
 - Unknown paths get the styled 404 page with `Cache-Control: no-store`. Each docs page and blog
-  post advertises its Markdown alternate with a `Link: <…>; rel="alternate"` header.
+  post advertises its Markdown alternate with a `Link: <…>; rel="alternate"` header, and its
+  URL is negotiated: a request whose `Accept` names `text/markdown` at least as highly as
+  `text/html` gets the alternate's bytes there (`Content-Location` names the `.md` URL).
+  Both representations carry `Vary: Accept`; the `.md` URLs themselves are not negotiated.
 - Wasm playgrounds (`/gallery/payment-ledger/` and `/gallery/workflow-engine/`) wrap
   their interactive stages in `data-ignore-morph` so Rocket/Datastar morphing never disturbs live
   worker DOM state.

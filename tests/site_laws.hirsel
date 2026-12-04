@@ -749,3 +749,111 @@ fn law_docs_routes(files: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> R
     let _ = task.cancel_join(take server)
     Ok(())
 }
+
+const NEGOTIATED_RULES: String =
+    "/*\n  X-Content-Type-Options: nosniff\n\n/*.md\n  Content-Type: text/markdown; charset=utf-8\n\n/docs/guide/\n  Link: </docs/guide.md>; rel=\"alternate\"; type=\"text/markdown\"\n"
+
+fn ask_accept(n: Net, addr: Addr, c: Clock, take method: String, take target: String,
+    accept: String) -> Answer waits {
+    let deadline = clock.deadline_after_ms(host.mono_ns(c), 5000)
+    let mut headers: List[std.http_client.Header] = list.new()
+    list.push(mut headers, std.http_client.Header(name: "Accept",
+        value: Public(std.http.copy_bytes(string.as_bytes(accept)))))
+    let req = std.http_client.Request(method: method, target: target, headers: take headers,
+        body: Fixed(0))
+    let mut client = result.unwrap(std.http_client.dial(n, addr, "127.0.0.1", c, req, deadline))
+    result.unwrap(std.http_client.finish_request(mut client, 262144))
+    let (status, take fields) = {
+        let head = std.http_client.head(client)
+        let mut fields: List[String] = list.new()
+        for i in 0u64 .. std.http_client.field_count(head) {
+            let Some((name, value)) = std.http_client.field_at(head, i) else {
+                break
+            }
+            let mut one = string.new()
+            string.push_lower(mut one, result.unwrap(string.from_utf8(std.http.copy_bytes(name))))
+            string.push(mut one, ": ")
+            string.push(mut one, result.unwrap(string.from_utf8(std.http.copy_bytes(value))))
+            list.push(mut fields, take one)
+        }
+        (std.http_client.status(head), take fields)
+    }
+    let mut body: Bytes = list.with_capacity(262144)
+    while result.unwrap(std.http_client.read(mut client, mut body)) != 0 {}
+    std.http_client.close(take client)
+    Answer(status: status, fields: take fields, body: take body)
+}
+
+// Negotiation law: a page whose Link field names a Markdown alternate answers its own URL with
+// the alternate's bytes only when Accept names text/markdown at least as highly as the most
+// specific range matching text/html; both representations vary on Accept, and the direct
+// Markdown URL is not negotiated.
+@test
+fn law_markdown_negotiation(files: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> Result[(),
+    ()] waits {
+    result.unwrap(std.dir.create_dir(files, "docs"))
+    result.unwrap(std.dir.create_dir(files, "docs/guide"))
+    put(files, "docs/guide/index.html", "<h1>guide</h1>\n")
+    put(files, "docs/guide.md", "# guide\n")
+    put(files, "docs/index.html", "<h1>docs</h1>\n")
+    put(files, "_headers", NEGOTIATED_RULES)
+    let loaded = result.unwrap(load(files))
+    let (take listener, addr) = result.unwrap(host.listen(n, std.net.localhost(0u16), 8))
+    let server = task.spawn(tasks, bytes 16777216,
+        ServerJob(listener: take listener, clock: c, tasks: tasks, err: err, site: take loaded),
+        serve_fixture)
+    let cases = [
+        ("", false),
+        ("text/markdown", true),
+        ("TEXT/Markdown; charset=utf-8", true),
+        ("text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", false),
+        ("text/markdown, text/html;q=0.9", true),
+        ("text/html, text/markdown;q=0.5", false),
+        ("text/markdown, text/html", true),
+        ("*/*", false),
+        ("text/*", false),
+        ("text/markdown;q=0", false),
+        ("text/markdown;q=0.5, */*;q=0.1", true),
+        ("text/markdown;q=0.5, text/*;q=0.6, */*;q=0.1", false),
+        ("text/markdown;q=0.5, text/*;q=0.6, text/html;q=0.4", true),
+        ("text/markdown;q=2", false),
+        ("text/markdown;q=0.0001", false),
+        ("text/markdown;q=1.000", true),
+    ]
+    for (accept, markdown) in cases {
+        let got = if string.byte_len(accept) == 0 {
+            ask(n, addr, c, "GET", "/docs/guide/")
+        } else {
+            ask_accept(n, addr, c, "GET", "/docs/guide/", accept)
+        }
+        let ok = if markdown {
+            got.body == b"# guide\n" && has(got, "content-type: text/markdown; charset=utf-8") &&
+                has(got, "content-location: /docs/guide.md")
+        } else {
+            got.body == b"<h1>guide</h1>\n" && has(got, "content-type: text/html; charset=utf-8") &&
+                has(got, "link: </docs/guide.md>; rel=\"alternate\"; type=\"text/markdown\"")
+        }
+        if got.status != 200 || !ok || !has(got, "vary: Accept") || !has(got,
+            "x-content-type-options: nosniff") {
+            let mut line = string.from("GET /docs/guide/ with Accept: ")
+            string.push(mut line, accept)
+            fail(take line)
+        }
+    }
+    let head = ask_accept(n, addr, c, "HEAD", "/docs/guide/", "text/markdown")
+    if head.status != 200 || list.len(head.body) != 0 || !has(head, "content-length: 8") || !has(
+        head, "vary: Accept") {
+        fail("HEAD /docs/guide/ with Accept: text/markdown")
+    }
+    let direct = ask_accept(n, addr, c, "GET", "/docs/guide.md", "text/html")
+    if direct.status != 200 || direct.body != b"# guide\n" || has(direct, "vary: Accept") {
+        fail("GET /docs/guide.md is negotiated")
+    }
+    let plain_page = ask_accept(n, addr, c, "GET", "/docs/", "text/markdown")
+    if plain_page.status != 200 || plain_page.body != b"<h1>docs</h1>\n" || has(plain_page,
+        "vary: Accept") {
+        fail("GET /docs/ without an alternate is negotiated")
+    }
+    let _ = task.cancel_join(take server)
+    Ok(())
+}
