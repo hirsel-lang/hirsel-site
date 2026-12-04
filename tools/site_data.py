@@ -2057,6 +2057,7 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
         index_raw = write_search_index(out_dir, build_search_index(ref, docs, content, blog_secs_map))
         search_digest = asset_digest((ROOT / "site" / "search.js").read_bytes(), index_raw)
         docs_digest = asset_digest((ROOT / "site" / "docs.js").read_bytes())
+        css_digest = asset_digest((ROOT / "site" / "site.css").read_bytes())
         quick_jumps = [
             {"title": t, "href": h, "excerpt": x}
             for t, h, x in QUICK_JUMPS
@@ -2083,6 +2084,7 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
             "quick_jumps": quick_jumps,
             "search_digest": search_digest,
             "docs_digest": docs_digest,
+            "css_digest": css_digest,
             "gallery_groups": gallery_groups,
             "gallery_pages": gallery_pages_data,
             "blog_posts": blog_posts_data,

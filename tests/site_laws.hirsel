@@ -145,6 +145,7 @@ fn sample_site_data() -> model.SiteData {
             excerpt: "The whole language on one page")],
         search_digest: "0123456789ab",
         docs_digest: "ba9876543210",
+        css_digest: "a0b1c2d3e4f5",
         gallery_groups: list.new(),
         gallery_pages: [take gp],
         blog_posts: list.new(),

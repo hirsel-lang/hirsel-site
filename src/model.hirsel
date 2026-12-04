@@ -392,9 +392,10 @@ pub type SiteData: codec + shareable + send {
     doc_pages: List[DocPage],
     std_page: StdPageData,
     quick_jumps: List[QuickJump],
-    // first 12 hex digits of sha256(search.js ++ search-index.json), and of docs.js
+    // first 12 hex digits of sha256(search.js ++ search-index.json), of docs.js and of site.css
     search_digest: String,
     docs_digest: String,
+    css_digest: String,
     gallery_groups: List[GalleryGroup],
     gallery_pages: List[GalleryPageData],
     blog_posts: List[BlogPost],

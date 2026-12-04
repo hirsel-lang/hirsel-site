@@ -16,6 +16,7 @@ def smoke(base):
     release = history[0]
     tag = release["tag"]
     bootstrap = (RECORDS / "bootstrap-tag").read_text(encoding="utf-8").strip()
+    qualified = json.loads((RECORDS / "qualified.json").read_text(encoding="utf-8"))["tag"]
 
     def get(path, status=200):
         req = Request(base + path, headers={"User-Agent": "Hirsel-Site-Deploy/1", "Cache-Control": "no-cache"})
@@ -33,7 +34,7 @@ def smoke(base):
     assert all(f"hirsel-{tag}-{host}.tar.gz".encode() in events for host in release["hosts"])
     if not release["record"]:
         assert f"hirsel upgrade --version {tag}".encode() not in events
-        assert b'href="/docs/install/#linux"' in events
+        assert b'href="/docs/install/#start-locally"' in events
     print(f"GitHub release panel serves {tag} archives over SSE")
 
     headers, hub = get("/docs/")
@@ -58,12 +59,16 @@ def smoke(base):
     headers, guide = get("/docs/install/")
     assert 'rel="alternate"; type="text/markdown"' in headers.get("Link", "")
     assert f"HIRSEL_VERSION={bootstrap}".encode() in guide
-    assert f'releases/tag/{tag}"'.encode() in guide
+    assert b"data-im" in guide and f"tag={qualified}".encode() in guide
     assert b"sha256sum" in guide
+    css_path = re.search(rb'href="(/site\.css\?v=([a-f0-9]{12}))"', guide)
+    assert css_path, "the stylesheet URL carries no content digest, so caches serve stale CSS"
+    _, css = get(css_path[1].decode())
+    assert hashlib.sha256(css).hexdigest()[:12].encode() == css_path[2], "served site.css disagrees with its digest"
     headers, language = get("/docs/language/")
     assert "Content-Security-Policy" in headers
     assert b"<hirsel-reading-check" in language
-    print(f"Install guide pins hosted {bootstrap}, and language guide serves reading checks")
+    print(f"Install guide pins hosted {bootstrap} and qualified {qualified}, and language guide serves reading checks")
 
     for path in ("/404.html", "/docs/nope/"):
         headers, page = get(path, 404)

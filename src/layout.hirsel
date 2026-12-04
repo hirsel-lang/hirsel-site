@@ -75,7 +75,11 @@ pub fn write_head(mut h: html.Writer, data: model.SiteData, description: String,
     html.meta(mut h, META_COLOR_SCHEME, "light dark")
     html.link(mut h, Icon, option.unwrap(html.asset(b"/favicon.svg")))
     html.script(mut h, THEME_BOOT_JS)
-    html.link(mut h, Stylesheet, option.unwrap(html.asset(b"/site.css")))
+    let mut css = string.from("/site.css?v=")
+    string.push(mut css, data.css_digest)
+    if let Some(take u) = html.asset(bytebuf.freeze(std.http.copy_bytes(string.as_bytes(css)))) {
+        html.link(mut h, Stylesheet, take u)
+    }
     if string.byte_len(extra_css) > 0 {
         if let Some(take css_url) = html.asset(
             bytebuf.freeze(std.http.copy_bytes(string.as_bytes(extra_css)))) {
