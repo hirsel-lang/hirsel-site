@@ -10,8 +10,9 @@ An edition is published once, from a site built for that tag, and its bytes neve
            resolves, and write editions/TAG/ with manifest.json naming every file's SHA-256.
   guard    Before a deploy: every edition the live site lists must be in this repository with
            the same manifest digest, so a later publication cannot change an earlier one.
-  verify   After a deploy: every file of every edition is served with its manifest digest, and
-           an edition page negotiates its Markdown alternate.
+  verify   After a deploy: every file of every edition is served with its manifest digest by the
+           Fly origin and through Cloudflare (which may add one logged /cdn-cgi/ script to
+           HTML), and an edition page negotiates its Markdown alternate.
 
 tools/build_site.py calls install(), which verifies each edition against its manifest, copies it
 into _site/docs/TAG/, writes /docs/editions.json and returns the edition's `_headers` rules.
@@ -21,7 +22,7 @@ links to their live pages, which carry the live install matrix.
 
 Usage: tools/docs_edition.py publish --site DIR --tag TAG --hirsel-repo REPO [--server BIN] [--hirsel BIN]
        tools/docs_edition.py guard [--live URL]
-       tools/docs_edition.py verify [--live URL]
+       tools/docs_edition.py verify [--live URL] [--origin URL]
 """
 
 from __future__ import annotations
@@ -54,6 +55,7 @@ TAG_RE = re.compile(r"^v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$")
 LIVE = ORIGIN
 UA = {"User-Agent": "Hirsel-Site-Deploy/1"}
 PAGE_CACHE = "public, max-age=0, must-revalidate"
+FLY_ORIGIN = "https://hirsel-site.fly.dev"
 
 # Site-authored guides stay live: an edition links to them, never copies them.
 LIVE_GUIDES = {r.route for r in GUIDES if r.origin == "site" and r.source} | {
@@ -352,14 +354,9 @@ def guard(live: str) -> int:
     """No live edition may disappear or change: compare the live listing with this repository."""
     status, _, body = fetch(live + "/docs/editions.json", {"Cache-Control": "no-cache"})
     ours = {tag: sha256(raw) for tag, _, raw in editions()}
-    if status == 404:
-        print(f"docs_edition guard: no live editions yet; publishing {sorted(ours) or 'none'}")
-        return 0
     if status != 200:
         sys.exit(f"docs_edition guard: {live}/docs/editions.json answered {status}")
     listed = json.loads(body)["editions"]
-    if not listed:
-        print("docs_edition guard: the live listing is empty")
     errs = []
     for row in listed:
         if row["tag"] not in ours:
@@ -372,21 +369,47 @@ def guard(live: str) -> int:
     return 0
 
 
-def verify(live: str) -> int:
-    """Every edition file is served with its manifest digest; an edition page negotiates."""
+def edge_injection(served: bytes, frozen: bytes) -> bytes | None:
+    """The one chunk an edge inserted into frozen HTML, when served is exactly frozen plus a single
+    insertion that loads Cloudflare's /cdn-cgi/ scripts (bot detection injects these into HTML for
+    some clients); None for any other difference."""
+    head = 0
+    limit = min(len(served), len(frozen))
+    while head < limit and served[head] == frozen[head]:
+        head += 1
+    tail = 0
+    while tail < limit - head and served[-1 - tail] == frozen[-1 - tail]:
+        tail += 1
+    inserted = served[head: len(served) - tail]
+    if head + tail == len(frozen) and inserted and b"/cdn-cgi/" in inserted:
+        return inserted
+    return None
+
+
+def verify(live: str, origin: str) -> int:
+    """Every edition file is served with its manifest digest by the origin and through the edge;
+    an edition page negotiates. The edge may add one logged /cdn-cgi/ insertion to HTML."""
     found = editions()
     for tag, manifest, raw in found:
         p = prefix(tag)
-        status, _, served = fetch(live + p + MANIFEST)
-        if status != 200 or served != raw:
-            sys.exit(f"docs_edition verify: {p}{MANIFEST} differs from the repository")
+        for base in (origin, live):
+            status, _, served = fetch(base + p + MANIFEST)
+            if status != 200 or served != raw:
+                sys.exit(f"docs_edition verify: {base}{p}{MANIFEST} differs from the repository")
         names = sorted(manifest["files"])
+        root = EDITIONS / tag
+        injected: list[str] = []
 
         def one(name: str) -> str | None:
             url = p + ("" if name == "index.html" else name[: -len("index.html")] if name.endswith("/index.html") else name)
-            code, headers, body = fetch(live + url, {"Accept": "text/html"})
-            if code != 200 or sha256(body) != manifest["files"][name]:
-                return f"{url}: {code}, {sha256(body)} != {manifest['files'][name]}"
+            for base in (origin, live):
+                code, headers, body = fetch(base + url, {"Accept": "text/html"})
+                if code == 200 and sha256(body) == manifest["files"][name]:
+                    continue
+                chunk = edge_injection(body, (root / name).read_bytes()) if base == live and code == 200 and name.endswith(".html") else None
+                if chunk is None:
+                    return f"{base}{url}: {code}, {sha256(body)} != {manifest['files'][name]}"
+                injected.append(f"{url}: +{len(chunk)} bytes {chunk[:160]!r}")
             return None
 
         with concurrent.futures.ThreadPoolExecutor(8) as pool:
@@ -399,7 +422,10 @@ def verify(live: str) -> int:
                 sys.exit(f"docs_edition verify: {p}language/ does not negotiate Markdown with Vary: Accept")
             if headers.get("Cache-Control") != PAGE_CACHE:
                 sys.exit(f"docs_edition verify: {p}language/ Markdown carries {headers.get('Cache-Control')!r}, not the page's {PAGE_CACHE!r}")
-        print(f"docs_edition verify: {tag}: {len(names)} files match manifest {sha256(raw)}")
+        print(f"docs_edition verify: {tag}: {len(names)} files match manifest {sha256(raw)} at {origin} and {live}")
+        if injected:
+            print(f"docs_edition verify: {tag}: the edge added a /cdn-cgi/ script to {len(injected)} HTML pages, e.g.\n  "
+                  + "\n  ".join(injected[:3]))
     if not found:
         print("docs_edition verify: no editions published")
     return 0
@@ -414,14 +440,16 @@ def main() -> int:
     pub.add_argument("--hirsel-repo", type=Path, required=True)
     pub.add_argument("--server", type=Path)
     pub.add_argument("--hirsel", default=os.environ.get("HIRSEL", shutil.which("hirsel") or "hirsel"))
-    for name in ("guard", "verify"):
-        sub.add_parser(name).add_argument("--live", default=LIVE)
+    sub.add_parser("guard").add_argument("--live", default=LIVE)
+    ver = sub.add_parser("verify")
+    ver.add_argument("--live", default=LIVE)
+    ver.add_argument("--origin", default=FLY_ORIGIN, help="the Fly app, past the edge")
     args = parser.parse_args()
     if args.cmd == "publish":
         return publish(args.site, args.tag, args.hirsel_repo, args.server, args.hirsel)
     if args.cmd == "guard":
         return guard(args.live.rstrip("/"))
-    return verify(args.live.rstrip("/"))
+    return verify(args.live.rstrip("/"), args.origin.rstrip("/"))
 
 
 if __name__ == "__main__":
