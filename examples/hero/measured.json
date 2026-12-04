@@ -1,44 +1,44 @@
 {
   "measured_on": "hirsel 0.4.4-pre on an AMD Ryzen 9 5950X",
-  "machine": "turbo2-sam: AMD Ryzen 9 5950X (16 cores, 32 threads), Linux 7.0, load average about 16, warm shared Hirsel cache",
+  "machine": "turbo2-sam: AMD Ryzen 9 5950X (16 cores, 32 threads), Linux 7.0, load average about 7, warm shared Hirsel cache",
   "toolchain": "hirsel 0.4.4-pre (published release v0.4.4-pre)",
   "date": "2026-12-04",
-  "method": "wall time of the command in its example directory, median of 7 runs after one warm-up run",
+  "method": "wall time of the command in its example directory, median of 7 runs after one warm-up run; before every check, test and build run a comment line in main.hirsel is changed, so no run reuses the previous one's result (audit reads the lock and runs unchanged)",
   "runs": {
     "cli_check": {
       "dir": "cli",
       "command": "hirsel check --locked",
-      "seconds": 0.141
+      "seconds": 0.143
     },
     "place_check": {
       "dir": "place",
       "command": "hirsel check --locked",
-      "seconds": 0.555
+      "seconds": 0.599
     },
     "audit": {
       "dir": "audit",
       "command": "hirsel audit --locked",
-      "seconds": 0.292
+      "seconds": 0.249
     },
     "cli_test": {
       "dir": "cli",
       "command": "hirsel test --locked --rerun",
-      "seconds": 0.27
+      "seconds": 0.26
     },
     "place_test": {
       "dir": "place",
       "command": "hirsel test --locked --rerun",
-      "seconds": 5.812
+      "seconds": 4.672
     },
     "place_test_run": {
       "dir": "place",
       "command": "hirsel test --locked --rerun (the test's own run time, as hirsel test reports it)",
-      "seconds": 0.092
+      "seconds": 0.058
     },
     "cli_build": {
       "dir": "cli",
       "command": "hirsel build --release -o tally",
-      "seconds": 0.26
+      "seconds": 0.343
     }
   },
   "cli_release_bytes": 1897488,

@@ -742,7 +742,7 @@ fn render_hero(mut h: html.Writer, hero: model.HomeHero) {
             html.p(mut lp, fn(mut a) {
                 html.class(mut a, "hero-measure")
             }, fn(mut p) {
-                html.text(mut p, "Wall time, median of 7 runs, ")
+                html.text(mut p, "Wall time, median of 7 runs with a source edit before each, ")
                 html.text(mut p, hero.timings.measured_on)
                 html.text(mut p, ". Every site build checks and tests ")
                 html.a_text(mut p, fn(mut a) {
