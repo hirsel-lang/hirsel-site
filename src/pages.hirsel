@@ -727,16 +727,16 @@ fn render_hero(mut h: html.Writer, hero: model.HomeHero) {
                     html.text(mut w, hero.timings.place_test_run)
                     html.text(mut w, "; the rest is building its test binary.")
                 })
-                loop_step(mut ol, "hirsel build / up", fn(mut w) {
+                loop_step(mut ol, "hirsel build / deploy", fn(mut w) {
                     timing(mut w, hero.timings.cli_build, "CLI")
                 }, fn(mut w) {
                     html.code_text(mut w, html.plain, "hirsel build --release")
                     html.text(mut w,
                         " gives a native binary to run anywhere. A Place ships through Fleet: ")
-                    html.code_text(mut w, html.plain, "hirsel up")
-                    html.text(mut w, " installs a host or joins a Fleet, and ")
+                    html.code_text(mut w, html.plain, "hirsel host")
+                    html.text(mut w, " runs an installed platform host, and ")
                     html.code_text(mut w, html.plain, "hirsel deploy")
-                    html.text(mut w, " rolls the release out.")
+                    html.text(mut w, " rolls the release out to a pinned group.")
                 })
             })
             html.p(mut lp, fn(mut a) {
