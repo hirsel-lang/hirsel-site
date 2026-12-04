@@ -448,7 +448,8 @@ def load_or_exit() -> Content:
 def load_history() -> list[dict]:
     rows = json.loads(HISTORY.read_text(encoding="utf-8"))
     for row in rows:
-        if not TAG_RE.match(row["tag"]) or not SHA_RE.match(row["commit"]):
+        if (not TAG_RE.fullmatch(row["tag"]) or not SHA_RE.fullmatch(row["commit"])
+                or not row["hosts"] or any(host not in HOST_NAMES for host in row["hosts"])):
             sys.exit(f"site_data: invalid release row {row}")
         row["at"] = dt.datetime.strptime(row["published"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
     return rows
@@ -1875,6 +1876,12 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
                 "hosts": r["hosts"],
                 "host_labels": [HOST_NAMES.get(h, h) for h in r["hosts"]],
                 "has_record": bool(r["record"]),
+                "install_command": (
+                    site_routes.archive_install_command(r["tag"], r["hosts"]).rstrip()
+                    if "aarch64-unknown-linux-gnu" in r["hosts"]
+                    else site_routes.bootstrap_install_command(r["tag"])
+                ),
+                "homebrew": r.get("homebrew", False),
                 "channel": "pre" if "-" in r["tag"] else "stable",
             }
             for r in hist

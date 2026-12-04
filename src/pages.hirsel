@@ -92,12 +92,10 @@ fn push_json_script_str(mut out: Bytes, s: String) {
 pub fn write_home_json_ld(mut out: Bytes, latest_tag: String) {
     let ver = software_version_from_tag(latest_tag)
     list.append(mut out,
-        b"{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"WebSite\",\"@id\":\"https://hirsel.ai/#website\",\"name\":\"Hirsel\",\"url\":\"https://hirsel.ai/\",\"description\":"
-    )
+        b"{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"WebSite\",\"@id\":\"https://hirsel.ai/#website\",\"name\":\"Hirsel\",\"url\":\"https://hirsel.ai/\",\"description\":")
     push_json_script_str(mut out, HOME_DESCRIPTION)
     list.append(mut out,
-        b",\"inLanguage\":\"en\"},{\"@type\":\"ComputerLanguage\",\"@id\":\"https://hirsel.ai/#language\",\"name\":\"Hirsel\",\"url\":\"https://hirsel.ai/\",\"description\":"
-    )
+        b",\"inLanguage\":\"en\"},{\"@type\":\"ComputerLanguage\",\"@id\":\"https://hirsel.ai/#language\",\"name\":\"Hirsel\",\"url\":\"https://hirsel.ai/\",\"description\":")
     let mut language_description = string.from("Good fences make fast systems. ")
     string.push(mut language_description, HOME_DESCRIPTION)
     push_json_script_str(mut out, language_description)
@@ -1330,6 +1328,20 @@ fn find_release_for_channel(rel: model.ReleasesData, ch: String) -> Option[View[
     None
 }
 
+fn release_install_buttons(mut h: html.Writer, row: model.ReleaseRow, compact: bool) {
+    html.div(mut h, fn(mut a) {
+        html.class(mut a, "release-copy")
+    }, fn(mut buttons) {
+        let mut label = string.from("Copy install command for ")
+        string.push(mut label, row.tag)
+        rocket.render_copy_button(mut buttons, row.install_command, label, "Copied", false, "pill")
+        if row.homebrew && !compact {
+            rocket.render_copy_button(mut buttons, "brew install hirsel-lang/tap/hirsel",
+                "Copy Homebrew command", "Copied", false, "pill")
+        }
+    })
+}
+
 pub fn render_release_panel(mut h: html.Writer, rel: model.ReleasesData, raw_ch: String) {
     let ch = if raw_ch == "stable" || raw_ch == "pre" {
         string.from(raw_ch)
@@ -1423,6 +1435,7 @@ pub fn render_release_panel(mut h: html.Writer, rel: model.ReleasesData, raw_ch:
                 }
             })
         })
+        release_install_buttons(mut p, row, false)
         if row.has_record {
             let mut upg_cmd = string.from("hirsel upgrade --version ")
             string.push(mut upg_cmd, row.tag)
@@ -1491,7 +1504,8 @@ pub fn render_releases_page(mut out: Bytes, data: model.SiteData) -> Result[(), 
                     html.pre(mut cb, html.plain, fn(mut pr) {
                         html.code_text(mut pr, html.plain, install_cmd)
                     })
-                    rocket.render_copy_button(mut cb, install_cmd, "Copy", "Copied", false, "code")
+                    rocket.render_copy_button(mut cb, install_cmd, "Copy install command", "Copied",
+                        false, "code")
                 })
                 html.p(mut hd, fn(mut a) {
                     html.class(mut a, "req")
@@ -1595,6 +1609,7 @@ pub fn render_releases_page(mut out: Bytes, data: model.SiteData) -> Result[(), 
                                                 html.attr(mut a, Title, "Signed release record")
                                             }, "signed")
                                         }
+                                        release_install_buttons(mut td, row, true)
                                     })
                                     html.td(mut tr, html.plain, fn(mut td) {
                                         html.time(mut td, fn(mut a) {

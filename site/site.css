@@ -927,6 +927,10 @@ main.doc .hist a.sha:hover{color:var(--red);text-decoration-color:var(--red)}
 main.doc .hist a.rec{margin-left:10px;font:500 var(--fs-micro)/1.4 var(--mono);color:var(--mute);text-decoration:none}
 main.doc .hist a.rec:hover{color:var(--red)}
 .hist .new{margin-left:10px;font:500 var(--fs-micro)/1.4 var(--mono);color:var(--red)}
+.release-copy{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.hist .release-copy{display:inline-flex;margin:0 0 0 6px;vertical-align:middle}
+.hist .release-copy .pill-copy{padding:5px}
+.hist .release-copy .txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .hist-wrap{overflow-x:auto}
 .hist-foot{margin:14px 0 0!important;font-size:var(--fs-ui);color:var(--mute)}
 

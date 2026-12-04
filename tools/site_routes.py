@@ -130,8 +130,47 @@ def bootstrap_tag() -> str:
     return (SITE_REPO / "releases" / "bootstrap-tag").read_text(encoding="utf-8").strip()
 
 
-def bootstrap_install_command() -> str:
-    return f"curl -fsSL {ORIGIN}/install.sh | env HIRSEL_VERSION={bootstrap_tag()} sh"
+def bootstrap_install_command(tag: str | None = None) -> str:
+    return f"curl -fsSL {ORIGIN}/install.sh | env HIRSEL_VERSION={tag or bootstrap_tag()} sh"
+
+
+ARCHIVE_PLATFORMS = {
+    "x86_64-unknown-linux-gnu": "Linux:x86_64",
+    "aarch64-unknown-linux-gnu": "Linux:aarch64|Linux:arm64",
+    "aarch64-apple-darwin": "Darwin:arm64",
+}
+
+
+def archive_install_command(tag: str, hosts: list[str]) -> str:
+    cases = "\n".join(f"        {ARCHIVE_PLATFORMS[host]}) target={host} ;;" for host in hosts)
+    return f"""tag={tag}
+install_dir="$HOME/.local/opt/hirsel-$tag"
+
+(
+    set -eu
+    case "$(uname -s):$(uname -m)" in
+{cases}
+        *) printf 'No archive for this platform\\n' >&2; exit 1 ;;
+    esac
+    archive="hirsel-$tag-$target.tar.gz"
+    base="{GITHUB_REPO}/releases/download/$tag"
+    downloads=$(mktemp -d)
+    trap 'rm -rf "$downloads"' 0
+    cd "$downloads"
+    curl -fsSLO "$base/SHA256SUMS"
+    curl -fsSLO "$base/$archive"
+    awk -v file="$archive" '$2 == file {{ print; count++ }} END {{ if (count != 1) exit 1 }}' \\
+        SHA256SUMS > archive.sha256
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum --strict -c archive.sha256
+    else
+        shasum -a 256 -c archive.sha256
+    fi
+    mkdir -p "$(dirname "$install_dir")"
+    mkdir "$install_dir"
+    tar -xzf "$archive" -C "$install_dir"
+) && export PATH="$install_dir:$PATH"
+"""
 
 
 def release_banner(ref: str) -> str:
@@ -145,6 +184,9 @@ def expand_site_source(text: str, install_sh: str) -> str:
     """Fill the release-dependent values of a site-authored guide (content/docs/*.md)."""
     quiesced = " --quiesced" if "\n# bootstrap_tag=" in install_sh else ""
     return (text.replace("{{bootstrap_tag}}", bootstrap_tag())
+            .replace("{{linux_archive_install}}", archive_install_command("v0.4.4-pre", [
+                "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"
+            ]).rstrip())
             .replace("{{bootstrap_install}}", bootstrap_install_command())
             .replace("{{uninstall_flags}}", quiesced))
 

@@ -298,6 +298,8 @@ pub type ReleaseRow: codec + shareable + send {
     hosts: List[String],
     host_labels: List[String],
     has_record: bool,
+    install_command: String,
+    homebrew: bool,
     channel: String,
 }
 

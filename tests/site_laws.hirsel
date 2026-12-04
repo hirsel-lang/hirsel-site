@@ -111,6 +111,8 @@ fn sample_site_data() -> model.SiteData {
         hosts: ["x86_64-unknown-linux-gnu"],
         host_labels: ["Linux x86_64"],
         has_record: true,
+        install_command: "curl -fsSL https://hirsel.ai/install.sh | env HIRSEL_VERSION=v0.4.2-pre sh",
+        homebrew: false,
         channel: "pre",
     )
     let rel = model.ReleasesData(
@@ -120,7 +122,8 @@ fn sample_site_data() -> model.SiteData {
         last_without_channel: "v0.4.2-pre",
         rows: [take rel_row],
     )
-    let json_ops: List[model.StdOp] = [model.StdOp(name: "parse", signature: "(r: Region, s: String) -> Result[Node, Error]")]
+    let json_ops: List[model.StdOp] = [model.StdOp(name: "parse",
+        signature: "(r: Region, s: String) -> Result[Node, Error]")]
     let pages: List[model.DocPage] = [
         doc_page("/docs/", "site", "docs", "Start", "Documentation", Some(take ck), list.new()),
         doc_page("/docs/std/", "std", "std", "Reference", "Standard library", None, list.new()),
@@ -730,7 +733,8 @@ fn law_docs_routes(files: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> R
         let got = ask(n, addr, c, "GET", string.from(path))
         if got.status != 404 || !has(got, "cache-control: no-store") || !has(got,
             "content-type: text/html; charset=utf-8") || !body_has(got,
-            "<title>Page not found | Hirsel</title>") || !body_has(got, "href=\"/docs/language/\"") {
+            "<title>Page not found | Hirsel</title>") || !body_has(got,
+            "href=\"/docs/language/\"") {
             let mut line = string.from("GET ")
             string.push(mut line, path)
             string.push(mut line, " is not the styled 404")

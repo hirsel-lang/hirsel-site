@@ -7,30 +7,7 @@ One toolchain bundles Cranelift, LLVM, the standard library, the simulation runt
 Hirsel `v0.4.4-pre` is available on [GitHub](https://github.com/hirsel-lang/hirsel/releases/tag/v0.4.4-pre) for x86_64 and ARM64 with glibc 2.28 or later. Use the archive and its GitHub SHA-256 checksum. The signed release channel is on `{{bootstrap_tag}}`.
 
 ```sh
-tag=v0.4.4-pre
-install_dir="$HOME/.local/opt/hirsel-$tag"
-
-(
-    set -eu
-    arch=$(uname -m)
-    case "$(uname -s):$arch" in
-        Linux:x86_64|Linux:aarch64) ;;
-        *) printf 'This release archive requires Linux x86_64 or ARM64\n' >&2; exit 1 ;;
-    esac
-    archive="hirsel-$tag-$arch-unknown-linux-gnu.tar.gz"
-    base="https://github.com/hirsel-lang/hirsel/releases/download/$tag"
-    downloads=$(mktemp -d)
-    trap 'rm -rf "$downloads"' 0
-    cd "$downloads"
-    curl -fsSLO "$base/SHA256SUMS"
-    curl -fsSLO "$base/$archive"
-    awk -v file="$archive" '$2 == file { print; count++ } END { if (count != 1) exit 1 }' \
-        SHA256SUMS > archive.sha256
-    sha256sum --strict -c archive.sha256
-    mkdir -p "$(dirname "$install_dir")"
-    mkdir "$install_dir"
-    tar -xzf "$archive" -C "$install_dir"
-) && export PATH="$install_dir:$PATH"
+{{linux_archive_install}}
 ```
 
 Add the same directory to your shell's `PATH` for future sessions. Run `hirsel version` to confirm the installed tag.

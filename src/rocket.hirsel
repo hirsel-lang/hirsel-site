@@ -41,7 +41,7 @@ const ROLE_LISTBOX: html.Name = option.unwrap(html.name("listbox"))
 
 const ROLE_NOTE: html.Name = option.unwrap(html.name("note"))
 
-const SIG_COPIED_INIT: html.Name = option.unwrap(html.name("copied__ifmissing"))
+const SIG_COPY_STATE_INIT: html.Name = option.unwrap(html.name("copy_state__ifmissing"))
 
 const SIG_OPEN_INIT: html.Name = option.unwrap(html.name("open__ifmissing"))
 
@@ -140,13 +140,13 @@ pub fn copy_button_component() -> datastar.Component[CopyButtonProps] {
 
 pub fn declare_copy_button(mut h: html.Writer) {
     let comp = copy_button_component()
-    let copied_sig = option.unwrap(datastar.local_signal(b"copied"))
+    let copy_state = option.unwrap(datastar.local_signal(b"copy_state"))
     datastar.declare(mut h, comp, fn(mut w) {
         html.button(mut w, fn(mut a) {
             html.button_type(mut a, Button)
             html.aria(mut a, ARIA_LIVE, "polite")
-            datastar.ds_key(mut a, Signals, SIG_COPIED_INIT, Local, fn(mut e) {
-                html.js(mut e, b"false")
+            datastar.ds_key(mut a, Signals, SIG_COPY_STATE_INIT, Local, fn(mut e) {
+                html.js(mut e, b"'idle'")
             })
             datastar.ds_key(mut a, Class, option.unwrap(html.name("pill-copy")), Local, fn(mut e) {
                 html.js(mut e, b"$$props.variant === 'pill'")
@@ -159,19 +159,26 @@ pub fn declare_copy_button(mut h: html.Writer) {
                 html.js(mut e, b"$$props.variant === 'install'")
             })
             datastar.ds_key(mut a, Class, OK_CLS, Local, fn(mut e) {
-                datastar.scoped_signal(mut e, copied_sig)
+                datastar.scoped_signal(mut e, copy_state)
+                html.js(mut e, b" === 'copied'")
             })
             datastar.ds_key(mut a, Attr, ATTR_ARIA_LABEL, Local, fn(mut e) {
+                datastar.scoped_signal(mut e, copy_state)
+                html.js(mut e, b" === 'failed' ? 'Copy failed' : ")
+                datastar.scoped_signal(mut e, copy_state)
+                html.js(mut e, b" === 'copied' ? $$props.doneLabel : $$props.label")
+            })
+            datastar.ds_key(mut a, Attr, option.unwrap(html.name("title")), Local, fn(mut e) {
                 html.js(mut e, b"$$props.label")
             })
             datastar.on(mut a, CLICK, fn(mut e) {
                 html.js(mut e,
-                    b"var raw = $$props.fromCode ? ((el.closest('.code-block') && el.closest('.code-block').querySelector('pre code')) ? el.closest('.code-block').querySelector('pre code').innerText : '') : $$props.copyText; var txt = raw.endsWith('\\n') ? raw.slice(0, -1) : raw; var ok = function(){ ")
-                datastar.scoped_signal(mut e, copied_sig)
-                html.js(mut e, b" = true; setTimeout(function(){ ")
-                datastar.scoped_signal(mut e, copied_sig)
+                    b"var raw = $$props.fromCode ? ((el.closest('.code-block') && el.closest('.code-block').querySelector('pre code')) ? el.closest('.code-block').querySelector('pre code').innerText : '') : $$props.copyText; var txt = raw.endsWith('\\n') ? raw.slice(0, -1) : raw; var mark = function(state){ ")
+                datastar.scoped_signal(mut e, copy_state)
+                html.js(mut e, b" = state; setTimeout(function(){ ")
+                datastar.scoped_signal(mut e, copy_state)
                 html.js(mut e,
-                    b" = false; }, 1600); }; if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(ok, ok); } else { ok(); }")
+                    b" = 'idle'; }, 1600); }; if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(function(){ mark('copied'); }, function(){ mark('failed'); }); } else { mark('failed'); }")
             })
         }, fn(mut b) {
             html.slot(mut b, html.plain, html.empty)
@@ -180,8 +187,10 @@ pub fn declare_copy_button(mut h: html.Writer) {
             html.span(mut b, fn(mut a) {
                 html.class(mut a, "txt")
                 datastar.ds(mut a, Text, fn(mut e) {
-                    datastar.scoped_signal(mut e, copied_sig)
-                    html.js(mut e, b" ? $$props.doneLabel : $$props.label")
+                    datastar.scoped_signal(mut e, copy_state)
+                    html.js(mut e, b" === 'failed' ? 'Copy failed' : ")
+                    datastar.scoped_signal(mut e, copy_state)
+                    html.js(mut e, b" === 'copied' ? $$props.doneLabel : $$props.label")
                 })
             }, html.empty)
         })
@@ -303,7 +312,8 @@ pub fn render_search_palette(mut h: html.Writer, jumps: List[model.QuickJump], i
                     html.input_type(mut a, Search)
                     html.role(mut a, ROLE_COMBOBOX)
                     html.toggle(mut a, AriaExpanded, true)
-                    html.idref(mut a, AriaControls, option.unwrap(html.id(string.from("cmdk-list"))))
+                    html.idref(mut a, AriaControls,
+                        option.unwrap(html.id(string.from("cmdk-list"))))
                     html.aria(mut a, ARIA_AUTOCOMPLETE, "list")
                     html.aria(mut a, ARIA_LABEL, "Search docs, spec, std, blog and gallery")
                     html.attr(mut a, Placeholder, "Search docs, spec rules, std…")
