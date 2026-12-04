@@ -1,0 +1,275 @@
+# HTTP
+
+> Documentation for Hirsel `v0.4.4-pre`. Always run `hirsel explain primer` from your installed binary as the exact authority for your installed version.
+
+[API overview](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/core/std/API.md). [Specification](https://hirsel.ai/docs/v0.4.4-pre/spec/http.md).
+[Outbound HTTP/1.1](https://hirsel.ai/docs/v0.4.4-pre/std/http_client.md).
+
+`defaults()` sets ceilings of 512 sockets, HTTP connections, first-phase
+connections and sockets per source IP. It sets a `http1.HEAD_MAX` (32 KiB) head
+bound, an 8 KiB output buffer, 64 fields, a 256 KiB handler budget, 16 refusal workers and a 64-event
+supervisor inbox. Upgrades and event streams are disabled.
+
+`Listeners(listeners, source)` serves plain HTTP. `TlsListeners(listeners,
+https.terminator(take server), source)` serves HTTPS. `Exchanges(routes,
+exchanges, source)` publishes the router's method and path patterns on
+`routes` and takes one request stream at a time from the producer. The
+producer supplies the expected method and target and a completion callback.
+
+Set `source` to `None` to charge the transport peer or provide a shared
+`SourcePolicy` to classify each parsed head. An error from the policy is the
+HTTP refusal status. `serve_ingress` accepts the same `PromotionConfig` as
+`serve_with_promotion_context`.
+
+Pass a `Stderr` grant after `Tasks` at each serving entry. The connection closes after a failed handler. If the final head has yet to start, the client receives an empty 500. Admission refusal before route selection gets an empty 503. The server reports the registered method and pattern, ordered cause kinds and sites, and budget counts on the diagnostic stream after closing the socket.
+
+`Config.lease` is a [`stream.Lease`](https://hirsel.ai/docs/v0.4.4-pre/std/stream.md). Set it with
+`stream.lease(milliseconds)` or use `stream.DEFAULT_LEASE` (300,000 ms).
+
+`serve(take ingress, clock, tasks, errors, take config, take routes, take state)`
+serves HTTP/1.1 and HTTP/1.0 on an `Ingress`, usually `Listeners(take listeners, None)` from `Net`. The supplied
+`Tasks` capability owns the acceptors, connection tasks and refusal
+workers. The supervisor reserves the refusal workers at startup, admits
+each connection at spawn, and keeps its reservation through the last
+request and linger. It counts accepted peers before reading a head and
+moves the per-IP count before running a handler when the policy changes the source.
+
+`serve_with_stop` also takes a receiver for one absolute monotonic
+deadline. The supervisor commits the stop in the same inbox that commits
+idle/active transitions. It closes admission, cancels idle connections and
+shortens active exchanges to that deadline. A promoted stream finishes
+its current output and closes. An upgraded protocol can read the deadline
+from its socket. At the deadline any remaining socket task is cancelled.
+
+`TlsListeners(take listeners, https.terminator(take server), None)` serves HTTP/1.1 over TLS 1.3 in
+every form that takes an `Ingress`. Each connection runs the handshake under
+its first-head deadline. It chooses the identity by the client's server name.
+The ingress requires `refuse_max` to be zero, since a refusal would be plaintext.
+Any other value gives `Error(Configuration)`. A socket over a cap is closed
+with no response. See [HTTPS identities](https://hirsel.ai/docs/v0.4.4-pre/std/https.md).
+
+For HTTPS with per-connection state, pass the ingress to
+`serve_connection_ingress`. A CONNECT route there can hold a state that owns a
+channel end and still tunnel over TLS. The first argument is
+`TlsListeners(take listeners, https.terminator(take server), None)`, and the rest are the same as for
+any other ingress.
+
+`serve_with_factory` uses the same supervisor and creates a sendable state
+value for each admitted connection. The supervisor calls the factory within
+`state_bytes`. Live state allocations stay charged there until they drop.
+`serve` and `serve_with_stop` share one state allocation.
+
+Choosing handler state: every handler gets a read-only view of the state.
+Read-only state (configuration, a lookup table, a template set) is a
+`shareable + send` value passed to `serve`. Handlers on every connection
+read it in place, and it needs no owning task and no channel. Only state
+that changes needs an owning task. A `Sender` to that task is a resource
+and is not `shareable`, so pass such state through `serve_with_factory`:
+the factory gives each connection `channel.sender(calls)` and shares the
+read-only part with `arc.share(table)`.
+
+```hirsel
+type Pages: shareable + send { titles: Map[String, String] }
+
+fn title(req: std.http.Request, scratch: Region, mut out: std.http.Responder, pages: Pages) ->
+    Result[std.http.Outcome, std.http.HandlerError] {
+    let Some(name) = std.http.capture(req, "name") else {
+        return std.http.empty_reply(404, false)
+    }
+    match map.get(pages.titles, name) {
+        Some(found) => Ok(Reply(std.http.response(200, std.http.copy_bytes(string.as_bytes(
+            found)), false)?)),
+        None => std.http.empty_reply(404, false),
+    }
+}
+```
+
+`serve_with_connection_plan` calls `request_done` after handling and writing a
+request. The supervisor keeps a private retirement value for each admitted
+connection. After the owner ends, the supervisor checks that value and, if
+retirement is pending, runs it in a task that keeps the connection slot.
+`serve_with_stream_factory` accepts the same connection lifecycle callbacks
+alongside its stream factory.
+
+`serve_with_promotion_context(take listeners, clock, tasks, errors, take config, take routes, promotion, take stop)`
+accepts a `PromotionConfig` with named fields. Supply `make_state`, `make_stream`
+and `drive`. Set `lifecycle` to `promotion_defaults(state_bytes)` for zero
+stream-context bytes and idle lifecycle hooks. Set an unused `retired` or
+`make_session` callback to `None`.
+
+Build `routes` with [router](https://hirsel.ai/docs/v0.4.4-pre/std/router.md). A raw handler receives an anchored
+`Request`, a scratch `Region`, a mutable `Responder` and a read-only
+view of shared state. The region's allocations
+count against `handler_bytes` and the region closes when the handler exits.
+Copy data into owned values to keep it in a reply. The handler returns
+`Reply(Response)`, `Stream(Spec)`, `Upgrade(Spec)` or an error.
+Streams and upgrades transfer the socket to a task admitted by the
+supervisor. [Streams](https://hirsel.ai/docs/v0.4.4-pre/std/stream.md) · [Upgrade](https://hirsel.ai/docs/v0.4.4-pre/std/upgrade.md)
+`websocket_upgrade(request, origin, subprotocol, reserve, take session)` adapts an
+already routed RFC 6455 opening request to that handover. Pass `Context(key)`
+for a supervisor-supplied session or `upgrade.encoded(request, argument, run)?`
+for a route-supplied codec argument. It checks the method, version, key, and upgrade tokens, plus the
+client's offer when the route requires a subprotocol. It checks `origin`
+before granting the handover and returns 403 for a refused Origin. It returns a refusal as
+an ordinary reply (426 carries `Sec-WebSocket-Version: 13`) or adds the accept
+field and any selected subprotocol to the upgrade spec. The promoted task still calls `upgrade.start`; read-ahead bytes
+remain its first frame input.
+On a CONNECT route, `connect_target(request)` returns the target's host and
+port as a `ConnectTarget`, and `tunnel_offer(request)` admits only CONNECT.
+Accept with `upgrade.tunnel` or refuse with a non-2xx reply.
+The connection parses and routes one request at a time. A worker runs the selected handler. The connection services its body reads and owns the final write.
+
+Build `OriginPolicy` with `origin_policy(take origins, require_origin)`.
+`InvalidOrigin(index)` reports a malformed allowlist entry. `native_origin()`
+permits a missing Origin and refuses every supplied Origin.
+
+When sizing a server with `supervisor_bytes`, `upgrade_retained` is the maximum
+previously funded connection or handler storage that one contextual session
+can keep after the connection ends. Use zero for encoded targets or a sender
+to a world channel already funded by the application. The estimate includes
+new session-factory allocations separately under `state_max`.
+
+`method`, `target`, `path`, `query` and `field` borrow request bytes.
+`segments` borrows the decoded path segments. `capture` borrows a named
+single segment. `capture_tail` borrows a named final capture as a slice of
+decoded segments. `copy_bytes` makes an owned
+copy charged to the current request. `handler_deadline` gives the absolute
+monotonic deadline used by the dispatcher.
+
+`query_param(request, mut out, name)` looks up a decoded name, appends its
+UTF-8 value to `out` and returns `Ok(true)`. An absent name gives `Ok(false)`.
+A bare name or `name=` appends nothing. An error leaves `out` at its entry
+length. It splits pairs before decoding, decodes `+` as a space and keeps `;` literal,
+and returns `Repeated` for a second occurrence of the decoded name. It
+reports malformed escapes and invalid decoded text as `Escape` and `Utf8`.
+Values of unrelated parameters are skipped.
+
+`header_at(request, index)` borrows the actual header name and value at a
+zero-based index in receipt order. Repeated fields retain their own positions.
+
+```
+pub fn http.peer_ip(r: Request) -> Ip
+pub fn http.relay_fields(r: Request, mut out: List[(Bytes, Bytes)])
+```
+
+`peer_ip` returns the transport peer's address before trusted ingress
+applies any forwarded field. `relay_fields` appends end-to-end request fields
+in receipt order and preserves repetitions. It removes hop-by-hop fields,
+names nominated by any `Connection` field and fields owned by the upstream
+request writer, including `Host`, `Content-Length` and `Expect`.
+
+`bearer_token(request)` borrows the RFC 6750 token. It returns `Ok(None)`
+for an absent Authorization field and `Error(())` for a duplicate, another
+scheme or invalid credentials. Scheme matching is ASCII case-insensitive.
+`origin_matches(request, expected)` requires exactly one Origin field whose
+value equals the serialized origin byte for byte.
+
+`read_body(mut body, mut out)` appends all remaining decoded bytes through EOF
+and honors the selected route’s `body_max`. An error leaves `out` at its entry
+length. Its allocations count toward
+`handler_bytes`. It preserves framing errors and the first-read 100 response.
+
+`inline_body` borrows a short fixed-length body already in the read buffer.
+`read(mut body, mut buffer)` copies decoded body bytes, including buffered
+bytes, into the buffer's spare capacity and returns zero at EOF. Borrowing the
+inline body leaves the read position unchanged. The first read of a pending
+`Expect: 100-continue` sends 100 before receiving more body data. The
+connection remembers body framing errors even when the handler catches them.
+
+The writer owns one fixed buffer and advances through an output unit by the
+number of bytes the socket accepted. Write failures and expired deadlines
+close the connection. After the handler returns, the connection skips any
+unread inline bytes already in the buffer. It drains other unread body bytes
+under the request's drain budget and deadline before parsing the next head.
+A response without a body still sends a complete head. The connection assembles
+the head before its first send. If the head exceeds the buffer, the connection
+can send a bounded error without sending part of the original head.
+
+`response(status, take body, close)` builds a final response for status 200
+through 599, and `response_status(response)` returns its status code. `response_shared(status, take body, close)` sends a whole
+`Arc[Bytes]`. `response_slice(status, take body, close)` sends a fixed-length
+`stream.Slice` directly from its `Shared[Bytes]` backing. Use
+`stream.slice(take backing, offset, length)` to select a range and set
+`Content-Range` on a 206 response with `header`. For statuses that permit a
+body, `Content-Length` is the number of selected bytes. A `HEAD` response
+keeps that length and omits the body. An empty slice has length zero.
+[Stream slices](https://hirsel.ai/docs/v0.4.4-pre/std/stream.md).
+
+`response_typed(status, format, value)` sends
+`application/json` using a prepared [JSON format](https://hirsel.ai/docs/v0.4.4-pre/std/json.md). It encodes the
+value once and measures the exact length before the connection streams the
+JSON through its output buffer. `header(mut response, take name, take value)` appends a field
+after checking HTTP field syntax. It refuses Content-Length, Transfer-Encoding
+Connection, Idempotent-Outcome, Hirsel-Budget and Hirsel-Refused case-insensitively with
+`HeaderReserved`. Invalid status and field syntax return `StatusInvalid` and
+`HeaderInvalid` respectively. Tagged runner routes use `mark_committed` to
+report a committed reply and `mark_refused` to echo the request's
+Idempotency-Key with a terminal refusal kind.
+While encoding the response head, HTTP returns `DateInvalid` at the Date
+field when the clock falls outside `std.time.from_unix_ms`. The refusal
+occurs before the writer appends any part of that field.
+
+`empty_reply(status, close)` returns an empty final response wrapped as a handler
+outcome, with the same status validation and connection-close policy.
+
+The framing selector adapts Go's `net/http/transfer.go` and
+`internal/chunked.go`. [HTTP-4](https://hirsel.ai/docs/v0.4.4-pre/spec/http.md) defines Hirsel's
+duplicate refusal and extension grammar.
+`framing(bytes, head, body_max)` reads the parsed field offsets once and returns
+`Empty`, `ContentLength(n)` or `Chunked`. It rejects TE+CL, repeated or listed
+lengths, invalid decimal lengths, HTTP/1.0 TE and invalid transfer-coding
+lists with a `BodyError { status, close: true }`. It reads transfer codings in
+field order. A non-final `chunked` gives 400 and close (RFC 9112 §6.3), as
+do empty or malformed coding fields and parameters on `chunked`. A valid
+unknown coding gives 501 and close when no earlier framing error applies
+(§6.1). A single `chunked` selects chunked framing. A valid length above the
+body cap gives 413 and close. The selector allocates nothing and performs no I/O.
+
+`decoder(frame, head, body_max, head_max)` starts fixed storage after successful framing.
+`decode(mut decoder, input)` consumes a fresh input fragment and returns one
+`Data(Span)` into it, `More`, `Done` or `Failed(BodyError)`. `decoder.used` is the
+consumed prefix of that call's input, including framing bytes. Pass the
+unconsumed suffix to the next call. A `Data` result can leave framing bytes for
+the next call. `More` consumes the input and needs more bytes; `Done` preserves
+the pipelined tail. `body_eof(mut decoder)` refuses an incomplete body.
+
+`body_payload(decoder)` reports the current consecutive payload window.
+It gives `None` when framing or completion needs `decode`, and `Some(0)`
+when a close-delimited body has reached its limit and requires EOF.
+`advance_body_payload(mut decoder, n)` accounts for payload delivered
+directly into output. Call it only with a byte count within that window.
+
+Chunk lines include CRLF in their 1024-byte bound. Chunk extensions follow RFC
+9112 section 7.1.1's token and quoted-string syntax, then are discarded. Trailer
+fields follow strict head-field syntax with CRLF and share the original head's
+`head_max` (the server's configured bound, `http1.HEAD_MAX` for clients) and
+64-field bounds. Excess trailers are 431 and close. The decoder
+retains counts, not the Head or trailer values. A failure remains sticky across
+further reads and EOF, so a handler catching it cannot restore reuse. All of
+these operations allocate nothing and perform no I/O.
+
+## Multipart form data
+
+Call `std.http.multipart` with the request's Content-Type value and
+`MultipartLimits`. Pass each decoded body block to `multipart_feed`.
+For a streamed HTTP body, feed the bytes returned by `http.read`.
+Call `multipart_finish` at EOF. It requires the closing delimiter, with
+optional CRLF at EOF.
+
+The boundary is case-sensitive, may be quoted and must satisfy RFC 2046
+section 5.1.1. The parser discards preamble and epilogue. Each part needs
+one `Content-Disposition: form-data` header with a `name` parameter.
+The callback borrows ordered header fields, the name, an optional filename
+and a binary body slice. Names and filenames retain their bytes after
+quoted-pair decoding. The slice belongs to the parser until the callback
+returns. The parser keeps the current part and any pending delimiter bytes.
+It leaves content and transfer encodings for the caller.
+
+`MultipartLimits.total` includes all decoded body bytes, even preamble,
+delimiters and epilogue. `headers` counts each part's raw header block
+including its terminating empty line. `part` counts each part's payload
+bytes. Missing, oversized and malformed boundaries, a missing final
+boundary, malformed headers and the three limit overflows have typed
+errors. Each feed checks its total byte contribution before passing bytes
+to callbacks. An error is sticky. Parts delivered before an error have
+already been observed by the caller.

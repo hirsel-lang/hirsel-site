@@ -51,6 +51,7 @@ COPY tools/ tools/
 COPY releases/ releases/
 COPY site/ site/
 COPY content/ content/
+COPY editions/ editions/
 COPY tests/test_site_search.py tests/test_site_cli.py tests/test_install_matrix.py tests/
 COPY tests/release-catalog/ tests/release-catalog/
 COPY --from=installer /installer/install.sh /installer/install.sh

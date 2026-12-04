@@ -28,6 +28,9 @@
 /search-index.json
   Cache-Control: public, max-age=60, must-revalidate
 
+/docs/search.json
+  Cache-Control: public, max-age=60, must-revalidate
+
 /*.wasm
   Content-Type: application/wasm
 

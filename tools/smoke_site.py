@@ -85,7 +85,8 @@ def smoke(base):
 
 def negotiate(base, page, alternate):
     """A negotiated page answers each request with the representation its Accept selects, in
-    both orders on fresh edge cache keys, and both representations carry Vary: Accept."""
+    both orders on fresh edge cache keys, and both representations carry Vary: Accept and the
+    page's one cache policy (edges that ignore Vary keep one object per URL)."""
     browser = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
     markdown = "text/markdown"
 
@@ -96,10 +97,12 @@ def negotiate(base, page, alternate):
             return response.headers, response.read()
 
     _, direct = fetch(alternate, markdown)
+    policies = set()
     for order in ((browser, markdown, browser), (markdown, browser, markdown)):
         path = f"{page}?probe={secrets.token_hex(8)}"
         for accept in order:
             headers, body = fetch(path, accept)
+            policies.add(tuple(headers.get_all("Cache-Control") or ()))
             step = f"{path} with Accept: {accept} (cf-cache-status {headers.get('cf-cache-status')})"
             assert "Accept" in [v.strip() for v in headers.get("Vary", "").split(",")], f"{step}: no Vary: Accept"
             if accept == markdown:
@@ -109,6 +112,7 @@ def negotiate(base, page, alternate):
             else:
                 assert headers.get_content_type() == "text/html", f"{step}: {headers.get_content_type()}"
                 assert b"<!doctype html>" in body[:64].lower(), f"{step}: not the HTML page"
+    assert len(policies) == 1 and len(next(iter(policies))) == 1, f"{page}: Cache-Control {policies}"
 
 
 if __name__ == "__main__":

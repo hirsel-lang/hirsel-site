@@ -5,6 +5,8 @@
   - the /docs/install/ selector, resolved by tools/install_matrix.py against the signed release
     catalog (or --catalog-fixture DIR at --now SECONDS, to qualify absent and expired states)
   - agent Markdown/XML documents via tools/site_sync.py
+  - the immutable tag editions in editions/ at /docs/<tag>/, verified against their manifests by
+    tools/docs_edition.py, /docs/editions.json, and /docs/search.json (the current docs' index)
   - typed JSON content bundle (_site/data/site-data.json), search index (_site/search-index.json),
     images, diagrams, and gallery Wasm SDKs built from pinned upstream repos via tools/site_data.py
 
@@ -23,6 +25,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import docs_edition
 from install_matrix import build_matrix
 from release_channels import RECORDS, etag, installer_targets_of
 
@@ -34,6 +37,7 @@ SUPPORTED_TARGETS = {"x86_64-unknown-linux-gnu", "aarch64-apple-darwin"}
 def write_cache_validators(out: Path) -> None:
     paths = {
         "search-index.json": ("/search-index.json",),
+        "docs/search.json": ("/docs/search.json",),
         ".well-known/hirsel-registry.json": ("/.well-known/hirsel-registry.json",),
         "install.sh": ("/install.sh",),
         "releases/v1/channels.json": ("/releases/v1/channels.json",),
@@ -108,6 +112,10 @@ def main() -> None:
             "--hirsel", args.hirsel,
             "--gallery-cache", str(args.gallery_cache),
         ], check=True)
+    edition_rules = docs_edition.install(out)
+    with (out / "_headers").open("a", encoding="utf-8") as rules:
+        rules.write(edition_rules)
+    shutil.copyfile(out / "search-index.json", out / "docs" / "search.json")
     write_cache_validators(out)
     subprocess.run([
         sys.executable, str(TOOLS / "site_checks.py"),

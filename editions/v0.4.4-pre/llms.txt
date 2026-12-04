@@ -1,0 +1,77 @@
+# Hirsel
+
+> Good fences make fast systems.
+
+Hirsel unifies the language, database, actor runtime, deterministic simulator and deployment fleet under one compiler and one capability model. It compiles fast, runs at Rust-class speed and frees memory without a garbage collector. A Place keeps durable tables, typed endpoints, live queries, scheduled jobs and authority checks in one program. Store supports S3-backed archival and point-in-time restore. Deterministic replay applies to the same build with the same inputs and limits. Native Foreign code and runs ended by a run stop fall outside that guarantee.
+
+**Authority rule:** Always run `hirsel explain primer` from your installed binary as the exact authority for your installed version. Use `hirsel explain RULE` for any diagnostic rule ID and `hirsel inspect --core --interface` / `hirsel inspect --std --interface` for exact function signatures. Published web docs align with release `v0.4.4-pre`.
+
+## Quick start
+
+The Place quickstart needs `v0.4.4-pre` or later. Follow the [install guide](https://hirsel.ai/docs/install/) for the Linux x86_64 and ARM64 GitHub archives.
+
+```sh
+hirsel new app --place
+cd app
+hirsel test
+hirsel dev
+```
+
+## Docs
+
+- [Primer](https://hirsel.ai/docs/v0.4.4-pre/language.md): the whole language on one page: syntax, ownership, capabilities, budgets and the CLI loop
+- [Cookbook](https://hirsel.ai/docs/v0.4.4-pre/cookbook.md): tested task-shaped recipes (CLI, files, HTTP router, Store, tasks/units, `sim` testing & laws, `Inline`/`Simd`)
+- [Standard library index](https://hirsel.ai/docs/v0.4.4-pre/std.md): every `std` module and its operations; each module's contract is at `https://hirsel.ai/docs/v0.4.4-pre/std/<module>.md`
+- [Specification](https://hirsel.ai/docs/v0.4.4-pre/spec.md): normative chapters for syntax, ownership, memory, budgets, capabilities, CLI, packages and protocols; each chapter is at `https://hirsel.ai/docs/v0.4.4-pre/spec/<chapter>.md`
+- [Package registry](https://pkg.hirsel.ai): preview registry for signed Hirsel libraries and their declared authority
+- [Gallery](https://hirsel.ai/gallery/): systems built in Hirsel (One million checkboxes, Brownout, Double-entry payment ledger, Durable workflow & job engine, Package registry, hirsel.ai, Runner and Store, Datastar SDK, HTTP/2, Real-time media & WebRTC, Backend wire clients, Media codecs, Math, data & indexes)
+  - [Double-entry payment ledger](https://hirsel.ai/gallery/payment-ledger/): The textbook payment system as one Hirsel Place per merchant, with marketplace splits across merchants and fleet failover, live in the browser as a Wasm module.
+  - [Durable workflow & job engine](https://hirsel.ai/gallery/workflow-engine/): Keyed durable steps, a PSP concurrency quota, fanout with a dead-letter queue and a versioned status outbox in one Hirsel Place, live in the browser as a Wasm module.
+  - [One million checkboxes](https://hirsel.ai/gallery/checkboxes/): A shared million-box board served by one native Hirsel binary at checkboxes.hirsel.ai: one Place, its Store and a live feed, measured against a hand-written Rust server.
+- [Blog](https://hirsel.ai/blog/): notes on Hirsel's language, compiler, runtime, and the systems built with it; every post has a Markdown alternate (listed below)
+- [Full agent bundle (llms-full.txt)](https://hirsel.ai/docs/v0.4.4-pre/llms-full.txt): single-file bundle containing intro, primer, cookbook, std API index, and agent skill
+- [Agent skill (SKILL.md)](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/skills/hirsel/SKILL.md): iterative check/explain/inspect workflow for coding agents
+- [Install script](https://hirsel.ai/install.sh): release installer for Linux x86_64 and macOS on Apple Silicon
+
+## Guides
+
+- [Install](https://hirsel.ai/docs/install.md): install the toolchain, pin a release or uninstall
+- [Quickstart](https://hirsel.ai/docs/v0.4.4-pre/quickstart.md): first day: install, run, add a library, test and record
+- [Why Hirsel](https://hirsel.ai/docs/v0.4.4-pre/why.md): what Hirsel is for and the trade-offs it makes
+- [Editors](https://hirsel.ai/docs/v0.4.4-pre/editors.md): editor support: VS Code, Cursor, Zed and Neovim
+- [FAQ](https://hirsel.ai/docs/v0.4.4-pre/faq.md): common questions, including platform support
+- [Places](https://hirsel.ai/docs/v0.4.4-pre/places.md): build a stateful backend as a Place
+- [Deploy](https://hirsel.ai/docs/v0.4.4-pre/deploy.md): package a Place and run a test deployment on a Hirsel host
+- [Packages](https://hirsel.ai/docs/packages.md): browse, audit and publish registry packages
+- [Examples](https://hirsel.ai/docs/v0.4.4-pre/examples.md): worked examples of the language
+- [Building and running](https://hirsel.ai/docs/v0.4.4-pre/building.md): build, run, test, profile and cross-compile
+- [Recording and replay](https://hirsel.ai/docs/v0.4.4-pre/recording.md): record runs to tapes and replay them offline
+
+## Blog
+
+- [A Datastar SDK for Hirsel: live Place queries over SSE](https://hirsel.ai/blog/datastar-over-sse.md): hirsel.ai/datastar is Hirsel's Datastar SDK, the counterpart of datastar-go and datastar-rust. Runner's generic SSE render hook does the reactive work; the SDK only turns each query batch into Datastar events for stock datastar.js.
+- [Brownout: a robot's brain on a step budget](https://hirsel.ai/blog/brownout.md): A multiplayer robot arena where every bot's code runs inside the server process on a step and byte budget, with no containers or Wasm.
+- [HTTP/2 with every byte reserved up front](https://hirsel.ai/blog/http2.md): hirsel.ai/h2 is a sans-IO HTTP/2 engine that reserves its memory when a connection is created, so nothing a peer sends afterwards can make it allocate.
+- [pkg.hirsel.ai: a registry that lists what each release can reach](https://hirsel.ai/blog/package-registry.md): Admission compiles every release's public interface and records the capabilities it reaches, so you can read a package's authority before you add it.
+- [Real-time media and WebRTC, transport to SFU](https://hirsel.ai/blog/realtime-media.md): Fourteen Hirsel packages carry media from UDP up to a selective forwarding unit, and none of the transport packages is granted Foreign.
+- [Runner and Store: the backend and its database in one binary](https://hirsel.ai/blog/runner-and-store.md): HTTP, WebSockets, live subscriptions, Rooms, scheduled jobs and a durable Store in one executable, with one fenced writer per Place.
+
+## What's included
+
+- [std](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/core/std/API-INDEX.md) provides files, HTTP, JSON, codecs, crypto, simulation and property testing.
+- [Store](https://github.com/hirsel-lang/hirsel/tree/v0.4.4-pre/core/programs/store/) provides durable tables, indexes, TTLs, snapshots and tiered pages.
+- [Runner](https://github.com/hirsel-lang/hirsel/tree/v0.4.4-pre/core/programs/runner/) serves durable calls, live queries and Rooms.
+- [Platform](https://github.com/hirsel-lang/hirsel/tree/v0.4.4-pre/core/programs/platform/) hosts Places and manages cutovers and recovery.
+- [Fleet](https://github.com/hirsel-lang/hirsel/tree/v0.4.4-pre/core/programs/fleet/) connects hosts and places work across them. [Compute](https://github.com/hirsel-lang/hirsel/tree/v0.4.4-pre/core/programs/compute/) dispatches tasks to remote workers.
+
+For web UIs, use [React](https://github.com/hirsel-lang/react) or [Svelte](https://github.com/hirsel-lang/svelte) with the generated SDK. Places can also serve [HTML](https://github.com/hirsel-lang/html) with [Datastar](https://github.com/hirsel-lang/datastar) SSE.
+
+Libraries at [github.com/hirsel-lang](https://github.com/hirsel-lang) include:
+
+- Networking and media. [h2](https://github.com/hirsel-lang/h2), [h3](https://github.com/hirsel-lang/h3), [QUIC](https://github.com/hirsel-lang/quic), [gRPC](https://github.com/hirsel-lang/grpc), [codecs](https://github.com/hirsel-lang/codecs), [real-time protocols](https://github.com/hirsel-lang/realtime) and [ACME](https://github.com/hirsel-lang/certs).
+- Data and storage. [PostgreSQL](https://github.com/hirsel-lang/postgres), [SQLite](https://github.com/hirsel-lang/sqlite), [formats](https://github.com/hirsel-lang/formats), [search](https://github.com/hirsel-lang/search), [vectors](https://github.com/hirsel-lang/vector), [documents](https://github.com/hirsel-lang/doc), [durable effects](https://github.com/hirsel-lang/durable) and [blob upload and download](https://github.com/hirsel-lang/blob).
+- Tools and text. [LLM clients](https://github.com/hirsel-lang/llm), [MCP clients and servers](https://github.com/hirsel-lang/mcp), [math](https://github.com/hirsel-lang/math), [regex](https://github.com/hirsel-lang/regex), [Markdown](https://github.com/hirsel-lang/markdown) and [CLI tools](https://github.com/hirsel-lang/cli).
+
+Apps written in Hirsel include [Lash](https://github.com/hirsel-lang/lash), the [JavaScript VM](https://github.com/hirsel-lang/js), [Fank](https://github.com/hirsel-lang/fank), [One Million Checkboxes](https://github.com/hirsel-lang/checkboxes) and [Brownout](https://github.com/hirsel-lang/brownout).
+
+The toolchain ships a pinned Global route for the unwitnessed preview registry at [pkg.hirsel.ai](https://pkg.hirsel.ai). Run `hirsel add <scope>/<pkg>@1` to add a package, then `hirsel audit` to inspect its authority.

@@ -751,7 +751,7 @@ fn law_docs_routes(files: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> R
 }
 
 const NEGOTIATED_RULES: String =
-    "/*\n  X-Content-Type-Options: nosniff\n\n/*.md\n  Content-Type: text/markdown; charset=utf-8\n\n/docs/guide/\n  Link: </docs/guide.md>; rel=\"alternate\"; type=\"text/markdown\"\n"
+    "/*\n  X-Content-Type-Options: nosniff\n\n/*.md\n  Content-Type: text/markdown; charset=utf-8\n  Cache-Control: public, max-age=31536000, immutable\n\n/docs/guide/\n  Link: </docs/guide.md>; rel=\"alternate\"; type=\"text/markdown\"\n  Cache-Control: public, max-age=0, must-revalidate\n"
 
 fn ask_accept(n: Net, addr: Addr, c: Clock, take method: String, take target: String,
     accept: String) -> Answer waits {
@@ -833,8 +833,12 @@ fn law_markdown_negotiation(files: Dir, n: Net, c: Clock, tasks: Tasks, err: Std
             got.body == b"<h1>guide</h1>\n" && has(got, "content-type: text/html; charset=utf-8") &&
                 has(got, "link: </docs/guide.md>; rel=\"alternate\"; type=\"text/markdown\"")
         }
+        // Edges that ignore Vary keep one object per URL, so the page's cache policy holds
+        // for whichever representation Accept picks.
         if got.status != 200 || !ok || !has(got, "vary: Accept") || !has(got,
-            "x-content-type-options: nosniff") {
+            "x-content-type-options: nosniff") || !has(got,
+            "cache-control: public, max-age=0, must-revalidate") || has(got,
+            "cache-control: public, max-age=31536000, immutable") {
             let mut line = string.from("GET /docs/guide/ with Accept: ")
             string.push(mut line, accept)
             fail(take line)
@@ -846,7 +850,8 @@ fn law_markdown_negotiation(files: Dir, n: Net, c: Clock, tasks: Tasks, err: Std
         fail("HEAD /docs/guide/ with Accept: text/markdown")
     }
     let direct = ask_accept(n, addr, c, "GET", "/docs/guide.md", "text/html")
-    if direct.status != 200 || direct.body != b"# guide\n" || has(direct, "vary: Accept") {
+    if direct.status != 200 || direct.body != b"# guide\n" || has(direct, "vary: Accept") || !has(
+        direct, "cache-control: public, max-age=31536000, immutable") {
         fail("GET /docs/guide.md is negotiated")
     }
     let plain_page = ask_accept(n, addr, c, "GET", "/docs/", "text/markdown")

@@ -1,0 +1,1784 @@
+# Fleet
+
+> Documentation for Hirsel `v0.4.4-pre`. Always run `hirsel explain primer` from your installed binary as the exact authority for your installed version.
+
+The [move protocol](#flt-2-move-protocol-claimauth-origin-superseded-settlement-deposed)
+defines `ClaimAuth`, `ORIGIN`, `Deposed` and own-claim recovery. See [directory Places](#flt-5-dedicated-directoryk-places-archetype-b)
+and [membership and peer links](#membership-and-peer-links) for the built library and cluster mechanisms.
+
+Hirsel Fleet runs multi-machine workloads with the existing `hirsel` launcher and `platform`
+host packaged as one single-binary distribution, with no Kubernetes, no second host daemon,
+no embedded Raft beside Store and no gossip mesh. The control plane `fleet@1` is an ordinary
+standalone durable `Place` on a conditional-write object bucket (`objects@1`). When `fleet@1`
+is unreachable, already-placed workloads continue serving and healthy incumbents continue
+restarting locally. A client with a cached Place route can contact its holder over
+a mutually pinned peer link. The holder serves only under its durable holding tenure at
+the requested head epoch. New cross-host grants require the control plane.
+
+## FLT-1: Three workload archetypes
+
+Every Fleet workload maps to one of three archetypes, separated strictly by what fences its
+authority:
+
+| Archetype | Workloads | Safety fence | Clock in safety? | Failover / move |
+|---|---|---|---|---|
+| **A · Durable `Place`** | Databases, sharded KV (`cluster@1`), durable workflows, `fleet@1`, `certs@1`, `Directory[K]` | `objects@1` head CAS (`ClaimAuth` + `ORIGIN` witness) plus the workload's own in-Place fence | **Never** (`STORE-SPEC`) | Whole-Place move via conditioned claim |
+| **B · Ephemeral Stateful Unit** | `sfu_cascade` media rooms, volatile S3-FIFO caches (`cache@1`), pub/sub relays | Dedicated `Directory[K]` Place(s): term CAS + drift-bounded lease `W = ceil(L_max * (1 + d) / (1 - d))` | **Yes** — suspend-inclusive elapsed clock (`CLOCK_BOOTTIME` / `mach_continuous_time`) | State reset by contract; new term waits `W` after directory takeover |
+| **C · Elastic Remote `Compute`** | Ray/FLAME-style tasks, shuffles, batch and AI jobs, scheduled by the reusable core scheduler (`compute@1`, [compute.md](https://hirsel.ai/docs/v0.4.4-pre/spec/compute.md)) | Worker-only admission; three retry classes: `pure` ([SEM-8](https://hirsel.ai/docs/v0.4.4-pre/spec/semantics.md#sem-8-determinism)), `keyed` (receiver-checked idempotency), and `effectful` (inert create, pinned activation, never re-dispatched) | **Never** | Dispatch `(release_id, entry_name, codec_args, bounds)` directly to an admitting worker via [compute.md](https://hirsel.ai/docs/v0.4.4-pre/spec/compute.md) (never placed by `fleet@1`; never ship functions, [PROG-9](https://hirsel.ai/docs/v0.4.4-pre/spec/programs.md#prog-9-code-descriptors)) |
+
+## FLT-2: Move protocol (`ClaimAuth`, `ORIGIN`, `Superseded`, settlement, `Deposed`)
+
+### Universal `ClaimAuth`
+
+Every non-genesis `objects@1` writer open (moves, local restarts, installs, serving
+candidates, attached-stream janitors and explicit repairs) carries a `ClaimAuth` precondition
+in `store.Opening.claim_auth` (STORE-SPEC §12.3 "ClaimAuth"):
+
+```text
+pub type Claim: codec + key + shareable + cross { epoch: u64, holder: Bytes }   // holder: 16 bytes
+pub type ClaimClass: codec + key + shareable + cross = Permit | Continue | Adopt
+pub type ClaimAuth: codec + key + shareable + cross { expect: Option[Claim], expect_progress: Option[u64], attempt: Bytes, class: ClaimClass }   // attempt: 16 bytes
+```
+
+- **Checked before any write.** The store checks `expect` against the head's `(epoch, holder)`
+  on every iteration of the open, before any write, including before any attached-stream
+  `Held` row (§12.11). On mismatch it returns `Superseded(actual, origin, progress)` and writes nothing.
+  A missing or malformed auth is `Missing("claim_auth")`; there is no default.
+- **`Superseded` names the successor and how it claimed.** Whenever an open finds the head
+  claimed away from its pair, including on the attached path where it would otherwise return
+  `Attached`, the answer is `Superseded(actual, origin, progress)` for a validated successor (the same
+  Store at this namespace). The pair, `ORIGIN` and entry sequence come from the same head bytes.
+  `ORIGIN` is `None` only at a genesis head.
+- **Genesis and Adopt.** Genesis takes only `expect: None` and `expect_progress: None`. `expect: None` is otherwise
+  permitted only with `class = Adopt` from an explicit local operator action on a namespace no
+  Fleet manages, never from a restart, wake, retry, janitor or remote message. A Runner move
+  envelope that carries `Adopt` is refused (RUNNER-SPEC §14.6). An Adopt is pinned to the first
+  pair it admits for the rest of that open.
+- **Fresh random `holder` per physical open.** Every physical open draws a fresh, private
+  random 16-byte `holder`. `attempt` is never used as the holder: `history_write_head` resolves
+  `Mismatch` by byte equality, so identical proposals from two physical opens would both be
+  `Applied` and create dual writers.
+
+### The `ORIGIN` head frame
+
+The claim's head replace (`H`) writes a 49-byte `ORIGIN` frame (kind `0x00E0`, `MUST = 1`)
+atomically with the new `(epoch, holder)` pair. It is part of Store Format 11.
+
+```text
+pub type Origin: codec + key + shareable + cross {
+    epoch: u64, attempt: Bytes, class: ClaimClass, permit_epoch: u64, permit_attempt: Bytes
+}
+```
+
+Wire payload layout (49 bytes, little-endian):
+
+- `epoch: u64`: the epoch installed by this claim; equals `HEAD.epoch`.
+- `attempt: [16]`: this claim's attempt identifier.
+- `class: u8`: `0 = Permit` (Fleet move), `1 = Continue` (same host: restart, install
+  candidate, janitor), `2 = Adopt` (explicit operator open).
+- `permit_epoch: u64`: the epoch installed by the latest `Permit` claim in this head's lineage;
+  `0` if none.
+- `permit_attempt: [16]`: that `Permit`'s attempt; all zero if none.
+
+A `Permit` claim sets the permit fields to its own `epoch` and `attempt`; a `Continue` or
+`Adopt` claim copies them from the head it replaces. Every same-epoch head write (advance,
+`CLAIM`, cut, settle, direct service, activation install) copies `ORIGIN` byte for byte.
+Decoding rules (any violation is `Corrupt`):
+
+- **O1.** `ORIGIN` is present exactly when `HEAD.epoch >= 2`; the genesis head has none.
+- **O2.** `MUST = 1` and the payload is exactly 49 bytes.
+- **O3.** `ORIGIN.epoch == HEAD.epoch`.
+- **O4.** `class <= 2`; a `Permit` has `permit_epoch == epoch` and `permit_attempt == attempt`;
+  a `Continue` or `Adopt` has `permit_epoch < epoch`, with an all-zero `permit_attempt` when
+  `permit_epoch == 0` and `permit_epoch >= 2` otherwise.
+
+The format change is one-way: a Format 10 binary refuses a Format 11 store `Unsupported(11)`,
+and a Format 11 binary refuses a Format 10 store `Unsupported(10)`.
+
+### Read-only settlement and Rule F1
+
+Fleet persists a write-ahead permit row `X { expect: (e, h_A), attempt, target: B }` before
+releasing any move command. It settles `X` with `store.settle_permit` (STORE-SPEC §12.3
+"HeadView and Permit settlement"), which makes one **fresh** GET of the Place's head through
+Fleet's own trusted client, checks that the head is the expected Store at the expected
+namespace, and writes nothing:
+
+```text
+pub type HeadSettlement: codec + key + shareable + cross = HeadOpen | HeadWon(u64) | HeadDead(Claim)
+pub fn settle_permit(mut client: s3.Client, store: StoreId, predecessor: Claim, attempt: Bytes, op_ms: u64) -> Result[HeadSettlement, Error] waits
+```
+
+| Fresh head read | Settlement | Controller action |
+|---|---|---|
+| `pair == (e, h_A)` | **`HeadOpen`** | `X`'s CAS may still apply. Reading the old pair never cancels `X`. To force progress against a dead target, authorize one bounded recovery contender sharing the same `expect`. |
+| `HEAD.epoch <= e` and `pair != (e, h_A)` | **error** (`Corrupt(Regressed)`) | A regressed or sideways head proves nothing about `X`. Close nothing; alert. |
+| `origin.permit_epoch == e + 1` and `origin.permit_attempt == X.attempt` | **`HeadWon(e + 1)`** | Close `X` as won. `HEAD.epoch - (e + 1)` counts `B`'s later local `Continue` claims. Any later move names the head's current pair. |
+| otherwise (`HEAD.epoch > e`) | **`HeadDead(pair)`** | Epoch `e + 1` went to another claim (`Continue` on `A` or a recovery contender); `X` can never apply. Close `X` as superseded and never resend it. |
+
+- A foreign Store or another namespace is an error and closes nothing. A cached head, a
+  follower's view or a caller-supplied `HeadView` never settles a permit.
+- `HeadWon` describes a historical claim. It confers no present writer authority: `B` (or its
+  successor) restarts with `Continue(expect = the current pair)`.
+- `X.attempt` must be unique per permit; Fleet draws it at random when it writes `X`.
+- **Rule F1 (single predecessor per open set).** The control transaction that authorizes a
+  `Permit` on Place `P` requires that every open attempt on `P` shares the new attempt's
+  `expect`. While `X` is open, only `X` and a recovery contender with the same `expect` can
+  install a new `Permit`. Fleet settles `X` before authorizing any move from the successor
+  pair, and acts on each settlement once.
+- While a permit is open, loss of the primary link, an unhealthy target, a cordon,
+  revocation or a changed target incarnation allows one recovery permit. Fleet persists
+  it before sending the claim. An eligible new incarnation of the target can contend,
+  as can another eligible worker or the previous holder itself. Every contender opens
+  the Place's Store under its permit, and the head CAS admits one.
+- The controller's move (`live_control`) is that claim and nothing else. It persists the
+  permit, sends the destination `MoveClaim`, and the destination opens the Place's Store
+  under `head_auth` of the claim. For a Place deployed as a platform group, the
+  controller also sends the destination `Move(place, order, claim, signature)`
+  (`live.move_pump`): the group assigned to the permitted host incarnation at the
+  permit's generation, the claim as `live.claim_envelope` encodes it (`head_auth` under
+  the `store.ClaimAuth` codec), and the Fleet key's signature over `live.move_message`.
+  The host's link endpoint passes it unread to the platform host as `MoveAsk`, and the
+  host starts the group with that claim as the launch's move envelope and with no other
+  (RUNNER-SPEC §14.12.2). Once a start has recorded the Store's pair past the permit's
+  expected one, the permit is consumed and is never presented again: every later start of
+  the group on that host (process restart, install candidate, recovery) carries
+  `Continue(expect = the recorded pair)` under the attempt the host drew when it recorded
+  that pair ("Own-claim recovery" below), and the Store copies the permit pair into the
+  new head's `ORIGIN`. `live.worker_launch` is the same rule for a `live.Worker`: it
+  opens a Place under the `Permit` or `Continue` in a launch's envelope and opens nothing
+  for an empty one. Law `fleet_move_deposes_previous_holder` moves a deployed Place to a
+  node that runs a platform host and whose worker opens only through `worker_launch`;
+  law `fleet_moved_place_restarts_under_continue` then restarts the Place there and serves
+  it under the host's `Continue`. The controller changes a Place's holder only on a
+  `place_head` read of its own: a destination's word that it opened is a prompt to read,
+  never evidence. The previous holder is told nothing. Its next commit is refused by the
+  Store, or its own periodic head read names another pair, and it stops serving the
+  Place. No rows travel between hosts: the successor reads the Store the head names.
+  No warm set travels either: the successor's pager reads the Store's own `warm` hint and
+  fetches the packs that were hot on the previous holder (STORE-SPEC §13.2 "Warm hints").
+  The move message is unchanged, and a move whose previous holder is gone warms the same way.
+- A controller row binds to a Place's Store at the first head read after assignment, and
+  the Place has no route and cannot move (`NoHead`) until then.
+
+### Kernel identifiers on the head
+
+The move kernel names holders and attempts as `Id16 { lo, hi }`. Module `live` of the `fleet`
+package carries them to and from the Place's head:
+
+```text
+pub fn head_claim(pair: move_kernel.HeadPair) -> store.Claim
+pub fn head_auth(auth: move_kernel.ClaimAuth) -> store.ClaimAuth
+pub fn place_head(mut client: s3.Client, expect: Option[store.StoreId], op_ms: u64) -> Result[(store.StoreId, move_kernel.HeadView), store.Error] waits
+```
+
+- A holder is `hi` then `lo`, each little-endian, the order of the head pair. An attempt is
+  `lo` then `hi`, the order of the `ORIGIN` frame.
+- The target host opens the Place's Store with `head_auth` of the claim the kernel issued in
+  `IssueClaim`, as `runner.BucketBacking.claim_auth` or the move envelope.
+- `place_head` is one `store.head_view` GET. The controller records the `StoreId` of the
+  genesis read and passes it as `expect` on every later read. The kernel settles its open
+  permits from the result as a `HeadRead` event, by the settlement table above.
+- A Runner-served Place moves this way while its previous holder still serves: the previous
+  holder's next commit is not acknowledged, and its restart under its own pair ends `Deposed`.
+
+### Deposed end cause
+
+Runner adds one end cause, `Deposed(store.Claim, Option[store.Origin])`, answered to the host
+as `PlaceDeposed(epoch, holder, origin)`. Only an open refused `Superseded(actual, origin, progress)` ends
+`Deposed(actual, origin)`, because only it names the successor. A running writer's `Fenced(e)`
+names no holder and stays an ordinary error; the host's next launch with the same auth is
+refused `Superseded` before any write and ends `Deposed`. On `PlaceDeposed` the platform
+applies the own-claim rule below: it either records the head's pair as the group's own, or
+parks the assignment and starts no restart. Even if the end report is lost, a retry still
+names the old `expect`, is refused again with the same pair and `ORIGIN`, and reaches the same
+decision.
+
+### Own-claim recovery (the claim window)
+
+A start claims the head before the host records its `PlaceOpened`. If
+the child, the host or the machine is lost in between, the head is at `(e + 1, h')` while the
+host's row still names `(e, h)`. The next start is refused `Superseded`. The pair alone cannot
+tell the host's own lost claim from a successor's on another host, so the host decides from
+the attempt in `ORIGIN`.
+
+**The group's claim.** A group's row holds exactly one claim, and every serving start of the
+group presents it and nothing else:
+
+- the move's `Permit`, as Fleet issued it, until the host records a pair past the permit's
+  expected one (`GroupRow.moved`);
+- otherwise `Continue(expect = the recorded pair, attempt = a)`, where `a` is 16 bytes the
+  host draws from `Random` in the transaction that records the pair (`GroupRow.store_claim`,
+  `GroupRow.claim_attempt`). Every start over that pair carries the same `a`, as every start
+  under one permit carries the permit's attempt. Holders stay fresh per physical open, so two
+  starts with one attempt never write equal head bytes.
+
+**The janitor's claim.** A host's stream janitor (STORE-SPEC §12.11.6) opens and closes a
+Place of one of the host's groups, so its open is a claim of that group and presents the
+group's claim like a start:
+
+- for an ask over the pair on the group's row, while the row's claim is a `Continue`, the
+  janitor opens with `Continue(expect = that pair, attempt = a)`, the row's own attempt
+  (`platform.janitor_attempt`);
+- for any other ask (the row holds a `Permit`, no pair, or a pair other than the ask's) the
+  host has no attempt for that ask. A Fleet host may first recover its own claim from
+  the verified head as described under the seat's journal slot. It then checks the row
+  again. The in-process host drops the ask until a start settles the row.
+
+The host that owns a stream service drives this: the in-process host drains the service's
+asks at its idle poll and carries out those of its own groups that have no child
+(RUNNER-SPEC §14.9 "The stream janitor"). On a Fleet host the
+[journal helper](#the-seats-journal-slot) owns the service and takes the row's attempt
+from the catalog host.
+
+The janitor records nothing on the row. When it wins `(e + 1, h_j)`, the head's `ORIGIN`
+names class `Continue` and `a`, so the group's next start, refused over `(e, h)`, adopts
+`(e + 1, h_j)` by the rule below and the start after it serves. Until then the row still
+names `(e, h)`, so the janitor has no claim over `(e + 1, h_j)` and cannot claim twice past
+one recorded pair.
+
+Decision (9068, reversible: text and one parameter). Three shapes were weighed. (a) The
+janitor presents the row's attempt, as above: no new write, no new state, and the janitor
+needs its host to pass 16 bytes. (b) The janitor draws its own attempt and its win is
+recorded on the row: the head CAS is a bucket write and the row a catalog write, so they
+cannot share a transaction, and a janitor lost between the two leaves the same parked
+group, which only (a) would then recover. (c) The host adopts any `Continue` head one epoch
+past its pair: that is Race 2's moved-and-restarted head, so it is unsafe. (a) is the end
+state: one claim per group, presented by every opener of the group's Place.
+
+The attempt is not derived from the group's incarnation and generation, or from any other
+counter. Two hosts that each run group `a` at incarnation 1 count the same generations, so
+derived attempts would be equal on both.
+
+**The rule.** When a start that presented claim `c` reports
+`PlaceDeposed(epoch, holder, Some(origin))`, the host adopts the pair only when both hold:
+
+- `origin.class == c.class`;
+- `origin.attempt == c.attempt`.
+
+The Store ID was already checked by the open (`o.expect`, RUNNER-SPEC §14.5), and a head of
+another Store is `Foreign`, never `Superseded`. To adopt, one host transaction rechecks the
+group's incarnation and that the row's claim is still `c`, records `(epoch, holder)` as the
+group's pair for that start's generation, draws a fresh attempt for it, and clears a `Permit`
+the pair is past. The start's end then launches the next generation at once under
+`Continue(expect = (epoch, holder))`. The refused start is not counted unsuccessful
+(RUNNER-SPEC §14.5): it reported what the lost `PlaceOpened` would have. Anything else parks
+`Deposed`, including `origin = None`, and only a fresh `Permit` from the controller or an
+operator action moves the group again.
+
+Adopting writes nothing to the bucket and grants nothing. It changes only the pair the host's
+next `Continue` expects, and the head CAS still decides that claim.
+
+**Why it is safe.** Assume attempts are unique: Fleet draws one per permit and hands a permit
+to one node; a host draws one per recorded pair and keeps it in its catalog. Hosts present
+only the claim on their row.
+
+- **I1.** A head whose `ORIGIN` names attempt `x` was installed at `ORIGIN.epoch` by a claim
+  that carried `x`, and no claim has applied since. A claim writes `ORIGIN` with its own
+  attempt and the new epoch, same-epoch writes copy it byte for byte, and
+  `ORIGIN.epoch == HEAD.epoch` (O3).
+- **I2.** Every pair on a host's row was installed by a claim of that host's own start or
+  janitor of that group. A pair enters the row from a start's `PlaceOpened`, which reports
+  the claim that start made, or by the rule. By I1 and uniqueness the rule admits only a
+  head that a start or the janitor of this group on this host installed with `c`, and that
+  no one has claimed since.
+- **I3.** So a `Continue` from a host, a start's or its janitor's, replaces only a pair
+  that host's own start or janitor installed.
+  A pair installed on another host is replaced only under a `Permit`, which Fleet alone
+  issues under Rule F1.
+
+An adoption therefore reaches the state the host would hold had the lost `PlaceOpened` been
+recorded just before the child ended. Every later step is one that the execution without the
+crash also allows. By I1 the adopted epoch is `c.expect.epoch + 1`: a refused start writes
+nothing, so the head moves at most one of the host's own claims past the recorded pair.
+
+- **Race 2 (a moved Place).** After `B` won `(e + 1, h_B)` under permit `X`, the head's
+  `ORIGIN` names `X.attempt` with class `Permit`, and after `B`'s restarts it names an attempt
+  `B` drew. `A`'s row holds a `Continue` with an attempt `A` drew, or a permit that is not
+  `X`. Neither matches, at any later epoch, so `A` parks.
+- **Race 1.** `B`'s delayed permit `X` meets `C`'s head, whose `ORIGIN` names `C`'s permit.
+  `B` parks. If `B`'s own earlier start under `X` installed the head and nothing has claimed
+  since, the rule adopts it; that is the case `settle_permit` answers `HeadWon(e + 1)`.
+- **Race 3 (the janitor).** A janitor presents `Continue(expect = (e, h_A), a)` from its
+  host's row and adopts nothing itself. Refused `Superseded`, it writes nothing, as before.
+  The attempt opens nothing by itself: the head CAS admits the claim only while the head is
+  still `(e, h_A)`, a pair `A`'s own start or janitor installed (I2), so on a Place that
+  moved the janitor is refused whatever attempt it carries. A deposed `A` cannot use `a` to
+  take the Place back either: `A` adopts only a head whose `ORIGIN` names `a`, and a head
+  names `a` only when a claim carrying `a` installed it over `(e, h_A)`. `B`'s permit head
+  and every head after it name `X.attempt` or an attempt `B` drew (Race 2), and `a` never
+  leaves `A`'s catalog and `A`'s own opens, so `A` parks. That is the law *Moved Place never
+  reclaimed*.
+- **A janitor and a start at once.** Both present `Continue(expect = (e, h), a)` with fresh
+  holders. The head CAS admits one. A refused janitor writes nothing; a refused start
+  reports an `ORIGIN` naming `a` and the host adopts the janitor's pair, the same outcome
+  as its own lost claim.
+- **Race 4 and settlement.** The rule reads the head and changes no head bytes.
+  `settle_permit` reads `permit_epoch` and `permit_attempt`, which a `Continue` copies.
+- **A permit issued in the window.** Fleet may authorize `X'` over `(e + 1, h')` while the
+  host has not yet adopted it. `X'` and the host's `Continue` then share one `expect` and the
+  head CAS admits one: the loser is `HeadDead`, or `Superseded` by a `Permit` that is not its
+  own, which parks.
+- **Host restart and reboot.** The claim is a catalog row, so it survives a host restart, a
+  launcher loss and a reboot, and the next host incarnation applies the same rule. The node
+  incarnation is not part of the attempt, so its reuse cannot matter.
+- **A lost catalog** has no row and no attempt. The host adopts nothing and opens the Store
+  only under a new `Permit` or an operator's `Adopt`.
+- **A catalog restored from an older copy** holds an older pair and its attempt. The rule
+  matches only while the head is still at the epoch that attempt installed, where adopting
+  is correct. Past it, the head names a later attempt the copy does not hold, and the group
+  parks.
+
+**Laws**, as cases in `core/programs/fleet/move_laws.hirsel` beside
+`fleet_moved_place_restarts_under_continue`, with the Store half in L101
+(`bucket_claim_auth_laws.hirsel`):
+
+- *Window recovered.* A moved Place's restart claims epoch 3 and its `PlaceOpened` never
+  reaches the host. The next start is refused and reports the head's `ORIGIN`; the host
+  adopts `(3, h')`; the start after it claims epoch 4 with class `Continue` and permit pair
+  `(2, the move's attempt)`, and every key acknowledged before the crash reads back there.
+  The same holds when the lost report is the move's first start under its `Permit`
+  (adopted at epoch 2, served at epoch 3).
+- *Moved Place never reclaimed.* Node 1 and node 2 both run group `a` at incarnation 1 with
+  equal generation counters. After the move to node 2 and one restart there (head at epoch 3,
+  class `Continue`), node 1's start is refused, parks `Deposed`, issues no PUT, and the head
+  is byte-identical afterwards.
+- *L101.* The `ORIGIN` in cases (a), (b) and (e)'s `Superseded` equals the `ORIGIN` of the
+  head the refusal read.
+- *Janitor's claim adopted* (`fleet_force_end_releases_stream_pin`). A force-ended
+  Place keeps its acknowledged batch through a helper restart. If a replacement
+  helper dies after winning Continue and before settle, the catalog adopts its
+  pair. Cleanup releases the pin, and a later start serves the acknowledged value.
+
+### Takeover recovery (a head that names a host serving nothing)
+
+A destination's claim is the head CAS followed by the workload's takeover transaction (for a
+`Directory[K]` Place, the directory epoch bump that starts the D4 quarantine) and the start
+of serving. If the transaction fails, or the destination's process ends at any point after
+the CAS, the head names the destination's pair and no host serves the Place. The permit
+settles `HeadWon`, so its claim is never sent again, and the head belongs to the destination,
+so no other host may continue it. A Place's first holder whose process ends before any move
+leaves the same state: the genesis head names its pair and no host serves the Place.
+
+**The rule.** The host the head names continues the head its own open installed, and serves
+one epoch later. Nothing is reverted and nothing is recorded: the head is the record of whose
+it is.
+
+- **A head's claim name** is its `ORIGIN.attempt`. A genesis head has no `ORIGIN`, and its
+  claim name is the holder of its pair, which the genesis open drew. A `Continue` of a
+  genesis head therefore carries that holder as its attempt, and the head it installs has
+  an `ORIGIN` with the same name (class `Continue`, permit pair `(0, zero)`). The rule
+  below reads only the claim name, so it has no genesis case.
+- **A group Place** is restarted by its platform host. The child's end starts the group
+  again, and "Own-claim recovery" above turns the refused repeat of the claim into a
+  `Continue` over the head it installed.
+- **A Place a `live.Worker` opened** has no host, so the controller prompts it. While a
+  bound Place has no open permit, the controller repeats to the incumbent node, at the
+  incarnation the roster holds for it, `MoveClaim(place, Continue { expect: the last-read
+  pair, attempt: the last-read head's claim name }, incarnation)`. The datagram is derived
+  from the committed row on each pump and stored nowhere, so a restarted controller sends
+  the same one.
+- **The worker's answer.** A worker that serves the Place does nothing. A worker that
+  serves nothing reads the head once and continues only when the head's claim name equals
+  the claim's attempt. It then opens the Store under `Continue(expect = the pair it read,
+  attempt = that same attempt)`, runs the takeover transaction and serves. `expect` in the
+  datagram is only what the controller last read: the head the worker reads decides.
+- **No slot is charged.** The slots a worker offers bound the permits the controller
+  issues to its node (FLT-4 "Destination choice"), and the controller already charges the
+  node one slot for the Place the head names it holder of. A `Continue` admits nothing,
+  so the worker continues whatever it offers. A process that comes back offering fewer
+  slots than the Places whose heads name it serves them all and is issued no permit;
+  an operator sheds the excess by moving Places off it.
+- **The epoch.** The Place is served at the pair that `Continue` installs, one epoch past
+  the pair the worker read (`e + 2` after a move that won `e + 1`, 2 after genesis). After
+  a move its `ORIGIN` has class `Continue`, the permit's attempt, and the permit pair
+  `(e + 1, the permit's attempt)`.
+- **The controller reads every bound Place's head itself**, at one period, whether or not
+  a permit is open, and routes at the epoch it reads. It needs no word from the holder: a
+  group's restart on its platform host sends the controller nothing, and a datagram can be
+  lost. `MoveOpened` is the word of an open permit's target and of no one else.
+- **A takeover that partly committed.** The takeover transaction is one Store transaction
+  and runs again in full, whether or not the lost one committed. A second directory epoch
+  bump restarts the quarantine and only delays grants. Because the `Continue` keeps the
+  attempt, the head it installs names the same attempt, so a failure after that CAS is
+  continued by the next prompt in the same way. A worker records that it holds a Place only
+  after the transaction is durable, so a transaction that fails in a process that lives on
+  leaves the worker where a new process starts: holding nothing, and answering the next
+  prompt. That case has no law of its own, since only a fault hook in the loopback bucket
+  could reach it and it has no state the ended-process law lacks.
+
+**Why it is safe.** By I1 a head whose `ORIGIN` names attempt `x` was installed by a claim
+that carried `x`, and no claim has applied since. A permit's attempt is handed to one node,
+and only that node continues under it, so the worker replaces only a pair its own node
+installed (I3). A head named by a genesis holder is the genesis head or a `Continue` of it,
+since every `Permit` installs its own attempt: no move has taken the Place from the node the
+controller assigned it to, and the controller sends that name to no other node. A `Permit`
+that Fleet authorizes in the window shares the worker's `expect` and the head CAS admits one;
+if the `Permit` wins, the head names it and the worker does nothing. A claim whose attempt
+the head does not name changes nothing, and neither does one a peer other than the
+controller sent.
+
+**The previous open's reads.** A `Continue` replaces only an open of the same node, and a
+worker that still serves is never prompted to make one, so the open it replaces belongs to
+a process that ended or to an earlier incarnation, which clients cannot reach: a request
+travels on the link pinned to the node's current incarnation. No reader therefore sees the
+replaced epoch, and the rule adds no read fence. A holder a `Permit` deposed is different
+and unchanged: its writes are refused at the head, and it answers reads at its own epoch,
+labelled with that epoch, until its next head read.
+
+Laws, as cases in `core/programs/fleet/move_laws.hirsel`:
+
+- `fleet_failed_takeover_is_continued` moves a Place by the controller's claim, ends the
+  destination's process once it holds the moved head, and requires the destination to serve
+  at epoch 3 with the acknowledged keys, on the controller's route.
+- `fleet_genesis_holder_is_continued` ends a first holder's process before any move and
+  requires it to serve at epoch 2 under an `ORIGIN` named by the genesis holder.
+- `fleet_restarted_place_is_routed_from_its_head` restarts a moved group on its platform
+  host with no word reaching the controller and requires the route to name epoch 3.
+- `fleet_continue_is_not_charged_a_slot` brings a host that holds two Places back offering
+  one slot and requires it to serve both.
+
+### The three stale-open races
+
+Together, `ClaimAuth`, `ORIGIN` and `Deposed` close all three stale-open races and the lost-`H`
+window:
+
+1. **Delayed `A -> B` move after `C` wins.** `B`'s delayed command names `expect = (e, h_A)`
+   while the head is `(e + 1, h_C)`; Store returns `Superseded((e + 1, h_C), origin, progress)` before
+   any write, and `origin` names `C`'s claim, so `B` parks.
+2. **Deposed local retry duel.** `A`'s local supervisor retries with `expect = (e, h_A)` after
+   `B` won `(e + 1, h_B)`; Store refuses `Superseded`, the head's `ORIGIN` names no claim of
+   `A`'s, and `Deposed` parks `A`'s assignment.
+3. **Attached-stream janitor claiming back a moved Place.** `A`'s janitor ask carries the
+   StoreId and the pair `(e, h_A)` its service observed, and opens with
+   `Continue(expect = (e, h_A))` under the attempt on `A`'s row for that pair; if `H` already installed `(e + 1, h_B)`, the janitor fails
+   `Superseded` before writing any `Held` row or head replace. An ask whose cause is already
+   gone ends `JanitorCleaned` with zero writes.
+4. **Lost `H` reply before `CLAIM`.** `H` already wrote `ORIGIN{permit_attempt = X.attempt}`.
+   One `settle_permit` settles `X` as `HeadWon(e + 1)` even if `B` crashed before `CLAIM` or
+   made local `Continue` claims afterwards.
+
+## FLT-3: Control Place (`fleet@1`) and controller takeover
+
+`fleet@1` is an ordinary standalone durable `Place` on `objects@1`.
+
+- **Persisted state (durable in `fleet@1`):** fleet identity, node enrollments, incarnations
+  and revocations, root-signed deploy keysets, operator-signed deploy approvals, desired
+  workloads and registered cold Places, rollout wave state, drain intent and disruption limits,
+  and one write-ahead permit row per outstanding Place move.
+  A host mints its own incarnation: each open of its catalog commits one more (RUNNER-SPEC
+  §14.12.1), and fleet@1 records the value the host reports under the `NodeId` it enrolled.
+  There is exactly one incarnation per node. A host that lost its disk opens at incarnation 1
+  with no enrollment, and fleet@1 enrolls it under a fresh `NodeId`, so `(node, incarnation)`
+  never repeats.
+- **Derived state (volatile RAM, zero bucket commits):** heartbeats, capacity scores, route hints
+  and load rankings (`fleet@1` never holds Archetype C compute placement; see [compute.md](https://hirsel.ai/docs/v0.4.4-pre/spec/compute.md)).
+- **Controller takeover rule:** Only members of the restricted standby roster hold write
+  credentials for `fleet@1`'s prefix. A standby candidate observes the current `(epoch, holder)`
+  and bucket-committed progress (any control transaction counts as progress; an idle controller
+  commits an explicit beat). Only after observing unchanged progress for a full healthy window
+  (plus jitter) does a candidate attempt takeover, conditioning its head CAS on **both** the
+  probed `(epoch, holder)` **and** unchanged progress. A resumed beat resets suspicion and
+  prevents ordinary catch-up from deposing a recovered leader. The standby reads `HeadView.claim`
+  and `HeadView.progress` together with `store.head_view` and passes both as expectations
+  in `store.ClaimAuth` (STORE-SPEC §12.3). Whole-Place move envelopes leave
+  `expect_progress` unset.
+
+On Bare-Box, provision the founder's `sealed:fleet_control_write` with its own S3
+principal for `PREFIX/control/*`. Limit the worker writer to `PREFIX/place/*`.
+Running `hirsel fleet bucket s3://BUCKET/PREFIX` with that control credential installed
+enables takeover after the founder has opened its Place seats. Repeating the command on
+an attached Fleet also enables takeover. A Fleet with just the Place credential keeps
+its controller on the founder's Directory.
+
+The launcher holds the Directory writer, backs up the acknowledged control state, publishes
+it to a fresh control prefix, and verifies its boundary and child StoreId. Linux atomically
+exchanges `STATE/store` with the verified descriptor and syncs the state directory before
+releasing the old writer. A failed publication leaves the Directory selected. After an
+exchange the Directory is at `STATE/retired-control`. Every controller open uses the
+StoreId and coordinates in `STATE/store` with creation disabled.
+
+Provision a restricted standby outside the Catalog with the same controller TLS identity,
+Fleet signing key, routable listen address and public `STATE/store` descriptor. Copy the
+founder's `fleet-bucket/plan` and staged `identity/bucket-workers/` envelopes. On the
+standby's own BB-6 host, initialize the operator's recovery recipient and install the
+Place writer as `fleet_bucket` and its own control-prefix writer as `fleet_control_write`.
+Run `hirsel fleet control --state DIR --listen IP:PORT` there. It observes before binding
+the endpoint or opening an operator socket. The recovered controller uses the persisted
+roster and commits its new incarnation before serving. Only the founding host service
+can request local founder placement, which also verifies its Catalog attestation.
+
+## FLT-4: Scoped takeover barrier, membership, routing and drain
+
+- **Scoped takeover barrier.** Immediately after controller takeover, unknown or unreported
+  holders start as `Unknown`, never as orphaned. A new controller recovers pending permit rows
+  first, matches fresh head witnesses to committed permits, and probes affected incumbents
+  directly (and through two independent healthy witnesses where available) for a full
+  healthy-observer window (default `6 s` with `1 s` jittered beats) measured inside the new
+  controller's own incarnation. The barrier is scoped **per affected Place or incumbent node**:
+  one slow or silent host never stalls unrelated Places or healthy hosts.
+- **Membership and correlated-disruption breaker.** Star-shaped volatile authenticated
+  heartbeats (`1 Hz` jittered) with controller self-health inflation (Lifeguard principle) and
+  two cross-domain witness probes before suspicion. If a majority of a zone turns suspect or
+  the controller's own observer loop lags, a day-1 correlated-disruption circuit breaker freezes
+  discretionary moves and thaws only after two consecutive healthy windows.
+- **Destination reservation and phased drain.** Destinations independently enforce
+  `(incarnation, generation, capacity)` reservations and cordon checks before consuming a
+  permit. On a host, reservations hold place slots in the host's own capacity ledger, one row
+  per Place replaced by a higher generation, and end at the Place's assignment or at the end
+  of the incarnation that made them (RUNNER-SPEC §14.12.3). Drain proceeds in phases (close admission, warm/transfer, collect settled receipts)
+  against declared disruption budgets. A drain needs nothing from the node it drains:
+  a Place leaves a silent enrolled holder as soon as a destination wins its head.
+- **Destination choice.** Each host's Place worker reports to the controller the place
+  slots it offers and a count of its durable commits in this incarnation. The report is
+  volatile and bound to the link-pinned `(node, incarnation)`. A node is a destination only
+  while it is `Serving`, healthy, connected, and its current incarnation's report is
+  younger than one healthy-observer window. The controller charges one slot of a node for
+  each Place it holds and each open permit that targets it, and issues no permit to a node with no free slot (`TargetFull`). Slots bound
+  permits only: a host continuing a head that names it is charged nothing more (FLT-2
+  "Takeover recovery"). A drain picks
+  the eligible node with the most free slots, the lowest node id among equals. A Place
+  with no destination stays on the draining node and the drain stays incomplete.
+- **Drain status.** The controller answers one record per node, read from its committed
+  Place rows and the roster:
+  - `accepted`: the roster marks the node `Draining`, so admission to it is closed.
+  - `completed`: accepted, and the node holds no Place and no open permit targets it.
+    Nothing else completes a drain.
+  - The counts behind `completed`: Places held and open incoming permits.
+  - One disposition per Place the node is party to: on the node, moving out or moving in
+    (with the permit's attempt, target `(node, incarnation)`, generation, and the target
+    incarnation's last report with the controller times it was last heard and last
+    advanced).
+  - The controller `(node, incarnation)` that answered.
+- **Operator requests.** The controller answers these requests (`live_control.operator`):
+  the record of every roster member; a drain of one node; and the record for a drain
+  receipt. A drain commits the roster's drain intent before it answers, and the answer is
+  the record together with a receipt `(node, controller, controller incarnation)`. It says
+  the drain is accepted, never that it is completed. The same drain again returns the same
+  receipt. A waiter keeps the receipt and, after any interruption, asks for its record
+  again. A controller answers only a receipt its own incarnation issued. Any other receipt
+  is refused with the answering controller's identity, and the operator must issue the
+  drain again. A drain of a node that has stopped answering is accepted and completes
+  when a destination has won the head of each Place it held. Initial placement
+  selects a serving host for a group of 1 to 128 bytes. A pinned host can refuse
+  with `TargetNotServing`, `TargetUnhealthy` or `TargetFull`. The placement
+  verdict identifies the selected node and its incarnation. After that host creates
+  the Place's Store, the controller learns the head pair from its first head read.
+  Law `fleet_deploy_skips_draining_host`.
+- **Deploy delivery.** A deploy reaches its host as a signed order on the Fleet link the
+  host dialed. The order is `(group, place, node, incarnation, generation)`, and its signature is
+  the Fleet key's Ed25519 signature over the assignment bytes of RUNNER-SPEC §14.12.2,
+  which the host verifies under the key it pinned at enrollment. The link and anything
+  that relays the order are therefore untrusted. The controller signs once, at the deploy,
+  and commits the order and signature in the `fleet.deliveries` table in the same
+  transaction as the Place's row. It then sends the same bytes to the host every 50 ms
+  until the host answers `Taken` or a refusal in its own words, and a restarted controller
+  resends from the stored row. The controller hears an answer only from the ordered host,
+  on a link at the ordered incarnation, for the ordered generation, and commits it. A
+  refusal of a Place whose Store was never found also deletes the Place's row in that
+  transaction, so the host's slot is free and the Place can be deployed again. Each deploy
+  of a Place takes the generation after its last order. When the ordered host joins under
+  a later incarnation before it answers, the controller signs the order again for that
+  incarnation at the next generation and commits it before sending. A fifth request reads
+  a Place's order and its answer; with no answer the order is still pending. Law
+  `fleet_deploy_delivers_signed_order`.
+- **Invitations.** Minting an `hj1_` token commits its public verifier and expiry.
+  Redemption on the pinned QUIC protocol `hirsel-fleet-join-1` binds a host identity
+  and listen address to the next roster ID. The controller signs the allocated ID,
+  the host's public pin, the invitation's public seed digest and the catalog's
+  Ed25519 attestation public key. The catalog verifies this receipt before it starts a Fleet link. Law
+  `fleet_join_token_admits_once`.
+- **The host's link endpoint.** The `fleet_link` helper
+  ([FLT-10](#flt-10-a-host-runs-a-bucket-backed-place)) is a host's endpoint. The host's
+  launcher runs it in the host state directory while the host is enrolled and has
+  `host.fleet.listen` set. `STATE/fleet` holds the host's link identity `key.der`
+  (PKCS#8 P-256) and `cert.der`, whose SPKI pin the controller enrolled. The endpoint joins
+  the roster under the node number and incarnation the host started it with and asks
+  the host on `STATE/fleet-link.sock`. Every 100 ms it reports the host's `max_places`, which it rereads with `NodeAsk` once a
+  second, to the controller as the slots the host offers, with progress 0. The endpoint
+  holds no Fleet key and decides nothing: it passes each order and its signature to the
+  host as `AssignAsk` (RUNNER-SPEC §14.12) and returns the host's answer. The host's
+  ledger answers `Taken`. A host that is busy or whose Store failed gets no answer sent,
+  so the controller's next resend asks again. Every other refusal travels back in the
+  host's words. The endpoint repeats its last answer to a resent order without asking the
+  host. It passes each move and its signature to the host as `MoveAsk` the same way and
+  sends no answer back: the controller settles a move from the Place's head. Law
+  `fleet-deploy-delivery` (`tools/tests/fleet_deploy_delivery.py`): a controller process
+  and a host process share no state directory, no operator command runs beside the host,
+  and a deploy starts a registered group that had idled out.
+- **Operator placement.** The controlling host accepts `PlacementAsk` on its
+  operator ingress. The separate Fleet link listener denies this request. The host
+  forwards it to `placement.sock` below its private state directory.
+  The controller commits a verdict for the 16-byte request ID. Repeating the same
+  command returns that verdict, including a refusal. Reusing the ID with different
+  fields returns a conflict. For an assignment the same transaction stores the
+  Place and signed order. For a move it stores the permit with the verdict before
+  the move pump sends a signed order. Admission and delivery have distinct results.
+  An eligible node must be serving, reachable, recently heard and have a free slot.
+  The optional node list restricts eligibility. The controller chooses the least
+  occupied node, then the most remaining capacity, then the lowest node ID. A move
+  excludes the current holder and follows the fenced head protocol.
+- **Minting a token.** `hirsel fleet invite --state DIR [--expires-at UNIX_MS]
+  [--json]` prints a single-use token. Minting leaves the roster unchanged.
+- **Founding one host.** On first startup, `hirsel up` runs the local controller as node 1.
+  The service stores its P-256 link identity and Ed25519 assignment key under
+  `/var/lib/hirsel/identity`. Its controller records the roster in a Directory Store under
+  `/var/lib/hirsel/store`. The control Place requires no bucket on a single host.
+  `hirsel fleet status --state /var/lib/hirsel`, run as the service user, reads the
+  controller's durable membership. A restart reopens the same Store and identity.
+- **The controller process.** `hirsel fleet control --state DIR --listen IP:PORT`
+  runs the controller in the foreground (`fleet_control/main`, installed as
+  `libexec/hirsel/fleet_control`). `DIR/store` holds the roster, the control table, the delivery
+  table and the controller incarnation. `DIR/identity` holds the link identity `key.der`
+  (PKCS#8 P-256) and `cert.der`, and the Fleet's assignment key `assign.der` (PKCS#8
+  Ed25519) with its 32-byte public key `assign.pub`, all of which the operator supplies.
+  Only the controller holds the assignment key, and it refuses to start unless the pair
+  signs and verifies. The [`fleet.bucket.*`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/operator-settings.md#fleet-bucket-endpoint)
+  settings name the bucket the Fleet's Places live in: the coordinates come from the
+  process's environment and the secret key from `DIR/identity/bucket.key`, which the
+  operator supplies as it does the other keys. Place P's Store is the prefix
+  `<prefix>place/<P>/` of that bucket, and at start the controller opens one client per
+  Place there, which is all it reads a head with (FLT-2). It refuses to start when a
+  bucket is named and a coordinate or the key is missing. With no bucket named it reads
+  no head, so a deployed Place's row never binds to a Store and every move is refused
+  `NoHead`. `DIR/fleet.sock` is the operator socket, open to the
+  owner's UID. Each start commits the next controller incarnation before it opens a link,
+  so a receipt from an earlier process is stale. A first start enrolls controller node 1 under the
+  identity's pin and `--listen`. A later start with another key refuses. The process
+  admits invited nodes, drives the links, runs the moves a drain needs, and answers one
+  operator request per connection, as one length-prefixed request frame and one answer
+  frame. `hirsel fleet status --state DIR [--json]` prints the record of every roster
+  member. `hirsel fleet drain NODE --state DIR [--wait[=DURATION]] [--json]` prints the
+  acceptance and its receipt and exits 0. With `--wait` it then asks for the receipt's
+  record every 200 ms on a new connection and prints the record once it is completed. It
+  exits 75 when the receipt is refused as stale, when the controller stops answering for
+  5 seconds, or when DURATION passes first; the same command then rereads the drain.
+  A node the roster does not hold exits 1.
+- With `DIR/identity/dns.hcfg` present, the controller publishes the configured public
+  addresses of healthy, serving edge hosts. The file is a `host_v1.FleetDnsSteering`
+  with `record_name`, `address_zone`, `provider` and `edges`. The provider uses the
+  same `Cloudflare(zone_id, token)` or `Route53(hosted_zone, access_key_id, secret_key)`
+  coordinates and credential binding as `host.certs.dns`. Relative `File` bindings
+  resolve under `DIR/identity`. The launcher hands the credential over as a secret right.
+  Each edge has a roster `node` and a list of public `addresses`. An IPv4 address
+  produces an A record and an IPv6 address produces an AAAA record. Each address
+  belongs to one node. Drain the old owner before changing an address assignment.
+  The controller uses 60 seconds for the TTL of a new set or record. Route 53 keeps
+  an existing set's TTL.
+- **Drain ordering.** For a configured edge host, the controller records a withdrawal
+  intent and removes every address of that host before it commits the roster's
+  drain state. When Route 53 returns a change ID, the controller waits for `INSYNC`.
+  A retry rereads the provider's record set. Other addresses at the same name stay
+  published. Provider errors leave the drain unaccepted and the
+  node's Places in service. Fleet status reports the DNS failure, and repeating
+  the drain retries the withdrawal. A controller restart preserves the withdrawal
+  intent, so reconciliation cannot publish the address again ahead of the retry.
+  DNS resolver caches can keep serving an old address until its TTL expires.
+- **Routing.** Durable intent travels over scoped `CoverSet` subscriptions; volatile placement
+  snapshots and deltas carry `(issuer_epoch, seq)` plus per-key monotone range generations
+  (`merge = max(parent_a, parent_b) + 1`), bounded redirect hops and full snapshot repair on
+  cursor gaps.
+
+## FLT-5: Dedicated `Directory[K]` Places (Archetype B)
+
+Fleet and the SFU use the same `Directory[K]` package. It depends only on std, Store
+and Runner. Each partition is a dedicated durable Place with its own writer and Store
+identity. Controller takeover or a Fleet disruption freeze does not suspend its leases.
+
+### Partition and holder
+
+A partition owns the closed interval `[min_key, max_key]` in the canonical
+order-preserving `std.codec.Key[K]` encoding. A key outside it gives `OutOfPartition`.
+Its `<name>.meta` cell records the partition identity and bounds, drift bound,
+default lease and cap, greatest granted duration `L_max`, and writer epoch
+`dir_epoch`. A reopen uses the recorded configuration and refuses a mismatch.
+The `<name>.leases` table records each key's term, holder, grant duration,
+writer epoch, last head and holder samples, renewal sequence, exclusion
+deadline and application payload.
+The row distinguishes a first-renew window, an active term and a retired term.
+
+The holder is the catalog's enrolled node and incarnation plus a fresh certified
+session key held exclusively by the launch that owns the grant ledger. The Place's
+`bind` verifies the issuer, directory namespace, current host assignment, role and
+possession of the key by channel-bound or one-use proof. It binds a stable `Caller`
+to that owner. The holder lease identifies the verified key by its 32-byte digest.
+Each entry checks current eligibility and the bound caller. A mutation
+compares the expected term and, for an incumbent operation, the recorded holder in
+the same transaction. A holder can reconnect with that key while it owns the ledger.
+Closing the room or losing the ledger retires its term locally. A new launch needs
+its own key even within the same host incarnation.
+
+Clients authenticate the directory endpoint and require the expected Store identity.
+Cross-host writer succession uses the Store's `objects@1` claim under `ClaimAuth`.
+A `log@1` writer reopens on the same host. Operators must never run independent
+byte copies of a directory Store as the same authority.
+
+```hirsel
+pub type DirectoryConfig: codec + key + send {
+    partition_id: u64,
+    drift_ppm: u64,
+    default_lease_ns: u64,
+    max_lease_cap_ns: u64
+}
+
+pub type LeaseGrant: codec + key + send {
+    term: u64,
+    lease_ns: u64,
+    wait_ns: u64,
+    dir_boot_ns: u64,
+    dir_epoch: u64,
+    seq: u64
+}
+
+pub type HolderLease: codec + key + send {
+    holder_node: u64,
+    holder_incarnation: u64,
+    session_key_digest: Bytes,
+    term: u64,
+    send_boot_ns: u64,
+    lease_ns: u64,
+    expires_boot_ns: u64
+}
+
+pub type DirError: codec + key + send = Stale(u64) | Held(u64) | Quarantined(u64) | DriftExceeded(u64, u64) | OutOfPartition | InvalidConfig | Unknown | StoreErr
+```
+
+### Normative rules `D1`–`D6`
+
+- **D1 (Request and durability).** The exclusive Runner head supplies the writer-open
+  session and stamps each participating call once with its own boot reading after
+  receipt, retaining both across transaction retries in that open. Only the head
+  supplies directory and takeover time. Directory mutations use Runner's
+  **Unrecovered calls** (H5). The reply follows durability of the transaction
+  that processed the request. Each result
+  binds to the original request on its connection, including key, owner, term,
+  sequence and local send instant at the caller. After possible dispatch a lost
+  reply is `LocallyUnknown`. The client never resends it or counts it as a lease.
+  A caller resolves an uncertain claim by reading the row. A late reply cannot
+  reactivate a term the caller has retired. [Runner H5](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/core/programs/runner/RUNNER-SPEC.md)
+- **D2 (Lease clocks).** The head and holders measure lease time on
+  `std.clock.boot_ns(clock)`. Exclusion assumes every participating clock advances
+  through suspend and at a rate in `[1 − d, 1 + d]` relative to elapsed real time.
+  No host clock source establishes that bound. If a holder's boot clock freezes
+  while a successor takes over, both can serve on resumption for the remaining
+  old lease, at most one lease on the resumed clock. Repeated freezes give no
+  elapsed-real-time bound.
+- **D3 (Exclusion).** For duration `L` and fractional bound
+  `d = drift_ppm / 10⁶`, the wait is `W(L,d) = ceil(L × (1 + d) / (1 − d))`
+  in the promised duration unit. A holder stops at its original request's send
+  instant plus the granted duration. The head starts exclusion at its D1 stamp,
+  which is at or after that send. Even at the fastest head rate, the wait covers
+  `L / (1 − d)` of real time. Grant instants retain nanosecond precision. For
+  a whole-millisecond wait, round the duration up to milliseconds before adding
+  it to the instant. Keep the maximum outstanding exclusion deadline across
+  renewals and duration changes. Check term and epoch increments, waits and
+  deadline sums for representability before issuing a grant or changing state.
+  Overflow refuses the operation.
+- **D4 (Every writer open).** Before admitting calls the exclusive writer runs
+  takeover, increments the durable directory epoch and starts a new session in
+  its own boot domain. It quarantines the entire partition from the open instant
+  for `W(L_max,d)` using D3's duration unit. The wait at genesis is zero.
+  During quarantine a conflicting claim returns `Quarantined`. Only the recorded
+  incumbent that still owns the live ledger may first renew in the new domain,
+  with a fresh sequence. That renewal establishes a new D3 exclusion. A new
+  term must wait out both it and the quarantine. Boot deadlines from distinct
+  writer opens are never compared.
+- **D5 (Admission checks).** Require `0 ≤ drift_ppm ≤ MAX_DRIFT_PPM < 10⁶`
+  and `0 < default_lease_ns ≤ max_lease_cap_ns`. A zero duration request takes
+  the partition default. Refuse a request above the cap. On claim and renew,
+  refuse a declared holder drift greater than the recorded bound. Refuse a
+  regressing sample within the same clock domain. For comparable head and holder
+  deltas `D` and `H`, when `D` exceeds the bounded round trip `r`, require both
+  `H × (1+d) ≥ (D−r) × (1−d)` and `H × (1−d) ≤ (D+r) × (1+d)` by exact
+  integer comparison. These checks report invalid configuration or incompatible
+  observations. The actual clock rates remain a deployment assumption under D2.
+- **D6 (Term and sequence).** A claim compares the expected term (`Stale(current)`
+  on mismatch) and requires the previous exclusion and any first-renew window
+  to have ended (`Held` while either holds), subject to D4. It atomically
+  advances the term and records the bound holder. For a claim that grants a
+  lease, D3 applies immediately. A cascade claim gives zero
+  forwarding time and reserves one configured home renewal interval from the
+  head stamp for its first renew. The success reply identifies the new term and
+  reports the remaining first-renew window. Both `Held` and `Quarantined` report
+  the remaining wait measured at the head, for retry scheduling. Those durations confer no lease.
+  A renew sequence must strictly exceed the last accepted sequence in that term.
+  Refuse repeats, lower sequences and ordinary current-domain mutations after
+  expiry. Only a timely first renew can activate a claimed cascade term. An
+  expired or retired incumbent must reacquire by claim. Every positive grant
+  raises `L_max` to at least its duration in the same durable transaction.
+  Release retires the holder while preserving exclusion for outstanding child leases.
+
+### Cascade home profile
+
+| Setting | Default | Applies to |
+| --- | --- | --- |
+| Home lease duration | 24 s | Requested term lease |
+| Home renewal interval | 8 s | First-renew window and subsequent renewals |
+| Directory takeover budget | 8 s | Home failover qualification |
+| Partition `drift_ppm` | 1,000 ppm | Same value as the [CAS deployment setting](https://hirsel.ai/docs/v0.4.4-pre/spec/sfu_cascade.md#settings) for head, home and edges |
+
+Home failover also depends on directory and transport delays. Edge discovery
+and restoration of forwarding follow [CAS-5 and CAS-7](https://hirsel.ai/docs/v0.4.4-pre/spec/sfu_cascade.md).
+Senders recheck the boot deadline at socket handoff and latch closed on a detected
+post-send stall.
+
+## FLT-6: Code trust, revocation clearance, transport and bucket boundaries
+
+- **Transport.** Pinned [QUIC](https://hirsel.ai/docs/v0.4.4-pre/spec/quic.md) (`quic@1`) using SPKI netmap pins directly (no fleet
+  CA). Every peer-authenticated request verifies the connection's authenticated pin via
+  `quic.peer_pin` and binds it to the claimed peer **node identity** (`NodeId`) against the
+  current enrolled roster/netmap pin set — never accepting an unverified peer-declared `NodeId`
+  from application framing — with bounded live-session lifetime so revocations take effect on
+  active connections.
+- **Release objects.** Hosts fetch missing objects by digest from the bucket and pass
+  them through the launcher's `Admit`, `Need`, `AdmitData`, `AdmitEnd` exchange
+  (RUNNER-SPEC §14.12.4). The launcher hashes each object it receives.
+- **Bucket credential boundaries (L1 minimum):** (1) bucket versioning / object lock preventing
+  permanent deletion or version purge; (2) only pinned controller candidates hold write access
+  to `fleet@1`'s prefix; (3) only the operator/publisher writes the code prefix; (4)
+  `certs@1`'s prefix holds serving keys and account keys only as wrap blobs under the
+  edge KEK (FLT-9), so bucket read access alone yields no key.
+
+### Membership and peer links
+
+The `fleet_kernel@1/roster` module defines operator invitations, joins, drain intent and
+revocations. Fleet's `host_links` module persists those changes in the control Place's
+`fleet.roster` cell. Token redemption assigns the NodeId to the verified SHA-256 SPKI pin and IPv4 or IPv6
+listen address. The joining host starts with the controller's enrolled
+row and its own private key. It dials the controller and presents its catalog incarnation
+over mutually pinned QUIC with ALPN `hirsel-fleet-4`. The roster row includes the optional
+Compute ingress and egress rates from enrollment (COMP-10); earlier row formats are not
+accepted. The controller compares the NodeId
+in the request with the enrollment for the authenticated connection pin. It acknowledges
+the join after the Store durability barrier. Retrying the same incarnation returns the same
+row. A lower incarnation is stale and a revocation is terminal.
+
+The roster is keyed by NodeId. At most
+[`host.fleet.transport.members`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/operator-settings.md#host-fleet-transport-members) rows
+may be live at once; a revocation tombstone does not count toward that bound, so a revoked
+host frees its place for a new NodeId. A known NodeId, live or revoked, or a previously
+assigned pin refuses a new enrollment; a revoked NodeId never enrolls again. Only the
+controller publishes rows. For each NodeId the highest committed revision wins, including
+when a tombstone arrives first. Peers poll one row per request, the row of the lowest NodeId
+above the last one they installed, wrapping to the lowest, so recovery from a lost update
+uses bounded requests. Volatile health
+observations carry the controller incarnation and observation time. A delayed observation
+cannot replace a newer one. Fleet supplies a single suspend-inclusive timestamp to
+`fleet_kernel@1/health` for each decision and observation. Health has no role in placement
+authority or directory leases.
+
+Each host binds its Fleet transport profile when it opens the peer links.
+[`host.fleet.transport.max_idle_ms`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/operator-settings.md#host-fleet-transport-max-idle-ms)
+bounds QUIC idle time.
+[`host.fleet.transport.max_datagram_frame`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/operator-settings.md#host-fleet-transport-max-datagram-frame)
+must fit the base path MTU and carry the largest Fleet envelope.
+[`host.fleet.transport.max_gaps`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/operator-settings.md#host-fleet-transport-max-gaps)
+and [`host.fleet.transport.congestion_controller`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/operator-settings.md#host-fleet-transport-congestion-controller)
+use QUIC's flow policy. Fleet advertises zero streams and needs no stream grants.
+[`host.fleet.transport.connections`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/operator-settings.md#host-fleet-transport-connections)
+and [`host.fleet.transport.unvalidated`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/operator-settings.md#host-fleet-transport-unvalidated)
+must fit QUIC's CID routing and initial tables.
+[`host.fleet.transport.datagram_bytes`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/operator-settings.md#host-fleet-transport-datagram-bytes)
+must fund one largest frame in a receive round.
+[`host.fleet.transport.retry_policy`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/operator-settings.md#host-fleet-transport-retry-policy)
+is checked against the unvalidated limit.
+[`host.fleet.transport.max_mtu`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/operator-settings.md#host-fleet-transport-max-mtu)
+bounds path discovery. The same profile supplies the listener and every dial on the host.
+A connection becomes a Fleet link only after authenticating the roster pin and confirming
+the negotiated path and peer frame can carry the Fleet envelope.
+
+Each host uses one UDP socket. Workers dial the controller and the lower-numbered worker
+in each worker pair. Withdrawing a row closes its live handle and removes its pin from
+incoming handshakes. Live handles expire after 30 seconds of suspend-inclusive time.
+Worker-to-worker RPC admission also requires current controller observations for both
+members, which expire after 30 seconds. Enrolled peers can reestablish pinned links
+for typed Place requests and replies after that observation expires. Both ends check
+the enrolled identities and incarnations. The serving peer checks its Place tenure
+and epoch, and the client correlates the reply with the requested peer, nonce, Place
+and epoch. Each failed dial waits at least 250 milliseconds
+before retry. Application RPCs carry a caller nonce and up to 1,024 bytes on a QUIC
+datagram. A link's 192 KiB send budget admits a burst of 64 maximum-size RPCs into an
+empty queue. When a datagram's charge exceeds the remaining budget, the call returns
+`Transport(Limit)` without queuing it. Delivery can be lost or reordered. Callers own
+reply correlation and any retry appropriate to the operation.
+
+## FLT-7: Proof-Ready Protocol Kernel contract (`K1`–`K13`)
+
+Every Fleet, Store and Cluster protocol core follows one deterministic kernel shape so that
+deterministic simulation, `std.model.conforms`, TLA+/TLC, Quint MBT and Veil/Lean proofs share
+one canonical transition surface with zero compiler extensions:
+
+```text
+pub type KernelOutput {
+    state: State,
+    actions: List[Action],
+}
+
+pub fn step(state: State, ev: Event) -> KernelOutput
+pub fn keys(ev: Event) -> List[Key]
+```
+
+The Move controller binds [outbox capacity](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/operator-settings.md#place-move-max-outbox), [settled history](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/operator-settings.md#place-move-max-history) and the [timer duration](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/operator-settings.md#place-move-barrier-window-ms) at open. Its row must fit the Store value limit. A reopen preserves outstanding commands and refuses a smaller outbox that cannot hold them. Only settled IDs may age out. Two parties contending for one head still require the durable head check.
+
+The shell owns capabilities, storage, sockets, clocks and step budgets (`bound steps N { step(s, ev) }`).
+
+| Rule | Normative requirement |
+|---|---|
+| **K1** | `step` takes no capability parameter and is not `waits`; no tasks, channels, finalizers, resource drops or host operations. |
+| **K2** | No indirect calls inside `step` or `keys`; dispatch strictly on enums via `match`. |
+| **K3** | Every collection in `State` enforces a declared capacity cap. The shell owns `bound steps` / `bound bytes` scopes; `step` contains no `bound` scope. Bound exhaustion is a crash handled by the shell and modeled in the abstract spec. |
+| **K4** | `State`, `Event`, `Action`, `Key` and `Obs` are `codec` types ([SEM-10](https://hirsel.ai/docs/v0.4.4-pre/spec/semantics.md#sem-10-codecs)), giving one canonical byte encoding for tapes, NDJSON and ITF exports. |
+| **K5** | Time enters only as typed events (`Tick` / `Timeout`); `step` never reads a clock. |
+| **K6** | Ghost and refinement observations leave as `Action::Observe(Obs)`, never read back by the shell for control decisions. Wherever a real `Action` exists, the conformance `Boundary` maps the real action; `Observe` never stands in for an unverified sink effect. |
+| **K7** | **K7a:** Safety at durable sinks is clock-free (enforced by `(epoch, holder)` / `term` CAS). **K7b:** Archetype B's lease exclusivity is a separate timed assume/guarantee proof at egress, kept outside the push-button safety kernel. |
+| **K8** | Every kernel ships with an independently written abstract specification (`std.model`, plus TLA+, Quint and Veil for fencing cores) and a `Boundary` mapping kernel observations to abstract labels. |
+| **K9** | Simulation captures `(Event, List[Action])` to a codec trace tape. In production, the shell captures it only under an explicitly enabled tape or trace setting, which may select a sample. |
+| **K10** | Monotone advisory state (routing hints, heartbeats, load scores) lives in a separate CALM kernel whose merge is a join-semilattice and never feeds fenced safety decisions. |
+| **K11** | **Atomic outbox (and volatile scope).** The shell persists the new `State` and emitted outbox actions atomically before releasing any send/grant action; actions may be delivered more than once and are replayed by id. **Volatile scope (K11-V):** a volatile ledger that persists nothing and releases directly is admissible only where every released execution either dies with its ledger or is accounted for before the slot is reused ([compute.md](https://hirsel.ai/docs/v0.4.4-pre/spec/compute.md)); durable control changes, limit-right transfers, receiver-committed effects and promised durable completions keep the durable rule at their owning authority. |
+| **K12** | **Bounded read set.** Pure `keys(ev)` selects the bounded set of entity and budget keys read at one consistent version and committed conditionally; a fleet of a million Places never enters one `step` call. |
+| **K13** | **Total outcomes.** Every shell or sink outcome is fed back as a typed `Event`: `Won`, `Lost`, `Superseded`, `Held`, `Refused`, `Undecided`, `Timeout`, `Duplicate`, `WrongIncarnation`, `LateUnknownId`, `Crash`, `Restart` and `BoundExhausted`. Exhaustion before commit releases no actions. |
+
+## FLT-8: Verification tiers (`T0`–`T3`) and `SM1` traces
+
+Proof checks run as explicit targets or nightly campaigns and never gate ordinary pre-push
+commits.
+
+- **T0 (Deterministic simulation & controller laws).** `hirsel fleet sim`
+  drives the production per-Place move kernel, advisory lattice and partitioned `Directory[K]`
+  Places across simulated hosts (qualified at 50 and 1,000 hosts) with an independent concurrent
+  register, message hold/release, node crash/restart, clock pause, controller kill mid-move,
+  zone isolation, Sieve stale-controller laws, Acto desired-state edit laws and SM1 trace
+  verification. It runs the simulator in the installed toolchain prefix. An explicit package
+  directory selects a source build and admits build overrides.
+- **T1 (Trace conformance & `SM1`).** Traces from simulation are checked in-process with
+  `std.model.conforms` against the independent concurrent register model, and exported in
+  `SM1` canonical format (lossless integers `> 2^53`) as NDJSON for TLA+/TLC trace validation
+  and ITF JSON for Quint model-based testing.
+- **T2 (Unbounded-N inductive proof).** The abstract fencing protocol is proved inductive for
+  arbitrary node counts and epochs in Veil (Lean 4) — or TLAPS if Veil cannot express the
+  invariant — and cross-checked against bounded TLC before enabling production controller
+  takeovers.
+- **T3 (Code extraction gate).** `hirsel lean probe` runs directly on the production kernel
+  reducer (`step` and `keys`). Only a clean probe opens CoreIR-to-Lean forward-simulation
+  extraction; any unmodelled instruction kinds (such as `Alloc`, `Free`, `Grow` or `Release`)
+  are recorded as explicit T3 gaps without blocking T0–T2.
+
+## FLT-9: The edge Place (`certs@1`) and the edge KEK
+
+Every host's ingress Execution terminates public TLS
+([Launch H1](https://hirsel.ai/docs/v0.4.4-pre/spec/launch.md#the-front-terminates-public-tls)). The certificates it serves are
+rows of [`certs@1`](https://hirsel.ai/docs/v0.4.4-pre/spec/certs.md), an Archetype A durable `Place` registered as `fleet@1` is:
+Bucket-backed on `objects@1`, placed by a deploy request (FLT-4), and moved under
+`ClaimAuth` like any other. Its head CAS is the only fence on certificate issuance
+([CERT-2](https://hirsel.ai/docs/v0.4.4-pre/spec/certs.md#cert-2-one-sender-commit-before-send)). A host that serves alone runs
+the same Place on its own Store.
+
+- **Availability.** `certs@1` has one holder. It applies name declarations, issues
+  certificates and renews them. Every ingress keeps serving its installed
+  certificate set while `certs@1` has no holder or is
+  moving, and reads the certificate rows from the bucket
+  ([CERT-7](https://hirsel.ai/docs/v0.4.4-pre/spec/certs.md#cert-7-failure-behaviour)). `fleet@1` being unreachable changes
+  nothing at the edge.
+- **Who reads it.** `certs@1` answers its certificate and challenge query `edge`
+  ([CERT-5](https://hirsel.ai/docs/v0.4.4-pre/spec/certs.md#cert-5-the-ingress-installs-by-proof)) to one kind of Caller: the
+  ingress of an enrolled host. On that host's certificate Place stream, Wire binds
+  the private ingress origin from the Front Open. Across hosts, the receiving Front
+  accepts this origin only on a mutually pinned link bound to the enrolled `NodeId`
+  (FLT-6) whose sending Front identified the exchange as its own ingress dial.
+  Forwarding a network client's or group's exchange over the same link confers no
+  ingress grant.
+
+A Bare-Box host joining with `hirsel up --join` needs a Bucket in its invitation.
+On a Fleet of one, run `hirsel fleet bucket s3://…` before inviting the second
+box. The installer checks the invitation before redeeming it or publishing host
+state. Low-level enrollment can omit a Bucket. When a host supplies its BB-6
+recipient, the controller commits the signed recipient with the node and Catalog
+attestation before acknowledging the enrollment.
+
+Bucket attachment checks each serving worker's enrolled recipient before
+retiring a Directory. A missing recipient identifies the node that needs
+authenticated re-attestation. A previously enrolled worker receives its sealed
+credential and coordinates over the pinned link. Its Catalog verifies the Fleet
+signature binding the node, Catalog attestation, coordinates and ciphertext.
+The launcher must open that envelope before the Catalog pins the Bucket.
+
+**What enrollment carries.** The token carries the controller’s pinned link address
+and identity, the assignment public key, public bucket coordinates, an absolute expiry
+in Unix milliseconds and a fresh 32-byte secret. The operator transfers the token
+privately. The joining host dials the pinned controller and proves possession of both
+the token and its own link key over the requested pin, listen address and catalog
+attestation public key. The trusted join helper reads that key from the local
+operator socket. The controller commits the consumed invitation, new roster row and
+attestation key for that node in one transaction
+before returning the node ID. IDs increase past revoked nodes. Invalid proofs, expired
+tokens and spent tokens leave membership unchanged. The controller stores the public
+invitation verifier. Neither the bearer secret nor bucket credentials enter the roster.
+The host catalog pins the public seed and the allocated node (RUNNER-SPEC §14.12.1).
+
+A secret reaches a deployed Execution in one way: as an entry grant
+([TLS-5](https://hirsel.ai/docs/v0.4.4-pre/spec/tls.md#tls-5-secrets), [TLS-7](https://hirsel.ai/docs/v0.4.4-pre/spec/tls.md#tls-7-credential-grants)) of the
+Execution that uses it. The grant names a source on that host (an environment variable,
+a file, a `dotenv` field, a host-sealed name, or for a `Cred` an instance-metadata or STS source). The
+launcher reads the source on that host before the run starts, and the deploy preview
+shows the source and policy, never the value ([Launch](https://hirsel.ai/docs/v0.4.4-pre/spec/launch.md#deploy-preview)). A
+Bucket-backed Place's bucket credentials arrive this way, as the `Secret` or `Cred`
+its backing takes (RUNNER-SPEC §12.1). The operator, or the machine's own identity
+service, puts the value on each host. Fleet never carries it.
+
+**The edge KEK.** The edge KEK is one `Secret` with use `wrap`
+([TLS-5](https://hirsel.ai/docs/v0.4.4-pre/spec/tls.md#tls-5-secrets)), the same bytes on every host of the Fleet. It arrives
+on each host from the sealed generations that `host.edge.kek` lists. That setting has no default.
+Two Executions on a host receive it and no other: the ingress, and the serving child of
+`certs@1` when this host holds it. Neither takes it as an entry grant, because the
+number of generations is the operator's and an entry grant binds one source to one
+parameter. The launcher reads the sources at every start of either and passes the
+generations as secret rights ([Launch H1](https://hirsel.ai/docs/v0.4.4-pre/spec/launch.md#the-edge-feed)). A secret right is
+opaque as an entry grant is, which wrapping an opaque serving key requires.
+
+- On one designated Fleet sealing host, `hirsel secret edge-key N --recipient HEX`
+  derives generation N with HKDF-SHA256 under the host sealing root and encrypts it
+  to the specified target host. On each target, including the sealing host itself,
+  `hirsel secret set edge.N --encrypted` installs that envelope exactly once.
+  Each host can unwrap its own copy. Only hosts provisioned from the same Fleet
+  sealing root have interchangeable certificate keys. Keep a recoverable backup
+  of that root. Recovery keys and envelopes remain outside invitations, joins and
+  deploy orders.
+- A host whose ingress holds no KEK serves no public name and its status says
+  `KekMissing`. A host whose KEK is not the Fleet's fails the proof of every certificate
+  row, installs none, and reports each. Other hosts are unaffected
+  ([CERT-7](https://hirsel.ai/docs/v0.4.4-pre/spec/certs.md#cert-7-failure-behaviour)).
+- A host that cannot hold the KEK is never a destination for `certs@1`: the holder's
+  open refuses `KekMissing` before it claims, and the deploy or move ends as any refused
+  open does.
+- **Generations.** `host.edge.kek` lists distinct generation numbers, and every
+  `certs@1` row names the generation that wrapped it (`kek_gen`). A new generation is a
+  secret right, so an Execution takes it at its next start
+  ([TLS-10](https://hirsel.ai/docs/v0.4.4-pre/spec/tls.md#tls-10-rotation), the one exception): each host's ingress restarts
+  once, one host at a time, and that restart closes the host's Place streams as any
+  ingress restart does. Until the operator asks `certs@1` to rewrap, every row stays
+  under the old generation, new keys wrap under it too, and every ingress, restarted or
+  not, installs it. The rewrap request names the new generation. The holder's run
+  answers it in `certs@1`'s status: `KekMissing` unless the holder has the generation
+  ([CERT-6](https://hirsel.ai/docs/v0.4.4-pre/spec/certs.md#cert-6-keys-at-rest-and-the-edge-kek)). It rewrites each blob under
+  the new generation in one transaction per row. An ingress
+  that still lacks the generation keeps the set it has installed and reports the rows it
+  cannot prove. A generation is removed from `host.edge.kek` only when no row names it.
+
+Laws `certs_one_sender`, `challenge_any_host` and `key_never_clear_at_rest`
+([Certs](https://hirsel.ai/docs/v0.4.4-pre/spec/certs.md#laws)).
+
+## FLT-10: A host runs a Bucket-backed Place
+
+Slice 2 (enrollment by seed) is built; the rest is specified, not built. This section is
+the end-state for a production host that holds a
+Fleet Place: how the host learns which Place a group is, how the Place's bucket prefix and
+credentials reach the group's serving child, how a Place's prefix is erased, and how the
+host reaches the controller. Where it differs from FLT-4's "The host's link endpoint" and
+"Deploy and invite commands", from FLT-9's "What enrollment carries" and from RUNNER-SPEC
+§14.12, this section is the target and those describe the build it removes. No reader of
+an earlier order, seed, catalog row or launcher frame is kept: a host or controller that
+meets one refuses it, and the operator enrolls or deploys again.
+
+### The signed order names the Place
+
+An order's `Assignment` is `{ group, place, node, incarnation, generation }`. `place` is
+the Fleet's Place number, a `u64` above 0.
+
+- **Signed bytes.** `assignment_message(a)` is the ASCII context
+  `"hirsel platform assignment v2"`, one zero byte, then `node`, `incarnation`,
+  `generation` and `place` as u64 little-endian, the group name's byte length as u64
+  little-endian, and the name's UTF-8 bytes. `move_message` is the context
+  `"hirsel platform move v2"`, one zero byte, those fields in that order, then the claim
+  as RUNNER-SPEC §14.12.2 lays it out. The contexts differ from every other Fleet
+  message's, so a signature over the layout without `place` never verifies as one with
+  it. `reservation_message` is unchanged: a reservation holds slots for a group and names
+  no Store.
+- **The host records it.** `AssignAsk` and `MoveAsk` carry `place` beside the group. The
+  catalog transaction that accepts the order writes it on the group's
+  `platform.assignments` row. The Place number a link datagram carries outside the signed
+  bytes only routes the controller's answer; the host never reads it.
+- **One Place per group, one group per Place.** A group's first accepted order fixes its
+  Place for as long as the host's catalog holds the group. An order that names another
+  Place for that group, or a Place another group of this host holds, is refused
+  `Place(recorded)` and consumes no generation. So a group's recorded Store pair
+  (`GroupRow.store_claim`) and its move claim (`GroupRow.moved`) are always claims on one
+  prefix.
+- **Place numbers are not reused.** The controller never issues a deploy for a Place
+  number it has recorded as removed (see "Removing a Place"), as it never reuses a
+  `NodeId` (FLT-3). A prefix therefore holds at most one Store in the life of a Fleet.
+  The controller's Place table is keyed by number; it is not a fixed array of slots.
+
+Rejected: deriving the prefix from the group name (a group name is a key of one host's
+catalog and two hosts or two Fleets' groups may share it, so two Stores could meet in one
+prefix); a per-group prefix set by each host's operator (the same fact stated on every
+host, which drifts, and an unsigned source for the one value that decides which Store a
+claim lands on); reading the unsigned Place number from the datagram (the relay is
+untrusted).
+
+### The bucket's coordinates are pinned at enrollment
+
+The bucket's coordinates are public and have one source, the Fleet.
+
+- **The join seed** holds the controller's roster row, the Fleet's assignment public key
+  and the bucket coordinates the controller runs with (`fleet.bucket.endpoint`,
+  `fleet.bucket.aws_region`, `fleet.bucket.name`, `fleet.bucket.prefix`). A controller
+  with no bucket named writes an empty coordinate set.
+- **The host catalog** records the controller-allocated node and the public seed in
+  `platform.node` for the life of the catalog. The same node and seed is idempotent.
+  A conflicting enrollment is denied.
+- **A host sets no coordinate.** The settings it adds are `host.fleet.listen` (the link
+  endpoint's IP:PORT), and the bucket credential `host.bucket.cred`, a BB-6
+  `sealed:NAME` Cred source ([TLS-7](https://hirsel.ai/docs/v0.4.4-pre/spec/tls.md#tls-7-credential-grants)). Neither has a
+  default. Host startup refuses a configured credential it cannot open.
+
+Rejected: `host.bucket.endpoint`, `.name` and `.prefix` as host settings mirroring
+`fleet.bucket.*`. A host whose prefix differed from the controller's would open a Store
+the controller never reads, and every move would end `NoHead` with nothing naming the
+cause.
+
+### Attaching the founder's Places
+
+The founder can enroll the AWS account that owns its bucket by passing
+`--expected-bucket-owner ACCOUNT` to `hirsel fleet bucket`. The account is
+exactly twelve ASCII digits. The founder stores it with the resolved endpoint,
+signing region, bucket and prefix. Resuming the same operation requires the
+same owner selection. A different owner or a worker enrollment refuses the
+command before it stops a service or writes to S3. Without an expected owner
+the lifecycle inspection result is unknown.
+
+On the installed founder, `sudo hirsel fleet bucket s3://BUCKET[/PREFIX]`
+moves the Fleet's managed Directory groups together. The command uses the host's
+sealed `fleet_bucket` credential. To initialize one, supply `AWS_ACCESS_KEY_ID`
+and `AWS_SECRET_ACCESS_KEY` in the command environment. A session token requires
+`AWS_SESSION_TOKEN` and `AWS_CREDENTIAL_EXPIRATION`. An uninitialized host also
+requires its public `HIRSEL_FLEET_RECOVERY_RECIPIENT`. `AWS_REGION` and
+`AWS_ENDPOINT_URL_S3` select the region and endpoint.
+
+The founder checks every group's admitted backing capability before stopping
+service. During maintenance it holds the Directory writers, captures their
+acknowledged heads, and verifies a fresh StoreId in a fresh Place prefix for
+each group. The Catalog checks the same inventory and switches ownership for
+all groups in one durable transaction. A refused write or verification leaves
+the Directory groups authoritative. Retrying captures their current heads.
+
+The founder enrolls its Catalog and signs the first assignment for each verified
+child. The Catalog permits Bucket routing after the assigned Place reports its
+matching open. Group names, incarnations and releases survive the change.
+Repeating the command with the selected coordinates resumes delivery of any
+pending first seats. The Catalog's durable attachment identifies the receipts
+to resume after interruption.
+
+### The seat
+
+A **seat** is what the host gives a group's serving launch in place of a Store of the
+host's own: the `s3.Bucket` of the group's Place, which is the enrolled
+coordinates with prefix `<prefix>place/<P>/`, the rights to use it, and the group's claim.
+
+- **Who has one.** A group whose `platform.assignments` row names a Place, on a host
+  whose enrolled seed names a bucket. A group with no accepted order has none and runs as
+  RUNNER-SPEC §14 describes. On a host whose seed names no bucket an order seats nothing,
+  the group runs on the host's own Store, and the controller binds no head for the Place.
+  On an enrolled bucket host, registration records the group and its image without opening
+  its Store, and the first accepted Fleet order starts its first serving launch.
+- **What the launch carries.** The catalog host composes the Bucket value and sends it
+  with every serving launch of a seated group, beside the move envelope (launch.md "The
+  move envelope"). The launcher adds the seat's rights to the child's rights descriptor,
+  in the shape that carries the edge KEK to `certs@1`
+  ([CERT-9](https://hirsel.ai/docs/v0.4.4-pre/spec/certs.md#cert-9-the-host-starts-certs1)): the bucket credentials read from
+  the host's credential source before the run starts, and one `Net` right that resolves
+  the endpoint's host name, connects to it on its port and trusts the system roots for
+  that name. The deploy preview shows the credential's source and policy, never its
+  value. The launch carries no other bucket right, and a launch with no seat carries
+  none.
+- **Only the runner takes it.** The group's `configure` returns `runner.seat(tuning)`,
+  where `tuning` is the fields of a Bucket backing that are the group's to choose
+  (`lanes`, `level`, `op_ms`, `cache`). `runner.operate` takes the seat's Bucket,
+  credentials and `Net` from the launch and builds the backing from them and the tuning.
+  They are not parameters of the group's entry, and no value the group's code holds
+  names them: `runner.Backing` is opaque. A group's code therefore cannot sign a request
+  for its own prefix or any other Place's, although the credential is the Fleet's whole
+  bucket's.
+- **The claim.** The seat's claim is the launch's move envelope, taken from it and from
+  nothing else (RUNNER-SPEC §14.6): the Fleet's `Permit` while `GroupRow.moved` holds
+  one, the group's `Continue` afterwards, and own-claim recovery as FLT-2 gives it. A
+  seated launch with an empty envelope is a group's first deploy, and it creates the
+  Store at the prefix by the head's `If-None-Match: *` write.
+- A release that can move from Directory to Bucket declares
+  `runner.allow_bucket_cutover` during registration and configures
+  `runner.managed_backing(directory, tuning)`. Runner opens the supplied Directory
+  until the launcher provides a seat. In a seated launch Runner uses the seat's
+  scoped Bucket authority. Cutover publishes and Runner opens the same history level,
+  `runner.FLEET_BUCKET_LEVEL` (`primary-copy`). The release can tune request lanes,
+  the request deadline and local caching. The release identity binds the
+  declaration. A cutover must check every retained release before copying data or
+  retiring any parent.
+- **Refusals.** In a seated launch, a `configure` that returns any other backing ends the
+  child `Seated` before any Store is opened. In a launch with no seat, `runner.seat` ends
+  it `NoSeat`. A host that holds no credential source refuses the order `NoCredentials`
+  in the catalog transaction and consumes no generation, so the controller places the
+  group elsewhere.
+- **Rotation.** Each serving launch receives the current generation of the host-sealed
+  credential. Its expiration still applies to that launch (TLS-7).
+
+Rejected: the seat's `Secret` and `Net` as grants of the group's own entry (the group's
+code would hold a credential for every Place of the Fleet, and confining it would need a
+credential per Place from the operator's identity service); coordinates or credentials in
+the group's own configuration (ambient to the group, and the host could not move it);
+credentials carried by a Fleet order (FLT-9: Fleet never carries a secret).
+
+### The seat's journal slot
+
+A Fleet host with a Bucket seat and `host.journal = Streamed(plan)` runs one journal
+helper for the host. The catalog host starts it through the launcher with the enrolled
+bucket coordinates and the host's stream plan. The launcher grants it the bucket
+credentials and endpoint access, clock and randomness. The helper owns the
+`store.JournalService` for that plan's host stream ID and deployment-wide stream root.
+The stream root must be disjoint from the Place prefixes (STORE-SPEC §12.11.1).
+`Standalone` seats use the ordinary Bucket journal and receive no slot.
+
+The operator supplies `host.journal.op_ms` (a positive operation deadline in
+milliseconds) and `host.journal.lanes` (the object client's requested lane count
+and bytes per lane) at helper start. Both are required for a streamed Fleet host.
+The helper uses these lanes and deadline for its service client and passes the
+same deadline to `store.stream_service_bytes(plan, op_ms)` and the service's
+`store.object_authority`. Its service authority uses the level name `"bucket"`.
+Before any seat opens, the host funds the client and the service reservation and
+Store validates the plan, including `hold_ms / 4 >= op_ms`. Missing settings,
+an invalid plan or insufficient room refuse startup. A serving child's deadline
+still applies to its own Bucket client.
+
+For each streamed serving launch, the catalog host names the child's identity
+(group, incarnation, generation and role) and the Place's exact enrolled prefix.
+The helper takes one ordinary `store.journal_slot` for that launch. The child receives
+one [journal slot right](https://hirsel.ai/docs/v0.4.4-pre/spec/launch.md#journal-slot-right) on its seat. Repeating a start of
+the same live child consumes no second slot. A failed transfer or launch returns the
+unused slot. A helper admission refusal, including `Full(Slots(c))` or `Full(Pins(c))`,
+refuses the streamed start before the child opens the Store.
+
+`runner.operate` consumes the right when it opens the seat's backing with
+`store.streamed`. The open presents the seat's move envelope, including the empty
+envelope at genesis. The serving child owns the Place head. The helper batches its
+frames with those of the other Places on this host. The child's attachment binds the
+StoreId and epoch to this slot at its assigned prefix. Its reports and the helper's
+answers apply only to that attachment. Only Store's batch and register decisions can
+acknowledge a commit (STORE-SPEC §12.11.4).
+
+**After the child ends.** A force-end, or the end of a child after lease lapse, closes
+its connection and frees the ordinary slot. A batch that the Place head still names
+remains pinned. The helper drains `journal_janitor_asks` at the stream's idle poll
+and presents the ask's prefix, StoreId and observed head pair to the catalog host on
+their private control connection. A lease timer alone cannot authorize an open.
+The host derives the prefix from the enrolled bucket and the signed assignment's
+Place number. It requires exact equality with the ask's prefix and checks the ask's
+StoreId against the group's recorded StoreId. It admits cleanup only after confirming
+that the group has no live or starting child and that `platform.janitor_attempt`
+returns the row's attempt for that pair. The host serializes the janitor open
+with starts of that group until the helper finishes or ends. Its answer on that
+connection binds the group incarnation and Place
+to this ask and attempt for one close. A child slot has no operation to request
+cleanup. After a catalog restart the host reconciles the launcher's child inventory
+and any outstanding helper operation before admitting either. Other groups can
+still start.
+
+**The janitor opening.** The helper builds a fresh object client at that Place
+prefix from the enrolled endpoint, region and bucket, its launcher-granted endpoint
+`Net` and the host's configured credential (including refresh for a `Cred`).
+It uses `host.journal.lanes`, `host.journal.op_ms` and no object cache. For the
+Place authority it uses the single objects@1 level name in the head's `AUTHORITY`
+frame. Store makes that name available with either kind of janitor ask from the
+same head read that supplied the StoreId and pair. It checks the objects@1
+declaration, bucket and prefix before using the name. This preserves a group's
+chosen durability level across helper restarts and leaves its cache directory in
+the serving child.
+
+The helper calls `store.janitor_close` with that authority, the admitted attempt
+and a Bucket writer opening. Its kind uses the same host lanes as the client.
+`host.journal.janitor_share` is the required Store opening share in bytes for a
+streamed Fleet host. The host charges each close to its Place budget, including
+the object-client lanes under Store's ordinary Bucket accounting. The reserved
+slot and pin are already charged to the service. The opening uses
+`store.default_settings()` with `create = Some(false)`. Leaving the genesis
+limits and stream quota unset adopts the Store's recorded values. Activation and
+release binding are unset for a close, which runs no release and installs none.
+An unfunded open leaves the pin for a later poll.
+
+Store rechecks the cause, uses its **reserved** slot, expects the ask's
+StoreId and claims with `Continue(expect = observed pair, attempt = row attempt)`.
+A cause already gone gives `JanitorCleaned` with zero writes. A moved head gives
+`Superseded` with zero writes, and another Store at the prefix gives `Foreign`.
+On a win, close settles the Place and the service releases the pin under §12.11.8.
+The janitor writes no catalog claim. On the next serving start the host adopts the
+winning head under FLT-2, then relaunches. An ineligible ask can recur while its
+cause lasts.
+
+If the helper dies, its connections close. Outstanding tickets follow Store's
+undecided-outcome rules. The catalog host restarts the helper on the same stream ID
+and root. Store elects a new incarnation and rebuilds pins from the durable index and
+batches before advancing collection (§12.11.7–8). A batch after the last index
+can identify a pinned Store without its prefix. For such a pin the helper requests
+the prefix by StoreId from the catalog host, which derives it from the recorded
+StoreId and assignment. An unresolved pin stays pinned. Once the old incarnation
+is fenced, a straggler whose head still names that incarnation of the same stream
+is eligible under §12.11.8. Its claim follows the no-hold rule of §12.11.7. A
+different live stream remains that stream's responsibility. The new helper polls
+the head again and obtains fresh catalog admission before opening. A new launch
+needs a fresh slot.
+
+**Recovering before slot admission.** The helper includes the verified head's
+`ORIGIN` with its observed StoreId and pair. Under the same exclusion used for a
+close, the catalog first checks the signed assignment, exact prefix, group
+incarnation and StoreId. If the pair differs, it applies the FLT-2 own-claim
+transaction to that observation. The transaction rechecks the group's current
+claim, including its class and attempt, and records the new pair with a fresh
+attempt. A mismatch leaves the row alone. Only after a durable adoption may
+`janitor_attempt` supply the matching Continue. This recovery requires no
+ordinary slot. A direct-service head with no live tail and a sealed range that
+still pins this stream qualifies for the same check. A live tail on another
+stream does not.
+
+**The first attachment.** Before allowing a streamed genesis to publish a head,
+the catalog binds a fresh prospective StoreId to the signed Place assignment
+in its catalog. Every retry of this genesis uses that ID, a fresh holder and
+an absent-only head write. Until it has a recorded pair the catalog may recover
+only an epoch-one head at the exact assigned prefix with that ID and no ORIGIN.
+If a serving launch finds this head before any batch exists to rebuild a pin,
+the catalog records the verified pair with a fresh Continue attempt and refuses
+that launch. Its retry carries the new attempt. An absent head
+permits another genesis with the same ID. A different ID or a non-genesis head
+without a matching row claim refuses recovery. This binding permits prefix
+lookup even when a genesis CLAIM batch outlives the first child's PlaceOpened.
+
+| Last step before the process ends | Recovery |
+| --- | --- |
+| The catalog has authorized a launch. The helper has reserved or granted a slot, or the launcher has transferred one or both descriptors. | The launcher reconciles by the complete child identity. It reuses the live launch. Otherwise it closes outstanding endpoints and waits for the child's end before retrying with a fresh pair. The helper frees an unused reservation on connection loss. |
+| A child or the helper has acquired a hold or written immutable objects, before the head CAS. | Store rereads the head. The existing claim still applies if the CAS missed. Store resolves outstanding holds by its register rules. An object write alone grants no claim. |
+| A child's genesis or later head CAS won before the catalog recorded PlaceOpened. | Reconcile the child first. Recover a missing genesis pair from the prospective ID as above, or adopt the verified ORIGIN under FLT-2. A buffered PlaceOpened for an older child cannot overwrite an adopted pair. |
+| A batch reached the bucket before the child received its acknowledgement. | Recover the batch under Store's undecided-outcome rules. After election, resolve its StoreId against the catalog and read the head before collecting it. |
+| The helper's Continue won before settle, including loss of its CAS reply. | Rebuild the pin, read the current head and recover its own claim before ordinary admission. A fresh ask can close under the new row attempt on the reserved slot. |
+| The catalog ended during adoption, or after the row commit but before the helper received the attempt. | Reconcile existing children and terminate or drain the prior helper operation. Re-read the row. A committed pair already has its attempt. An uncommitted adoption is still eligible under the old claim. |
+| A settle wrote objects, published its head, or released the in-memory pin before a checkpoint. | Only a verified head excluding the batch permits release. If the head still names the batch, retry on the reserved slot. Otherwise a poll or election rebuild clears the pin without another claim. Store resumes index publication, register advancement and retirement in their usual order. |
+
+A journal per child would lose cross-Place batching. Putting it under the Place prefix
+also violates Store's disjoint-root rule. A bucket claim fences a head write but
+cannot attest that a shared batch is safe to retire. Placing the service in the Rust
+launcher would give the launcher Store's batching, recovery and collection duties.
+
+**Fleet law.** With room for one ordinary pin and the reserved janitor pin, start a
+seated child through the launcher with a non-default durability level, its own
+operation deadline and a directory-backed cache. Record its `PlaceOpened` and
+acknowledge a write. Force-end the child and restart the helper before its first
+cross-index write or janitor close. Observe the rebuilt pin and another ordinary
+admission refused for pins. The restarted helper has only its host grants.
+Run a second case that ends the replacement helper immediately after its Continue head
+CAS and before settle. Recover the catalog pair without an ordinary admission.
+Let the helper carry out the ask. Observe the pin clear, a new ordinary admission
+succeed, and the restarted group serve the acknowledged value after own-claim recovery.
+
+### Removing a Place
+
+Fleet removes every Bucket Place by installing a permanent `PlaceTombstone` at
+its enrolled `place/<P>/head`. The Store record, its conditional write and its
+readback are specified in [STORE-SPEC §12.3](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/core/programs/store/STORE-SPEC.md#123-claim-advance-and-the-head-poll).
+A validated terminal head makes serving operations refuse with `PlaceRemoved`.
+The removal consumes P permanently.
+
+- **The request.** `hirsel fleet remove --place P --state DIR [--wait[=DURATION]]
+  [--json]` submits `RemovePlace(P)` to the controller's administrative
+  `fleet.sock`. The controller commits `Removing` in `fleet@1` at a generation
+  above every assignment it has issued for P. It stops deploys, moves and
+  serving permits for P and withdraws its route. Repeats return the recorded
+  generation, phase and outstanding work. The genesis assignment transaction
+  retains each recipient, its incarnation and highest issued generation through
+  refusals, redeploys and head binding. Only complete histories, recorded since
+  catalog creation, can establish that a number never had a seat, assignment or
+  Bucket publication authority. Fleet can retire such an unused number directly.
+  An issued assignment with no observed genesis takes the tombstone path.
+- **Who could hold a pin.** The controller owns a ledger in `fleet@1`, outside the
+  Place and its stream roots. Before the catalog can give a seated writer or janitor
+  access to a stream for P, it needs a controller-signed grant for P, the assigned
+  node and incarnation, assignment generation, and exact stream root and
+  `HostStreamId`. The controller commits the grant before releasing it. It
+  checks the Place's complete grant history and refuses a different root or
+  mixed historical roots. One inventory entry per (P, node, incarnation,
+  root, stream ID) covers its grants.
+  The controller authenticates the catalog's request and checks the current
+  assignment. The host checks the grant against its actual plan before admission.
+  This covers genesis, move attempts that never bind, restarts and replacement
+  stream IDs. A claim that
+  can write a hold on the predecessor's stream requires that stream to be in P's
+  ledger as well. A retry may reuse a matching grant. A different stream requires
+  a new grant. No head, callback or successful launch is needed to record exposure.
+  The controller retains the union through moves and checkpoints. The transaction
+  that records `Removing` closes admission and freezes that union. A grant racing
+  this commit is either in the frozen set or refused. Completeness starts with
+  the first catalog declaration, before any grant. Missing provenance keeps final
+  erase closed, even for an empty table or a Place that never moved.
+- **The catalog floor.** The owning catalog durably rejects stale assignments
+  for P, including on restart or group re-creation. A signed floor update lets
+  it suppress stale launches. Fleet can install the tombstone while any genesis
+  recipient is serving, offline or has a PUT in flight. It collects no
+  `FenceReceipt` as evidence for erasure. Roster eviction withdraws membership.
+  After external Bucket credential revocation the administrator may record
+  `ConfirmBucketRevoked(node)` through the local owner's socket against the
+  durable `Revoked` revision. These records govern node access and the
+  stream-retirement alternative below. Neither recalls an admitted PUT.
+
+#### Designating the eraser
+
+The controller prefers the holder, then any connected Serving catalog enrolled
+for the pinned Bucket with a bound catalog attestation key, seat rights and
+the installed erase helper. Selection is by P and removal claim. It requires
+no local group row, class secret or serving slot. The controller persists the
+designation in `fleet@1` before dispatch. Its domain-separated signed order
+binds the Fleet, Bucket and exact prefix, P, removal generation, designation
+sequence, step, claim (Store binding, expected predecessor and Permit attempt),
+node and current incarnation. Fleet advances the sequence on reassignment.
+
+The catalog verifies the signed order and its own enrollment and incarnation
+before recording a per-Place job. The order authorizes only that job. It
+cannot retire a group by name, even if a group with that name exists locally.
+The owning catalog retires the matching ordinary group incarnation with local
+disposal `Keep` and advances its generation floor. Class retirement uses the
+transaction below. A host-local disposal of a seat can discard its cache and
+local rows. Only Fleet authorizes removal of its Bucket Store.
+
+The catalog sends `EraseSeat` with that job's identity, seat and claim to the
+launcher. The launcher passes the scoped seat rights to the installed
+`libexec/hirsel/store_erase`. The Fleet link relays signed orders and replies.
+Only the catalog or launcher holds the enrolled catalog signing key, outside
+`STATE/fleet` and directories the link can read.
+
+#### Installing the terminal head
+
+1. For a bound Store, verify the namespace, pinned StoreId and predecessor
+   against the removal Permit. Recover the serving head under the Store claim
+   rules and PUT the terminal candidate with `If-Match` on its final read tag.
+   The tombstone itself contains the detached successor pair, the Permit
+   `ORIGIN` and the MUST `TOMBSTONE` frame (`0x00A1`). It has no ATTACH or
+   references to Store data. This CAS deposes the writer before any delete.
+2. For an authorized unbound removal, a definite 404 permits a conditional
+   tombstone create with `If-None-Match: *`. Use the grant's namespace and
+   Store's unfounded identity at epoch 1. If genesis wins, verify its Store,
+   obtain a Permit for its actual StoreId and pair, and take step 1. A 404 for
+   a pinned Store leaves the order pending.
+3. On conflict read the head. Concurrent erasers can propose different holders,
+   but only one conditional write wins. All retries recover that winner only for
+   the same authority, Store binding and removal Permit ORIGIN. Once Fleet has
+   pinned the terminal pair, every subsequent read must match it too. A serving
+   advance under the expected pair requires recovery and a fresh tag. A different
+   serving claim requires a new Permit. A foreign tombstone stays untouched.
+   On uncertain delivery retry the identical bytes and precondition within the
+   Store budget. Exhaustion leaves the job pending.
+
+The controller independently verifies and pins the terminal record for P and
+its removal generation. Its detached ORIGIN identifies the winning removal
+across a lost reply and gives stream holders a permanent witness for clearing
+pins. A separate intermediate head and a final head DELETE have no role.
+
+#### Clearing historical streams and sweeping
+
+The first destructive sweep requires final Fleet authority and proof for every
+frozen stream entry. The controller sends signed clearance requests naming the
+exact prefix, StoreId, stream and terminal pair and ORIGIN. It resumes outstanding
+requests across restart or removal of the local group. A proven empty inventory
+satisfies this step immediately at any move count.
+
+- For clearance, the catalog floors admission for P across restart. The Store
+  helper fences outstanding writes, checks the terminal head, clears register
+  rows and durably checkpoints the remaining pins under STORE-SPEC §12.11.8.
+  Other Places can still pin the same batch. The enrolled catalog signs a
+  `StreamClearReceipt` binding Fleet, P, StoreId, grant node and incarnation,
+  stream root and ID, removal generation, terminal pair and ORIGIN attempt,
+  and the stream incarnation and committed register revision. A rebooted
+  catalog can answer for its earlier grant after its helper clears that stream.
+- For a retired stream, Fleet requires its permanent withdrawal from admission,
+  the node's roster revocation and the matching local confirmation of external
+  credential revocation. An enrolled recovery catalog must attest its helper's
+  Collecting election, terminal batch fence, empty register rows and advance of
+  `low` past every fenced incarnation's last data batch. Record the signer and
+  committed revision against the exact entry and removal. Eviction alone cannot
+  release a shared pin.
+- For unfounded genesis with a stream grant, the catalog can attest non-use if
+  it durably recorded first use before admission and its removal floor now bars
+  every covered grant. Bind the grants and removal generation in a distinct
+  signature domain. An absent head proves neither non-use nor stream clearance.
+
+Fleet verifies each proof against the frozen entry and counts it once.
+`remove --wait`, including its JSON timeout result, identifies the removal
+generation and each outstanding node, incarnation and stream ID. An unreachable
+stream remains outstanding. The permanent head lets its holder return and clear.
+
+The controller rechecks the pinned tombstone and records the signed
+`FinishErase` designation before dispatch. The helper rechecks that tombstone,
+lists all pages under the exact Place prefix and deletes every current key
+except the exact head. It repeats from the beginning until a complete pass
+lists only the tombstone. Deletes of an already absent non-head key succeed
+idempotently, including when helpers overlap. Shared stream roots, archives
+and sibling prefixes stay outside the sweep. FLT-6 governs retained historical
+versions. No lifecycle rule may delete or expire the current tombstone.
+
+A new catalog incarnation or another eligible host can take over either step.
+Fleet persists and signs a new designation for the same removal and claim,
+including the pinned pair when known. The successor can recover the winning
+head or repeat the authorized sweep even if its predecessor is still running.
+A delayed old completion cannot acknowledge the new designation.
+
+#### Settlement and subsequent sweeps
+
+Only successful helper exit yields the matching `SeatStoreDeleted`. The
+catalog durably matches it to the job and signs `RemoveReceipt` only for
+Finish. The receipt binds the entire designation and claim in a distinct
+signature domain. Fleet verifies the signer and current designation, records the
+receipt and independently GETs the exact terminal head after the sweep. The
+settlement commit checks that the verified designation is still current. A 404,
+malformed head, wrong binding or ambiguous read leaves the removal pending.
+After restart Fleet can repeat the read. A directory completion cannot settle
+a Bucket job.
+
+`Removed` means the serving head cannot come back. A delayed genesis create
+fails its absence condition and a stale writer fails its old tag. A late
+immutable PUT can still publish an unreachable object after a clean LIST.
+Fleet keeps the prefix, removal claim and terminal identity discoverable by
+its janitor across settlement, restart and handoff. The janitor rechecks the
+tombstone and repeats the non-head sweep forever. It backs off after clean
+passes to a finite periodic LIST and resets the interval on finding debris
+(STORE-SPEC §12.3). The permanent cost is one head per removed Bucket Place.
+
+#### Removing a Bucket-seated class child
+
+At or before seating a child, the owning catalog authenticates the binding of P
+to the catalog, Hub, class parameter, child PlaceKey and group incarnation, and
+to the approved disposition and class revision. Fleet indexes this binding by
+P. A group registration alone cannot authorize deletion. A disposition change
+becomes effective for a seated P only when serialized with removal acceptance
+against that revision. Class end uses the same check. A stale approval cannot
+authorize Delete.
+
+A Hub's `places.remove` for a `Delete` child, the corresponding class retirement
+batch, and an operator's removal by P use the same local transaction. It checks
+the exact binding and approval or a matching prior retirement, marks the child
+retiring, withdraws its route and class index, releases the tenant and class
+charges once, maintains the draining count and records the owed Fleet removal
+with its binding. A racing first seat either records P for this retirement or
+is refused. The request survives loss of the group row. The catalog signs it
+in a distinct domain and retries until Fleet records `Removing`. The Hub's
+`Ok` acknowledges the local commit even while the controller is offline.
+
+For an operator request Fleet uses the authenticated binding and directs the
+owner through that same class retirement. An evicted owner loses its routes.
+Fleet retains retirement intent for that catalog and any returning owner must
+reconcile the retirement and generation floor before readvertising or waking
+a child. An eligible eraser on another node can finish from the approved binding
+even when the evicted owner is unavailable. For a serving owner, settlement
+requires its authenticated retirement commit for that child. Both entry points
+use one removal generation for P. The class's name generation survives, the Hub
+and siblings can keep serving, and a direct group retirement remains denied.
+Within the same class `ensure` of the removed key returns `Gone`. If a new class
+incarnation creates a child under the same application key, it must receive a
+fresh P and prefix. `Keep` and unseated Directory disposal follow the class's
+approved disposition as in [Place classes](https://hirsel.ai/docs/v0.4.4-pre/spec/launch.md#place-classes).
+
+### The link endpoint is a helper the host starts
+
+The catalog host starts the link endpoint through the launcher, as it starts `certs@1`
+(CERT-9). No operator command runs beside the host.
+
+- **The helper.** `fleet_link/main` in package `fleet`, installed as
+  `libexec/hirsel/fleet_link`. Package `platform` imports nothing of `fleet` or `quic`:
+  the host knows the helper by its name in the product's helper table and by the frames
+  it answers on its Fleet link listener.
+- **When it runs.** On an enrolled host with `host.fleet.listen` set, from the end of
+  the host's reconciliation with its launcher until the host stops. The host passes the
+  node number, its incarnation and the enrolled seed's roster row as launch words. When
+  the helper ends, the host starts it again under its usual backoff. The launcher runs one
+  helper at a time: a host that restarts asks for one under the new incarnation, and the
+  launcher ends the earlier incarnation's helper before it starts it.
+- **Its grants.** A clock and randomness, the UDP socket the launcher bound on `host.fleet.listen`
+  with UDP send,
+  connect to `fleet-link.sock`, the host's Fleet link listener (launch.md "The Fleet link
+  listener"), and no grant on `operator.sock`; and a read-only view of `STATE/fleet`,
+  which holds the link identity `key.der` and `cert.der`. It holds no Fleet key and no
+  bucket right.
+- **What it does.** It joins the roster under the node and incarnation it was started with, passes each order to the host as `AssignAsk`,
+  `MoveAsk` or `RemoveAsk` and returns the host's answer to an assignment, repeats its
+  last answer to a resent order, and reports the host's `max_places`, which it reads with
+  `NodeAsk` once a second, every 100 ms. The host verifies every order.
+- **Registration.** The helper pages through the catalog with `RegistrationAsk`. A group
+  advertises its name, incarnation and optional parent class. A class advertises its
+  Hub, parameter, fixed template digest (when present), approved grants digest and child
+  limit. The class secret, seed and application key stay in the catalog. Inventory reads
+  leave cold children asleep. The controller records each announcement under the
+  authenticated node and incarnation. The helper sends a row in chunks that fit the
+  datagram limit. The controller acknowledges offsets for that row's digest and
+  publishes the row after verifying its complete contents. A withdrawal retains its version so a delayed
+  announcement cannot restore it. A lookup returns metadata only for the current
+  serving or draining incarnation.
+- **Failures.** With no link identity in `STATE/fleet` the helper ends and `hirsel host
+  show` says `LinkIdentityMissing`. A helper crash changes no host state: the node's
+  incarnation is the catalog's, so every assignment and reservation stands.
+- **Deleted.** The fleet `join` command, `fleet_join/main`, `libexec/hirsel/fleet_join`, the
+  identity poll and the exit-75 rule.
+
+Rejected: moving the host's entry into package `fleet` (the one platform host image
+would be built from a host application, or a Fleet host and a lone host would run
+different images); a hook in `platform` that an outer entry fills (the entry that fills
+it is that same host application, and the catalog host would bind a UDP socket and run
+QUIC in the process that owns the catalog, where a link fault would end the host and
+raise the node's incarnation).
+
+### What this adds below userspace
+
+Three points reach below Fleet, and each slice that depends on one names it.
+
+1. **Seat rights reach the runner, not the entry.** Taking a `Secret`, a `Cred` and a
+   `Net` from the launch inside `runner.operate` is a way to receive authority that a
+   program's entry signature does not show, open to package `runner` alone. A streamed
+   seat also imports one launch-scoped journal slot into that Runner's backing. The
+   launcher transfers its descriptors and Store implements the slot protocol.
+2. **A removal claim without an open.** Store installs or recovers the terminal
+   head under the removal Permit and exposes its detached pair and ORIGIN for
+   independent verification. The eraser never opens a serving writer.
+3. **Place numbers never reused.** The Place number space is consumed by removal and the
+   controller's Place table is unbounded in number, bounded in live Places.
+
+### Implementation slices
+
+1. **Signed Place.** `Assignment.place`, the `v2` contexts, `AssignAsk` and `MoveAsk`
+   with the Place, the `platform.assignments` row, the one-Place rule, and the
+   controller's signer. Law `assignment_wake` (RUNNER-SPEC §14.7) gains: a signature
+   over the layout without `place` is `Denied`; a second Place for a group and a second
+   group for a Place are `Place(recorded)` with the generation floor unmoved. Law
+   `fleet_deploy_delivers_signed_order` runs on the new order. Depends on nothing.
+2. **Enrollment.** The controller allocates the ID at token redemption. The host
+   pins the seed's coordinates and assignment key in `platform.node`. Law
+   `node_incarnation` checks refusal of a conflicting seed.
+3. **The link helper.** `fleet_link`, its start and restart by the host,
+   `host.fleet.listen`, and the deletions. Law `fleet-deploy-delivery` drives a host
+   that no operator command runs beside: a deploy starts the group; after the host
+   restarts, an order signed for the earlier incarnation is refused and one for the new
+   incarnation is taken without operator action; killing the helper leaves the
+   incarnation unchanged. Depends on slice 2 and on the launcher's helper start that
+   `certs@1` uses.
+4. **The seat.** The credential settings, the seat on the serving launch, the rights
+   descriptor's bucket rights, `runner.seat`, `Seated`, `NoSeat` and `NoCredentials`.
+   Law `fleet_host_seat_opens_under_claim`, in the `fleet-deploy-delivery` harness
+   against the in-process S3 stand-in the move laws use: a deployed group's head appears
+   at `<prefix>place/<P>/` and the controller binds it; a group whose `configure` returns
+   its own Bucket backing serves nothing and no object is written under any prefix; a
+   group entry that asks for the seat's rights as parameters fails admission. Depends on
+   slices 1 and 2, the rights descriptor, and point 1.
+5. **A move between two hosts.** No new mechanism. Law
+   `fleet_move_deposes_previous_holder` runs on two host processes with their launchers:
+   the source's child ends `Deposed`, the destination serves the rows the source
+   committed, and a destination restart before `PlaceOpened` recovers by own-claim.
+   Depends on slices 3 and 4.
+6. **Removal.** The Place table keyed by number, `Removing` and `Removed` in the kernel
+   and its abstract specification (K8), the remove command, `remove_message`,
+   `RemoveAsk`, class retirement, `EraseSeat`, `SeatStoreDeleted`, the terminal head
+   claim step in `store`, and `store_erase`. Law `fleet_remove_erases_only_under_claim`:
+   removal of a Place held on another host deposes that holder before the first erase and
+   leaves only the verified tombstone after a sweep. A replacement finishes after a crash at any
+   delete. A claim that meets a later serving pair erases nothing and answers
+   `StoreKept`. Fleet refuses another deploy for P. A host-local retire with
+   `Delete` preserves every object of the prefix. The kernel cases join `hirsel fleet sim` (T0). Depends on slices
+   1 and 4 and on points 2 and 3.
+
+   The implementation must demonstrate each removal law red first.
+
+   - `fleet_stream_grant_precedes_use` races the first grant with removal and
+     crashes the controller on either side of commit. A host cannot create a
+     hold or pin with an unrecorded grant. Failed moves, changed stream IDs and
+     checkpoint/reopen preserve every granted identity. Missing provenance blocks
+     final erase even when the ledger reads empty.
+   - `fleet_remove_waits_for_historical_stream` moves P from its standalone
+     genesis host through stream hosts A, B and C. Checkpoint away A's sealed tail
+     while A is offline with a pin. Restart the controller after tombstone install.
+     Check that the terminal head remains readable, the operator's outstanding
+     list names A, and the eraser receives no final order. After A returns and clears, the same removal finishes
+     with only the pinned tombstone listed. A moved standalone Place with a
+     proven empty ledger also finishes. Neither history deletes the head.
+   - `fleet_stream_clearance_survives_election` shares a batch with a second
+     Place and delays a pre-detach hold. Crash after row removal, after durable
+     pin release and before receipt delivery. Redelivery finishes once. After
+     the first sweep, a fresh stream election rebuilds only the second Place's pin
+     and its acknowledged data remain readable. A 404, wrong Store or unreadable
+     head before clearance produces neither a release nor a receipt.
+   - `fleet_finish_erase_requires_stream_proofs` delivers forged, stale,
+     wrong-stream and duplicate receipts while one entry is outstanding. None
+     releases that entry. Exercise roster eviction alone, credential revocation
+     alone and a still-pinned retired host's stream. Only the complete retirement
+     proof closes it. Change the head before final dispatch or erasure and observe
+     zero deletes. With all proofs and the matching head, crash and redeliver the
+     final order and observe one settlement.
+
+#### Class child removal laws
+
+| Law | Schedule | Required observations |
+| --- | --- | --- |
+| `fleet_removes_bucket_seated_class_child` | On a Serving host, seat two children of the Hub's approved `Delete` class at P1 and P2. At the object service park a copy of P2's genesis head PUT before it evaluates `If-None-Match: *`. Let another copy found P2. Remove P2 through the Hub's Places grant and, in a separate run, through `fleet remove --wait --json`. Keep serving the Hub and P1 during removal. Release the parked request after Finish. | An independent paged LIST of P2 after the sweep contains exactly `head`. GET validates the tombstone for P2's Store and removal claim. The parked PUT gets 412, a serving open returns `PlaceRemoved`, and the head bytes and tag stay identical. Fleet reports `Removed`. P2 has no route or class entry, its Front returns 404, and same-key ensure returns `Gone` after restart. The catalog retains the Hub and P1 and releases P2's charge once. Successful routed requests to both Hub and sibling during and after removal establish continued service. P1 retains its objects and acknowledged data across P2's sweep. |
+| `fleet_removal_of_evicted_hub_child_names_an_eraser` | Seat P2 as above and evict its owner. Give another connected Serving catalog the Bucket enrollment, attestation key and installed eraser, with no child registration, class secret or local group. Remove P2 using its authenticated binding. Delay the first eraser during Finish and redeliver the job to a new incarnation. In a separate run give the recovery catalog an unrelated same-name group. | Before any external credential confirmation, the signed order names the eligible eraser, its incarnation, P2 and the exact claim. Both helpers can retry deletes. The provider records one winning tombstone. An earlier incarnation's reply leaves the new job pending. Only the matching launcher completion, verified receipt and independent terminal GET settle it. A complete LIST after the sweep names exactly that tombstone. The unrelated group's rows and Store survive. |
+
+For the first law, also release an admitted immutable PUT after `Removed`.
+Read back the same terminal bytes and tag, restart the janitor and observe it
+delete the orphan. A subsequent clean pass still schedules another LIST.
+Compare the sibling's object keys and tags across the sweep before issuing a
+new sibling write. Read back an acknowledged sibling value through its route
+and exercise the Hub through its serving endpoint.
+
+## Managed archive enrollment
+
+A founder Catalog can register a new Bucket-backed Place with a reviewed
+`pitr_days` policy. The Fleet controller pins the first attachment epoch in its
+control Store after the enrolled Catalog attests its committed attachment and
+bucket owner. The attachment epoch identifies the archive binding. The Place
+Store's writer epoch fences its live writer.
+
+The Catalog checks lifecycle under the enrolled owner with the founder's
+inspection credential. Fleet signs the binding for the selected assignment and
+serving generation. After that generation reports `PlaceOpened`, the Catalog
+commits the cut with the actual StoreId and its commit time. The current Fleet
+controller verifies the cut and signs the policy decision. Runner installs it
+through its scoped archive writer before accepting ordinary serving controls.
+
+The Catalog records the first matching policy receipt before it acknowledges the
+Store and reports the deployment installed. A retry of an unsettled request uses
+the original decision and commit time. Replay of a completed request returns the
+recorded receipt without contacting the archive.
+
+## Fleet time used for managed archive expiry
+
+A maintenance owner can issue `ReadFleetTime` on the controller socket. The
+request has no arguments. A successful response contains the Fleet assignment
+public key and a UTC millisecond lower bound signed in the NUL-terminated
+"hirsel fleet archive time lower bound v1" domain. The signature covers the
+codec record. The archive verifies it against the Fleet key pinned at enrollment
+and may retain the greatest verified lower bound across controller tenures.
+
+The launcher reads the synchronized kernel NTP clock and subtracts its maximum
+error, rounding the lower endpoint down. An unsynchronized sample, unknown
+error, or disagreement with elapsed monotonic time produces `TimeUnavailable`.
+The controller cannot issue a proof on that observation. A replay of an older
+proof can only attest its original lower bound.
+
+The controller exposes its maintenance claim on the local Fleet socket. The
+maintenance process pins its launching node and incarnation. A Directory
+controller holds the control Store writer lock throughout that tenure. A
+shared controller also reads the control head on every claim check and
+compares its StoreId and writer claim with the ones it acquired at election.
+An unavailable head, a restarted controller or a different writer fences
+the check.
+
+For each active or retired lineage, the owner presents Fleet time to the
+archive, checks its pinned claim, and asks Store to calculate an exact expiry
+plan. The plan carries the archive head ETag. Election after minting allows
+the plan to settle if its conditional write succeeds. After a conflict or
+an undecided result, the owner must check its claim again before minting
+another plan.
+
+The controller scans committed archive inventory by binding ID and attachment
+epoch. Retiring a Place leaves its archive row available to the scan. Each
+launch names the control Store, controller incarnation, signed decision's sink
+and source StoreId, sealed expiry-role generation, and per-operation budget.
+The launcher runs one expiry process at a time and resolves that generation
+for its own vault recipient. The process opens the archive with its designated
+expiry credential and network grant. A subsequent pass starts a new process
+and checks the live claim again.

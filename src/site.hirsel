@@ -408,6 +408,16 @@ pub fn url_of(segments: List[String], trailing: bool) -> String {
     url
 }
 
+fn replace_field(mut fields: List[Field], name: String, take value: String) {
+    for i in 0u64 .. list.len(fields) {
+        if string.eq_ignore_case(fields[i].name, name) {
+            fields[i].value = take value
+            return
+        }
+    }
+    list.push(mut fields, Field(name: string.from(name), value: take value))
+}
+
 fn set_field(mut reply: std.http.Response, name: String, value: String) -> Result[(),
     std.http.HandlerError] {
     std.http.header(mut reply, std.http.copy_bytes(string.as_bytes(name)),
@@ -578,7 +588,8 @@ fn accept_values(req: std.http.Request) -> List[String] {
 
 /// Answers one GET (or HEAD, which the router serves from GET without the body). A page whose
 /// `_headers` Link field names a Markdown alternate is negotiated: `Accept` picks the HTML or
-/// the alternate's bytes at the page's own URL, and both carry `Vary: Accept`.
+/// the alternate's bytes at the page's own URL, and both carry `Vary: Accept` and the page's
+/// cache policy (edges that ignore Vary keep one object per URL).
 pub fn respond(req: std.http.Request, s: Site) -> Result[std.http.Response, std.http.HandlerError] {
     let raw = std.http.path(req)
     let trailing = list.len(raw) > 0 && raw[list.len(raw) - 1] == b'/'
@@ -595,7 +606,12 @@ pub fn respond(req: std.http.Request, s: Site) -> Result[std.http.Response, std.
                 if map.contains(s.files, alt_key) {
                     negotiated = true
                     if wants_markdown(accept_values(req)) {
+                        let page_cache = match field_value(found, "Cache-Control") {
+                            Some(value) => string.from(value),
+                            None => string.from(DEFAULT_CACHE),
+                        }
                         found = declared(s.rules, alt)
+                        replace_field(mut found, "Cache-Control", take page_cache)
                         chosen = take alt_key
                         alternate_url = take alt
                     }

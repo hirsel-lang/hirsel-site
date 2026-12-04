@@ -27,6 +27,7 @@ import sys
 import install_matrix
 import site_data
 import site_routes
+from docs_edition import EDITIONS, tag_key
 from site_checks import render_cli_status
 from site_routes import ORIGIN, Manifest, Route, expand_site_source, release_banner, resolve_doc_link
 
@@ -122,6 +123,12 @@ def llms_header(man: Manifest, content: site_data.Content) -> str:
     blog_lines = "\n".join(
         f"- [{p.meta['title']}]({ORIGIN}/blog/{p.slug}.md): {p.meta['lede']}" for p in content.posts
     )
+    tags = sorted((d.name for d in EDITIONS.iterdir() if d.is_dir()), key=tag_key, reverse=True) if EDITIONS.is_dir() else []
+    edition_lines = "".join(
+        f"\n- [{tag}]({ORIGIN}/docs/{tag}/llms.txt): pages at `{ORIGIN}/docs/{tag}/<page>/`, Markdown at "
+        f"`{ORIGIN}/docs/{tag}/<page>.md`, search data at `{ORIGIN}/docs/{tag}/search.json`"
+        for tag in tags
+    )
     return f"""# Hirsel
 
 > Good fences make fast systems.
@@ -154,6 +161,10 @@ hirsel dev
 - [Full agent bundle (llms-full.txt)]({ORIGIN}/llms-full.txt): single-file bundle containing intro, primer, cookbook, std API index, and agent skill
 - [Agent skill (SKILL.md)]({GITHUB}blob/{ref}/skills/hirsel/SKILL.md): iterative check/explain/inspect workflow for coding agents
 - [Install script]({ORIGIN}/install.sh): release installer for Linux x86_64 and macOS on Apple Silicon
+
+## Versions
+
+Every docs page URL also answers `Accept: text/markdown` with its Markdown alternate. Each release's docs stay unchanged at `/docs/<tag>/`, with their own `llms.txt`, `llms-full.txt` and `search.json`; `{ORIGIN}/docs/editions.json` lists them.{edition_lines}
 
 ## Guides
 

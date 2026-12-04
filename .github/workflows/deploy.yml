@@ -23,6 +23,8 @@ jobs:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
           set -euo pipefail
+          python3 tools/docs_edition.py guard
           flyctl deploy --remote-only --strategy bluegreen
           python3 tools/release_channels.py verify-live "$(cat releases/bootstrap-tag)"
           python3 tools/smoke_site.py
+          python3 tools/docs_edition.py verify

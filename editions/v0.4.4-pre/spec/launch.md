@@ -1,0 +1,4680 @@
+# Runner launch modes and identity
+
+> Documentation for Hirsel `v0.4.4-pre`. Always run `hirsel explain primer` from your installed binary as the exact authority for your installed version.
+
+The runner has ordinary, describe and preview launch modes (preview: below, v2.15). The launcher selects the mode
+before program code runs. Both modes enter through the program's `main`, which
+calls `runner.launch_factory` (a Place package) or `runner.launch_server` (a Program
+that starts a Place); describe is the first branch of either, before store,
+listener or other capability use. Selecting describe grants no capabilities.
+Arguments and the describe response use private launcher transport, not grants
+to the program. A program must reach this branch without using a capability.
+
+## Immutable launch identity
+
+The runtime supplies one private launch metadata value with `digest`, `target`,
+`n_place` and `revision`. `digest` is the 32-byte SHA-256 digest of the executable image's
+bytes, as specified by FIPS 180-4. `target` is that image's target triple.
+`n_place` is the byte allowance used for this launch's place registration. The
+launcher fixes these values before program code runs. The runner reads this
+value; it never opens an executable file or hashes it for a session. There is
+no public `code` function for launch metadata.
+
+`n_place` is a launcher-supplied run option, carried in launch configuration
+alongside digest and target. Runner's launch entries take no `n_place` argument and read
+its allowance only from metadata. One executable can launch with different
+allowances, so the full identity includes `n_place` independently of the digest.
+Both native and evaluator launchers supply it, and describe reports it. Bindings
+record the allowance of the described launch.
+
+`revision` is the 32-byte `code.revision` of the
+program's entry ([PROG-9](https://hirsel.ai/docs/v0.4.4-pre/spec/programs.md#prog-9-code-descriptors)), the value a recording's admission
+already compares ([recording](https://hirsel.ai/docs/v0.4.4-pre/recording.md#what-a-recording-holds)), or unavailable for a
+program assembled without revisions. It names the code, not the bytes: the same program built by
+Cranelift or LLVM, at another optimisation level, or as a recording build has one revision and
+different digests. The **release identity** is `revision`, `n_place`, the exported list, the HTTP route
+bindings and the per-export slot schemas (RUNNER-SPEC §6 "One identity"), and it, not the digest, binds a store, matches a host record and
+stamps a granted trigger. Welcome, `Status`, refusals and the release rows report
+`digest` and `target`. When recovering a cold class Install, the host also
+checks the successor's image digest to identify the exact pending assembly's
+image ([PACK-17](https://hirsel.ai/docs/v0.4.4-pre/spec/packing.md#cold-class-install)). An assembly record's name is the host's
+and is not launch metadata: v2.51's `assembly` field and its launch option are deleted.
+
+`n_place` comes from the private option `--hirsel-n-place`<!-- doc-ref: external --> when it is
+given, and the runtime records that it was given; otherwise the place runs at its own
+`PlaceConfig.n_place` (RUNNER-SPEC §6 "One n_place"). The platform host and launcher always
+give it. A const-parameter mechanism was
+consideredA const-parameter mechanism was
+considered and left out: it is a separate language feature and is unnecessary
+for launch configuration. There is no compiler rule naming `runner@1/runner` to
+require or extract a constant argument.
+
+- To capture the image on Linux, the native launcher opens `/proc/self/exe`
+  once and maps it read-only. The first digest reader hashes that mapping and
+  releases it. If mapping fails, the launcher hashes the opened file directly.
+  Replacement, rename or deletion of the file after launch leaves the digest
+  stable. Both native backends use the same runtime launch boundary. A closed
+  executable with no digest reader may omit capture on a run that is not recorded.
+- Darwin has no name for the running image itself, only the path it was started
+  from. A program started directly opens that path once (`_NSGetExecutablePath`)
+  and hashes the file at once, before its first statement, and keeps neither the
+  descriptor nor a mapping. Replacement, rename or deletion of the file after
+  that leaves the digest stable. The hash is not deferred: macOS lets the file
+  of a running image be written and truncated, so a later read could hash other
+  bytes and a mapping could fault. Before it hashes, the program checks that the
+  opened file's device and inode are those of the vnode its running code was
+  mapped from (`proc_pidinfo` with `PROC_PIDREGIONPATHINFO`, one call). A file
+  renamed or linked over the path between the exec and the open is another
+  vnode: the digest is then unavailable, never that file's. The check cannot
+  see bytes written into the running image's own file in that window, since the
+  vnode stays the same. A child of the platform launcher takes the digest the
+  launcher verified (below, "macOS") and makes neither check.
+- An evaluator launching a built artifact hashes the artifact it loaded, and
+  retains that artifact's target. It never hashes the evaluator executable.
+  Source-only evaluation has no executable image and is unavailable.
+- An embedded runtime receives the digest and `n_place` explicitly from its embedder
+  before entry ([EMB-3](https://hirsel.ai/docs/v0.4.4-pre/spec/embed.md#emb-3-embedded-launch)), and the runtime never reads its
+  own image. Its target is the immutable record of the slice the library was compiled
+  for, never an embedder value. It copies or pins the supplied values for the whole
+  launch; later mutation of the embedder's input cannot change them.
+- For a platform launch, the launcher supplies the digest through
+  the embedded identity path. It checks the SHA-256 of the opened, read-only
+  content-addressed image and executes that same file by descriptor. Replacing
+  the store pathname cannot change the executed image or its digest.
+- An image that cannot be read at launch produces `Unavailable(reason)`.
+  Missing source-only or embedded identity has the same representation. It
+  does not fail launch. Its digest is empty; the known target, `n_place` and
+  `revision` remain available, so the release identity does not depend on the
+  digest.
+
+The value is anchored in the launch owner, before user entry, and stays constant
+through every task, describe response and session in that process. An embedded
+or evaluator launch owns its own value for the entire run. Views of it cannot
+outlive that owner. No filesystem lookup occurs when a view is read.
+
+Launch metadata is an entry argument and passes the replay point
+([CAP-8](https://hirsel.ai/docs/v0.4.4-pre/spec/capabilities.md#cap-8-the-replay-point)). A build without recording and a recording build
+of one program are different executables, so their digests differ
+([recording](https://hirsel.ai/docs/v0.4.4-pre/recording.md#what-a-recording-holds)).
+
+`Welcome.executable` carries this digest, including an empty digest for
+unavailable identity. Generated bindings record digest, target and `n_place`.
+`Welcome` carries `(caller, epoch, grant, frame_max, budget, executable, target, n_place, now_ms, retention_ms)`
+under tag 4 of `hirsel.11`. Target and allowance are independent of the executable digest.
+When either identity is unavailable the diagnostic is "identity unknown", with
+no mismatch report. A differing available digest, target or `n_place` produces
+a developer diagnostic only. Compatibility is decided by entry identity and
+schema fingerprints; a mismatch never rejects a compatible call.
+
+## Launcher-resolved directories
+
+A manifest grants a writable directory with `Dir("path")` or `ScopedDir(kind, app)`
+and a read-only directory with `ReadOnlyDir("path")`. On the command line,
+`--dir path` and `--grant ReadOnlyDir=path` give the two path forms, and
+`--dir xdg-config:<app>`, `xdg-cache:<app>`, `xdg-data:<app>` and
+`xdg-state:<app>` give the writable scoped forms. Scoped forms let a program
+use the invoker's XDG directories without taking `Env`. Read-only path grants
+give the entry parameter the same authority as `host.read_only`.
+
+- **Name.** `<app>` matches `[A-Za-z0-9][A-Za-z0-9._-]{0,63}`, so it is never `.`,
+  `..`, a hidden name, a path or a flag. `hirsel build`, `run` and `test` refuse
+  another name in `--dir` or in a manifest's `dirs`, and the launcher checks it again.
+- **Encoding.** The baked configuration tags a launcher-resolved directory as its own
+  kind of slot (NUL, the form, `:`, the name; no path contains NUL), so the launcher
+  never recognises one by reading a path. A relative directory whose name starts
+  like a form is written with `./`: `--dir ./xdg-config:foo` is that path. Displays
+  (`Dir=` in the release manifest, `--dir` in a refusal) write the form as `--dir`
+  takes it. A read-only slot has its own tag and always names a literal path.
+- **Base.** For `xdg-config` it is `$XDG_CONFIG_HOME` when that is set and absolute,
+  else `$HOME/.config`; for `xdg-cache`, `$XDG_CACHE_HOME` or `$HOME/.cache`; for
+  `xdg-data`, `$XDG_DATA_HOME` or `$HOME/.local/share`; for `xdg-state`,
+  `$XDG_STATE_HOME` or `$HOME/.local/state`. A relative value is ignored, as the XDG
+  specification says, and `$HOME` too must be absolute. The directory is `<base>/<app>`.
+  When neither variable gives a base the run does not start (status 103), with the
+  line `not started: directory grant `<form>:<app>` needs $<VAR> or $HOME set to an
+  absolute path`. The program sees neither value unless it also holds an `Env` that
+  covers it. Darwin uses the same rule; there is no `~/Library` form. An embedded
+  launch reads no environment: each form's base comes from the embedder's `dir_bases`
+  ([EMB-3](https://hirsel.ai/docs/v0.4.4-pre/spec/embed.md#emb-3-embedded-launch)), and a form whose base is not given refuses
+  `start`.
+- **Creation.** The launcher opens an existing directory as named and keeps its
+  descriptor. Missing writable directories use the same creation rule for paths
+  and scoped forms. During creation, the opened directory stays within the
+  directory tree named by the grant because the launcher refuses symlinks and
+  `..` and opens each component relative to a pinned parent. Replacing a
+  parent's path leaves the walk on the opened parent. The launcher creates each
+  missing component with `mkdirat` and mode 0700. If a concurrent creator wins
+  that name, the launcher opens it only if it is a real directory. A symlink or
+  other non-directory gives the directory-grant diagnostic with the resolved path.
+  Principals with write access inside the named path's ancestors can populate the tree.
+  Creation runs after the other entry grants are checked, just before `main`.
+  A replay, a describe launch and a launch whose directories are rebound (the dry
+  run and the prepare launch) create nothing. A missing read-only path refuses
+  with status 103 and the startup diagnostic tells the invoker to create it.
+- **Recording.** The directory is the `Dir` grant's root, as a path grant's is; a
+  recording holds the grant, not where it was resolved.
+
+`tmp:` is not a form: a shared temporary directory needs a private per-run directory
+and its cleanup, which are their own design.
+
+## Describe launch
+
+The describe branch runs the supplied `place(mut Registry[G, H])` under
+`bound bytes n_place`, using the launch's fixed allowance, without opening a
+store or listener. It encodes this record with the ordinary value codec:
+
+```hirsel
+type Kind: codec + send = Compute | Transact | Query | Granted
+type Described: codec + send { kind: Kind, identity: Bytes, args: Bytes, result: Bytes }
+type Exported: codec + send { described: Described, args_fp: u64, result_fp: u64, revision: Bytes }
+type Describe: codec + send { digest: Bytes, target: String, n_place: u64, revision: Bytes, exported: List[Exported] }
+type ReleaseIdentity: codec + send { revision: Bytes, n_place: u64, exported: List[Exported], bindings: List[runner.HttpDescribe] }
+type ReleaseManifest: codec + send { describe: Describe, release: Bytes, grants: List[String], root_limit: u64, recipe: Bytes }
+```
+
+`revision` is the launch's entry revision, empty when it is unavailable. A `Describe`'s
+**identity digest** is SHA-256 over `u8 18 ‖ "hirsel.identity.v1" ‖` the value codec's bytes of
+`ReleaseIdentity { revision, n_place, exported, bindings }` followed by the
+value codec's bytes of the session hook list (including an empty list) and the
+boolean declaring support for a managed Directory or Fleet Bucket seat (RUNNER-SPEC §6 "One identity").
+Entries are in registration order. `Described` has the fields `kind`, `identity`,
+`args` and `result`, in that order, with no separate error field. Its `result`
+is the schema of the value carried by `Returned`: `Result[R, E]` for transact,
+and `R` for compute and granted. The two fingerprints come from
+`std.codec.fingerprint_of` applied to `args` and `result`, respectively.
+`revision` is the entry's 32-byte `code.revision` (PROG-9). It is empty in
+programs assembled without revisions. It contributes to `release` and does
+not enter the entry key or the client's `Want`.
+Registration and encoding are bounded. A successful child writes exactly one
+Describe and exits 0. A place capacity error is `PlaceCapacity(Room)` and a
+duplicate registration is `AlreadyRegistered(identity)`. A schema whose
+declaration fails over describe's empty memory store is `Migrate(text)`, the
+store error's text as a start prints it after `migration failed: `. The child
+encodes the error on stdout and exits 2. The error sum has that variant order.
+
+Place registration and assembly and encoding of the success response share
+one `bound bytes n_place`. After that bound ends, the parent may encode the
+status-2 `PlaceCapacity` error. The helper's capture allowance is
+`max(n_place, PLACE_CAPACITY_ERR_LEN)`, where `PLACE_CAPACITY_ERR_LEN = 20`
+comes from the codec's u32 error tag plus Room's two u64 fields: 4 + 8 + 8.
+Allowances of 0 and 1 return that capacity error intact. Capturing only
+`n_place` is a mutant of this law, not an allowed truncation.
+
+The CLI runs the built server as a child with an absolute wall-clock deadline,
+set by [`build.place_timeout_ms`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#build-place-timeout-ms). It drains the
+bounded response while the child runs. At expiry it kills and reaps that child
+and reports `PlaceTimedOut`; no generated output is written. The deadline
+covers entry through `main`, registration, encoding and child exit. Capacity,
+duplicate registration and timeout errors leave the output destination alone.
+
+For a Packed Place, `pack_host --describe` checks the module against its recipe
+and evaluates the admitted Serve entry in Describe mode. The launch metadata
+names the module digest and serving factory revision. It gives the entry
+inert capability designations, the requested Place allowance, and no serving
+startup record.
+Packed Preview evaluates the same entry in preview mode. The helper bounds the
+input from standard input by the Place allowance and returns the ordinary Preview
+response for that module digest and serving factory revision.
+
+The native launcher consumes the private prefix before constructing user `Args`. Every native
+executable recognises the same private options, place or not: `--hirsel-describe`<!-- doc-ref: external -->,
+`--hirsel-preview`<!-- doc-ref: external -->, `--hirsel-n-place=<bytes>`<!-- doc-ref: external -->, `--hirsel-wake`<!-- doc-ref: external -->,
+`--hirsel-generation=<child generation>`<!-- doc-ref: external -->,
+`--hirsel-idle=<ms>`<!-- doc-ref: external -->, `--hirsel-witness=<version>`<!-- doc-ref: external -->, `--hirsel-store-id=<hex>`<!-- doc-ref: external -->,
+`--hirsel-install-predecessor=<hex>`<!-- doc-ref: external -->, `--hirsel-install-child=<activation>`<!-- doc-ref: external --> and
+`--hirsel-dev-store`<!-- doc-ref: external --> (each of the last two ends the prefix), and `--hirsel-exec=<approval>`<!-- doc-ref: external -->
+in an executable with Exec bindings only. The prefix is
+the leading run of arguments that are recognised private launch options: the first argument
+that is not one ends it, and that argument and every one after it become `Args` verbatim, so a
+private option written after a place argument is never read as one. `--hirsel-install`<!-- doc-ref: external -->
+and `--hirsel-activation=<version>`<!-- doc-ref: external --> are place arguments, read from `Args`
+by `runner.launch_selection`, so they come after every private option. Four words are read
+from the first argument after the prefix, and only in a place: `--hirsel-dry-run <dir>`<!-- doc-ref: external -->,
+`--hirsel-store-verify <dir>`<!-- doc-ref: external -->, `--hirsel-store-repair <dir>`<!-- doc-ref: external -->, `--hirsel-store-snapshot <dir>`<!-- doc-ref: external -->, `--hirsel-release-snapshot <dir>`<!-- doc-ref: external -->, `--hirsel-snapshot-dry-run <dir>`<!-- doc-ref: external --> (launch word 20, below) and
+`--hirsel-prepare`<!-- doc-ref: external --> (below). The linker bakes a `place` bit into the executable's launch
+configuration when the entry reaches a Runner host root in `runner@1/runner`. `describe_launch`
+answers Describe and Preview. `operate_with_report_body` opens the Store and runs the serving
+lifecycle. Runner client and credential code can run in an ordinary program. The link also
+checks where the package came from. The runner is the toolchain's when the installed
+toolchain supplied it (its `core-packages` archive),
+when it is a workspace member whose directory is `programs/<name>` under the library root the
+invoker names (`--libraries ROOT`, or a checkout's `core` when the compiler is not installed), or
+when the invoker's `--inputs` manifest marks it `"toolchain": true`. The library root and the
+`"toolchain"` mark are the invoker's trust, exactly as supplying `core@1` is: whoever chooses them
+already chooses the core the program is built on. Any other `hirsel.hcfg` member or published
+archive named `runner@1` is a plain package, its program gets no bit, and its `launch_*`
+functions are not bound to the launch words. The native link reads the provenance from the
+check, the recipe link from the recipe's toolchain part (below). `hirsel store rehearse`, `hirsel store verify --release` and `hirsel store repair --release` read
+the bit from the executable before touching the store or starting the program. If the bit is
+clear or absent, the command names the executable on stderr and exits 104. In a directly launched
+executable without the bit these words are ordinary `Args`: the program keeps its own
+directories and its standard output, and receives the words as written. A malformed private
+option in the prefix is refused before user code: the process writes `not started: ` and the
+reason to standard error and exits 103. A launch that gives `--hirsel-n-place`<!-- doc-ref: external -->
+runs at that allowance in every mode, within the Place's root limit. Without that
+option, a standalone image uses its linked allowance if present. The host links a
+shared image and passes the recipe allowance on each launch. With neither a launch
+nor a linked allowance, serving uses `PlaceConfig.n_place` and Describe uses its
+default. The wire configuration must repeat the serving allowance or the
+start is refused `Disagrees` naming both, and `Status` and Welcome report it (RUNNER-SPEC §6
+"One n_place"). There is no private option that names an assembly record (RUNNER-SPEC v2.42 deleted
+the planned one, never built). Evaluator and embedded launch configurations
+carry the same mode, the allowance and whether it is explicit.
+SDK generation uses the driver's `describe_child` helper;
+the CLI and generator share its bounded read, absolute deadline, kill and reap.
+
+Laws: `place_run_bounded` kills a looping place at its deadline and observes no
+store or listener; `identity_stable` keeps the launch digest after executable
+replacement; `identity_unavailable` launches with an empty digest and produces
+no mismatch diagnostic when the image is unreadable or evaluation is source-only.
+
+## Place activation
+
+A place passes the result of `runner.launch_selection(Args)` to its runner. The
+ordinary place option `--hirsel-activation=<version>`<!-- doc-ref: external --> selects the activation
+version that must match the current image under STORE's LOCK; version zero
+expects an empty store. Omitting the option selects `Reopen`: genesis on an
+empty store, and otherwise the store's current activation, so a plain restart
+of the same executable reopens its store. `--hirsel-install`<!-- doc-ref: external --> requests a
+standalone install and is mutually exclusive with an activation version. Use it
+after `--` with `hirsel run`. The install runs `place` and `migrate`, validates
+both handle sets, commits the activation under the store lock, closes the store
+and exits. Start the executable again to serve.
+
+An install reads no serving argument. A Place package's `main` passes
+`runner.store_place` its `configure` callback, which builds the `runner.PlaceSetup` an
+install and serving share. The trigger list is in the setup, since a prepare scans pending
+rows against it; the `wire` and `grants` are not, so setting them in `configure` is
+refused at check. Its named factory reads the arguments only serving needs, adds the
+binding and the mints with `runner.place_config(setup, wire, grants)` and serves. A launch
+that only works on the store runs `configure` and never the factory: a standalone, hosted
+or predecessor install, a store operation (launch word 20) or a prepare. Any other launch
+of that `main` is refused `Missing("serving startup")`. A place whose factory requires
+`--listen ADDR` therefore installs with `./place --hirsel-install`, and its host serves it
+through the factory.
+
+An install exits 0 whatever host the store belongs to: it skips the current-identity guard
+and writes its own release identity. That is right for a standalone place, and for a store a
+platform host serves it is right only when the identity is one the host keeps a record for.
+A hand install meant for a hosted group must have the release identity of one of the records
+the host can adopt, the marked deploy's OLD or NEW that the group still keeps: run an
+executable of that record's code (any backend or optimisation level, since the identity is the
+code's) with the record's allowance first and the install last, for example
+
+```sh
+./place --hirsel-n-place=1048576 --hirsel-install
+```
+
+The install then registers and writes its `Describe` at that allowance, not at `PlaceSetup.n_place`.
+Written in another order (`./place --hirsel-install --hirsel-n-place=1048576`), the first
+argument ends the private prefix, so the allowance is a user `Arg` that `launch_selection`
+skips: the install runs at `PlaceSetup.n_place`, it exits 0, and its identity matches no
+record when the two allowances differ.
+The group's `Status.failing[].last` names those candidates with their identity digests and
+allowances when the host finds no match, and keeps that cause ahead of each retry's own refusal or exit status
+until a read matches. The group's
+next retry reads the store and serves that record at the installed activation
+(RUNNER-SPEC §14.3 "Leaving no record"); a group left failing by a decided deploy recovers
+only this way, because a hot deploy needs a live OLD. Both options are run arguments,
+which a recording holds like every entry argument. The launcher passes
+`--hirsel-activation`<!-- doc-ref: external --> to serving children.
+
+A store is bound to the release identity that activated it (RUNNER-SPEC §6, "Restart and
+rebuild", "One identity"). The same code built by another backend, at another optimisation
+level or as a recording build opens it. Other code, another allowance, another exported
+list, other HTTP route bindings or other slot schemas are refused `NotCurrent` with the store's version and identity digest and this launch's,
+and both executable digests as a diagnostic. To move a store to a new build, stop the old process and start
+the new build once with `--hirsel-install`<!-- doc-ref: external -->, or deploy it with `hirsel deploy`.
+
+A refused selection returns `NotCurrent(found)` before handles run. A disk
+genesis or standalone install requires a known release identity (an available `revision`)
+and returns `IdentityUnknown` if it is unavailable.
+
+**Held runs (RUNNER-SPEC v2.66 §14.6 "The activation fate").** An install whose store holds
+a run that this activation holds (one parked, or one started under another release identity)
+settles it in the install's own commit. `--hirsel-held=release|cancel`<!-- doc-ref: external --> gives every held run a
+fate, and each `--hirsel-held-entry=PATH=release|cancel`<!-- doc-ref: external --> gives one for that entry path. Both
+are run arguments, like `--hirsel-install`<!-- doc-ref: external -->. An install that finds a held run with no fate, or
+an entry option whose path is the entry path of no pending run and of no entry the old or new
+release registers, exits 1 with `Unsettled` and the trigger report, and publishes no cut. A hand install that recovers a hosted group therefore names a fate when the
+store holds held runs:
+
+```sh
+./place --hirsel-n-place=1048576 --hirsel-install --hirsel-held=release
+```
+
+A prepare launch takes `--hirsel-prepare <absolute-export-dir> <attempt> <image-digest> <fates>`<!-- doc-ref: external -->
+as its place arguments. The attempt and image digest use lowercase hex for 16 and
+32 bytes. `<fates>` is the lowercase hex of the deploy's `Fates` in the value codec, which is
+the request's `held` field. The native launcher binds directory designations to that export
+directory. The child receives no listener or private endpoint. The place
+passes the scratch directory to `runner.prepare_deploy`. It verifies the image
+key, stages the migration, validates both handle sets, and
+syncs `PREPARED` before exiting.
+
+## Release manifest
+
+`hirsel build --manifest PATH` writes the release manifest after it links the
+executable. It runs the built executable's preview launch (below) with an
+empty old list through `describe_child`, with the same absolute deadline and
+allowance. So the entries and `release` come from running `place` inside the
+executable, and from no second list or second hash (RUNNER-SPEC D1, extended in
+v2.15 §12.2). A preview error or timeout writes no manifest and fails the build
+with that error. The manifest is one value of this type, encoded with the
+ordinary value codec. Its type, `ReleaseManifest`, is declared with `Describe` above.
+
+- `describe` is the preview child's `Describe`: digest, target, `n_place` and
+  the exported entries in registration order. `n_place` is the allowance the
+  child ran with. A hosted launch that selects another `--hirsel-n-place`<!-- doc-ref: external -->
+  is a different release identity, and Welcome and the status route report it.
+  `revision` is the entry's.
+- `release` is the preview child's `release`, which it computes with
+  `runner.release_digest`: SHA-256 over `u8 17 ‖ "hirsel.release.v1" ‖` the
+  value codec's bytes of the registry's exported list. The driver never hashes
+  the list itself. The running place computes the same function from its
+  registry and reports it on the status route.
+- `grants` is every grant baked into the executable, one canonical string each,
+  sorted bytewise: a kind name as `--grant` takes it (`Clock`, `Random`, …),
+  `Net=` or `Env=` followed by the rule or pattern text `--grant` takes, `Foreign=`
+  followed by the interface's definition path `D` (`Foreign=hirsel.ai/sqlite@1/sqlite/Sqlite`), `Exec=`
+  followed by the profile file path and the profile names as `--grant` took them
+  ([EXEC-1](https://hirsel.ai/docs/v0.4.4-pre/spec/exec.md#exec-1-an-exec-grant-confers-what-its-programs-can-do-and-hirsel-does-not-confine-them)), and
+  `Dir=` followed by the path or launcher-resolved form `--dir` took
+  ([launcher-resolved directories](#launcher-resolved-directories)). The strings are a display of the recipe's grant bindings
+  (below), which say which parameter receives each one. A directory path stays as
+  given. It is resolved against the launch's working directory at startup, which
+  the manifest does not know.
+- `root_limit` is the executable's root limit.
+- `recipe` is the 32-byte root R of the release recipe the executable was assembled
+  from (below). `release` says what the public interface runs, R says what code was
+  assembled, and the digest says which bytes run. R does not enter `release`, the
+  release identity or the store's `releases` rows: two recipes of the same code under two
+  toolchains have one identity.
+
+Grants and the root limit are part of the executable's build key, so a manifest
+describes exactly one executable. Limits the place sets in its own code (the call
+credit configuration, `n_session`, `budget` and the others) are covered by the digest.
+`hirsel manifest show PATH` prints a manifest as text. The manifest is the file `--manifest`
+wrote. An executable carries none, and `show` refuses an ELF or Mach-O file as an executable.
+
+## Release recipe and host assembly
+
+`hirsel build` works in two steps. It checks the program and writes its code objects and its
+release recipe into a code store. Then it assembles the executable from that recipe. Both
+steps are the only build path. `hirsel build --emit recipe --code-store DIR` runs the first step alone and prints R.
+`hirsel build --recipe R --code-store DIR` runs the second step alone, from objects already in
+DIR.
+
+**Objects.** A code store holds immutable objects, each named by the hash of its own bytes:
+bodies, groups, annexes and values (PROG-10), and recipes. A **recipe** has a version, the normal-form
+version and these parts:
+
+- the **exports** (below): each declared export as its name, its role, its member's identity
+  encoding (PROG-10), its address and its closed signature, in strictly ascending order of
+  name. The program's `main` is always the export `main` with role `Serve`;
+- the **closure**: the union of the closures of every export's member. Each of the parts
+  below lists that union once;
+- every group in the closure, as its hash and byte length, in strictly ascending order
+  of hash;
+- every body in that closure, as its hash and byte length with its annex's hash and byte
+  length, in strictly ascending order of body hash;
+- every **value** a body of that closure binds to a computed constant (PROG-10), as its value
+  hash and byte length, in strictly ascending order of hash. A value object holds the value
+  hash and the value itself, so a host binds the constant without running the program;
+- the **foreign modules** ([FFI-3](https://hirsel.ai/docs/v0.4.4-pre/spec/foreign.md#ffi-3-archives-are-admitted-by-their-pin-before-linking)):
+  one foreign leaf per reached foreign module, with its identity, symbol prefix, whole archive
+  table and reached functions, in strictly ascending order of module identity;
+- the **foreign archives** (FFI-3): the distinct archives the leaves and Foreign bindings
+  select for the recipe's target, each its SHA-256 and byte length, in strictly ascending
+  order of hash. An archive's bytes are a code-store object named by that SHA-256;
+- the **toolchain packages**: each package of the closure the installed toolchain supplied
+  (above), as its name and version, in strictly ascending order; the recipe link sets the
+  `place` bit from this part alone;
+- the prepared library directory, a count followed by its strictly ascending 32-byte install record digests. Each record commits to a compiler, checked image, target and the canonical bodies and closed groups verified for that target. Admission resolves the directory against the host installation before requesting objects. For registered bodies and groups the installation supplies any bytes missing from the host code store. A group verification covers the exact internal and external slot bindings committed by its hash. The install records the transitively reached groups for each such group. Admission projects an export through the prepared directory when it reaches that group. For each verified body, the record lists the required engine operation tags and Runner-only operations. Admission checks these requirements against the selected engine and recipe toolchain. An application still establishes its export roots, admits its engine and grants, and checks its edges into a prepared group.
+  Admission reads it from the installation and checks its length and hash. Only bodies verified
+  without app-bound constant slots can reuse the recorded Core check. Before publishing the
+  recipe the host copies every imported body into its durable store;
+- the launch inputs: the backend (Cranelift or LLVM release), the target, the root limit,
+  `n_place`, and the **grant bindings**.
+
+**Exports.** An export is a member of the program that the recipe declares invocable under a
+**role**. The role fixes the export's required signature, who may invoke it, and which
+grants it receives. An export is identified by (R, name, role). Exports are declared in the package's files and
+nowhere else: no request, deploy or command adds one. A member that is not a declared export
+is never addressable from outside the program, even by its correct address, identity or hash.
+A private helper reached by an export is code of the closure and stays uninvocable, even when
+its signature equals an export's. The package manifest declares exports
+([packages](https://hirsel.ai/docs/v0.4.4-pre/spec/packages.md), `program`); the compiler checks each export's signature against its
+role and derives a PACK-15 adapter for each Publish export. The recipe records each
+export's closed signature ([packing](https://hirsel.ai/docs/v0.4.4-pre/spec/packing.md#pack-15-the-typed-export-adapter)). The role is a tag of a closed set, and a recipe naming a role the host does not
+implement is `Unsupported`. There are three roles:
+
+| Role | Exports | Required signature | Grants | Invoked by |
+|---|---|---|---|---|
+| `Serve` | exactly one, named `main` | PROG-3's entry | the grant bindings, approved by the operator for each deploy or by the caller of `hirsel run` | a launch of the assembled executable: `hirsel run`, the host's describe, preview, prepare and serving children, a standalone install |
+| `Replay` | zero or more, one per Place pairing the package offers for replay | `pub fn NAME() -> runner.ReplayEntry[G, H]`, no parameters and not `waits` | none, ever | `hirsel replay --candidate` (planned)<!-- doc-ref: planned --> on a package the local principal names (below, "Replay of a served call") |
+| `Publish` | zero or more, each a function the package publishes for invocation by name | a `pub fn`, not `waits`, whose parameter and result types have a PACK-15 adapter and that takes no capability parameter | none: no grant binding names it | [CAC-5](#restore-and-invoke) |
+
+Roles are compared exactly, also between exports of equal signature. A `Replay` export is
+never launched as a program. Replay of a served call never invokes `main`, even when it
+takes no parameters. A selected entry whose closure sets the `place` bit ("Describe launch")
+may declare optional `Replay` exports if its release reaches no foreign function. A selected
+entry that registers a Place requires a package manifest. Reaching Runner transport code
+can set the `place` bit without registering a Place. No host pairs a `Replay` export with
+an activation.
+
+**Authority.** Knowing an export grants nothing. Its name, its member's address or identity,
+R and the image digest are names: holding one lets a
+party ask for nothing it could not ask for without it. `Serve` runs only through a launch the
+host or the local caller makes, with the grants that launch approves. `Replay` runs only in
+the offline replay runtime with no grant; the factory takes no parameter, so it holds no
+capability (CAP-4), and the replay runtime supplies none to the code it returns: the only
+handles that code receives are the projected witness Store's. No wire
+request, Place, session, deploy request or other export can invoke a `Serve` or `Replay`
+export. Only the `Publish` role is eligible for request dispatch.
+
+The grant bindings follow `main`'s capability parameters in declaration order. Each binding
+gives the parameter's ordinal, its kind, and the values that parameter receives, in order and
+with their count: each directory path a `Dir` parameter takes, each rule text a `Net`
+parameter takes, or the one interface definition identity a `Foreign` parameter takes.
+A `Foreign` binding then holds the SHA-256 and byte length of the selected archive. An
+`Exec` parameter takes the profile file path as given and the selected profile
+names, and its binding then holds the grant's policy digest
+([EXEC-2](https://hirsel.ai/docs/v0.4.4-pre/spec/exec.md#exec-2-launch-profiles-and-narrowing)). That digest covers each image pin
+and every launch constraint, so replacing the profile file changes what the binding
+approves. Every launch with an `Exec` grant, `hirsel run` included, loads the policy once,
+compares its digest with this binding and builds the grant from that same loaded policy
+(EXEC-1).
+A `Loader` parameter takes one pool name from the package's `Loader(pool)` grant.
+The recipe binds that name at the parameter's ordinal. At launch the pack host resolves
+the approved binding to its own handle for the named pool. A missing binding, an
+unknown pool or an executor without access to that pool refuses launch before entry.
+The manifest displays the binding as `Loader=pool`.
+
+A native launch designates its own Hirsel compiler executable for a live
+`Compiler` parameter with a Compiler grant. A Loader binding alone supplies
+only the pool. Dev, launcher, run and test derive this choice from the built entry.
+
+So exchanging the paths given to two `Dir` parameters changes R. The
+manifest's sorted `grants` strings are derived from the bindings for display and comparison;
+nothing is assembled or launched from them.
+
+Its root is `R = H("hirsel.release-recipe.v11", recipe)`. The header is `HIRRECIP`, a zero
+byte, the 16-bit little-endian version 11 and the 16-bit normal-form version. The export
+directory starts with its unsigned LEB128 row count. A row encodes the name as
+length-prefixed UTF-8, the role as one byte (0 Serve, 1 Replay, 2 Publish), the role data, the
+member's PROG-10 identity, its 32-byte address and its 32-byte signature digest. Serve
+has a one-byte variant tag. Program (0) has no payload. Place (1) carries the closed
+registration, Store schema, named serving factory and activation, in that order. Each is
+its CoreIR identity followed by its 32-byte PROG-10 member address. The address fixes its
+transitive revision through `code_revision(address)`. Replay and Publish have no role data. Serve records the
+member's closed CoreIR ABI signature digest. A Replay or Publish row records
+`H("hirsel.release-export-signature.v1", abi_digest, adapter_digest)` with two framed parts.
+The member's annex supplies `adapter_digest`, the closed source and ABI digest
+defined by PACK-14. Publish requires PACK-15 output custody. The offline Replay
+factory and its callbacks run in one linked executable.
+
+After its ordinary PROG-10 fields, an annex has a boolean presence byte for the export
+declaration. When present, it holds in order the public and `waits` booleans, the source
+parameter count including parameters erased by lowering (u32), a capability-kind mask in
+grant-tag order (u16) and the 32-byte PACK-15 signature digest. Integers here are
+little-endian. Serve uses its startup parameter declaration. Replay and Publish use the
+export declaration and carry no startup parameters. The annex decoder requires the source
+parameter count to cover every lowered ABI input. The host checks the export digest against
+the decoded member's ABI and annex. It requires a public, non-waiting declaration with a
+zero capability mask for both roles. For Replay, it also requires zero source parameters
+and checks the lowered result type for the toolchain runner's `ReplayEntry`.
+A Publish export's compiler-generated PACK-15 adapter is a separate member in the recipe
+closure. Its identity appends `$pack_export` to the exported member's name. Admission
+includes the adapter in the Publish closure and verifies its call binds the declared member.
+The adapter is never itself an export row.
+
+The launch record ends with optional sizing evidence computed from the package's
+`program.sizing` entry with the selected target and executable root. A presence byte of
+one is followed by a length in unsigned LEB128 and the encoded Runner evidence. A zero
+presence byte has no payload. The host includes this evidence in the reviewed plan and
+checks it against the candidate's Describe during preparation. A declaration with
+unresolved input can be reviewed and cannot be approved for launch.
+
+Publication derives a Place's binding from its Serve root and checks that the registration
+and schema use the same Store handle type and that the serving factory takes the entry's
+grants and returns its result. The checked activation and its binding adapters are ordinary
+body, annex and group objects in the recipe inventory. Exact-closure admission roots them
+under Serve, verifies the identities derived from the Serve code and walks their dependencies.
+Admission refuses a Program root recorded with a placement, a Place root recorded as Program,
+and a Place binding whose identities or addresses differ from the checked members.
+### Three Place starts
+
+| | Place row in a pool | Place row in its own process | Place started by a Program |
+|---|---|---|---|
+| Who runs the activation | the pack host worker | the native entry, before it enters the named factory | Runner, in the calling task |
+| Who holds the table | the pack host | the process's runtime | the task that started the Place |
+| How Runner gets the activation | `installed_bindings` | `installed_bindings` | made in place, then adopted |
+| Recipe binding check | at installation | at assembly (the row is `Place(binding)`) | none: there is no recipe row and the registration is linked code |
+| Dormant, frozen captures, G8c slot | yes | no | no |
+| Staged or draining generation | yes | no, a restart replaces it | no |
+
+The first two columns are executor-blind: a Place package writes one start, its
+factory, and its `main` keeps only describe and the store launches (`runner.store_place`).
+The third column is for laws, crash fixtures, the platform shard host, `webrtc_sfu`
+rooms and embedded apps, which start Places with no launcher. A Program-started Place
+gets no host check: the check guards admitted bytes, and the registration here is the
+Program's own linked code.
+
+A Program may start Places internally with Runner's operate or
+place_head_selected. Each start runs the Place's registration once, in the calling task, and
+adopts the resulting table (PACK-17). The Place's head, publisher and serving
+tasks call that table by its handle, and no task registers again.
+If its Serve closure reaches a named serving factory, admission requires a
+`Place(binding)` root. Each registered dispatch slot has one of the five PACK-15 adapter kinds. The emitting
+and participating writer hooks move to the writer task with their captures. Admission
+checks the five kinds in the registration table.
+Native assembly and evaluator installation consume this projection of the verified release.
+
+The host checks both version fields on admission and when restoring an assembly record.
+It refuses an unsupported version as `Unsupported`. If a version check fails during
+restoration, the host refuses to start and names the record. Redeploy from source onto
+fresh host state.
+
+**Serving image.** Assembly emits native code from the
+closure of the `Serve` export alone: no group, body or value reached only from a `Replay`
+export enters the executable, and the executable holds no replay factory, replay-only
+symbol or replay directory commitment. The annexes hold the site
+maps failures report, so a comment that moves lines changes R but no address. The optimized
+native link stores coordinates for the site words its retained sections reference. Each
+surviving site word keeps its original value. R does not cover the host's toolchain: one R
+can assemble to different bytes under another toolchain, and the assembly record (below)
+says which.
+
+**Working directory.** A directory path in a recipe stays as given. A relative path is resolved
+when the executable starts, against the launch's working directory, which is an input of the
+launch and never of the recipe. `hirsel run` and `hirsel build --manifest` launch in the
+caller's working directory. The launcher starts every child of a group (describe, preview,
+prepare and serving) in that group's working directory, set by the group specification’s `workdir`
+when the group is added to the host. A recipe that moves to another host therefore resolves its relative paths
+against that host's place directory.
+
+**Authority.** A host takes a recipe only when an authorised deploy request names its R. That
+is a request on the host's operator socket ("The operator socket" below), whose directory
+permission and peer-UID check are the boundary. A request that names a raw R is the caller's explicit statement that a checker it
+trusts produced this whole R, its bindings and annexes included; a hash proves only that bytes
+are intact, and never that they were checked. A caller with narrower authority, such as a
+deployment service that only schedules deploys for others, never forwards a raw R. It either
+selects a publication the host has recorded, by its R, or submits source, which the host
+publishes itself with the normal checker, using the host's own compiler caches and package
+images and the bounds below. Its caches may be a resident compiler's memory
+([cli](https://hirsel.ai/docs/v0.4.4-pre/spec/cli.md#resident-compiler)); a publication is the same R whether a resident or a
+one-shot compiler produced it. The operator approves the grant bindings for each deploy.
+A recipe that grants `Foreign=D` is deployed only when the request passes `--grant Foreign=D`
+itself, and the deploy's output shows, before any child runs,
+the interface, target, selected archive digest and recipe of each such grant
+([FFI-4](https://hirsel.ai/docs/v0.4.4-pre/spec/foreign.md#ffi-4-the-foreign-capability)). A recipe that grants `Exec=FILE NAME`
+is deployed only when the request passes that grant itself. The host then loads the
+policy from `FILE`, resolved against the place's working directory, and compares its digest
+with the binding's before any child of the attempt runs. Preview, prepare and serving each
+check the digest again, and refuse to start on a different one
+([EXEC-1](https://hirsel.ai/docs/v0.4.4-pre/spec/exec.md#exec-1-an-exec-grant-confers-what-its-programs-can-do-and-hirsel-does-not-confine-them)).
+One local principal that both publishes and deploys needs no
+signature. A request from another machine would add publisher authentication at this point: a
+signature over R by a key the host is configured to trust establishes who vouched for R, and
+the operator still decides whether to deploy it.
+
+**Admission.** Before the host keeps or uses anything a request sends, it checks the request in
+this order and refuses with the first failure. Steps 1-3 come before the host answers with the
+objects it lacks.
+
+1. The request comes through the control socket and names R. The recipe fits the launcher's
+   recipe byte limit, hashes to R, and decodes completely and canonically (PROG-10's
+   rule for one encoding per value): every list in strictly ascending order with no repeat, no
+   bytes left over, and the current recipe and normal-form versions. The closure must
+   fit the launcher's object count limit. A failure is `Unsupported`, `Hash`, `Malformed`, or `Limit(which)`.
+2. The host takes the collection lock and reserves every object the recipe lists that the code
+   store already holds, so collection cannot remove it, and only then computes what it lacks.
+3. It reserves staging space for the lacking objects' listed lengths against its host-wide
+   staging limit, within the attempt's limits on total bytes, on memory for decoded
+   objects, on members, slots and nesting, on outstanding objects and on elapsed time.
+   A request over a limit, or one the host cannot reserve now, is
+   `Limit(which)`.
+4. The host answers with the hashes it lacks, in one round. Each received object is charged
+   against its listed length and the attempt's limits while its bytes stream in, partial frames
+   included. An object the host did not ask for, or one already received, is
+   `Unsolicited(h)` and is not kept. An object whose bytes do not hash to its listed hash is
+   `Hash(h)`.
+5. Every group, body, annex and value of the closure decodes within the limits under PROG-10's
+   encoding rules, each annex against its own body, before any of it is put into a map.
+   A body in a different normal-form version is `Unsupported`. Republish from source.
+   Invalid frames are `Malformed`. A launcher may keep a pass for a fully verified recipe
+   in its private memory. A pass is keyed by R, the verifier in the launcher's immutable
+   toolchain and the configured per-attempt limits in steps 1–4, including the timeout.
+   Only the launcher that performed the checks
+   can create or use the pass. Restart discards it. On a hit the attempt checks the actual
+   length and typed digest of the recipe and each reserved or staged object under its own
+   limits and deadline. Matching bytes satisfy this step's decoding checks. A miss runs
+   the decoder.
+6. The host walks the closure from each export's member separately through the groups'
+   `External` bindings, and keeps which exports reach each object. The union of those walks,
+   compared as typed sets of groups, bodies, the annex paired with each body, foreign leaves
+   and foreign archives, equals the listed objects exactly (`Missing`, `Extra`), and the host
+   verifies that union once: an object two exports reach is decoded, checked and admitted
+   once. A pass may supply the verified per-export reachability and bindings for exactly
+   its R. Each attempt still checks its grants, bindings to outside resources, approvals,
+   quotas and backend support. Two exports with one name, an export whose member is in no
+   listed group, and a `Serve` export other than exactly one `main` are `Conflict(identity)`.
+   An `External` address that is no listed group's member is resolved to a foreign function by recomputing FFI-9's
+   address from each foreign leaf: its archive-set digest from the leaf's table, and each
+   function's address from its identity, header text and C symbol, the leaf's prefix followed
+   by the function's name. An address that neither a group nor a leaf gives is `Missing`. A
+   leaf, or a function of one, that no slot reaches is `Extra`. Each leaf's table has a row
+   for the recipe's target (`Missing` otherwise), and the foreign archives part is exactly the
+   set of the pins and lengths selected by those rows and by the `Foreign` bindings
+   (`Missing`, `Extra`). Each body's computed constant slots name, through its member's
+   `Value(h)` bindings, exactly the listed values: a value no slot binds is `Extra(h)`, a slot
+   whose value is not listed is `Missing(h)`. Each value fits its constant's type and hashes,
+   with that type's closure hash, to `h` (`Binding`). Admission binds each constant to its value
+   here, so every body that leaves admission is lowered with its constants bound.
+7. Every slot's identity equals the bound member's or builtin's identity, every `Internal`
+   index is in range, each group's members form one strongly connected component, each
+   export's member identity and closed signature match its listed ones, and the closure has
+   one address per identity with every slot's signature
+   equal to its target's (PROG-10), a foreign function's signature being the one its header
+   text states (`Binding`, `Conflict(identity)`). Each export is checked against its role
+   (`Binding` otherwise). For `Serve`: the `main` annex carries the checked
+   parameter types in declaration order. Each `main` parameter is a 64-bit word in
+   CoreIR and has exactly one grant binding at its ordinal. The binding's kind must
+   match the parameter type. For `Foreign[D]` the binding must also name the same
+   interface definition identity D. A mismatch is `Binding`. For `Replay`: the signature is
+   exactly `fn() -> runner.ReplayEntry[G, H]` for the toolchain's `runner@1` (no parameter,
+   no `waits`), the export has no grant binding, and a recipe with a foreign leaf has no
+   `Replay` export (FFI-8). For `Publish`: the member is `pub`, not `waits`, takes no
+   capability parameter, its parameter and result types have a PACK-15 adapter, and no grant
+   binding names it. A grant binding always belongs to `main`. No two leaves have one prefix
+   (`Conflict(identity)`, the second leaf's). Before anything is linked, each foreign archive
+   passes FFI-3's format and symbol checks for the leaves that select it.
+8. Every `Builtin(n)` and every engine-operation tag is one the recipe's backend implements at
+   exactly that number (`Unsupported`).
+9. Every decoded CoreIR body passes the well-formedness and ownership verifier (`wf::module`)
+   under the attempt's decode-memory and deadline budget before admission succeeds (`InvalidCoreIr`
+   or `Limit`). A matching pass from step 5 establishes that the same verifier accepted
+   each body with its constants bound. The attempt charges the lookup and digest checks
+   and checks its own deadline before it succeeds. Native object and release-image emission
+   verify every final CoreIR module before handing it to Cranelift or LLVM.
+
+A refusal, a disconnect or a host restart
+releases the attempt's reservations and discards its staging. Publication of outside source and
+assembly run under the same kind of limits on time, memory and output. How an optimised build keeps its peak memory
+bounded by its largest release partition is an implementation matter
+([release compile memory](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/implementation/release-memory.md)).
+
+**Assembly records.** An **assembly record** is an immutable host record naming one realised
+combination: R, the toolchain fingerprint, the image digest that assembly produced, and
+the recording mode. Its name is the hash of those fields under CAC-1. It is the host's name and is in no launch metadata or `Describe`
+(RUNNER-SPEC v2.42): an activation names a release identity, which several records can share
+(one R under two toolchains, or two recipes that differ only in grants), and the host picks
+among them by RUNNER-SPEC §14.3 "What serves". The **toolchain fingerprint** is a hash of the effective environment
+of the assembly: the resolved target features, the compiler and backend, the runtime ABI and
+runtime archive, the linker, every link input and the effective settings. A host's toolchain is
+an immutable installation, so every file it loads is covered. Image bytes are kept once per
+digest, and any number of records may name one digest: two recipes that differ only in
+`n_place` give two records and one image, and one recipe assembled under two toolchains gives
+two records and two images. Native objects keep their own key (body, annex and emission
+environment) and the final link keeps its own (R and the toolchain fingerprint). The host
+reuses a cached mapping from such a key to bytes only when it produced that mapping itself under
+that exact key. Objects from any code store are verified content, never a cached mapping.
+
+**Durable publication.** The host's code store, its image store and its records are written
+with the barriers the store uses (`host.sync` and `host.sync_dir`), in this order, so that after
+any crash every record the host has synced names only complete, synced objects. The driver's
+build cache, where a power cut may turn a write into a miss, is never used for them.
+
+1. Received objects go into the attempt's private staging directory, which no reader and no
+   collection sees.
+2. After admission, each new object is synced, renamed into the code store and the code store's
+   directories are synced. An object already present is kept, never rewritten.
+3. Assembly writes the executable in staging. The host syncs it, renames it into the image store
+   by digest and syncs that directory, then writes, syncs and renames the assembly record and
+   syncs its directory.
+4. The host writes, syncs and renames the attempt's **pending record**, naming the attempt and
+   its assembly record, and syncs its directory. The reservations become the pending record's
+   roots. Nothing after this point, preview included, runs before this sync.
+
+Pin acquisition, reservation and deletion take one collection lock, so no object or image is
+removed between a presence check and the pin that keeps it. Collection removes only what no
+root reaches. The roots are the union of: the assembly record of each retained activation
+(current and previous), each pending record, each recording pin, and each live reservation. No
+older `releases` interval is a root: nothing re-runs a stored call, so no retained journal needs its
+code (RUNNER-SPEC §7). An assembly record keeps its image, its recipe and the recipe's closure.
+The host keeps a per-store index from activation version to the assembly record that serves it,
+so the store's `releases` rows keep their format. A decided selection, a commit, an Installed
+outcome (at the attempt's `v`), a genesis adoption, a no-record group's adoption (at the read's
+activation) and a host-run install write it; a probe's
+intent never does (RUNNER-SPEC §14.3 "What serves"), and a recording pin names the assembly record of
+the run it records and is synced before `Pinned` is answered. A retained image carries its runtime. The host reads its recipe envelope to recover
+launch settings and keep referenced objects. A retained digest whose image is missing gives `ImageGone`.
+
+A group supplies an explicit `tape` destination with a
+[`host.recording.retention_days`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-recording-retention-days)
+setting in `recording_policy` to enable capture at each serving start. Each admission
+requests the recording runtime and refuses a recipe with a foreign leaf
+([FFI-8](https://hirsel.ai/docs/v0.4.4-pre/spec/foreign.md#ffi-8-a-program-that-reaches-foreign-code-is-never-recorded-replayed-or-reused)).
+The CLI checks the recipe before it creates the tape directory or sends anything.
+The host assigns each serving process a recording ID and commits its pin before
+launch. The pin names the assembly and carries the checked expiry.
+`hirsel tape replay --state HOST_STATE --tape TAPE` resolves the recording ID through
+the pin. It asks a running host with `ResolvePin` on `HOST_STATE/operator.sock`. When no host
+listens there, it takes `HOST_STATE/launcher.lock` and then the catalog's `LOCK`, both without
+waiting, and reads the pin with `libexec/hirsel/pin_reader` (`platform_main/read_pin`), which
+replays the catalog journal read-only and prints `found <assembly hex>` or `gone`. A held lock or a
+host that does not answer exits 75 "temporarily unavailable"; a reader error is an error, never
+`Gone`. A `Gone` pin, or a pinned image no longer in the image store, reports
+`ImageGone` and exits 1. Replay then refuses a recipe with a foreign leaf before reading any record of the tape
+(FFI-8), and runs the verified image from the host image store. Replay takes the
+arguments and launch metadata from the recording.
+
+### Targeted capture
+
+An operator may record one serving start of an ordinarily served Place. The Runner
+selects the group's current incarnation, generation, activation and ordinary assembly.
+Reconciliation, another capture, an admission, a deploy or a backup in progress
+returns `Error(Busy)`. A cold or retiring group, an already recorded group, or a
+selection that has since changed returns `Error(Conflict)`. The host applies the
+group's author policy, grant approvals and recording admission rules before draining
+the selected ordinary child. A refusal leaves that child serving.
+
+The recording assembly must come from the same admitted recipe as the ordinary
+assembly. The launcher verifies both assemblies and the recording image. The Runner
+rechecks the selection before handing off the Store and listener to a fresh generation.
+It pins the recording assembly for that generation before launch. The catalog keeps
+the ordinary assembly installed at the same activation. The recording destination
+belongs only to that start. No group recording setting changes.
+
+A deploy racing capture either owns the group first or receives `Busy` until capture
+releases it. At the end of the requested monotonic duration from Ready, the Runner
+drains the recorded generation and starts the ordinary assembly in a fresh generation.
+The Place sends `PlaceDrained` on its lifecycle stream after the serving and head tasks
+have joined. The host requires this acknowledgment and a successful exit from the
+matching incarnation and generation before completing the handoff. Recovery after
+a crash retires any surviving capture child before resuming ordinary service. It never
+reissues the recording start or rolls back a later deployment. Once the ordinary generation
+reclaims the slot, the pin lives for the host’s configured publication grace period. A lost or truncated tape
+cannot complete the request. A successful exchange returns the sealed tape under
+[Recording credentials](https://hirsel.ai/docs/v0.4.4-pre/recording.md#credentials).
+
+**Replay of a served call.** A serving Store keeps only the reply-recovery state its
+entry declares (RUNNER-SPEC §7, STORE AP1a). To replay a serving start, the operator
+supplies the tape captured from that start’s entry. For a platform start, the host resolves its
+recording ID to the pinned assembly and reads its verified image as described above.
+
+- **Materialize.** For the planned `hirsel replay --candidate` (planned)<!-- doc-ref: planned --> command,
+  the offline driver lowers the closure of the selected `Replay` export,
+  verifying each final CoreIR module as assembly does, and links it with the replay runtime.
+  The replay runtime's provider table holds the projected witness Store and nothing else: no
+  live provider, grant constructor, foreign entry point or process launch. Any other provider
+  operation the replay closure reaches, directly or through an indirect adapter, has no
+  capability to be called with, since the factory takes none; if reached it is a run stop
+  (`Unsupported`). The registration and the handler run under the witness's limits against
+  the projected witness state, and no migration runs. An upload read whose body is not present locally and digest-verified is
+  `UnresolvedUpload`; a read the projection cannot answer is `Outside`. Materialized replay
+  code may be cached under the key (R, export name, toolchain fingerprint), like a native object.
+- **Commands.** The planned witness command
+  `hirsel replay WITNESS --candidate DIR [--entry NAME]` (planned)<!-- doc-ref: planned --> is separate
+  from `hirsel tape replay`, which takes a run tape. The witness command would run the
+  package at DIR against a witness: it builds DIR's recipe locally and selects
+  its only `Replay` export, or the one `--entry` names when DIR declares several; a package
+  with none, or several and no `--entry`, is refused before anything runs. `Outside` and
+  `UnresolvedUpload` are reported as such. No serving path makes a witness, because a Store
+  holds no recorded call; a witness made from a tape is not specified yet.
+
+When the host starts, before any collection, it reconciles every attempt. Staging with no
+pending record is removed. A pending record that no surviving child or held answer can decide
+is **Undecided**: a durable state that keeps both OLD's and NEW's roots, under which no install
+command, ordinary wake, second deploy or retirement may change the group's roots. The host
+decides it only by what the store reports under its `LOCK`, through a recovery probe. The probe is a
+serving launch with no predecessor at a fresh generation. Its pair is saved in the
+pending record as probe intent, never as the group's current pair, and a refused probe's
+cause compares the store's activation with that intent, never with the group's pair: a probe of
+NEW at 10 refused at 3 says it requested 10 and found 3 (RUNNER-SPEC §14.5 "Genesis"). Every
+probe also names the attempt's activation `v` as its witness version. The first probe opens NEW's
+assembly at `v`. An open of NEW at `v` that reports `releases[v].prepared`
+equal to the attempt's prepared digest proves the install (RUNNER-SPEC §14.3; an open at `v`
+with another `prepared` proves this attempt did not install): the host
+makes NEW the current assembly and activation, keeps OLD's as retained, and records the
+deploy `Installed`, in one durable transaction, and the probe goes on serving. A probe
+refused `NotCurrent` reports one capture of the store, read before it exits and without
+application handles: its store ID, activation, identity digest, on objects@1 its holder pair, and
+`releases[v]` (RUNNER-SPEC §14.3 "The probe's read"). On objects@1 the capture is a follower
+read; on log@1 the probe keeps the store's `LOCK` after the refused comparison and reads its
+own recovered state. Row `v` decides the attempt even when another install has since moved the
+store past `v`: the attempt's digest is `Installed`; another `prepared` is failed (`not
+installed after recovery`), and so is no row on log@1, or on objects@1 no row under another
+pair than the one OLD recorded with its import. On objects@1 no row under OLD's pair proves
+nothing yet: OLD's delayed write can still land, so the next probe opens OLD's assembly at
+OLD's activation, and that open, or its read, decides. The outcome never chooses what serves.
+An Installed outcome also records NEW's assembly for `v` in the
+activation index, whatever activation the read reports. In the same transaction the host
+selects the store's current activation with a record whose identity digest is the read's
+(RUNNER-SPEC v2.42), so a group never returns to `v` from a later activation. Two records can
+share an identity (the same code under two backends, or a recipe that changed only grants), so
+when both OLD and NEW match, the attempt's decided outcome picks: Installed serves NEW, failed
+serves OLD. A probe that opens always serves the record it opened. When neither matches,
+nothing is selected, the group's row keeps a durable no-record mark (the attempt, the read's
+activation, its identity digest and allowance), and
+the group is failing with the cause `No recovery candidate matches the store at activation a`,
+followed by that identity digest (or "does not decode") and allowance, and the names, identity
+digests and allowances of the candidates below. The mark, not the start that last failed, carries the
+cause: `Status` formats it from the mark and appends the last start's own refusal or exit
+status, so retries refused at the stale activation, retries that end before they report, and
+a host restart keep it (RUNNER-SPEC §14.5 "Failing and backoff"). Each retry of a marked group, once refused, reads the
+store as the probe does, without the witness row; when the read's identity digest is that of
+the attempt's OLD or NEW that the group still keeps (both: by the outcome, as above), one
+transaction makes that record current at the read's activation and writes it into the activation index there, and the
+group relaunches at once (RUNNER-SPEC §14.3 "Leaving no record"). Adoption turns the mark
+`Adopted`, which clears the previous cause. If the relaunch, or any later start before an open,
+is refused and its read matches no candidate (another install moved the store again), the mark
+is `Unmatched` again with a new cause at the activation that read found, and `Status` shows it.
+A relaunch that dies before it reports leaves the mark `Adopted` and contributes only its own
+exit status. The first accepted `PlaceOpened` clears the mark in either state. The deploy's outcome and its
+index entry are not changed, and while nothing matches the selection is left alone. Roots follow RUNNER-SPEC §14.3 "Roots". Any other
+answer (`Held`, a missing image, a failed read, an I/O failure) decides nothing: both roots stay, and the probe is retried under the
+ordinary backoff. Neither a timer nor a retry count decides a root.
+The platform host records the attempt as `Preparing` before its describe, preview and
+prepare children and OLD's export. A `Preparing` row proves no cutover was sent, so after a host
+loss it is aborted: OLD, if it still runs, is sent `HostAbort`, and the failure is recorded on
+OLD's answer or end, never before (RUNNER-SPEC §14.3 "Preparing"). A drift retry records
+the original attempt as well as the retry. Its abort releases either pause owner, including
+when the host restarted before OLD took the retry export. An open that proves NEW's
+install must also report the release that the preview reported for NEW, the release row's
+`prepared` digest, and the store ID
+recorded for the group. The first accepted `PlaceOpened` binds the group incarnation to
+its store ID in the catalog before the host lets the runner serve. A first open at genesis
+also records the activation the runner installed, replacing the empty-store selection 0.
+Later serving starts, including probes and candidates, reopen
+the selected store under its lock and check that ID before activating or serving. If the
+registered directory is empty because its mount is missing, the fresh store has a different
+ID. The launcher logs both IDs and the place refuses to serve. Restoring the original store
+allows the group to start again.
+The platform host's catalog keeps the attempt's pending row from before the candidate's start
+to the cutover's decision, with the exact cutover command it sent; a new session sends that
+command again and the launcher answers it from what it kept, so a host lost at any point in
+the cutover installs NEW at most once (RUNNER-SPEC §14.3 "Across sessions").
+
+**Hot deploy.** `hirsel deploy R --code-store DIR` admits R, fetches what is missing, assembles
+with the host's installed toolchain for the recipe's backend and target, and publishes the
+assembly record and the pending record, in that order. All of this happens before the preview
+and before the old place exports, outside the write pause. A refusal or assembly failure stops
+the deploy before anything is touched. The preview, the prepare child and the cutover all use
+the attempt's one assembly record: the preview runs that record's image with the recipe's
+`n_place` and grant bindings; the prepare child is given that image's digest; and before the
+host accepts the import it checks that the prepared target's `Describe` and release record are
+the ones the preview reported for that record. For a prepared row build, OLD releases the write pause on drift. The host counts the
+restart against `evolve.rounds` and exports while OLD serves. For other plans OLD's first
+drift is retried once and keeps the record: the deploy row returns to `Preparing` at a fresh attempt, OLD exports again under its
+original [`host.operator.cutover_pause_ms`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-operator-cutover-pause-ms), the prepare child and import run again with the preview's `Describe` and
+release, and once the discarded candidate has ended the new one starts at a new generation; that cutover keeps the original pause
+deadline. A drift of the retried attempt fails the deploy (`drift`). The row records that the
+retry is spent, so a host restarted after it re-sends the retry's cutover unchanged. The write pause keeps hot deploy's own checks (attempt and prepared
+digest, store identity, version and activation, capacity, and the deadline), and no fetch,
+assembly or closure walk runs inside it. The deploy reports the fetch time, the assembly time
+and the write pause as three separate figures. The write pause starts with the first cutover
+request. If OLD held a write during the pause, the host finishes the report when NEW's wire
+writer confirms that it flushed the first durable write outcome. Otherwise the pause ends at
+NEW's Ready. If NEW exits or retires without flushing a durable write outcome, its Ready ends
+the pause. The host can serve another deploy while a report waits for this notice, and the
+report wait has no deadline. A recorded digest is recovered from its retained bytes and never
+by assembling again.
+
+Laws: `grant_binding_order`, where a launch that reports which directory each `Dir` parameter
+received gives the given paths, and exchanging them exchanges the reports; `assemble_is_build`,
+where `hirsel build` and `publish` followed by `build --recipe` give byte-identical executables
+on one toolchain, as agreement only; `assembly_environment`, where a change of runtime archive
+or of a builtin's semantics number under one R gives another fingerprint and never a cached
+image; `admit_refuses` covers each refusal above, and nothing is assembled until all checks
+pass; `shared_digest`, where two recipes sharing one digest and one recipe with two digests
+each keep their own record, bytes and allowance through a host restart and a collection;
+`site_only_change`, where a moved comment keeps every address, changes R, and the failure sites
+reported move with it. The deferred PACK-17 law `serving_image_has_no_replay_code` checks that the serving executable's symbols
+and data hold no object reached only from a `Replay` export and its dormant Places hold no
+per-Place replay state (PACK-17); `replay_export_roles`, where a `Replay` export with a
+parameter, a `waits` factory, a recipe with a foreign leaf and a `Replay` export, and two
+exports with one name are each refused, a `place`-bit program with no `Replay` export builds,
+a zero-parameter `main` listed as `Replay` is refused as a role mismatch, and a `Publish`
+export with a capability parameter or a grant binding is refused;
+The oracle of each is the hand-derived
+outcome stated here.
+
+Version note (2026-11-21, deploy trust): the recipe lists grant bindings by parameter instead of
+sorted grant strings, and object lengths; admission is bounded before the host asks for
+objects; a raw R is the caller's attestation; assembly records replace one record per digest;
+and host stores follow the publication order above. Pre-1.0, no recipe had been published, so
+nothing migrates.
+
+## Content-addressed publications
+
+**CAC-1. Closure bundle.** A package archive, a code publication export and a retained
+incident export use one envelope. Its fields, in order, are the eight ASCII bytes
+`HIRSCLOS`, version byte 1, the typed root, a nonzero entry count, and that many
+entries. A typed key is one kind byte followed by the 32 digest bytes. An entry is
+its typed key, its payload length in bytes and its payload. Counts and lengths are
+minimal unsigned LEB128 for u64. Entries are in strictly increasing byte order of
+typed key. The root occurs exactly once. The last payload ends at end of input.
+
+| Kind byte | Payload and digest |
+|---|---|
+| 0 body, 1 annex, 2 group, 3 recipe, 4 foreign archive, 5 value | The canonical object bytes and digest of that kind under [release admission](#release-recipe-and-host-assembly). The recipe key is R. |
+| 6 library | One Zstandard frame under [Packages §7](https://hirsel.ai/docs/v0.4.4-pre/spec/packages.md#7-package-archives-fetching-and-the-store). The key is P over the expanded C under [Packages §1](https://hirsel.ai/docs/v0.4.4-pre/spec/packages.md#1-canonical-library-content). |
+| 7 incident | The assembly-record digest followed by the tape digest, each 32 bytes. Hash the concatenation as one part under `hirsel.retained-incident.v1` with PROG-10 framing. |
+| 8 assembly record | The assembly record's four digests in order (R, toolchain fingerprint, image digest, resolved native link closure), followed by a byte (0 ordinary, 1 recording). Hash the payload as one part under `hirsel.assembly-record.v3`. |
+| 9 recording image, 10 tape | The exact file bytes, keyed by ordinary SHA-256 within each kind. The tape has the [recording format](https://hirsel.ai/docs/v0.4.4-pre/recording.md#format). |
+| 11 package lock | The exact `hirsel.lock` bytes, keyed by ordinary SHA-256. Its closure is one library entry for each published root the lock pins ([Packages §7](https://hirsel.ai/docs/v0.4.4-pre/spec/packages.md#7-package-archives-fetching-and-the-store)). |
+
+Only library, recipe, incident and package lock are bundle roots. An unsupported envelope version,
+kind or root kind refuses as `Unsupported`. The recipient checks the expected root
+kind and digest supplied by its caller. Re-encoding a library frame preserves P.
+The envelope carries no invocation grant, publisher credentials or Store hold.
+
+**CAC-2. One verifier.** Every bundle consumer runs the same exact-closure verifier.
+It checks lengths against the receiving operation's byte, count and decode limits
+before allocation and during expansion. A limit gives an explicit resource refusal.
+It verifies each typed digest and canonical payload and derives the required set
+from the root. Each member comes from the bundle even on a warm host. Missing, extra,
+duplicate, out-of-order, malformed or wrong-kind entries refuse before admission.
+
+- For a library, follow every exact and floor binding at its tested P. Check the child's
+  identity and exclude toolchain bindings. Registry admission also checks floor history
+  and the compiler interface under [Registry §2](https://hirsel.ai/docs/v0.4.4-pre/spec/registry.md#2-compiler-admission).
+  The resolved lock, including any floor substitution, follows [Packages §8](https://hirsel.ai/docs/v0.4.4-pre/spec/packages.md#8-hirsellock).
+- For a recipe, use the per-export typed reachability and binding checks of release
+  admission, including paired annexes, bound values and the selected foreign artifacts.
+  Compare the union with the recipe inventory and bundle entries. A recursive group's
+  internal links belong to that group. One entry suffices for an object shared by exports.
+- An incident reaches its assembly record and tape. The record reaches its recipe and
+  recording image. The fingerprint identifies the assembly environment. The recording
+  pin for the affected start binds the tape's recording ID to this assembly at capture.
+  Exact incident replay checks the tape's recorded image and build digests under CAC-5.
+
+Pack writes a library bundle from canonical objects. Archive, URL and Git admission use
+the same reader and verifier. Recreate an unsupported archive from its source objects.
+The confined registry worker supplies its explicit inventory of expanded library objects
+to CAC-2. A retained recipe is admitted directly from its bundle. Local recipe
+admission and the launcher's missing-object exchange supply the
+typed recipe inventory to CAC-2. A cache can supply bytes for a listed object. The
+verifier never discovers unlisted members through the cache.
+
+### Store holds
+
+**CAC-3. Authority over copies.** The registry controls distribution of its public copies
+under [Registry §4](https://hirsel.ai/docs/v0.4.4-pre/spec/registry.md#4-bucket-commit-and-recovery). The package cache owns its
+verified entries and can evict them. A Store owns the closure it explicitly agrees to
+hold. A registry takedown denies fresh distribution even if another Store holds the same
+bytes. Cache eviction, registry status and release of a hold each affect only their own
+authority. Import into a different Store requires its own admission and acknowledgement.
+Scoped Git acquisition uses [GIT-1](https://hirsel.ai/docs/v0.4.4-pre/spec/packages.md#git-sources) independently of registry availability.
+
+**CAC-4. Durable hold.** The Store retain receiver runs CAC-2 against the owner-authorized typed root.
+It calls the Store with one in-process argument containing the admitted root and its
+canonical entries in typed-key order. The Store requires write authority. On success the Store returns a reference identifying this hold in
+this Store. It acknowledges only after the closure and its hold survive recovery.
+Every admission refusal precedes acknowledgement. Until the owner explicitly releases
+the hold, collection preserves every member through recovery and loss of the source,
+launcher roots or local caches. Export under a live hold produces a self-contained CAC-1
+bundle. An authorized resolution racing release either acquires the entire closure for
+that operation or answers `RevisionUnknown` before dispatch. After release commits,
+every new resolution of that reference answers `RevisionUnknown`, including after
+recovery or a new hold on the same root. Releasing one hold preserves every other hold.
+In a Directory Store the durable MANIFEST decides the hold and its charge together.
+A cut before that decision leaves both absent. A cut after it preserves both even
+when the reply is lost.
+
+The Store reports held bytes per reference as the sum of the canonical object lengths
+reachable from it, once per typed key (expanded C for a library). Two holds can report
+the same bytes. The Store charges shared objects once as ordinary Store data and
+charges each hold's rows. A closure may span multiple ordinary Store value rows.
+If the ordinary Store data budget cannot fund a hold, the Store refuses the hold
+before acknowledgement. The operator sets retention duration, payer, caps and
+availability terms outside Hirsel.
+
+### Restore and invoke
+
+**CAC-5. Restore, invoke and replay.** A supported host can restore a retained R
+under ordinary release admission. Only a publisher authorized by the owner for that
+publication may bind its checked file-derived exports. The caller needs separate owner
+authorization for the selected export under [Exports](#release-recipe-and-host-assembly). Discovery
+may return a name. Dispatch resolves the live hold and the exact (R, name, Publish)
+row, including member identity, address and closed signature, before calling through
+its compiler-checked [PACK-15 adapter](https://hirsel.ai/docs/v0.4.4-pre/spec/packing.md#pack-15-the-typed-export-adapter).
+The selected member runs on typed arguments without activating the release's main.
+The host refuses a private sibling before dispatch even with its correct address and
+a signature equal to the export's. It also refuses a Serve or Replay row presented as Publish. Importing bytes confers no publisher or invocation authority.
+The compiler worker takes the acquired CAC-1 recipe bundle and exact export
+selection as its only program inputs. The receiving host admits its local compiler's
+native module under [PACK-1](https://hirsel.ai/docs/v0.4.4-pre/spec/packing.md#pack-1-trust).
+
+### Retained incident replay
+
+Store retain currently refuses kind-7 incident roots. Incident retention and import
+require CAC-2 admission for the recording assembly, image and tape.
+
+Incident retention uses a complete Run tape from an explicitly recorded start
+while its launcher pin resolves. The tape's recording ID selects the assembly.
+The recorded launch digest must match the assembly's recording image. The Store
+acknowledges the kind-7 incident root and its closure under CAC-4. Kind 10 is the
+tape member. The hold preserves all replay inputs independently of the launcher pin.
+The bundle includes the full tape and carries the same [credential handling
+requirements](https://hirsel.ai/docs/v0.4.4-pre/recording.md#credentials).
+
+The receiving owner verifies the whole bundle and approves the exact assembly
+under the receiving host's native trust before importing it. The owner authorizes
+the image again at replay. The host matches the tape's recorded launch digest
+against the verified image before starting the image's tape reader. The reader
+refuses a different build digest or an unsupported tape layout. It supplies the
+recorded inputs and checks the outcome under [Recording](https://hirsel.ai/docs/v0.4.4-pre/recording.md).
+An entry's reply-recovery choice creates no incident and captures no tape.
+
+## Preview launch
+
+*(Note: `hirsel build --manifest` and `hirsel manifest show` are built; the standalone `hirsel preview` (planned)<!-- doc-ref: planned --> and `hirsel confirm` (planned)<!-- doc-ref: planned --> CLI verbs below remain unbuilt.)*
+
+`hirsel preview --exe NEW NEW.manifest OLD.manifest` (planned)<!-- doc-ref: planned --> compares two releases
+without a store, a listener or a write grant. It refuses with exit 2 when NEW's
+launch digest differs from NEW.manifest's, or either is unavailable. It then
+runs NEW as a child in preview mode, with the same deadline, kill and reap as
+describe. The child's arguments are the private prefix `--hirsel-preview`<!-- doc-ref: external --> and
+`--hirsel-n-place=<bytes>`<!-- doc-ref: external -->. It reads OLD's `List[Exported]` on stdin, bounded
+by the allowance. It runs `place` under `n_place` and answers each old entry,
+in OLD's order, with the session's own answer to a Hello `Want`, `answer_want`
+(RUNNER-SPEC §12.2). It writes one `Preview{describe: Describe, release: Bytes,
+answers: List[Entry]}` and exits 0. Its errors are describe's, with the same
+exit 2. With an empty old list it is how `hirsel build --manifest` reads a
+release.
+
+The CLI prints, per old entry, `unchanged` (`Ready`), `resolvable` (`Resolve`)
+or `gone` (`Gone`); then each NEW entry whose key is in no old entry as `new`;
+then the grant strings added and removed, and any change of target, root limit
+or `n_place`. It gates nothing: it exits 0 whatever the differences are. It
+compares entries, not schemas: `hirsel check --against REV|live[:GROUP]` plans
+NEW's schema against a Store written at a revision or the served group's live
+Store ([Checking packages](https://hirsel.ai/docs/v0.4.4-pre/spec/cli.md#checking-packages)).
+
+`hirsel confirm MANIFEST ADDR` (planned)<!-- doc-ref: planned --> reads `GET /hirsel/status` at ADDR under an
+absolute deadline, 10 seconds by default (`--confirm-timeout`<!-- doc-ref: planned -->), and prints
+`confirmed`, `not ready: <phase>` (a 503), `not listening`, `different:
+<fields>` or `unknown` (an empty digest on either side, with the other fields
+equal). It exits 0 only for `confirmed` (RUNNER-SPEC §12.2).
+
+Laws: `preview_is_placed` (RUNNER-SPEC L31) checks the preview's answers against
+a live session's `Placed` answers for the same list; `manifest_exact` (L35)
+checks the grants, the root limit and `release`; `confirm_identity` (L32);
+`place_run_bounded` also covers the preview child, which observes no store or
+listener.
+
+## Dry run and dev loop
+
+*(See RUNNER-SPEC v2.45 and STORE-SPEC v2.57.)*
+
+`hirsel store rehearse DIR --release NEW` opens a private copy-on-write image of the place's offline store at DIR, runs NEW's `schema` in mode `Migrate` against it, and prints the release's evolution plan (STORE-SPEC §1.2 "The evolution plan"): the sizes the Store planner derives for the place's root limit with any `Shortage`, each value schema it appends with the rows that stay in their stored schemas, each table and index the declaration adds, drops or renames, each backfill with its row count, a `refuse` line for each refusal with its code, collection, field path, stored schema number, row count and remedy, and last whether the previous release still opens the store after activation. It commits nothing to DIR and exits nonzero when the activation would fail. `hirsel dev` (below) activates each edit through the ordinary install and reopen. Neither verb has a mode the serving path lacks: both run the ordinary place open (RUNNER-SPEC §6). Each backfill line names why the index rebuilds (`new index`, or the inputs whose revision changed). A store another process holds exits 75. `hirsel store verify DIR --release EXE` and `hirsel store repair DIR --release EXE` start the release the same way, verify on a copy and repair on DIR itself; `hirsel store snapshot [DIR] --release EXE -o FILE` and `hirsel store rehearse --snapshot FILE --release EXE` start it the same way for a catalog snapshot (a served group's is `hirsel store snapshot --state S --group G -o FILE` over the operator socket, operator Ask 22, and starts no release) (STORE-SPEC §1.2 "The catalog snapshot (SE-R2)"): the release writes the snapshot of a copy of DIR, or with no DIR declares its `schema` on an empty Memory store and writes that store's, after the header `hirsel store snapshot`; and it plans against a snapshot the driver puts in an empty directory as `catalog.snapshot`, printing the dry run's report without the `store sizes` line. Launch word 20 says which (0 serves, 1 dry-run, 2 store verify, 3 store repair, 4 store snapshot, 5 release snapshot, 6 snapshot dry-run; any other value is refused), and [STORE-SPEC §15.6](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/core/programs/store/STORE-SPEC.md) has what verify and repair do. A store holds no recorded calls (RUNNER-SPEC §7), so no verify, `Status` or report claims replay availability for one. There is no tape check: re-running a served call is a replay of a recorded serving start (`hirsel tape replay`, [RUNNER-SPEC §7](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/core/programs/runner/RUNNER-SPEC.md#7-recording-r5)), and launch word 27 is unused.
+
+Backfill counts give the source rows read and the rows emitted into the
+preview image. A unique backfill reports the first duplicate by encoded
+index key, then the first two encoded primary keys for that key, in an SE301
+`refuse` line. The plan keeps the first row in its scratch index so it can check
+later declarations. Any refusal makes the rehearsal exit nonzero.
+
+Dry run takes the Store's lock while it captures the private image. It
+refuses a store held by another process. The candidate uses the root limit
+embedded in the executable and the same Store sizing overrides it would use
+when serving. Arguments after `--` go to the candidate.
+
+### The dev loop
+
+`hirsel dev` keeps one Place serving while the developer edits its sources. Dev owns the
+public listener and the Store directory it opened for the session. A compatible edit of a packed
+Place stages its checked module in the running executor and activates it at that Place's Store
+writer. A dedicated Place uses ordinary install and reopen ("Place activation"). The Store
+persists across dev sessions.
+
+Dev holds the public listener while it rebuilds and replays each client's Hello and
+Subscribe after the next Place serves. An upgraded Runner connection wakes when either
+socket has a frame or closes, when the active release changes, and when the proxy shuts
+down. It forwards ready frames in both directions. A workspace can declare TS/ESM and
+Swift outputs for each serving Place in its package manifest.
+
+| Form | Does |
+|---|---|
+| `hirsel dev [SERVER] [--member NAME] [--link] [--store DIR] [--fresh] [--set place.n_place=BYTES] [--json]` | Runs the loop. |
+| `hirsel dev wait [SERVER] [--json]` | Waits for the selected edit to settle. |
+| `hirsel status [SERVER] --context dev [--json]` | Reads the current session. |
+| `hirsel dev stop [SERVER]` | Stops the loop for the package. |
+
+`SERVER` is a package directory with a server entry and defaults to the current directory.
+The loop also accepts `--set build.root_limit=BYTES` and the build options `--grant`, `--dir`, `--backend`,
+`--libraries`, `--runtime`, `--source-core` and `--source-std`, and passes arguments after `--`
+to the place. With `program: Some(Program(…))`, dev uses the usual build rules for
+[`Program.grants`](https://hirsel.ai/docs/v0.4.4-pre/spec/hcfg.md#program) and command-line grants. Otherwise dev puts the
+store's `--dir` first, followed by the user's `--dir` and `--grant`, and adds `Clock`,
+`Random`, `Tasks`, `Process` and `Stderr`. It also adds `Net=Listen 127.0.0.1/32 0-65535`
+unless the user gives a `Net` grant. See [`build.root_limit`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#build-root-limit)
+for the dev profile's root allowance.
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--store DIR` | use this existing or new store directory; dev never deletes it | the current dev-owned generation |
+| `--fresh`<!-- doc-ref: planned --> | start a new dev-owned store generation; refused with `--store` | off |
+| `--json` | one JSON object per line on stdout and nothing else there | off |
+
+At a workspace root, [`Workspace.dev`](https://hirsel.ai/docs/v0.4.4-pre/spec/hcfg.md#workspace-dev) declares
+which members to serve.
+
+Dev starts every declared member. Repeat `--member NAME` to select a subset.
+Each selected peer must also be in the subset. A serving member with a valid Place key
+is reachable on its public listener at `/place/<key>/hirsel`. Dev edges also route
+`/place/<key>/` to selected Places unless the edge declares a route at that prefix.
+A more specific edge route takes precedence.
+
+**Addresses.** Dev has no fixed port. Every listener it binds, the public listener, the
+inherited listener behind the public proxy, the `--link` relay and each dev edge, binds `127.0.0.1` port 0,
+and the OS assigns the port. Two sessions from two checkouts therefore run side by side on
+one host. Dev binds every selected member's listeners before it starts any member, and an
+address stays the same for the life of the `hirsel dev` process, across rebuilds and
+restarts. A member adopts the inherited listener by listening on port 0, under a listen
+grant that permits port 0. Dev reports each address in three places:
+
+- **stdout.** When a Place first serves, dev prints one line per client-facing service:
+
+  ```stdout
+  hirsel dev listen service=SERVICE address=127.0.0.1:PORT place=NAME
+  ```
+
+  `SERVICE` is `public`, or `link` under `--link`. `NAME` is the dev member key, or the
+  package directory's name outside a workspace, and runs to the end of the line. With `--json` the
+  same facts arrive as one `address` record per service, with payload
+  `{"service":SERVICE,"address":ADDRESS}`.
+- **Dev state.** `SERVER/.hirsel-dev/addresses.json` holds
+  `{"place":NAME,"public":ADDRESS,"link":ADDRESS|null,"edges":{EDGE:ADDRESS},"session":ID,"pid":PID}` from the moment
+  the listeners are bound. Dev removes it when the session ends. A file whose `session` does
+  not match the live session's is left over from a session that did not end cleanly.
+- **Status.** The live session's `hirsel status SERVER --context dev` reply carries the same
+  `addresses` object.
+
+**Edges.** A [dev edge](https://hirsel.ai/docs/v0.4.4-pre/spec/hcfg.md#dev-edges) is a further client-facing listener, bound like
+the others before any member starts. It sends each request to the backend of the member its
+longest matching route names, exactly as that member's own public listener would: the same
+hold while the member rebuilds or restarts, the same session replay for a Runner Place, and
+bodies, streamed responses and WebSocket upgrades passed through. It keeps the browser's
+`Origin` and `Host` headers. A request to a plain member that is not a WebSocket upgrade
+ends its connection, so the browser's next request is routed again. Dev reports each edge:
+
+- **stdout.** Once bound, one line per edge:
+
+  ```stdout
+  hirsel dev listen service=edge address=127.0.0.1:PORT edge=NAME
+  ```
+
+  With `--json`, an `address` record whose subject carries `"edge":NAME` in place of
+  `place`, with payload `{"service":"edge","address":ADDRESS}`.
+- **Dev state and status.** The `addresses` object of every member an edge routes to
+  carries `"edges":{NAME:ADDRESS}`. A member with no edge has `"edges":{}`.
+
+A `Peer(NAME)` argument supplies the named member's or edge's public socket address, and
+`Origin(NAME)` supplies `http://` followed by that address. A member may name itself.
+Program arguments after `--` require one selected Place and follow its member arguments.
+Among them, an argument that is exactly `{listen}` becomes the Place's own public address
+and one that is exactly `{origin}` becomes `http://` followed by it, so
+`hirsel dev -- --origin {origin}` admits the page dev serves. A member runs in its
+package directory unless `workdir` names another directory relative to the workspace root.
+Explicit `--link` and `--store` apply to a single selected Place.
+
+Each member has its own compiler and watcher. Dev builds a Place module for its pack host
+or an executable for a dedicated process. A plain member is ready when its process starts and is still
+running. It receives the inherited listener and program arguments. The public
+proxy passes its traffic through as bytes. Dev rebuilds and replaces the process
+on edits and reaps it on exit or shutdown. A rejected edit keeps the current
+process running.
+
+A Runner Place completes the Store-open handshake before it serves. A packed Place's
+opening and staging replies report the Describe the checked registration produced. Its
+executor receives the pinned Store directory as a descriptor on the pack-host socket.
+TS/ESM and remote Swift packages for Places are written to workspace-relative output
+directories on first activation and when the serving image changes. The remote client
+validates the image digest during its handshake, including after a body-only edit.
+A rejected edit leaves the preceding generation and its SDK serving.
+If a child exits, dev reports `PlaceCrashed` and restarts its serving image on
+the same listener. A Place also reopens its store. A child that exits 103 (`NOT_STARTED`,
+a startup refusal such as an unset Secret source) is not a crash: dev reports `NotStarted`
+and does not restart it, because the same inputs would be refused again. The refusal text
+appears once, and the next edit to a watched input starts the Place once more. Before acknowledging the Store or
+attaching ingress, dev and production validate the opening report against the selected
+activation, Store ID, registration binding and allowance. A recovery open with missing
+or conflicting evidence is refused. Successful recovery reports `Restarted`.
+JSON snapshots and events name the member in `subject.place`. Each member
+numbers its own edit attempts. The terminal end record covers the session.
+Use a member directory for status, edit receipts and control. Stopping any
+member stops the session.
+
+The control forms use a private, UID-checked Unix socket in the operator's runtime
+directory. Its name is derived from the selected package directory's identity.
+
+**One allowance.** A describe has no `PlaceConfig`, so dev cannot learn `PlaceConfig.n_place`
+without opening the store. Dev therefore passes the allowance explicitly on every Place launch
+from [`place.n_place`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#place-n-place), and prints it in the
+`serving` line. Supply the same policy for an existing release and its dev session.
+Serving and install launches pass the allowance and forwarded native options
+before the dev store selector. The program reads the arguments after that selector.
+
+```text
+<exe> --hirsel-n-place=N [--hirsel-store-id=ID] [--hirsel-install-predecessor=DIGEST] <forwarded native options…> --hirsel-dev-store <program arguments…>
+```
+
+The store's `Dir` grant takes the first grant position whatever `--dir` values the user
+supplies. The compiler's store is a separate directory and is never the place's store. Dev's
+install releases every held run, so a run in flight across a rebuild continues on the new code
+at its next attempt (RUNNER-SPEC §14.6 "The activation fate"). The fate rides on the install
+launch itself: the runner maps dev's predecessor install to the fates `all: Release`. So dev
+passes no `--hirsel-held`<!-- doc-ref: external --> word and refuses one among the program arguments, as it refuses a
+launch selection.
+
+**Identity.** Dev compares identity digests (RUNNER-SPEC §6 "One identity") computed from
+`Describe` by a driver port of the runner's `identity_digest`. The port's oracle is a vector set
+the runner package emits, `(describe bytes, identity digest)`, for a default allowance, a
+nondefault allowance, an HTTP-binding change, a slot-schema change and a backend-only change.
+Dev never treats `Describe.digest` (the executable digest) or `Status.release` (the exported
+list's digest) as the identity.
+
+**The dev directory** is `.hirsel-dev/` in `SERVER`:
+
+| Path | Content |
+|---|---|
+| `dev.lock` | `flock` held by the running loop for this package |
+| `stores/<G>/` | dev-owned store generations. `<G>` is a decimal dev creates with `mkdir` and never reuses; each holds a `.hirsel-dev-owned` marker written at creation |
+| `stores/current` | a regular file naming the current `<G>`, written by temp file, rename and parent sync |
+| `gen/<N>/place` | Immutable modules or executables. Dev keeps the active artifact and both artifacts of an unresolved activation. |
+| `state.json` | The Store path and identity, the active artifact, and pending activation intent. Dev reopens the Store to prove the winning activation. |
+
+**Per-store supervisor lock.** `dev.lock` excludes only this package's loops, and another
+package's dev can name the same store with `--store`. Dev records its PID in
+`hirsel-dev/<st_dev>-<st_ino>.lock` and locks that file in the runtime root selected
+as for [the resident compiler](https://hirsel.ai/docs/v0.4.4-pre/spec/cli.md#resident-compiler), with `/tmp/hirsel-dev-<uid>/`
+as its last fallback. Dev also locks a private descriptor of the store directory for its
+whole life so a second dev on the same store refuses even with a different runtime root.
+Other writers are fenced by the store's own `LOCK` and by the install's predecessor check
+(rule 6).
+
+**States.** A **receipt** is the SHA-256 over the canonical list of `(path, content digest)` of
+every input a build read, plus the digest of the compiler executable that served it. The build
+returns it, on failure too. Content digests come from the bytes the build captured, never from
+file metadata, and the build compiles the same capture it hashes, so a tree that goes A, B, A
+during a build yields the receipt of the bytes compiled.
+
+| State | Serving | `--wait`<!-- doc-ref: planned --> |
+|---|---|---|
+| `Building` | the previous generation, if any | blocks |
+| `Swapping` | nothing; connections wait (rule 10) | blocks |
+| `Serving` | generation `g` | 0 at the success observation |
+| `Unchanged` | the current generation | 0 at the unchanged observation |
+| `Broken(build)`, `Broken(discover)` | the previous generation, if any | 1 at the failure observation |
+| `Broken(migration)` | OLD, reopened | 1 at the failure observation |
+| `Broken(start)`, `Broken(crashed)` | nothing | 1 at the failure observation |
+| `RecoveryPending` | nothing; dev makes no serving claim | 1, with both identities |
+
+Rules:
+
+1. **Start.** Take `dev.lock`. The store is `--store DIR`, else the generation `stores/current`
+   names, else a new generation; with `--fresh`<!-- doc-ref: planned -->, always a new one (rule 11). Take the per-store
+   supervisor lock, bind the listener, build and describe. Then start the candidate with a
+   plain reopen (no selection) through the launcher's child path with the host channel. On an
+   empty store that is genesis. A `PlaceOpened` reply proves the store holds this identity and
+   writes nothing; dev records the store ID from it. Only a `PlaceCurrent(version, read)` reply
+   leads to an install: the store holds another identity, `read.binding`, and dev installs with
+   it as the expected predecessor and `read`'s store ID as the expected store (rule 6), whether
+   or not `state.json` locates an executable for it. A held store,
+   corruption, `IdentityUnknown`, a failed readiness probe and a missing proof are each their
+   own `broken` cause and never lead to an install. `state.json` is updated after each typed
+   outcome; a crash before the update leaves a stale locator, and the next start's plain reopen
+   decides.
+2. **Change detection.** The watch set is the build's input set: every file workspace discovery
+   reads (manifests, `[sources]`, `tests.sources`, foreign archives) and the directories that
+   hold them. Dev watches the directories containing source paths and symlink targets.
+   Linux uses inotify directory notifications. Darwin also watches the file vnodes for writes.
+   Watches survive a failed discovery. Dev reconciles after queue overflow, invalidation
+   or replacement of a watched directory, and [`host.dev.rescan`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-dev-rescan)
+   bounds the interval between workspace rescans. A new file reaches the build only when a manifest names it. Events
+   only wake the loop; the receipt decides.
+3. **Start.** The first observed change starts a cycle. Dev waits for no quiet interval.
+4. **Supersede.** A change observed during `Building`, up to the start of `Swapping`, ends the
+   cycle `Superseded`: the candidate is discarded, never activated or reported `Failed`, and dev
+   captures again and starts the next cycle at once. A change during `Swapping` never cancels
+   the swap. When it settles, dev captures again and runs another cycle if the capture differs
+   from the receipt. Settlement is serialized with child exits and SDK publication.
+5. **Three-way gate.** Against the serving generation:
+   - the same program as the serving image: the executable, without its embedded source
+     text, would be byte-equal to the serving one, its site table included, so every site
+     keeps its path, line and column. Dev decides this from the captured build inputs,
+     reading each source file as its tokens with their lines and columns: an edit to plain
+     `//` comments or trailing whitespace that moves no token is `Unchanged`, and one that
+     shifts any token restarts the Place. Dev reports `Unchanged` before checking or
+     producing an executable. If the inputs differ, dev reuses clean parses
+     with matching captured bytes, parse mode and codec derivation inputs. It binds their
+     file-local names to the current symbol table and attaches source sites to this occurrence. If the build produces the same
+     executable digest, dev discards the candidate and also reports `Unchanged`. In both
+     cases, the place keeps running;
+   - the same identity, another executable (a foreign archive, a backend option, a lowering
+     change): stop and reap OLD, start NEW with a plain reopen and require `PlaceOpened`
+     (rule 6a). No install runs. A refusal is `Broken(start)`, and dev reopens OLD as in rule 7;
+   - another identity: rule 6. An install always migrates and writes a new activation, so dev
+     never installs an identity the store already holds.
+   When staging a packed replacement, the launcher selects the checkout of the head
+   that owns the Store. Staging leaves OLD callable. The staged registration alone
+   supplies no proof of a Store activation.
+6. **Swap.** Record OLD's and the candidate's immutable paths in `gen/` and `state.json` before
+   the cut. Send OLD SIGTERM, poll at [`host.dev.poll`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-dev-poll)
+   for up to [`host.dev.stop_grace`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-dev-stop-grace), send SIGKILL, and reap it. Then install NEW
+   through the launcher's child path with two install words: the **expected predecessor
+   identity digest**, which the runner compares with the store's current activation binding
+   under `LOCK` before `schema` and refuses `InstallPredecessor(found)` on drift; and the
+   expected store ID (launch word 14), which the install checks. That install answers
+   `PlaceInstalled(v, _)`, `PlaceInstallRefused(cause)`, or nothing when uncertain, and the
+   launcher accepts `PlaceInstalled` without a target version. Dev never uses `InstallAt`,
+   whose target is the store's commit head, which advances with every commit. The install
+   settles every held run `Release` in its activation commit. Then:
+   - `PlaceInstalled(v)`: start NEW with a plain reopen; it must reply `PlaceOpened` at `v`;
+   - `PlaceInstallRefused(cause)`: rule 7;
+   - no reply, a nonzero exit without a reply, or a dead child: rule 8.
+
+   6a. **Ready.** A generation serves only when its own child has sent `PlaceOpened` on the host
+   channel and `GET /hirsel/status` answers `phase: "ready"` (not `paused`) with the expected
+   executable digest and allowance, within [`host.dev.ready`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-dev-ready); otherwise `Broken(start)`. Status and stop
+   answer throughout build, install and this wait.
+7. **Refused install.** The refusal is typed and came before the cut, so OLD's activation
+   stands. Dev reopens OLD with a plain reopen, requires `PlaceOpened`, and enters
+   `Broken(migration)` with the refusal and the install's stderr. If OLD's reopen is refused,
+   dev enters `RecoveryPending` instead of claiming OLD serves.
+8. **Uncertain install.** A failed install does not imply OLD reopens: after the durable cut a
+   lost proof can leave NEW current. Dev probes without installing: a plain reopen of NEW, and
+   if NEW is refused, a plain reopen of OLD. Whichever replies `PlaceOpened` is current and
+   serves (`Serving` for NEW, `Broken(migration)` for OLD). If neither does, dev keeps both
+   executables, reports `RecoveryPending` with both identity digests and the refusals, and makes
+   no serving claim. The next cycle probes again before any install. Dev never runs a second
+   install to resolve an uncertain one. The persistent-store guarantee covers a local directory
+   backing; on an objects@1 backing dev reports the backing at start and the probe rules of
+   "Hot deploy" apply.
+9. **A Place that exits by itself** produces a named crash event. Dev reaps the child and
+   reopens the same image with its expected store and activation. A successful restart requires
+   the serving proof in rule 6a. A refused reopen reports `RestartFailed`. Exit 103
+   (`NOT_STARTED`) is a startup refusal, not a crash: dev reports `NotStarted`, reopens
+   nothing, and starts the Place again only in the cycle of the next watched input edit (a
+   source, manifest or grant change). One rule covers every child exit, at launch or later.
+10. **Listener.** Exactly one acceptor per phase. Dev's parent keeps the public listener open
+    continuously. A Place child inherits no listener. Dev starts the platform host embedded in
+    its executable, or the one `--platform-host FILE` names, as an ingress Execution
+    ("Ingress rights"). Once a serving child's Store is accepted, dev sends the ingress a
+    duplicate of the listener with the Front end of that child's stream, under the generation
+    the child was started with ("Runner startup"), and reports the child serving after
+    the ingress has attached it. Dev attaches a child only after its predecessor's group has
+    stopped accepting, and a child is spawned only after its predecessor is reaped. When the
+    ingress ends, dev stops the Place it served and starts both again (rule 9). A program
+    that is not a Place inherits the listener as FD 3 with `LISTEN_FDS`. A connection that
+    arrives between OLD's reap and NEW's start waits in the listener's backlog. When nothing
+    will serve soon (`Broken(start)`, `Broken(crashed)`, `RecoveryPending`, or `Broken(build)`
+    or `Broken(migration)` with no place), a dev worker accepts and closes each connection so
+    that clients back off instead of hanging; dev stops and joins that worker before a child
+    takes the listener.
+11. **Fresh.** `--fresh`<!-- doc-ref: planned --> creates `stores/<G+1>/` with its marker, writes `stores/current` and
+    starts there. It deletes nothing at start. A later start removes an old generation only if
+    all of these hold: it is under `.hirsel-dev/stores/`; it was opened with `O_NOFOLLOW` and is
+    not a symlink; it carries the marker; it is not `stores/current`; its `LOCK` can be taken
+    without blocking, so no writer holds it; and it overlaps no source, SDK or compiler
+    directory. Removal never deletes a held `LOCK` inode, which would let a second opener lock a
+    new inode beside a live writer. A `--store` directory is never removed.
+12. **Stop.** Each Place and each compiler worker leads a separate process group.
+    Both watch the supervisor for process death. SIGINT, SIGQUIT, SIGHUP,
+    SIGTERM or a stop request to the dev supervisor ends the session. Each worker uses
+    rule 6's signal sequence to stop and reap its Place, then removes `dev.sock`.
+    The supervisor joins every worker before exiting 0.
+
+**Inputs fixed for a session.** The trees named by `--libraries`, `--runtime`, `--source-core`
+and `--source-std`, and the build options, are not watched. Changing them needs a dev restart.
+A replaced compiler executable is in the receipt, so it does trigger a cycle.
+
+**Clients across a swap.** Every open connection belongs to the child that accepted it and
+ends when that child stops.
+
+| Client | Unchanged surface | Changed surface |
+|---|---|---|
+| SDK client, bound Caller | closes, backs off, reconnects with the same Caller, resubscribes with new IDs and resends its pending recovered request with its original bytes. STORE-SPEC §1.8 decides whether it gets a retained reply, starts fresh or receives a refusal | one `Placed(Gone)` for any want makes the client `Incompatible` before it sends its pending call; nothing reloads the page unless the app's handler or the bundler does, in no guaranteed order |
+| SDK client, anonymous | a new Caller on reconnect, so a pending call settles `LocallyUnknown` and its effect may exist | as above |
+| Page reload | promises and room handles are gone; a new client with the durable stream reports recovery through its callback | as left |
+| Raw WebSocket, HTTP | the socket closes during the swap; a raw client needs its own reconnect, Hello, placement and subscriptions, and an HTTP request can lose its reply | as left |
+| SDK client, any Caller, after a wire revision change | — | its reconnect offers its old `hirsel.N` and the neutral `hirsel`, gets a 101 on `hirsel` and Close 4405, and ends as `Incompatible(4405)` with no backoff; a page reload seats a client of the new revision (RUNNER-SPEC §3 "Frames") |
+
+Dev prints no warning about anonymous Callers; the client explains `LocallyUnknown` when it
+happens. There is no `Upgrade` frame: a changed surface reaches the page as `Placed(Gone)` and
+then `Incompatible` (RUNNER-SPEC §6 "Matching an old client").
+
+<a id="browser-origin"></a>
+
+**Browser origin.** The runner's WebSocket ingress refuses an upgrade whose `Origin` header is
+present and is not `http://` + `Host`, under a launch option dev passes; a request with no
+`Origin` (a native client) passes. It defends a loopback place from pages of other origins in
+the developer's browser. The supported bundler topology is the bundler proxying the place's
+path: the page loads from the bundler (say `http://127.0.0.1:5173`) and the bundler forwards
+the WebSocket upgrade to the dev address keeping its own `Host` (Vite's `server.proxy` with
+`ws: true` and `changeOrigin: false`), so `Origin == http://` + `Host` holds. A page that
+connects from the bundler's port directly to the dev address is refused. There is no allow-list.
+
+**Proposed single-package SDK option.** `--sdk DIR`<!-- doc-ref: planned --> and `hirsel sdk ts` publish through one procedure, which
+defends DIR's parent against an externally supplied directory holding user files:
+
+1. **Lock.** Take a publisher `flock` on `<parent>/.<name>.hirsel-sdk.lock`, held to the end.
+2. **Stage.** Render into `<parent>/.<name>.next-<pid>` on the same filesystem and fsync every
+   file, the stage and the parent. A stage left by a dead publisher is removed under the lock.
+3. **Validate.** DIR must be absent, empty, or owned: a real directory (not a symlink) whose
+   inventory is exactly what the generator emits for the release its own `manifest.json`
+   names: the fixed files plus each entry's stub path and the directories those paths imply.
+   Any other file, directory or symlink is unknown. DIR must not contain or be contained by
+   `SERVER`'s sources, the dev directory, the store or the compiler store. Anything else
+   refuses with exit 2 and touches nothing.
+4. **Identical.** If DIR already holds byte-identical content, delete the stage and stop.
+5. **Publish.** Under the same lock validate again; a destination that changed since step 3
+   refuses. Rename the stage to DIR if DIR is absent, else exchange them with
+   `renameat2(RENAME_EXCHANGE)`. Fsync the parent, then remove the old tree, now at the stage
+   name. `EINVAL`, `ENOSYS` or `EXDEV` from the exchange is a refusal naming the filesystem;
+   there is no per-file fallback.
+
+The exchange publishes a pathname atomically; it is not a snapshot across opens. A reader that
+resolves files through DIR by path sees one generation per resolution. A reader that needs
+several files from one generation compares `entries.js`'s `identity.digest` with
+`manifest.json`'s `launch.digest` and retries the pass on a mismatch or `ENOENT`. In dev, steps
+1-3 run while OLD serves, and steps 4-5 after a successful install and before NEW starts, so the
+SDK never names a release that is not activated. Dev also publishes at genesis, on a plain
+reopen, and whenever DIR is missing or not current for the activated release. If publication
+fails after an install, NEW stays activated, dev reports `serving` with `sdk: "failed"` and the
+cause, and retries from NEW's describe on the next wake without reinstalling.
+
+**Output.** Once the first generation serves, stdout carries the address lines described
+under **Addresses**. Compiler output and Place diagnostics go to stderr.
+
+With `--json`, stdout carries NDJSON. The first edit produces a snapshot, later edit
+attempts and results produce events, and a controlled stop produces one end record.
+An edit receipt names the attempted edit, the active generation and any generation
+superseded by activation. An `Activated` receipt names the new generation. An `Unchanged`
+receipt names the current generation with no superseded generation. A compiler refusal
+reports `Failed` and leaves the previous generation serving if one was active. A `Superseded`
+receipt names the active generation, which a newer save's cycle replaces (rule 4).
+
+| Command | 0 | 1 | 2 | 75 |
+|---|---|---|---|---|
+| `hirsel dev` | the loop stopped | an error stopped the loop | usage or startup refusal | the store is held |
+| `hirsel dev wait [DIR]` | the selected edit activated or was unchanged | the selected edit failed | usage | the edit could not be observed, or a newer save superseded it |
+| `hirsel status [DIR] --context dev` | a live session answered | known unready with `--ready` | usage | no session or no serving proof with `--ready` |
+| `hirsel dev stop [DIR]` | the loop stopped | — | usage | no session or the stop could not be observed |
+
+**Refusals** are one block on stderr with exit 2:
+
+| Case | Text |
+|---|---|
+| another loop holds `dev.lock` | "hirsel dev is already running for <dir> (pid N)" |
+| another dev holds the store's supervisor lock | "hirsel dev is already supervising store <dir> (pid N)" |
+| another process holds the store | the store's own `Held` refusal |
+| `--fresh`<!-- doc-ref: planned --> with `--store` | `--fresh starts a dev-owned store; it cannot be combined with --store`<!-- doc-ref: planned --> |
+| `--store` or `--sdk`<!-- doc-ref: planned --> overlaps sources, the dev directory, the compiler store or each other | `<dir> overlaps <other>` |
+| `--sdk DIR`<!-- doc-ref: planned --> is not absent, empty or owned | `<dir> is not an SDK directory hirsel generated; it holds <first unknown entry>` |
+| the exchange is unsupported | `<dir>: directory exchange is not supported on this filesystem` |
+| `SERVER` has no server entry | the build's refusal |
+| run inside the resident compiler | `dev must run in the terminal process` |
+| an option dev does not take | `unsupported dev option` |
+
+**Laws** (the dev/add design's slices S1-S5; cases in the package-directory harness of
+`crates/hirsel-core-driver/src/test_run_native.rs` unless named):
+
+- data written in one session is read in the next (the store is not recreated);
+- changed code installs and unchanged code reopens, by the typed replies (`PlaceInstalled(v)`
+  then `PlaceOpened` at `v`; a third session `PlaceOpened` at the same `v` with no install);
+- a refused migration keeps OLD serving on OLD's data;
+- the three-way gate: an unchanged executable keeps the child PID, and a backend-only change
+  gets a new PID at the same activation version with no install;
+- destructive ownership (release gate): `--fresh --store X`<!-- doc-ref: planned --> refuses; a supplied store, an old
+  generation that is a symlink, lacks the marker, holds a live `LOCK` or overlaps sources is
+  never removed; a held `LOCK` inode is never unlinked;
+- the allowance and identity match the runner-emitted vectors, and a nondefault `place.n_place`
+  session reports it in `Status.n_place`;
+- fencing: a different writer's install between OLD's exit and NEW's install is refused
+  `InstallPredecessor`; a lost install reply after the cut probes NEW current and before it
+  probes OLD current, judged by a separate plain reopen afterwards;
+- watches see a rename-over, see a new file once a manifest names it, and an A, B, A edit during
+  a build serves B's receipt and then a further cycle serves A; a warm resident build equals a
+  fresh one-shot build of the same capture;
+- an SDK reader following the reader contract never pairs two generations; after a refused
+  migration `manifest.json` names OLD; publication never deletes user files (release gate);
+  publication after an install failure does not reinstall;
+- `--wait`<!-- doc-ref: planned --> right after an edit returns only once the edit serves; a broken edit exits 1 and its
+  fix exits 0; no loop exits 75; concurrent waiters each settle on their own capture;
+- swap recovery, replacing B24's same-socket assertion in `tools/tests/wire_admission.py`: a raw
+  socket closes across a swap with a retryable code; a fresh raw Hello with the old want is
+  answered `Placed(Gone)`; a regenerated client's want subscribes and reads the new value; an
+  unchanged want resubscribes on a new socket with new IDs and reads the current value. A bound
+  SDK tab's lost reply on both sides of the commit executes once (the stored reply returns after
+  it); an unapproved origin is refused and a native client without `Origin` admitted; a
+  connection queued between OLD's reap and NEW's start completes its Hello on NEW.
+
+## Platform host and launcher
+
+This section specifies how many programs from many authors are run on one machine. It was
+ratified as Agent Platform 2027, Topics 2 and 3 (2026-11-22). The launcher is built as
+`hirsel launcher` ("The launcher" below says which of its parts), and the platform host
+and its catalog as the store package's `platform` and `platform_main` modules. `hirsel up`
+starts the pair, and `hirsel deploy DIR`, `hirsel deploy` and `hirsel tape replay --state` are its
+operator clients ("The operator CLI" below). The cold-place wake contract they rely on is
+RUNNER-SPEC §14.
+
+### Authority groups
+
+An **authority group** is the unit a platform runs. One group is one program, one release
+recipe R, one set of grant bindings, one store, and while it is live, one process that holds
+that store. The group's name is its key in the platform catalog. It never changes, and no
+two groups share a store directory. A deploy replaces a group's recipe and keeps its name and
+store. Grants are approved per group at each deploy.
+
+- **One process while live.** At most one process holds the group's store (STORE's `LOCK`).
+  A hot deploy's prepare child opens only the export and the staged migration, never the
+  store. Preview and describe children open no store. So a cutover runs OLD's head, then
+  NEW's head, and never both. A second head is refused `Held` by the store itself.
+- **Tenants.** A **tenant** is a billing and quota owner. A tenant owns any number of groups,
+  and a group belongs to exactly one tenant. Groups of one tenant are separate by default. Two
+  agents that act for separately authorised principals are two groups, even when one tenant
+  pays for both, because one store and one process cannot keep their authority apart. Groups
+  share nothing: no store, no process, no grant and no listener. Where one group serves
+  another, it is a wire call between two places, under the callee's `Caller` policy
+  (RUNNER-SPEC rule 13).
+- **What an untrusted author submits.** An author whom the operator has not named a trusted
+  publisher submits source only. The platform publishes that source itself with the normal
+  checker, under its own compiler caches and package images and the limits of "Authority"
+  above (the launcher's `Source` input, "Publish and assemble" below). It never accepts a raw R, a code object or an image from such an author, because
+  the source checker enforces language-level capabilities, grants and module visibility beyond
+  CoreIR well-formedness (step 9 above). Admission refuses foreign code, an
+  `Exec` grant and a recording build for source submitted by an untrusted author
+  (FFI-1, EXEC-1).
+
+The Platform library's `add_restored_bucket_group` verifies a standalone Bucket successor with its
+caller's scoped object client. Enrollment refuses while the parent StoreId has a registered Catalog
+owner, including a group whose retirement is pending. The Catalog records the fresh StoreId,
+retained release binding, genesis claim pair and claim attempt before issuing the first Start.
+Route selection waits for a matching `PlaceOpened`, including the successor claim and its attempt.
+The caller supplies the launcher's Bucket backing.
+
+### Stack reconciliation
+
+A stack revision names an ordered set of root group operations and their dependency
+graph. Each root names the original canonical Begin or Register request and its
+SHA-256 intent digest. A class child still has its class identity and enters through
+its Hub's Places grant. A stack cannot list it as a root.
+
+On the Operator socket, `StackSave` compares the supplied predecessor revision with the
+catalog's current revision for the stack name. The catalog checks the child preconditions,
+unique names and request IDs, dependency types and acyclicity, listener and hostname
+ownership, Store directories, and the combined tenant group and edge route limits.
+The protocol accepts up to 64 roots and 256 dependencies. The plan supplies a positive
+parallel operation limit within its root count. A dependency may name an absent root
+only when declared optional. An invalid plan leaves child requests, routes and Stores
+untouched. The accepted revision digest binds the catalog identity,
+the previous revision, the ordered root intents, the dependencies and the parallel limit.
+The catalog commits this revision and all child identities before admitting any child.
+It may answer `AlreadyAt` when the current revision has the same ordered roots,
+dependency graph and parallel limit, and each root still selects the release
+recorded by that revision at the submitted input and policy. The answer carries
+the digest of the whole desired state. A revision with a release job goes through
+ordinary submission so each new job request can record its own completion.
+
+The client submits each child on its own ordinary deploy exchange with the original
+request bytes. The host checks the active stack revision before opening an operation or
+acting on a held approval. Open admission, preparation and cut operations count against
+the parallel limit. The regular tenant and host budgets still apply. The host checks
+dependencies when admitting a child. A `started` dependency requires a launched serving
+candidate for the upstream operation's selected release. `healthy` requires that the
+candidate also opened the selected Store and reached Ready. A cold selection and a
+serving predecessor do not satisfy these predicates. The status identifies a ready Place
+with a public route separately. Public route status records catalog and launcher evidence.
+Clients can probe external reachability separately.
+
+A root declared as a release job may satisfy `completed-job`. The operator records the
+job's durable result with `StackJobResult`, tied to the exact installed candidate and the
+digest of its completion receipt. Repeating the same receipt is idempotent. Another
+result for that job request conflicts. A required job needs success. An optional
+dependency with a failed terminal operation or a recorded failed job result may be
+skipped. A failed or uncertain job can be located by its stack revision and child
+request ID. The operator owns the job invocation and recovery of uncertain external effects.
+
+Each root retains its own grant and entry review. The operator can inspect or decide
+a held child by its qualified request ID. `StackDecide` stores a set of exact reviewed
+child digests and their held-entry fates in one catalog decision. A stale digest or a
+missing fate refuses the whole set. A resumed Begin or Register applies the queued
+approval only if it still matches the held plan and admission can proceed. A later
+decision stage has its own digest.
+
+`StackStatus` reports each ordered root's request ID, intent and decision digests,
+upload, admission, assembly, prepare, cut or terminal phase, original predecessor,
+assigned candidate and current catalog selection. Each selection names the incarnation,
+activation and assembly, and includes the process generation when known. Dependencies
+that block a root appear by upstream root name and predicate. On a partial failure
+the catalog preserves successful child installations and keeps the failed child's
+outcome. Resubmitting a committed child's request returns its recorded outcome. A
+nonterminal child resumes by the original request ID. An open child must settle before
+the desired revision can change. If terminal work needs replacing, publish a new desired
+revision with a new request ID for that root. Matching roots can retain their request IDs.
+The normal per-Store cutover and recovery protocol selects the writer throughout
+reconciliation.
+
+### The platform host
+
+The **platform host** is a Hirsel program. It is itself a place with its own store, and it
+runs under the launcher like a group, as the operator's group. Its catalog is ordinary
+tables of that store:
+
+- `groups`: per group name, its tenant, its working directory, its author class (trusted or
+  untrusted), its store directory and release memory allowance, its current assembly record
+  and activation version, its retained activations' assembly records, and its listener address;
+- `wake`: per group name, the one wake row of RUNNER-SPEC §14 (`Dirty(gen)` or
+  `Clean(Option[next_due])`) and its generation counter;
+- `deploys`: each pending deploy attempt and its assembly record (the "pending record"
+  above);
+- `pins`: per 16-byte recording ID, the 32-byte name of the assembly record the recorded
+  process runs and its expiry in Unix seconds. The host makes the row durable before it
+  starts the recorded process. A lookup at time `now` finds the assembly only while
+  `now < expiry`; an absent row, an expired one and one an operator removed are all `Gone`.
+  A store error is an error, never `Gone`;
+- `quotas`: per tenant, its limits on groups, live groups, bytes and deploy rate;
+- `classes`: per Place class, its Hub group and entry parameter, its approved template
+  assembly and child grant bindings, its child bound and count, its per-child memory, its
+  removal disposition and its 32-byte secret, with an index of the class's children by
+  `PlaceKey` ("Place classes" below);
+- `config`: the host's `max_places` and its other bounds.
+
+The host does routing, quotas, wake scheduling and deploy orchestration. It decides which
+group runs, when it starts and stops, which recipe a deploy installs, and which objects are
+still roots. It does not compile, assemble or spawn. It asks the launcher for those
+over the launcher's control socket.
+
+**Bounded workers.** "10,000 listeners" means 10,000 groups that are durably registered and
+wakeable. It does not mean 10,000 processes. At most `max_places` groups are live at once
+(RUNNER-SPEC §14.2). A group that is not live costs a catalog row, a wake row and one
+listening socket that the launcher holds.
+
+**Routing.** Each group has one TCP listener, created by the launcher when the group is
+added and held by it for the group's whole life. The host-side Front accepts HTTP and
+SSE and dispatches through the serving Place's router in either executor. The group's
+listening descriptor stays at ingress, so the accept queue outlives the child. Cutover and a restart therefore
+lose no connection that is in the backlog. A connection to a group that is not live waits in
+that backlog. This holds across a child's end and a host restart; a launcher loss loses
+the backlog with its only holder (RUNNER-SPEC §14.5). The launcher reports the first readable listener of a cold group to the host
+as `Arrived(group)`, and the host wakes the group (RUNNER-SPEC §14.3). Clients find a group's
+address from the host's routing table. The host never proxies bytes.
+
+**Running the host.** The launcher starts the host as its first group. Its granted `Dir`
+is its store. Its arguments are the Unix root label, the path to the launcher's control
+socket, `max_places`, `idle_ms`, and the operator socket's path. The host opens its catalog,
+connects, sends `Hello`, and then runs one loop over one queue. A reader task posts each
+launcher event into the queue in stream order, beside the host's two alarms: one absolute
+wall-time alarm on the earliest due time (RUNNER-SPEC §14.3) or source upload deadline,
+and one monotonic alarm on the earliest backoff retry (§14.5). After every input the host applies it, sends the requests
+its commit allows in order, and re-arms each alarm on its current minimum, so neither wait
+is armed only at start and nothing polls. A lost session, or a frame that does not decode,
+ends the host with status 75. The launcher starts it again, and the new session's inventory
+reconciles it.
+
+**Quotas.** A start, a deploy or an added group that would exceed its tenant's quota is
+refused with the quota it exceeds. The host never evicts a live group to admit another
+(RUNNER-SPEC §14.2, "No eviction").
+
+### Starting the host
+
+Run `sudo hirsel up` from an installed release on a Linux systemd host. The installer
+creates the persistent service account `hirsel` and installs `hirsel.service` with
+`Delegate=yes`. Its socket units default to TCP 80, TCP 443 and UDP 443, and can be
+configured with `--ports HTTP[,HTTPS[,QUIC]]`, `--state DIR` and `--units DIR` (for
+example, `--ports 8080` behind a TLS-terminating ingress). Passing `--fleet-listen IP:PORT`
+installs a managed founder controller unit (`hirsel-fleet-control.service`) running
+`hirsel fleet control --state DIR --listen IP:PORT --founder` alongside
+`hirsel host run --external-controller`. Passing `--invitation FILE` writes a single-use
+operator invitation to a new mode-0600 file once the service is ready. The
+invoking user owns the file (root under `sudo`) and other users must have no
+write access to its directory. The service runs
+`hirsel host run` with an empty capability bounding set. With activation metadata, the
+launcher checks the PID, socket names, protocol, listening state and bound addresses.
+Without that metadata, it binds the configured public ports on the same dual-stack
+wildcard address. Both modes pass the listeners to ingress. Startup exercises managed
+child creation in the delegated cgroup under the
+service account's security profile. A failed probe identifies the operation that failed.
+Systemd completes startup after `hirsel host ready` observes answers from both the catalog
+and the local Fleet controller (failing immediately if `$MAINPID` exits early).
+Run [`bare_box_up.py`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/tools/tests/bare_box_up.py) as root on a fresh Linux systemd VM
+with an installed `hirsel` binary as its argument to verify occupied-port refusal, socket
+activation, single-node startup, repeated install, service restart recovery, the stop
+transaction and HTTP service without activation.
+
+On a dedicated Linux test machine, `sudo hirsel up --role runner` starts the
+target-native test supervisor from a root-owned toolchain. It refuses installed
+serving units or serving state. Plain `hirsel up` refuses runner units and state.
+Provision `/etc/hirsel-runner/tls.pem` (PEM certificate chain), `tls.key`
+(private key) and `tokens` as root. The key and token file require mode 0600.
+Each token line is a separate principal, `ht1_` followed by 32 random bytes in
+lowercase hex. Give the client its token in `HIRSEL_TEST_REMOTE_TOKEN` and trust
+the certificate issuer. The HTTPS listener defaults to `[::]:8443`. Set
+`HIRSEL_TEST_LISTEN` in the supervisor's systemd environment to change the bind
+address. Restart the supervisor to apply a certificate or token change.
+
+The supervisor admits one attempt and keeps its output until DELETE or 30-minute
+expiry. Excess admissions return 429. Its private admission journal retains up
+to 1,048,576 principal/attempt digests and refuses further submissions when full.
+The worker uses a separate account, an executable 1 GiB tmpfs, at most 2 GiB RAM,
+two CPUs of quota, 128 tasks and 512 descriptors per process. The system manager
+stops the worker's entire control group before the supervisor publishes output
+or admits another attempt. Each attempt owns its executable volume before
+linking. Its compiler store keeps up to eight native link slots there, keyed by
+the build inputs. Compatible seeds launch separate processes from the same
+linked image. Retirement discards the volume and every linked executable.
+The supervisor fences the previous worker at startup.
+A disconnected HTTPS request leaves attempt custody with the supervisor. For
+the Linux system-manager law, run `python3 tools/tests/test_runner_host.py HIRSEL`
+as root with the installed compiler on a fresh disposable machine.
+
+A runner can publish determined native passes to a tester Depot. Provision
+`/etc/hirsel-runner/signing_key` as a mode-0600 PKCS#8 Ed25519 key and
+`verdict.hcfg` as a mode-0600 `user_v1.Config` with that public key in
+`cache.trusted_testers`. For an authenticated Depot, set
+`write_auth: Some(Bearer(File("depot-token")))` and provision the corresponding
+mode-0600 file in the same directory. The system manager supplies these
+credentials only to the supervisor. Signing requires systemd 253 or newer
+for `OpenFile=`. The manager opens a private collection descriptor for the
+approved compiler. CLI startup marks inherited descriptors close-on-exec.
+The supervisor checks the terminal, ordered rows, compiler and snapshot
+identities and executed evidence after the attempt cgroup empties. A failed
+or interrupted attempt publishes zero verdicts. The signer sends verified
+records and their evidence blobs through one background publisher. A busy or
+unavailable Depot can miss a publication. The guest result remains authoritative.
+
+The launcher reads optional overrides from `/etc/hirsel/host.hcfg` (type `host_v1.Host`).
+The [launch settings](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md) specify bounds including `host.max_places`
+and `host.idle_ms`. Reopening a catalog refuses a live-group limit below its durable Dirty count.
+The host pages its group catalog by [`host.operator.workload_page`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-operator-workload-page).
+It retains [`host.operator.event_retention`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-operator-event-retention) lifecycle events
+and returns up to [`host.operator.event_page`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-operator-event-page) matching events per page.
+A cursor older than retained history receives the oldest available position and a gap.
+The service uses `/var/lib/hirsel` as its state directory `S`. The launcher binds
+`S/launcher.sock` and `S/operator.sock` with mode 0600 and creates `S/catalog`. The released `hirsel` executable embeds the native
+`platform_main` image in an ELF section on Linux and a signed Mach-O section on macOS.
+The launcher stages that image in a private temporary directory for its lifetime and
+starts it with working directory S and the program-visible argv
+`platform_main ctl launcher.sock N M operator.sock` followed by the resolved operator, restart and collection bounds. Direct launcher invocations can
+select an external host with `--platform-host FILE`. The host's grants are compiled into the image.
+Its `Dir` is `/proc/self/cwd/catalog` on Linux and `./catalog` on macOS. Its Net root `ctl`
+is `/proc/self/cwd` on Linux and `.` on macOS, with `UnixConnect ctl launcher.sock` and
+`UnixListen ctl operator.sock` and `UnixListen ctl fleet-link.sock`, beside Clock, Random
+and Tasks. The offline pin reader
+uses the same `Dir` path. The store backup and restore helper's two `Dir` grants are the
+first inherited slots, `/proc/self/fd/8` and `/proc/self/fd/9` on Linux and `/dev/fd/8` and
+`/dev/fd/9` on macOS. The CLI starts each installed helper with the launcher services its
+launch section declares, as `hirsel run` does, so a helper with a `Resolve` rule gets the
+resolver on descriptor 4.
+Nothing in the host changes its working directory. A missing host image ends the launcher
+with status 74.
+
+**The admission envelope.** The launcher binds the six `admission.*` settings from
+compiled defaults, optional fields of `Host.admission`, or CLI assignments.
+A field set twice refuses startup. `closure_objects` also fixes the outstanding
+object-count reservation. The decoder bounds nesting independently.
+The launcher publishes its effective bounds in `S/admission` before opening the
+operator socket. An attested publisher reads them before uploading a release.
+The envelope governs new admissions. Previously admitted releases keep
+their assembly records and can still start, replay, or be collected after a grant changes.
+
+**The operator listener.** The launcher passes the operator listener as descriptor 3 and
+names it in `HIRSEL_OPERATOR_LISTEN=PPID:3:UID`: the launcher's PID, the descriptor and the
+operator's UID (the launcher's effective UID). The host's runtime takes it at startup only
+when PPID is its parent and the descriptor is a listening `AF_UNIX` stream socket, marks it
+close-on-exec and removes the variable. The host's first `listen_unix` adopts it, and only
+when the grant's root and path name the very socket it is bound at (same inode); any other
+first listen is Denied. Accept on the adopted listener reads the peer's `SO_PEERCRED` and
+closes a connection from any other UID before the program sees it. No other listener is
+affected, and a tenant never receives descriptor 3 or the variable.
+
+**The control peer.** While the launcher runs a bootstrap host, a connection to launcher.sock
+is accepted as the session only when its `SO_PEERCRED` PID is the live host's; any other is
+closed before it can replace the session or end its fence.
+
+**Restart.** The launcher watches the host's pidfd in its one epoll set. When the host ends
+with 75, by a signal or with any status other than 64 and 74, the launcher reaps it and
+starts it again with the same argv: at once the first time, then with a doubling delay from
+[`host.restart.backoff_first`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-restart-backoff-first)
+through [`host.restart.max`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-restart-max).
+A run lasting [`host.restart.healthy_reset`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-restart-healthy-reset) resets the delay. Groups, listeners, retained
+cutover replies and cgroups stay live across the restart, and the new host's `Hello`
+reconciles them. A host that ends 64 (usage) or 74 (catalog or installation) is not started
+again: the launcher ends with that status.
+
+**Operator loop.** Beside the launcher reader and both alarms, an accept task posts each
+operator connection into the host's one queue, a reader task per connection posts its
+frames, and a writer task per connection sends its answers in order. A logical reply is
+bounded by [`host.operator.reply_bytes`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-operator-reply-bytes). One larger than the 16 MiB frame limit is sent as ordered `Part` chunks
+whose frames fit that limit. The host charges queued frames, including the frame being
+written, for their wire bytes. The connection's byte budget fits one maximum-size reply
+with all its frame headers. The host funds the complete encoding and its frames before
+queueing any part. The client reserves the declared total and delivers only the complete
+ordered result. Each completed write releases its charge. The host detaches a
+connection on a reply over the logical bound, a queue over its byte budget, or a write
+failure. A `Begin` before the session's inventory is
+reconciled is answered `Error(Busy)`.
+
+### The operator socket
+
+An operator exchange has one transport-authenticated principal. On
+`STATE/operator.sock` the launcher passes its passive Unix listener to the host.
+The state directory has mode 0700 and the socket has mode 0600. Before accepting
+a frame, the listener checks the peer's effective UID against the operator UID.
+The principal is `Uid(u32)`.
+
+On Wire the exchange uses one client-initiated bidirectional QUIC stream, ALPN
+`hirsel-operator/1`, TLS 1.3 mutual Ed25519 authentication and no early data.
+The client pins the host key. The launcher extracts the 32-byte Ed25519 public key
+from the peer's authenticated SPKI after CertificateVerify. The principal is
+`Key(Bytes)`. Before decoding each Ask, including Data, EndInput, Confirm and
+Decide, the host checks the key against the catalog's enrolled operator keys.
+An unknown or revoked key receives `Error(Denied)` and the exchange closes.
+
+The launcher offers a stream to the host with control event 29,
+`OperatorOffer(slot: u64, key: Bytes, pairing: bool)`, on `STATE/launcher.sock`.
+The host connects to `STATE/launcher-operator.sock` and sends a frame with length
+8 and the little-endian slot. The launcher accepts the host process for this
+generation and consumes the offer once. For an operator stream it forwards Ask
+frames to the host and forwards all Answer frames back as they arrive, including
+unsolicited progress, parts and the terminal answer. Transport loss closes the
+relay and detaches the exchange. No operator frame supplies the principal.
+
+#### Operator pairing
+
+`host.operator_listen` binds QUIC on UDP and pairing on TCP at the
+same address and port. TLS uses RFC 7250 raw public keys with canonical
+RFC 8410 Ed25519 SPKI. The client verifies the pinned key and TLS verifies
+possession on both sides. The catalog checks enrollment separately.
+
+The founder issues invitations through its private pairing socket to the operator
+UID. Each file contains a format identifier, a random 128-bit slot, the expiry
+(Unix seconds), the founder's ML-DSA-65 public key and 256 random secret bits.
+The issuer creates a new regular file with mode 0600. The workstation reads an
+owned regular file of that mode. Transfer the invitation over a confidential,
+authenticated out-of-band channel. Neither endpoint logs or echoes its contents.
+The public connection carries a proof of secret possession.
+
+Each endpoint creates its pairing identity on first use as a mode-0600,
+seed-only RFC 9881 PKCS#8 file named `operator-pair-mldsa65.pk8`. The founder
+keeps it in STATE and the workstation in its login configuration directory.
+Login disables core dumps before reading the invitation. It clears its
+in-memory invitation secret when the exchange ends and removes the consumed
+file after saving the context. A claimed or expired invitation grants no
+further access. Restarting the founder invalidates every outstanding copy.
+
+The founder retains up to 32 live slots in memory for 120 seconds. Restart
+forgets them. The founder records the Unix expiry and a monotonic deadline at
+issue. Either deadline ends the invitation, so moving the wall clock back
+cannot extend the slot. Only the founder evaluates these deadlines. A claim
+atomically removes the slot and its secret before the founder replies. The
+founder clears the raw secret at claim and retains the HMAC verifier for that exchange. The founder discards unclaimed
+secrets at the monotonic deadline.
+Both endpoints have a private ML-DSA-65 pairing identity. The pairing transcript
+binds the protocol version, slot, expiry, both pairing public keys, both
+Ed25519 transport keys, a fresh 256-bit nonce from each endpoint and the catalog
+StoreId. Fixed-width fields and distinct founder challenge, workstation
+redemption and founder acknowledgment domains identify each signed message.
+The workstation verifies the founder's challenge against its invitation before
+sending an ML-DSA-65 signature and an HMAC-SHA-256 proof under the secret.
+The founder verifies the HMAC and both endpoint signatures and checks the deadline before offering the
+bound workstation transport key for enrollment.
+
+The file is the concatenation of ASCII `HOPAIR02`, the slot, the little-endian
+u64 expiry, the 1952-byte founder public key and the 32-byte secret. Each TCP
+frame has a little-endian u32 length and an exact-size payload. The workstation
+hello contains the slot, workstation nonce, workstation transport key and
+workstation pairing key, in order. The founder hello contains the founder nonce,
+founder transport key and little-endian u128 StoreId. The transcript is ASCII
+`hirsel-operator-pair/2`, one role byte, the file expiry, the founder pairing
+key, the workstation hello and the founder hello, concatenated. The HMAC and
+every signature take the whole transcript as input. The founder uses its own
+slot record, key and catalog identity. The founder signs with ML-DSA-65 for
+roles `H` (challenge) and `A` (acknowledgment) and with its Ed25519 transport
+key for role `h`. The workstation computes its HMAC and ML-DSA-65 signature
+for role `C` and signs with its Ed25519 transport key for role `c`. Pure
+ML-DSA-65 (FIPS 204) uses an empty context string and fresh signing randomness.
+Pairing keys sign only these messages. Each peer validates the canonical,
+prime-order Ed25519 key in the hello and checks proof of possession under it.
+The founder sends its hello, its ML-DSA challenge and its Ed25519 signature
+in separate frames. The workstation sends its MAC, its ML-DSA signature and
+its Ed25519 signature in separate frames. The last frame carries the founder
+acknowledgment. The listener accepts only this version. Any other hello size
+is refused. A refusal sends a single zero byte in a frame or closes the exchange.
+
+| Condition | Required result |
+| --- | --- |
+| Unknown, already claimed or concurrently claimed slot | Refuse the losing claim before enrollment. |
+| Expired at claim or before enrollment | Refuse enrollment. |
+| Founder challenge fails under the pinned founder key | Withhold workstation proofs and refuse login. |
+| Malformed invitation, modified expiry or incorrect secret | Refuse pairing and leave the context untouched. |
+| Workstation HMAC or signature belongs to another endpoint or transcript | Refuse enrollment. All three proofs must verify over the founder's transcript with their assigned roles. |
+| Founder transport proof fails | Withhold workstation proofs and refuse login. |
+| Catalog refuses enrollment or the founder acknowledgment fails verification | Refuse login and leave the context untouched. |
+
+The launcher offers the authenticated transport key with `pairing = true`.
+The host commits and syncs enrollment and returns `OperatorKeyAnswer(key, true)`.
+Only then does the founder sign its acknowledgment of this transcript. The
+workstation verifies the acknowledgment before saving the context. A lost
+acknowledgment can be recovered by issuing a new invitation for the same keys.
+The invitation pin authenticates the founder's ML-DSA-65 key. The secret
+authorizes its holder to enroll. The workstation proves possession of its own
+ML-DSA-65 key. The catalog enrolls the workstation's Ed25519 key and the
+workstation saves the founder's Ed25519 pin. Subsequent operator sessions
+authenticate with these transport keys. Neither endpoint stores its peer's
+ML-DSA-65 public key as an operator credential.
+
+For each claim the founder writes the public slot, peer address and outcome
+to the service journal, including the SHA-256 transport key fingerprint for a
+confirmed enrollment. An interrupted catalog handoff can have an unconfirmed
+outcome. Journal records exclude secrets and proof bytes.
+
+Remote enrollment requires an invitation. After revocation the catalog refuses
+the key before decoding its next Ask, including Data, EndInput, Confirm or Decide
+in an open exchange. Tenants receive none of the control, handoff, pairing or
+operator sockets.
+
+#### The Fleet link listener
+
+The Fleet link endpoint (fleet.md FLT-4) is a relay that faces the network, so it is not
+the operator and holds no grant on `operator.sock`. The host binds a second listener,
+`STATE/fleet-link.sock` (socket node 0600), after it adopts the operator's, and the
+endpoint connects there. Before it starts a host, the launcher removes the socket node the
+last host left. A connection on this listener carries the operator socket's frames and
+codec, and the host answers node and registration reads, signed assignments, move orders and
+signed genesis fences on it. Every other
+request, a `PinnedAsk` included, is answered `Error(Denied, …)` before the host acts on it,
+so nothing sent there deploys, backs up, takes a snapshot or reads a desk frame
+(RUNNER-SPEC §14.13). (`platform.link_asked`.)
+
+One connection carries one exchange. Each frame is a little-endian u32 byte length followed
+by exactly one value-codec sum; the length excludes itself and is at most 16 MiB. Tags are
+u32 in each direction's own namespace, in the declared order of `operator.Ask` and
+`operator.Answer`. D is a client-generated random 16-byte request ID (Bytes), A a
+host-generated `Attempt(hi, lo)`, G a `Group(name, incarnation)`, H 32 bytes and I a 16-byte
+recording ID. A wrong length, an unknown tag, trailing bytes or an out-of-phase frame is
+answered `Error(Protocol)` and closes only that exchange.
+
+| Operator → host | Payload and rule |
+|---|---|
+| 0 Begin(D, precondition, input, foreign, exec, registration, stopAtPlan) | Bind the observed group, incarnation, predecessor, assembly, store identity and policy digest. An attested input carries the root R and the encoded recipe. A publication names R in the host store. Source names a manifest and gate setting. The registration is the group's document: the host compares its class lines with the recorded class rows, and a line it adds, changes or drops holds the deploy at a class decision before anything is admitted ("The class line"). |
+| 1 Data(D, A, bytes) | One nonempty chunk of the admission byte stream, only on the connection that owns D's upload under A. For a source it is the needed blobs' bytes ("Source by content"). |
+| 2 EndInput(D, A) | Ends that stream. A publication needs neither Data nor EndInput. |
+| 3 Confirm(D, A, displayHash) | Confirms the exact display the client checked, printed and flushed: displayHash is SHA-256 over the display's UTF-8 bytes. Any other hash is `Error(Denied)`. |
+| 4 Status(D) | Returns State, or `Error(UnknownRequest)`. Does no work. |
+| 5 ResolvePin(I) | Returns Pin, looked up at the host's wall clock in Unix seconds, or `Error(Store)`. |
+| 6 LookupGroup(name) | Returns GroupInfo(G) for the registered incarnation, or `Error(UnknownGroup)`, also while the group is still registering. |
+| 7 Register(D, registration, input, foreign, exec, precondition, stopAtPlan) | Propose creation against observed absence. The first decision covers the initial group bindings. |
+| 8 Decide(D, planDigest, verdict) | Refuse or approve with exact fates for the held plan. A digest mismatch returns the current plan. |
+| 9 Backup(group) | Request backup work for this group. |
+| 10 Identify, 11 Pinned(hi, lo, request) | Identify the catalog and check its identity on the exchange. |
+| 12 ObserveGroup(name), 13 Plan(D) | Return the observed precondition or the operation’s current plan and digest. |
+| 22 Snapshot(group) | Take the catalog snapshot of the group's store at its Ready serving place's head (STORE-SPEC §1.2 "The catalog snapshot"). It holds the group's backup slot: a deploy or backup in flight is `Error(Busy)`, and a cold group is `Error(Conflict)` naming its store directory. |
+| 24 Desk(group, incarnation, pin, frame) | One Store desk read frame for the group's served store ([RUNNER-SPEC §14.13](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/core/programs/runner/RUNNER-SPEC.md#1413-the-host-desk-service)). `incarnation` is optional, `pin` is 0 to pin the head or a pin an earlier answer gave, and `frame` is a `store.desk_frame` request body. It takes no slot: a deploy or backup in flight is `Error(Busy)`, a cold group `Error(Conflict)` naming its store directory, another incarnation `Error(UnknownGroup)`. |
+| 25 TapeCapture(group, incarnation, durationMs) | Either authenticated operator principal may request [one recorded serving start](#targeted-capture). An empty group or zero duration is `Error(Invalid)`. A missing group or mismatched incarnation is `Error(UnknownGroup)`. Success returns the complete encrypted tape on the pinned exchange. |
+| 50 TapeNext(id, offset) | Continue a capture on the same pinned connection after a nonfinal part. The 16-byte recording ID and next byte offset must match the preceding part. |
+| 30 LauncherIncident | Returns the launcher incident known to the host. Does no work. |
+| 33 SetOperatorKey(key, enabled) | Only the local `Uid` may enroll or revoke the raw Ed25519 key. A remote `Key` receives `Error(Denied)`. A key with the wrong length, a noncanonical encoding or small order is `Error(Invalid)`. |
+| 34 FenceGenesis(place, node, incarnation, generation, signature) | Verify the Fleet signature and raise the durable Place generation floor. |
+| 35 CatalogAttestation | Return the catalog attestation public key to the enrollment helper on the operator socket. |
+| 36 Bounds | Report the host bounds used by the paired operator client. |
+| 37 RestorePlan(D, source, selector, destination) | Plan a restore using explicit absolute host paths and the ordinary Store planner. The launcher binds D to the exact request and saves the plan before answering. This request writes no restored child. |
+| 38 RestoreGet(D) | Read the held plan or observe its receipt. |
+| 39 RestoreDecide(D, H, approved) | Record one verdict for the exact restore digest. Approval publishes a fresh Store at the reviewed destination. |
+| 46 OperatorKeys | Return the enrolled raw Ed25519 keys in catalog order. A remote `Key` receives `Error(Denied)`. |
+
+Restore requests require the Catalog pin and either authenticated operator principal.
+The Catalog forwards the request to the launcher. Launcher Request 27 and Event 30
+carry the operator connection number and an encoded Ask or Answer. The launcher
+keeps the operation receipt under the Catalog identity in its state directory.
+A restore operation outlives its exchange and can be observed through the same
+Catalog after reconnecting.
+
+A Bucket adoption uses Register with a published restore receipt and a host-owned
+destination profile. The launcher checks the profile coordinates against the
+receipt, verifies the restored Store graph and genesis claim, and describes the
+retained assembly. The Catalog checks the assembly against the restored release
+binding and requires the parent Store to have completed retirement if it was
+registered. The standalone seat and expected genesis claim commit with the new
+StoreId. The first serving open uses that claim as its conditional predecessor.
+Routing waits for the matching `PlaceOpened`. A Fleet-managed seat requires a
+signed assignment.
+
+| Host → operator | Payload and rule |
+|---|---|
+| 0 State(D, principal, G, input, phase) | A committed snapshot. `input` is Register's input type: a Begin's source appears as Source(manifest), without its gate. Phase tags 0 AwaitInput(A), 1 Admitting(A), 2 AwaitConfirm(A), 3 Assembling(A), 4 Preparing(A), 5 Pending(A, v), 6 Undecided(A, v, reason), 7 Installed(v, assembly, report), 8 Failed(class, detail, report), 9 AwaitDecision(decision), with `decision` the settler's `Decision` ("Holds and decisions"). Installed and Failed are terminal and end the exchange. AwaitDecision holds no attempt. A creation proposal reports incarnation 0 until approval reserves its incarnation. The input remains bound to D. |
+| 1 Need(D, A, keys, last) | One of the launcher's ordered parts of the missing set (`List[Wanted]`, bool), or, for a source, of the blobs the group's blob set lacks (`Wanted` gains 5 BlobKey(H), after the four object kinds' tags 0 to 4). |
+| 2 Display(D, A, R, text) | The exact Foreign and Exec text to confirm, bound to the verified R. No child runs before it is confirmed. |
+| 3 Pin(resolved) | 0 Found(assembly) or 1 Gone. |
+| 4 Error(class, detail) | Class tags 0 Protocol, 1 Denied, 2 UnknownRequest, 3 UnknownGroup, 4 Conflict, 5 Busy, 6 Full, 7 Invalid, 8 Unassembled, 9 Store, 10 Uncompiled, 11 NotInstalledAfterRecovery, 12 Exhausted, 13 Red. Uncompiled carries a source's checker diagnostics; Exhausted is a source whose compile ran out of memory. Red is a gated source whose tests were not all green; its detail names each test that failed, stopped, did not start or had not ended by the admission deadline, with its outcome ("The law gate"). A trigger report with a held run that has no fate, or with an `entries` path that is the entry path of no pending run and of no entry OLD or NEW registers, holds the request for a decision and fails nothing; the former class 13 `Unsettled` is deleted. Failed uses the same classes. An exchange error never changes another request's outcome. |
+| 5 GroupInfo(G) | A group lookup's result. |
+| 6 Part(total, offset, bytes) | One in-order chunk of an encoded reply larger than one frame, from offset zero, contiguous, ending exactly at total. |
+| 17 Snapshot(G, bytes) | The codec bytes of the group's `store.CatalogSnapshot`, taken by its serving place: the host sends it `HostSnapshot` (runner `HostCommand` tag 8) and relays its `PlaceSnapshot(bytes)` (`HostReply` tag 15). |
+| 18 Desk(G, pin, reply) | The pin the frame was answered at (0 when it was refused without one) and the `store.desk_frame` reply body, from the group's serving place: the host sends it `HostDesk(ask, asker, pin, frame)` (runner `HostCommand` tag 9) with asker `DeskOperator` and relays its `PlaceDesk(ask, pin, reply, note)` (`HostReply` tag 16). |
+| 36 TapePart(id, offset, bytes, last) | A nonempty consecutive part of the encrypted Run tape. The first offset is zero. Only the final part closes the exchange. |
+| 21 LauncherIncident(incident) | An `Option[LauncherIncident]`. Incident tag 0 is `TelemetryRefusedSettings`, a Telemetry Unit exit with status 64. |
+| 24 OperatorKey(key, enabled) | Confirms the catalog synced the requested enrollment or revocation. |
+| 33 OperatorKeys(keys) | The local operator’s snapshot of the enrolled 32-byte transport keys. |
+| 25 CatalogAttestation(key) | The catalog's Ed25519 public key for Fleet receipts. |
+| 27 Bounds(bounds) | The host bounds for the paired operator client. |
+| 28 Restore(bytes) | JSON containing the restore result and operation receipt, the current outcome and the immutable held plan facts. |
+
+A report is (fetchNs, assembleNs, pause, preview): two `Option[u64]`, a pause (0 NotStarted,
+1 AwaitWrite, 2 Measured(ns), 3 MeasurementLost, 4 StartFailed(detail)) and the deploy's
+preview ("Deploy preview"), whose parts not yet computed when the deploy ended are empty.
+
+**Durable identity.** The catalog keeps one `requests` row per D: its canonical Begin bytes,
+the first submitter, G, input, current attempt, admission deadline and status. An operator
+receipt names Uid or Key. A Hub upgrade names its Hub group and Places parameter in
+`HubClass(group, param)` (principal tag 2).
+All authorized transports use the same canonical bytes and D. Replaying a request
+over another transport returns the same committed State, including its original
+principal. Transport metadata is outside the intent and plan digests. The status starts `Open`, becomes
+`Held(Decision)` while awaiting a decision, and returns to `Open` when approval repeats
+admission. Finishing the request replaces its status with `Done(Phase)`, which keeps only
+the terminal phase. The catalog also keeps one `active` row per group naming its active
+request. The first transaction for a new D binds it to its Begin bytes and allocates A
+from a durable counter before any launcher request. A Begin whose D is known is looked up
+before any wake or admission. Different bytes
+for that D are `Error(Conflict)`. Identical bytes return the request's current state and may
+attach to its work: while another connection owns it, this one gets the snapshot and closes.
+Each terminal deploy row and its request's terminal phase are written in one transaction, so a
+retried D after any loss of the host reads the recorded outcome and admits nothing. Terminal
+records outlive later deploys and the group's removal (removal fails the group's open
+request); they are history, never collection roots.
+
+**The disconnect boundary.** Before the input is complete or a required confirmation
+arrives, losing the owning connection makes progress impossible. The host sends
+`Release(A)`, drops the admission, and keeps D waiting for its input. An identical Begin
+takes the upload again under a fresh A and repeats admission and Need from byte zero, under
+the request's original deadline ([`host.operator.admission_ms`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-operator-admission-ms) after its first Begin); a request that reaches its
+deadline without input fails durably `Invalid`. A complete input goes on without its
+connection: EOF only detaches the observer, and a later Begin or Status reads the outcome. A
+wall alarm expires active admission stages at their deadline. Expiry fails the request
+durably, releases the launcher attempt and kills a template Describe child if one is active. A
+new launcher session (`Hello`) cancels every running admission; its owner is told
+`Error(Busy)` and resends the same Begin. An admission refusal (overlap memory) and `AdmissionFailed`
+are D's durable `Failed`. A request held in AwaitDecision has no attempt and no deadline: it
+outlives its connection and the host's restart, and ends at a Decide or when a later Begin of
+its group supersedes it (`Failed(Denied)`).
+
+**Registering a group.** A Register is a Begin for a group that does not exist yet, under
+the same durable identity: a known D attaches or is a Conflict exactly as a Begin's. For a new D, the host saves a creation plan against the observed absence and name generation.
+Approval rechecks both and records the group's catalog row under a new incarnation, with no assembly
+and **no wake row**, charges the tenant's group quota, and writes D's request and active rows
+with a fresh A. The host then sends `Bind` for the group's listener and only after it the
+`Admit` of the first release, whose approvals have no OLD (the summary's old root limit is 0
+and every grant is new). This fresh attempt may use the launcher's pass under the
+admission rules above. The phases are a Begin's: Need, Data, EndInput, Display, Confirm and
+Assembling. A group without a wake row is *registering*: no arrival, due wake or dirty scan
+reaches it, LookupGroup and Begin answer `UnknownGroup`, and collection names no root for
+it. When its release is assembled, one transaction makes it the group's assembly at
+activation 0, gives the group its wake row and records D `Installed(0, assembly, report)`.
+The host then sends `Release(A)` and wakes the group, whose first serving start at
+activation 0 on its empty store is its genesis ("Place activation"). A registration that
+fails (an admission failure, a refused confirmation, a lost deadline, or a listener the
+launcher cannot bind) records D `Failed` and removes the group row and its quota charge in
+the same transaction, then sends `Close` for its listener, so the name can be registered
+again. A name already in the catalog is `Error(Conflict)`, unless its registration is still
+running, which is `Error(Busy)`; a registration whose input outlived its deadline fails there
+and frees the name. A second group naming a store directory another group already holds is
+`Error(Conflict)`. A Register before the host has reconciled with the launcher is
+`Error(Busy)`.
+
+**Recording a serving start.** The platform passes the registered `args` to every serving start.
+With `record` set, each start opens its tape before guest entry and each helper owns its
+[stream](https://hirsel.ai/docs/v0.4.4-pre/recording.md#local-scheduler-order) from entry through exit. The 16-byte recording
+ID contains the deployment group's incarnation and the start's generation, each a little-endian u64, so no
+two starts share one and a start sent again after a host restart names the same pin; its
+destination is `dir/<ID in lowercase hex>.tape`. The pin (ID → assembly, expiry = the
+host's wall clock in Unix seconds + retentionSeconds) is written in the transaction that
+allocates the start's generation, so no recording runs before its pin is durable. Registration and each subsequent deploy request
+a recording image through `Approvals.recording`. Admission refuses a foreign call before assembly.
+
+### The operator CLI
+
+The service owns `S=/var/lib/hirsel` (or the `--state` directory) with mode 0700. Run local operator commands
+as the `hirsel` service user. Repeating `hirsel up` preserves an unchanged running service,
+updates Hirsel-managed unit files in place when options or binary paths change, and refuses
+to overwrite foreign unit files or occupy an already-bound public port.
+
+Set `operator_listen: Some("IP:PORT")` in `/etc/hirsel/host.hcfg` to enable
+pairing over TCP and operator exchanges over QUIC. The listener is off by default.
+
+The client uses the active login context or the one named by `--context`.
+The remote client reads the host's limits with pinned `BoundsAsk` (tag 36).
+`BoundsAnswer` (tag 27) gives the recipe, closure, object, decode, member, edge,
+source, manifest and reply limits, followed by the host state directory and native target.
+The launcher passes these values to its catalog process at startup. The client uses
+the state directory to lower default deployment bindings and checks an attested recipe's
+target against the host. It generates D unless `--request-id HEX`
+names it, saves the request locally and prints its ID before submission. A
+client can reconnect with the same D and read the recorded outcome. A terminal outcome prints
+one JSON object on stdout: the request, group, incarnation, phase and, when installed, the
+activation, assembly and report.
+
+The CLI submits with `hirsel deploy [DIR] [--source ROOT | --recipe R]`. Every deploy carries the group policy lowered from the manifest. For creation the host records the observed absence and name generation before the first decision. Approval reserves the name, incarnation and tenant quota in one catalog transaction. A definitive genesis failure releases the reservation. The name retains its last generation after removal.
+
+The operator reads `hirsel op get OP` and decides with `hirsel op decide OP [--decision FILE]`. Both require the pinned catalog identity. Each plan uses SHA-256 of the canonical value-codec encoding of `DeployPlan`, including its versioned domain, authority, original intent, subject, input and computed stage facts. A fresh attempt preserves the digest when those facts match. An approval covers only that stage. The host compares the exact Foreign/Exec display bytes again at admission and the client flushes them to stderr before Confirm. At prepare the host compares the observed entries, trigger inventory and OLD's validated migration. OLD verifies held identities and fates against its exported pending table before reserving the import.
+
+The finite envelope, caller receipt, plan and wait contracts are specified in [the CLI specification](https://hirsel.ai/docs/v0.4.4-pre/spec/cli.md).
+
+### Deploy preview
+
+Every deploy carries a preview of what NEW changes against OLD, in three parts. The host
+builds it; the agent or person who proposed the release holds no deploy authority over it.
+
+- **The grant diff.** The launcher's `Admitted` summary names every authority NEW's recipe
+  gains or loses against OLD's approved recipe, as two sorted lists of lines (`added`,
+  `removed`). A line is one value of a `Dir`, `Net`, `Env` or `Foreign` grant (`Dir=/data`,
+  `Net=RULE`), one whole `Exec`, `Secret` or `Cred` binding with its policy digest when it
+  has one (a `Secret` line names its source and patterns, never a secret's value), or one
+  other capability by name (`Clock`), or one whole `Places` class ("Place classes" below).
+  The program's own arguments (`Args`) are not
+  authority and make no line. A registration has no OLD, so its diff is empty.
+- **The entries.** Every entry OLD or NEW exports, by code identity and sorted by it:
+  `added` (OLD lacks it), `removed` (NEW lacks it), and for an entry both export `changed`
+  or `unchanged` by `code.revision` (PROG-9). The revision covers everything the entry
+  reaches, so a release that swaps one function changes exactly the entries that reach it.
+  OLD's side is its describe answer, NEW's the preview child's.
+- **The triggers.** The prepare child's pending trigger report ("Preparing the pending
+  trigger report"), which the launcher relays as that child's answer when it exits 0. A
+  prepare child that exits 0 without one fails the deploy. Each `held` group shows the fate
+  the activation gives it. A report with a `held` group that has no fate, or with an
+  `unmatched` path, holds the request for a decision ("Holds and decisions" below): OLD's export
+  is aborted once, and OLD keeps serving with its store unchanged (RUNNER-SPEC §14.6 "The
+  activation fate").
+
+The report of every terminal phase carries the preview as far as it was computed.
+
+**Activation.** An operator's ordinary deploy with unchanged authority, no confirmation display, settled triggers
+and an empty migration can assemble and cut over automatically. A Hub's `upgrade` cuts over
+or refuses, and never holds ("Open classes" below). A nonempty diff waits for a person's decision, before `Assemble`, because every
+child's authority, the preview child's included, comes from the group's approved bindings
+("Child modes"). The host releases the attempt and records the diff in the request's row,
+in one transaction, and the request's phase is `AwaitDecision(decision)` ("Holds and decisions"). The hold has no
+attempt and no deadline, survives its connection and the host's restart, and ends at a
+`Decide` or when a later Begin of the group supersedes it (`Failed(Denied)`). A Decide must
+name exactly the held diff: an approval records it as the request's approved diff and
+repeats the admission under a fresh attempt and deadline, owned by the deciding connection,
+and that admission passes the gate only when it finds the same diff; a refusal fails the
+request `Denied`. Approval comes only from the operator, through the operator client
+(`op decide`) on `operator.sock`. No entry of any group
+decides, because NEW's code could rewrite that entry's Caller check. "Holds and decisions" below
+widens the hold and the Decide from the grant diff to every fact of the settler.
+
+Laws: L48 `deploy_admission_policy` (the hold and the decision) and L54 `deploy_preview`
+(the entry diff and the trigger report), in RUNNER-SPEC §14.3; `grant_diff_names_each_authority`
+in the launcher. The candidate re-run on a store fork that reports prompt-cache diffs
+is separate from publishing.
+
+### The law gate and the settler
+
+*Specified 2026-11-25 (self-edit-gate-spec-2794, with RUNNER-SPEC v2.81), amended 2026-11-26
+(self-edit-build-1c-2808, RUNNER-SPEC v2.82) and 2026-12-01 (retire-editor-principal-9067:
+the editor principal is deleted, and an open Place class is the one way to delegate code).
+Built: the law gate (a Begin source's `gate`, self-edit-begin-source-2849), operator-decided
+holds with `hirsel op decide`, the migration and runs facts from OLD's report of the bound
+PREPARED with its settlement check, and source by content with per-group package roots. The
+laws at the end of this section are planned.*
+
+Every deploy request passes the same checks between its source and its cutover. This
+section says what runs before a new revision serves, which facts need a decision, who gives
+it, and how the cutover commits exactly what was checked. Everything not named here is the
+deploy path above.
+
+**Two principals.** A request's row records the principal that began it:
+
+- `Operator`: the authenticated Uid or enrolled Key that submitted Begin or Register ("The operator socket"). The
+  operator is the only principal that approves authority, confirms approval text or decides
+  a hold.
+- `Hub(class)`: an `upgrade` of a child of an open Place class ("Open classes"). A Hub
+  submits source through `places.publish` and has no reach to the operator socket.
+
+There is no third principal. Code that no person approved runs only as a child of an open
+class, under grants the operator approved for that class ("Self-editing" under "Place
+classes"). No socket, UID or catalog field lets an agent or a tool submit source for an
+operator's group. No entry of any group approves authority, because NEW's code could rewrite
+that entry's Caller check. The two principals differ only in what happens to a fact that is
+not clear ("The settler").
+
+**The law gate.** A Begin's source input `Source(manifest, gate)` asks for it when `gate` is
+`true`. Only a Begin source carries a gate, and a Register is never gated. The operator may
+set it, and a Hub's `publish` always does. A gated source is
+admitted as `Source(tree, gate: true)`. The launcher's step 1 ("Publish and assemble")
+runs these steps after `hirsel build PACKAGE --emit recipe --code-store DIR --frozen` gives H in its scratch, and before
+it records H's recipe or admits `Publication(H)`; only the authority check, which reads
+nothing but the tree's manifest, runs before the publish, so a denied tree compiles
+nothing:
+
+1. **The authority check, before any test runs.** Gate tests run as the launcher's OS user.
+   The gate first reads the suite grants and per-test overrides from the tree's
+   [`tests: Some(Tests(…))`](https://hirsel.ai/docs/v0.4.4-pre/spec/hcfg.md#tests) entry. A test may be granted only `Clock`,
+   `Random`, `Stdout`, `Stderr`, `Tasks`, `Telemetry`, `Dir` and `ReadOnlyDir`. A directory grant must
+   use a relative path with no `..` component that resolves inside the test's own fresh
+   working directory (PROG-4). The gate stops with `Denied`, naming the test and the grant,
+   and runs no test, when any of these holds:
+   - the tree grants any test anything else (`Net`, `Env`, `Exec`, `Process`, `Secret`,
+     `Cred`, `Foreign`, an absolute `Dir`);
+   - a test's reach holds a foreign function, as `hirsel test` reports it;
+   - the configuration names a property corpus or a recording.
+
+   This is the gate's own rule, beside the group's approved bindings. A test's authority is
+   never approved by a decision, because a test runs before any decision.
+2. **The run.** `hirsel test PACKAGE --frozen` runs as the launcher's child in the same
+   scratch, on the same files and `hirsel.lock`. It uses the launcher's compiler store,
+   package store and the pass cache at `STATE/test-results` (passed as the run's cache
+   root, never the user's default cache), the toolchain's memory limit and no test filter, so it runs
+   every test of the package (PROG-4). Its `--json` report goes to a file in the scratch
+   and is read whole, never cut at a size. Tests run in the `hirsel test` client, never in the
+   compiler ([Resident compiler](https://hirsel.ai/docs/v0.4.4-pre/spec/cli.md#resident-compiler)).
+3. **Pass storage.** The gate uses `STATE/test-results` under the launcher's account
+   for [PROG-4](https://hirsel.ai/docs/v0.4.4-pre/spec/programs.md#prog-4-tests) passes. No test writes to it: a test's directory
+   grant resolves inside its own working directory (step 1).
+4. **The verdict.**
+   - **Green**: every test passes, whether executed or reused. A package with no tests is
+     green.
+   - **Red**: any test fails, stops or does not start, or the request's admission deadline
+     passes while a test runs. The launcher stops the test child and answers
+     `AdmissionFailed(Red(rows))`, and the host fails D `Red` (class 13). The detail names
+     each such test and its outcome.
+   - **Lost**: the resident compiler's session is lost while the gate runs (cli.md: a
+     `test` request "reports the lost answer"). This is never green and never a durable
+     `Red`: the launcher answers `AdmissionFailed(GateLost(detail))`, the host sends
+     `Release(A)` and answers the owner `Busy`, as for a lost launcher session, and the
+     owner's retried Begin of the same D admits it again.
+
+   No `--laws` strength row is read: a row is never an input to acceptance (R28,
+   [laws](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/laws.md)). The gate runs inside the admission deadline and holds one of the
+   launcher's four admission slots while it runs. The launcher takes the deadline from
+   `Admit`, so the gate has only the time left after upload and publication. A `check` or
+   `test` child still running
+   at the deadline is killed with its process group, and the verdict is `Red` with the one
+   row `the tests had not all ended by the admission deadline`.
+5. **The binding.** `Admitted`'s summary gains `gate: Option[Green(tree, H, toolchain)]`.
+   Here `tree` is the SHA-256 of the tree's `launcher.Manifest` codec bytes, the bytes the
+   operator's Begin carried ("Source by content"), and `toolchain`
+   the launcher's toolchain identity, and the host records all three in D's row. H is the
+   content of the package's sources and does not move with the toolchain, so the toolchain
+   is recorded beside it. The tests and the publication are built from the same scratch files under
+   `--frozen`, and one tree always gives one H, so the green verdict is the verdict of the
+   code H publishes.
+
+The gate filters correctness. It is not an authority boundary. The tree decides which tests
+exist, so each settler claim below holds even when the gate is vacuous.
+
+**The settler.** The host evaluates five facts for each request. A fact is **clear** when
+it needs no person. Each fact is read from bytes that the cutover names or is bound to:
+
+| Fact | Known at | Clear when | Read from, and bound at the cutover by |
+|---|---|---|---|
+| gate | before `Admitted` | `Green(tree, H)` | the launcher's summary. The cutover installs H's recipe R, its assembly record, the Describe and release that the preview reported for that record, and PREPARED for that release |
+| grants | `Admitted` | the grant diff is empty | R's grant bindings against OLD's approved recipe. The cutover installs R |
+| approvals | `Admitted` | R declares no Foreign definition and no Exec request | R, and the display that is bound to it |
+| migration | prepare | the catalog delta (PREPARED kind 0x0082) and replacement inventory (0x0083) are both empty, so PREPARED carries no row (0x0084) | the PREPARED bytes OLD validated and bound (STORE-SPEC §3.5a M1–M3), as OLD reports them on `PlaceImported` (RUNNER-SPEC §14.3 "Preparing"), and the cutover names that digest. When no PREPARED exists, the prepare child's side report beside TRIGGERS; then nothing can cut over |
+| runs | prepare | TRIGGERS has no `held` group and no `unmatched` path; or the request's fates give every held group a fate and leave no `unmatched` path. In both cases OLD's own settlement check passed | TRIGGERS, read only for the display and for a hold; the facts that clear it come from OLD's `PlaceImported` report of the bound PREPARED and from OLD's settlement check ("From check to cutover" item 4) |
+
+- **Operator requests.** The operator's Begin is the operator's decision on its approvals
+  (through Confirm) and on the fates it names. It is not a decision on the migration: the
+  migration is known only at prepare, from the PREPARED that OLD bound, so a Begin cannot
+  name it. A migration that is not clear holds the request at the `Prepared` stage, and
+  only a Decide that shows its digest clears it ("Holds and decisions"). A grant diff
+  holds the request. A held group that its fates leave unsettled, or an `unmatched`
+  path, also holds the request. A gated operator request with a red gate fails `Red`.
+- **Hub requests.** Authority was settled when the template was published, and the Hub's
+  `upgrade` is the decision on the template's migration and on the fates it names. A fact
+  that is still not clear refuses the call. A Hub request never holds, so no person is
+  asked ("`upgrade`" under "Open classes").
+- **"Migration clear" is exact.** Migrate stages nothing (STORE-SPEC §1.2):
+  - no table is created, gets a new schema, or is migrated, renamed or dropped;
+  - no index is created, rebuilt or dropped.
+
+  An index rebuilt because its composite identity (an extractor revision or a codec
+  fingerprint) changed is a migration, and
+  so is a seed that keeps the name and codecs but rewrites rows: either one
+  ships a replaced range. A release whose code changes but whose staged catalog is OLD's
+  ships nothing, and its activation writes only the activation pair and release row.
+
+**Holds and decisions.** A hold is the AwaitDecision of "Deploy preview", widened to every
+fact. Only an operator request holds. Its phase is `AwaitDecision(decision)`, with
+
+```text
+Decision { tree: Option[H], root: Option[H], stage: Stage, grants: Grants, approvals: Option[Approvals], migration: Option[Migration], triggers: TriggerReport }
+Stage = Admission | Prepared
+Approvals { r: H, foreign: List[String], exec: List[String], text: String }
+Migration { digest: H, changes: List[String] }
+```
+
+`tree` and `root` are the source tree's digest and its H, so the operator sees which source
+they approve (`tree` is `None` for an attested or publication input, and `root` is `None`
+when the source is ungated). `stage` says which facts
+are computed. At `Admission`, `migration` is `None` and `triggers`
+is empty because prepare has not run. At `Prepared`, every fact is computed, and an empty
+part means that fact is clear. `approvals` holds R's Foreign and Exec lines and the exact
+display text, as "Publish and assemble" step 3 makes them. The migration `digest` is the SHA-256 of the 0x0082 frames' payloads, in
+order, followed by the 0x0083 inventory's sorted (id, kind) list. Neither frame carries the
+export's head or version, which are in 0x0081, so the digest moves only when OLD's catalog
+moves: a deploy, or an index build step on OLD, since a catalog record carries the index's
+`state` (STORE-SPEC §3.5a "Catch-up"). The second only holds D again, which is safe.
+`Inventory` is `{ id, count, digest }` and has no kind, so kind is derived: **dropped** when
+the delta's change for `id` has no `after`, otherwise **empty** when `count` is 0, otherwise
+**replaced**. Row counts and row digests are left out, so a change of OLD's data alone never
+changes the digest. `changes` names each collection that the delta creates, gives a schema,
+rebuilds, migrates, renames or drops, for display.
+
+- **Where a hold happens.** Admission-time facts (grants, approvals) hold before
+  `Assemble`, as in "Deploy preview". Every child's authority comes from the group's approved
+  bindings ("Child modes"), so no preview or prepare child runs under an unapproved grant.
+  Prepare-time facts (migration, runs) hold after prepare. The host aborts OLD's export
+  once, as for L54's missing report, then releases the attempt and records the hold in one
+  transaction, and OLD keeps serving with its store unchanged. The prepare child reports the
+  migration even when an unsettled report stops it from writing PREPARED, so the migration
+  and the runs hold together. A request therefore holds at most twice, once at each stage,
+  until a fact changes under it. The approval given at the `Admission` stage stays in the
+  approved set, so the second hold's decision shows only the prepare facts as undecided. No hold keeps an attempt, an export lease, a write pause or an assembly
+  reservation. A hold has no deadline and survives its connection and the host's restart.
+- **Decide(D, decision, verdict).** The operator sends it, only on `operator.sock`, with
+  `verdict` `Approve(fates)` or `Refuse`. Its `decision` must equal the held one byte for
+  byte, or the Decide is `Error(Denied)`. When the decision shows a held group or an
+  unmatched path, an approval's `fates` replace D's recorded fates. Otherwise they must be
+  `Fates(all: None, entries: [])`. An approval adds the decision
+  to D's **approved set**, which holds the approved grant diff, display, migration digest
+  and fates, and then repeats the admission under a fresh attempt and deadline, owned by the
+  deciding connection. The repeated `Admit` carries the approved `foreign` and `exec` lines
+  as its approvals. When the display it produces equals the approved `text` byte for byte,
+  the Decide stands for its Confirm, and no Display or Confirm is exchanged. Any other display
+  holds D again. A refusal fails D `Denied`.
+- **Each repeated admission derives every fact again.** It publishes the tree again and
+  continues only when it gets the recorded H. Any other H fails D `Invalid` with
+  `republished root differs`. The recorded verdict stands only for the same H and the same
+  toolchain identity, so the gate does not run again; under another toolchain it runs again. A fact passes when it is clear, or when
+  it equals the approved value (the grant diff, the display text, the migration digest), or,
+  for runs, when the approved fates give every held group a fate and leave no unmatched
+  path. For fates that came from a Decide, every held group of the new report must also be
+  one the approved decision showed, by (kind, entry path, argument schema, `hold`); counts
+  and due times may differ. A group the decision did not show holds D again, even when
+  `all` would give it a fate. The fates an operator names on its own Begin keep the first
+  rule, because there `all` is the operator's stated policy. For approvals the approved value is the whole `Approvals`. A fact that differs, or that newly needs a person, holds D again with the new
+  decision. Approval of one value never carries over to another.
+- **The verdict is durable.** The deploy row gains `settled: Option[H]`, the digest of the
+  PREPARED that the settler cleared, written in the transaction that moves the row to
+  `Pending`. The host sends or re-sends a cutover only for a row whose `settled` equals the
+  digest the cutover names, so a host restarted between import and settle never sends a
+  cutover the settler did not clear.
+- **Drift retry.** The settler evaluates the retry's own PREPARED and TRIGGERS before it
+  sends the retry's cutover, and records `settled` again for the retry's digest. Any fact
+  that fails the previous bullets aborts the retry's export once and holds D.
+- **Supersession.** A hold ends at a Decide, or when a later Begin of the group supersedes
+  it (`Failed(Denied)`).
+
+**From check to cutover.** Once a fact is checked, nothing that commits can differ from it:
+
+1. **Code.** D's canonical Begin bytes fix the manifest, so they fix every file by content.
+   One tree gives one H, the gate's verdict is H's, and a repeated admission must give H
+   again. R is H's recipe. The preview, the prepare child and the cutover all use the
+   attempt's one assembly record of R. Before it accepts the import, the host checks that
+   PREPARED's target Describe and release are the ones the preview reported for that record
+   ("Hot deploy"). So the revision that cuts over is the revision that was tested.
+2. **Grants and approvals.** The cutover installs R, whose bindings are the ones that were
+   diffed. OLD's approved recipe changes only through another deploy that installs, which
+   needs the group's `active` row, and D holds that row. So OLD is the same at `Admitted`
+   and at the cutover.
+3. **Schema.** The migration fact is a function of the PREPARED bytes whose digest OLD
+   binds and the cutover names. OLD computes it while it validates those bytes and reports
+   it on `PlaceImported`; the host never reads a file that the prepare child wrote beside
+   PREPARED to clear it, because the prepare child runs submitted code, and
+   `store.write_prepared` and its siblings are public, so that code can write any report
+   it likes beside an honest PREPARED. The cutover is refused `Drift` unless OLD's head is the
+   exported base. A catch-up round patches only the ranges that PREPARED ships, and a clear
+   migration ships none.
+4. **Runs.** The prepare child writes PREPARED only when every held row of its scan has a
+   fate (RUNNER-SPEC §14.6). The rewrites that settle those rows are in PREPARED, under the
+   digest that the cutover names. The prepare child's code is submitted, so OLD checks the
+   settlement itself (RUNNER-SPEC §14.3 "Preparing"). OLD classifies its own pending
+   rows at the exported base under NEW's identity digest and entries and the request's
+   fates, derives each settled row's value, and refuses the import unless PREPARED applies
+   exactly those values, whether in 0x0085 rewrites or folded into a shipped range of
+   `store.triggers.pending`, and no rewrite on any other table. A request that named no
+   fate settles no row, so a PREPARED that settles any run is refused. A PREPARED that
+   cancels a run the request released is refused. At the final catch-up round, inside the pause, OLD
+   runs the same scan on that round's base; a held row it finds that the request's fates do
+   not settle aborts the export, and the request holds or, for a Hub, refuses. The settler
+   never releases or cancels a run without a fate its principal gave. A run that the scan did not see stays parked by NEW's head under the
+   identity guard (RUNNER-SPEC §14.6 "The identity guard"), and the next report shows it as
+   held.
+
+**Source by content.** A source is sent as a manifest, not inline:
+
+```text
+Manifest { package, grants, dirs, required_entries, files: List[ManifestFile] }
+ManifestFile { path: String, digest: H, len: u64 }
+```
+
+`package`, `grants`, `dirs` and `required_entries` are the Tree's fields. `files` is sorted
+by path with no repeats, and no path is a directory of another (`a` beside `a/b` is
+`Invalid`). Paths follow the Tree's rules, and the lengths add up to at most the content allowance. This one form replaces the inline `Source(tree)` on the operator socket.
+The launcher still receives a whole `launcher.Tree`, which the host assembles.
+
+- **The group's blob set.** Each group has one set of blobs, kept in a host catalog table
+  `blobs` keyed by (group incarnation, digest). It holds the blobs named by the manifest of
+  the group's installed source and by every request of the group that is not terminal.
+  Presence is per group. A digest that another group holds is still Needed, and its bytes
+  must still be sent, so Need tells no group about another's content. Groups share nothing
+  ("Authority groups").
+- **The exchange.** After Begin, the host answers `Need(D, A, keys, last)` with
+  `BlobKey(digest)` for each file whose digest the group's set lacks, in manifest order. A
+  Need whose last part names no key means the input is complete, and no Data or EndInput
+  follows. Otherwise Data carries the needed blobs' bytes back to back, in Need order, each
+  exactly its manifest `len`, and EndInput ends them. The host hashes each blob. A digest
+  that does not match, a short blob or an extra byte fails D `Invalid`, naming the path.
+- **No path trust.** A blob is stored, found and compared only by its SHA-256. A path is a
+  name in the manifest and nothing else. The host never opens a file by a submitted path,
+  and the same bytes under two paths are one blob. The launcher writes the assembled tree
+  into fresh scratch under `STATE` (mode 0700), never in a shared temporary directory,
+  so no other local user reads or replaces a file of it.
+- **Rooting.** D's row roots the blobs D received until D is terminal. The transaction that
+  records D `Installed` makes D's manifest the group's installed manifest. The transaction
+  that makes D terminal deletes every blob of the group that no remaining manifest names. A
+  held request keeps its blobs, so the admission that a Decide repeats, on the operator's
+  connection, reads every file from the host. An identical Begin after a lost upload Needs
+  only what the set still lacks. The group's removal deletes its blobs with its rows.
+- **Package roots per group.** Each group's catalog row gains `packages: List[H]`, the
+  package roots the operator allows it, set by Register. A tree's
+  `hirsel.lock` root outside the group's set fails with the diagnostic of an absent root,
+  so one group's library is neither linked nor detected by another. The bytes are shared
+  in the one package store underneath, as blobs may be.
+- **Installs that are not source.** An install from an attested or publication input clears
+  the group's installed manifest, and its blobs go when no request names them.
+- **The request row** stores the manifest in place of the files. The rule that two trees fit
+  one stored value no longer constrains `TREE_BYTES`.
+
+What the host does where the rules above leave a choice, and why:
+
+- **Limits.** [`host.operator.source_bytes`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-operator-source-bytes) bounds file content and
+  [`host.operator.manifest_bytes`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-operator-manifest-bytes) bounds the encoded manifest.
+  Their sum must fit the launcher frame. The CLI prices each file before reading its contents.
+  A receipt binds a resumed upload to the original manifest digest. An admitted request keeps
+  its original input allowance and deadline when the host reopens with smaller limits.
+  The host checks the complete admission message including approvals before sending it.
+  A truncated tree refuses before the launcher allocates its file bodies.
+- **One key per digest.** Need names each digest once, at the first file that carries it,
+  in parts of at most 4096 keys; the same bytes under two paths are sent once. A file of
+  length 0 is never Needed, and its digest must be SHA-256 of no bytes, or the manifest is
+  `Invalid`. So an all-present or all-empty tree Needs nothing.
+- **Per-blob commit.** Each blob is stored in its own transaction as soon as its bytes hash
+  to its digest, and only while D is not terminal, so a lost upload resumes from the blobs
+  that arrived and a crash leaves no blob that no row could root. Blob keys are the group
+  incarnation as 8 big-endian bytes, then the digest.
+- **The installed manifest moves with the selected release.** The group row's `source` is
+  set in the transaction that selects NEW: at the first install, and in recovery's
+  selection of a new release. A non-source NEW sets it to none. Recovery that keeps OLD
+  leaves it. The sweep in D's terminal transaction keeps the installed manifest's digests
+  and the active unfinished request's, and deletes the rest of the group's blobs.
+- **Error texts.** A blob that does not hash to its digest fails `Invalid` with "the bytes
+  sent for P do not match its digest", an extra byte with "a byte follows the last needed
+  blob, P", and an EndInput inside a blob with "the input ended within P".
+- **The lock check comes first.** Publish reads the tree's `hirsel.lock` before it
+  compiles. A pinned root outside the group's `packages` fails `Invalid` with "ID ROOT is
+  not one of the group's package roots, and --frozen does not fetch (source S)", whether or
+  not the shared package store holds that root, so the answer tells no group what another
+  linked. A lock that is not a version 1 lock is `Invalid`. Register sets `packages`.
+- **Green names the manifest.** `Admitted.gate`'s `tree` is SHA-256 of the manifest's codec
+  bytes, the bytes the operator signed off on sending, not of the assembled tree.
+- **The CLI.** `hirsel deploy PACKAGE --source DIR` walks DIR: every regular
+  file by its `/`-joined UTF-8 path, skipping any component that starts with `.`, and
+  refusing a symbolic link or any other kind of file. PACKAGE is the package directory
+  within DIR, `.` by default. Each configured grant becomes a tree grant, and its Foreign and
+  Exec ones are also the request's approvals. The CLI sends the manifest, then exactly the
+  blobs the host's Need names, in its order, in 256 KiB Data frames, and EndInput; nothing
+  when Need names none. A source's display is shown unchecked, since only the host knows
+  its H. The group document names its authorized package roots.
+
+**Laws** (planned, platform host suite unless noted). Each names the bug it catches:
+
+- `gate_tests_exact_revision`. A green gated tree installs a NEW whose release identity's
+  revision is the entry revision of the recorded H. A repeated admission whose publish gives
+  another H fails `Invalid`. Bug: the tests checked other code than the code that cut over.
+- `gate_red_never_cuts_over`. A tree with one failing test fails `Red` naming it, no
+  `Assemble` is sent, and OLD serves unchanged. Bug: a red gate is skipped or ignored.
+- `gate_test_authority_closed` (launcher). A tree whose [`Tests` configuration](https://hirsel.ai/docs/v0.4.4-pre/spec/hcfg.md#tests)
+  grants a test `Net`, `Exec` or an absolute `Dir` fails `Denied`, and no test child starts.
+  Bug: agent-written
+  test code runs with the launcher user's ambient reach.
+- `settler_holds_each_fact`. Four operator trees each leave one fact unclear: a grant, a
+  migration, a held run with no fate, and a fate that names an unmatched path. Each ends in
+  AwaitDecision showing exactly that fact. A fifth tree, which edits one function body and
+  changes no fact, installs without a Decide. Bug: the settler misses a fact, or holds a
+  clean edit.
+- `decide_rederives`. After an approved migration, the repeated admission derives another
+  migration digest and holds again, and does not install. Bug: an approval carries over to
+  a value nobody saw.
+- `blob_presence_per_group`. Group B's manifest names a digest that only group A holds, so
+  B gets `Need` for it. A blob whose bytes hash to another digest fails `Invalid`. Bug: a
+  group probes or borrows another group's source.
+- `settler_reads_bound_prepared`. A prepare child that writes an honest PREPARED with a
+  dropped table and, beside it, a migration report and TRIGGERS that show nothing, holds D
+  with the drop in its decision. Bug: the settler reads a file the submitted code wrote.
+- `prepared_cannot_settle`. For a request that named no fate, a PREPARED whose 0x0085
+  frame releases a held run, beside a TRIGGERS with nothing held, is refused by OLD and
+  cuts nothing over; with approved `Release` fates, a PREPARED that applies `Cancel` to
+  that run is refused. Bug: the activation commit applies a fate nobody gave.
+- `decide_fates_only_shown_groups`. A decision showing one held group, approved with
+  `all: Some(Release)`, holds again when the repeated admission finds a second held group.
+  Bug: an approval's `all` fates a run nobody saw.
+
+L48 `deploy_admission_policy` keeps its hold and decision cases, which now use the
+`Decision` value.
+
+**Prior art** (from the projects' documentation as known to this lane; not re-opened here):
+
+- **ADOPTED:** GitHub branch protection's rule that the last pusher's approval does not count.
+  Here the code that proposes a change never approves its authority.
+- **ADAPTED:** Bazel's remote-execution `FindMissingBlobs` and upload by digest. Here presence
+  is per group, not per instance, so Need cannot be used to probe across groups.
+- **NOT TAKEN:** Kubernetes admission webhooks, where a policy service that a workload could
+  reach decides. Here no entry of any group decides.
+
+### Place classes
+
+*Specified 2026-12-01. Built: the host catalog's part (`ensure`, `remove`, `list`, the
+drain of a live child, and the retirement of a class and of its Hub) and the program side
+of the `places` grant (`places.ensure`, `remove` and `list`, the seed readers and the
+narrowings, over the `places` stream), the harness provider of `hirsel dev` and
+`hirsel test` (with a harness run's seed), the platform host's `places` service for a
+dedicated or packed Hub and for each install and prepare child (RUNNER-SPEC §14.5 "The
+places relay"), the class line of a deploy, and its template's admission at
+approval with the executor note, the nesting refusal and the describe check, the seed a
+class child is granted at each start, the Front's Place route of a class child, fixed
+class template rollout, and the open line of a deploy (its allow list, its preview line, its
+hold on change and the refusal of a change between a recipe and `Open`). Open classes support
+`publish`, `on` and live-child `upgrade` over the `places` stream. Class lines support
+`retire: Delete`. The harness answers as for a fixed class.
+`hirsel.ai/tenants@1` records each directory row's template (TEN-2) and rolls out template changes
+(TEN-8). See "Open classes" for the cold-child wake still to build.*
+
+A **Place class** lets one group, the **Hub**, register Places from code. The operator
+approves the class once, in the Hub's deploy decision. Each Place of the class is a
+**class child**: an authority group like any other, with its own store, its own process
+while live and no grant shared with the Hub or with another child ("Authority groups").
+The Hub holds the class as a `Places` entry grant and uses it through `places.ensure`,
+`places.remove` and `places.list` ([CAP-5](https://hirsel.ai/docs/v0.4.4-pre/spec/capabilities.md#cap-5-provider-operations)).
+
+#### The class line
+
+The Hub's recipe declares a `Places` entry parameter. The Hub's Deploy declaration
+binds it with one entry of its `places` list ([CLI](https://hirsel.ai/docs/v0.4.4-pre/spec/cli.md#submitting-a-release)). The
+entry states:
+
+- `param`: the Hub's entry parameter.
+- `template`: the release recipe every child runs, or `Open` ("Open classes" below).
+- `grants`: the child template's Program grant bindings. A child's store is not in
+  this list. The host derives it (below).
+- `children`: how many children the class may hold.
+- `memory_bytes`: the release memory allowance of each child, as for any group.
+- `retire`: `Keep` or `Delete`, what `remove` does with a child's store.
+
+The deploy preview shows the class as one grant line of the Hub, with the child's whole
+grant set beneath it:
+
+```text
++ Places `repos`: up to 5000 Places of <template>, charged to tenant `ci`
+    each child holds: Clock, Random, Tasks, Dir(own store)        (packed)
+    each child holds no: Secret, Cred, Exec, Foreign, Net, Compiler, Loader
+    store: <host prefix>/<PlaceKey>/      memory: <bytes>      retire: Keep
+```
+
+- **The line is authority.** It is one line of the grant diff ("Deploy preview"), so the
+  hold of "Activation" applies to it. A registration's first decision covers the line
+  with the group's other initial bindings. On a later deploy the line holds for a decision
+  only if any of its facts changed: the template, a child grant, the bound, the memory,
+  the disposition or the executor. A deploy that leaves the line alone needs no decision
+  for it.
+- **Approval assembles the template.** The host admits the template as it admits a
+  release of the Hub's group, under that group's author class and admission limits, and
+  assembles it when the class is approved. It runs the template's describe check once.
+  A child then names an assembled image by hash. Registering a child needs no compile,
+  no install child and no launcher request.
+- **The executor is decided once.** Executor selection ("The launcher") runs on the
+  template's launch plan at approval. The line states the result: `(packed)` or
+  `(dedicated: reaches Secret)`, naming the grant that selects a dedicated process. A
+  packed class gives children with no process and no listener of their own.
+- **No nesting.** A template that itself declares a `Places` parameter is refused at
+  class approval, as `Error(Invalid)` naming the parameter.
+- **`retire`.** With `Keep`, a removed child's store stays where it is, detached from
+  every group, until the operator clears it. With `Delete`, the host drains the child
+  and frees its Store bytes. The operator approves this choice per class. A Hub may
+  pass on create-only authority with `places.ensure_only`.
+
+The operator still approves every grant that any process ever holds, before it is held.
+The unit of approval is a class of identical Places in place of each one.
+
+#### What `ensure` supplies
+
+`ensure(p, key, seed)` supplies data only: an application key and seed bytes. Every child
+of a class runs the same code under the same grants. The only facts that differ between
+two children are the key, the seed and the store.
+
+- **The seed.** A template declares a `places.Seed` entry parameter
+  ([CAP-4](https://hirsel.ai/docs/v0.4.4-pre/spec/capabilities.md#cap-4-entry-grants)). The host grants it at every start of the
+  child, not only at genesis, with the seed bytes of the first `ensure`, the child's
+  application key and its `PlaceKey`. A template registered by hand as an ordinary group
+  has no seed to grant and does not start.
+- **The bound and the charge.** `children` bounds the class. Each child is also one group
+  against the Hub's tenant group quota. Both are checked and charged in the transaction
+  that creates the child. At either bound `ensure` answers `Error(Full(limit))` and
+  changes nothing: `Class(n)` for the class bound and `Tenant(n)` for the tenant quota,
+  with `n` the bound. `remove` releases both charges in the commit that marks the child
+  retiring (step 1 of "`remove`"), so each bound counts registered children only, and a
+  removed child's place can be taken by a child under a new key.
+- **Sizes.** The longest key and the longest seed are the named settings
+  `host.places.key_bytes` and `host.places.seed_bytes`. A longer key or seed answers
+  `Error(Full(KeyBytes(n)))` or `Error(Full(SeedBytes(n)))`, with `n` the setting, and changes
+  nothing. An empty key is a key like any other.
+
+#### Identity
+
+At approval the host draws a 32-byte class secret `S` from its `Random` and stores it in
+the class row. The operator does not supply it and no operation returns it. For an
+application key `key`:
+
+```text
+PlaceKey = "c" ‖ base32lower( HMAC-SHA256(S, "hirsel.place.v1" ‖ len32(key) ‖ key)[0..20] )
+```
+
+`len32` is the key's byte length as a little-endian u32. `base32lower` is RFC 4648
+base32 in lowercase without padding, so a `PlaceKey` is 33 ASCII bytes. The `PlaceKey` is
+the child's group name in the catalog, its store location (`<host prefix>/<PlaceKey>/`,
+by the rule for any group) and its Front route key. The Hub never sees `S` and cannot
+compute a `PlaceKey`. It receives one in `Reach`. A `PlaceKey` reveals nothing about its
+application key, so the Front cannot be used to test which keys exist.
+
+A deploy that changes a class line keeps `S`. A class that is dropped and declared again
+gets a fresh `S`, so no child of the new class shares a name with a child of the old one.
+
+#### `ensure`
+
+`ensure(p, key, seed)` is one transaction of the host's catalog:
+
+| The catalog has | Answer | Effect |
+|---|---|---|
+| no row and no name generation for the `PlaceKey` | `Ok(Created(reach))` | the group row, a wake row `Clean(None)`, the tenant and class charges, the class index entry and the route, in one commit |
+| a row with the same seed digest | `Ok(Exists(reach))` | none |
+| a row with a different seed digest | `Error(Conflict)` | none |
+| a name generation but no row, or a retiring row | `Error(Gone)` | none |
+| no row, and the class or the tenant at its bound | `Error(Full(limit))` | none |
+
+The seed digest is SHA-256 of the seed bytes. A key or seed over its size setting is
+refused before the catalog is read.
+
+- **One child per key.** Two concurrent calls for one key compute the same `PlaceKey`.
+  The catalog has one writer, so one transaction commits the row and the other reads it
+  and answers `Exists` with the same `Reach`. There is no lookup followed by a write.
+- **No half-created child.** The template is assembled, a class child has no listener to
+  bind, and genesis is the child's first serving start at activation 0 on its empty store
+  ("Place activation"). Creation is therefore exactly one commit, and a crash leaves the
+  row or nothing. A child has its wake row from that commit and is never *registering*.
+- **No in-doubt creation.** A caller that lost its answer calls again and gets `Exists`
+  with the same `Reach`.
+- **The seed binds once.** The first `ensure` fixes the seed. No operation replaces it.
+- **No table maps a key to a store.** A Hub restored to an earlier state, or a Hub with a
+  wrong directory of its own, reaches only the child its key derives.
+
+**A removed key is gone for good.** The catalog keeps the last generation of a removed
+name ("The operator CLI"). For a class child that generation is the tombstone: `ensure`
+of its key answers `Error(Gone)` in every later state, including after a host restart and
+a catalog recovery, and no later child opens its store location. A Hub that takes a
+tenant on again uses a new key. If a new class incarnation creates a child with the
+same application key, Fleet must give it a fresh numeric Place and Bucket prefix.
+
+**A tombstone is a permanent catalog row.** Each removed key leaves its name generation,
+one row, and no operation removes that row. `remove` releases the child's charges, so
+neither the class bound nor the tenant quota limits the count of tombstones. A class that
+churns therefore grows the catalog by one row per removal, for ever: a class that removes
+10,000 children a day adds 10,000 rows a day. The tombstone stays permanent under both
+`Keep` and `Delete`.
+
+`list(p, after, limit)` answers up to `limit` children of the class in ascending
+`PlaceKey` order, starting after `after`. It names registered children only, never a
+retiring or removed one. It reads one committed catalog state and wakes no child.
+
+#### Front route
+
+A class child has no listener and no SNI name. Its only way in is the Front's Place
+route, `/place/<PlaceKey>/hirsel*`, and `Reach.base` is that URL. `Reach` is data: no
+code branches on its shape. The route exists from the commit that creates the child and
+ends at the commit that marks it retiring. The Place route meets three requirements for
+a class child:
+
+1. **A request for a registered cold child is a wake cause.** The Front asks the host to
+   wake the child and serves the request once the child serves, under the wake rules of
+   RUNNER-SPEC §14.3. A cold child is never answered 404, and never 503 for being cold.
+   It answers 503 only when the wake itself is refused or fails.
+2. **The Front resolves a class child's key by asking the host.** It keeps route state
+   only for live children. A registered cold child costs the Front no memory, so the
+   number of registered children is bounded by catalog storage and not by the Front.
+3. **A removed or retiring child answers 404**, the same answer as a key that was never
+   registered. It never answers 503, which would invite a retry.
+
+The owner of the Place route agreed these three on 2026-12-01. They change one earlier
+rule of that route: a registered cold Place used to answer 404 or 503.
+
+The Front does not authorize. The Hub calls a child by an ordinary wire call to
+`Reach.base` under the child's own `Caller` policy, dialled with the Hub's `Net` grant.
+The platform attests nothing about the caller. There is no host-local path from a Hub to
+its children.
+
+#### Cold children
+
+A cold class child has a group row, a wake row and a class index entry, and nothing in
+memory: no process, no Unit, no socket and no timer. It is in no pack host. The number of
+registered children is bounded by the class bound, the tenant quota and catalog storage,
+and not by `max_places`, which bounds live groups (RUNNER-SPEC §14.2). A live child is an
+ordinary group of its executor.
+
+#### `remove`
+
+`remove(p, key)` retires one child:
+
+1. One commit marks the child retiring, removes its route and its class index entry and
+   releases its tenant and class charges. From this commit `ensure` of the key answers
+   `Error(Gone)` and the Front answers 404.
+2. The host drains a live child through `Retire(group, incarnation)`
+   (RUNNER-SPEC §14.5).
+3. The class line sets the Store disposition. With `Keep`, the detached Store stays
+   and its pending triggers never run. For a Directory with `Delete`, the host records
+   the owed Disk deletion when it removes the group rows and retries until the Store
+   is empty (RUNNER-SPEC §14.5). For a Bucket seat with `Delete`, step 1 also commits
+   the removal request under the catalog's authenticated binding of Fleet Place number
+   P to this Hub, class, key, child incarnation and approved disposition and revision.
+   The host retries the signed request until Fleet commits `Removing`, including
+   after a restart. Operator removal by P and class retirement batches use the same
+   transaction. A racing first seat records P for this retirement or is refused.
+   Fleet designates an eraser for P and the exact claim. The eraser installs the
+   terminal Bucket head. Its first authorized sweep leaves only that head, and the
+   janitor re-sweeps the prefix forever. The Hub and its other children keep serving.
+   See [FLT-10](https://hirsel.ai/docs/v0.4.4-pre/spec/fleet.md#removing-a-bucket-seated-class-child).
+4. The row is removed. The name generation stays as the tombstone.
+
+`remove` answers `Ok(())` after step 1. A host restart that finds the retiring mark goes
+on from step 2. `remove` of a key that is already gone answers `Ok(())`. `remove` of a
+key that was never ensured answers `Ok(())` and changes nothing.
+
+Direct group retirement of a class child is `Denied`. The class retires its children
+under its approved disposition, with the index and charge updated in the same commit.
+
+#### Retiring the Hub or a class
+
+A class is part of the Hub's authority and ends with it. Two requests end a class: an
+operator retirement of the Hub, and a deploy whose group document drops the class. Each
+is held for a decision
+(`AwaitDecision`) that states the class and its count of registered children. No deploy
+removes a class without that decision. On approval the host:
+
+1. marks the class ending in one commit, from which every operation on it answers
+   `Error(Gone)`;
+2. retires each child by the steps of `remove`, resuming after a restart, until the class
+   index is empty;
+3. once every retiring child's rows are gone, removes the class row, and for a Hub
+   retirement then retires the Hub with the store disposition the operator's request
+   named (RUNNER-SPEC §14.5 "Removing a group", step 3).
+
+The children end before the Hub does. A refusal leaves the class, its children and the
+Hub as they were.
+
+#### A new template
+
+The class pins a template. Changing it is a deploy of the Hub's group document. The Hub
+and the template can change in one submission under one decision.
+
+- A template whose grants or executor differ from the approved line holds for a decision.
+  One that keeps them proceeds.
+- After approval each child moves to the new template by the ordinary deploy steps of a
+  group: a live child runs a hot deploy. At its next wake a cold child with a Store
+  installs the approved release against that Store's selected predecessor before
+  serving. For a Packed template the launcher enters the private Install root
+  of the selected module ([PACK-17](https://hirsel.ai/docs/v0.4.4-pre/spec/packing.md#cold-class-install)). A child's
+  first wake selects the approved release for genesis.
+- A live child whose install fails keeps serving its old template. A failed cold wake
+  leaves the stored selection in place and the Front route unavailable. The fixed class's
+  approval names recipe and grants. An install that also needs a migration or held-run
+  decision reports the refusal for that child.
+- Workload status for the Hub reports the approved recipe, the assembly once described,
+  and counts of moved, pending and failed children. The child's workload status reports
+  its failure for that approval. These facts survive a host restart.
+- **No child ever starts under a recipe or grants that no decision approved for its
+  class**, and none starts under a superseded template after it has moved.
+- The Hub tolerates children on both templates during a rollout. Wire answers a call to
+  an entry the child lacks with `Placed(Gone)`.
+
+#### Open classes
+
+*Built: the open line of a deploy and `publish`, including bounded source admission, the
+per-class template cache, tenant byte charges and collection roots. `on` selects a held
+template for `ensure` and `list`. Live-child upgrades use the deploy settler below.
+A child without a ready serving head currently answers `Busy`. An upgrade whose OLD
+template was revoked answers `Denied` and does not start OLD. The cold wake below
+uses the launcher and Runner Store-control mode described in "Child modes".
+The platform's cold-child upgrade dispatch is still pending.*
+
+A class line whose `template` is `Open` names no recipe. The Hub publishes the class's
+templates from source and chooses one for each child. The operator approves what any
+child of the class may hold, and no person approves a template. An open class is how a
+program runs code that its own users write: each unit of that code is a class child, with
+its own store, its own entries and its own upgrades.
+
+An open class is the one mechanism that delegates code: a standing approval of grants,
+held as a `Places` grant, under which code that no person approved may run. A Hub's
+publication is gated source, with no Foreign, no `Exec` and no approval of any authority.
+Its gate, its Source admission, its settler facts and its path from check to cutover are
+those of every deploy, and each is stated once, in "The law gate and the settler". A Hub's
+request differs from an operator's in one rule: an operator's fact that is not clear holds
+for a decision, and a Hub's refuses the call ("`upgrade`" below).
+
+**The line.** An open line states `param`, `grants`, `children`, `memory_bytes` and
+`retire` as any class line does, and two more facts:
+
+- `package_roots`: the package roots a template may link. No other root is linked.
+- `templates`: how many templates the class may hold at once.
+
+The preview shows it as one grant line of the Hub:
+
+```text
++ Places `apps` (open): up to 50000 Places of up to 2000 templates the Hub publishes, charged to tenant `studio`
+    each child holds at most: Clock, Random, Tasks, Dir(own store)        (packed)
+    each child holds no: Secret, Cred, Exec, Foreign, Net, Compiler, Loader, Places
+    templates link only: <package roots>
+    the Hub chooses each child's template and decides its migration and held runs
+    store: <host prefix>/<PlaceKey>/      memory: <bytes>      retire: Keep
+```
+
+- **The grants are an allow list.** The `grants` of an open line may name `Clock`,
+  `Random` and `Tasks`, and nothing else. Any other binding refuses the document as
+  `Error(Invalid)` naming it. A child also receives its derived store and its
+  `places.Seed`, as every class child does. The list is closed, so a capability added to
+  the language is outside it until this rule names it.
+- **The grants are a ceiling.** A template's recipe may bind fewer grants than the line
+  states, plus one `Dir(".")` for the child's own Store directory.
+- **Packed serving.** A template of an open class serves only in the packed executor.
+  No published code serves as an OS process. Build, law gate and describe run as bounded
+  admission children without serving grants. The law gate uses its test grant allow list.
+- **The line holds like any line.** A change of any of its facts holds the deploy for a
+  decision. A deploy that changes a line between a recipe and `Open` is refused
+  `Error(Invalid)`: that is one class dropped and another declared.
+
+**The operations.** An open class adds three operations to `ensure`, `remove` and `list`:
+
+```text
+pub opaque type Template: codec + key + send
+pub type Tree: codec + send { package: String, grants: List[String], files: List[TreeFile] }
+pub type TreeFile: codec + send { path: String, content: Bytes }
+pub type Published: codec + send { template: Template, describe: Bytes }
+pub type PublishRefused: codec + send = Uncompiled(String) | Red(List[String]) | Denied(String) | Invalid(String) | Full(Limit) | Busy | Unavailable
+pub type Moved: codec + send = Moved | Current
+pub type MoveRefused: codec + send = Unpublished | Unsettled(Bytes) | Failed(String) | Gone | Denied | Full(Limit) | Busy | Unavailable
+
+pub fn publish(p: Places, tree: Tree) -> Result[Published, PublishRefused] waits
+pub fn on(p: Places, template: Template) -> Places
+pub fn upgrade(p: Places, key: Bytes, fates: Fates) -> Result[Moved, MoveRefused] waits
+```
+
+A `Template` is the 32-byte hash of an admitted recipe, the value a fixed line writes as
+its `template`, and a program gets one only from `publish`. `Tree` is `launcher.Tree`
+without its `dirs` and required entries, and `TreeFile` is the launcher's own file type.
+`Uncompiled` and `Red` carry the launcher's report of a refused check and of a red gate,
+as its admission `Failure` does. `Fates` is the fates value of a deploy (RUNNER-SPEC §14.6
+"The activation fate"), declared in core's `places` module so that a Hub names it without
+the runner. `Limit` gains
+`Templates(u32)`, `SourceBytes(u64)`, `ImageBytes(u64)`, `Memory(u64)`, `BuildMemory(u64)`, `TenantBytes(u64)`,
+`Cpu`, `Wall` and `Rate`, and `Refused` gains `Unpublished`.
+
+`on(p, template)` narrows the grant to one template
+([CAP-7](https://hirsel.ai/docs/v0.4.4-pre/spec/capabilities.md#cap-7-attenuation)). It asks the host nothing. Through the
+narrowed grant, `ensure` registers children on that template, `upgrade` moves a child to
+it, and `list` names only the children that run it. `remove` is unchanged. `ensure` and
+`upgrade` through an open grant that is not narrowed answer `Error(Denied)`, and so does
+every operation through `on` of a fixed class's grant. `publish` through a fixed class's
+grant answers `Error(Denied("the class is not open"))`. Narrowing twice keeps both
+templates, as `within` keeps both prefixes: through `on` of two different templates,
+`ensure`, `list` and `upgrade` answer `Error(Denied)` without a host effect, and so does
+`upgrade` through a grant with no template. `within` limits the key of `upgrade` as it
+limits `ensure`'s.
+
+**`publish`.** The Hub supplies source and nothing else. It never supplies a recipe, a
+code object, an image or a verdict ("What an untrusted author submits"), and the grant
+list in its tree is a request the host checks, never a statement the host trusts. One
+`publish` is one admission. Every step below reads bytes the launcher built or the host
+computed, a refusal at any step records nothing, and nothing holds for a person:
+
+1. **The tree.** `Tree` follows the rules of `launcher.Tree` and has no `--dir` binding.
+   A tree over `host.operator.source_bytes` answers `Error(Full(SourceBytes(n)))`. Each
+   line of `grants` must be one of the class line's `grants`, or the answer is
+   `Error(Denied(line))`. A root of the tree's `hirsel.lock` outside the line's
+   `package_roots` answers `Error(Invalid(text))` with the text of "The lock check comes
+   first".
+2. **The build.** The launcher admits the tree as `Source(tree, gate: true)` from an
+   untrusted author, with no Foreign or `Exec` approval. A refused check answers
+   `Error(Uncompiled(report))`.
+3. **The law gate** runs as "The law gate" states. A test granted more than the gate
+   allows answers `Error(Denied(text))` and runs no test. A red gate answers
+   `Error(Red(rows))`, each row a test and its outcome. A lost gate answers
+   `Error(Unavailable)`.
+4. **The recipe.** The host reads the published recipe R. It answers
+   `Error(Denied(text))`, naming the cause, when R binds a grant the class line does
+   not state, when R declares a Foreign definition or an `Exec` request, when R declares
+   a `Places` parameter, and when executor selection on R's launch plan does not give
+   the packed executor. A root limit over the line's `memory_bytes` answers
+   `Error(Full(Memory(n)))`.
+5. **The image.** The launcher assembles R. An image over [`host.places.image_bytes`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-places-image-bytes)
+   answers `Error(Full(ImageBytes(n)))`. The serving pool's mask must admit the image's
+   complete import table ([PACK-7](https://hirsel.ai/docs/v0.4.4-pre/spec/packing.md#pack-7-the-import-mask)); an import
+   outside it answers `Error(Denied(text))` naming the import row. The launcher runs the
+   template's describe check once in a grant-free child under the publish CPU, memory and
+   process-group wall clock limits. It returns the same typed limit answers as build and gate.
+6. **The record.** One commit of the catalog adds the template to the class row: R's
+   hash, its assembly record, its grant bindings, its lock roots, the gate's
+   `Green(tree, H, toolchain)` and its image bytes. The same commit charges those bytes
+   to the Hub's tenant, or answers `Error(Full(TenantBytes(n)))`.
+
+`publish` answers `Ok(Published(template, describe))`, with the describe answer's codec
+bytes ("Describe launch"). One tree gives one `Template` under one toolchain identity. A
+tree whose template the class already holds answers from the class row and compiles
+nothing. Concurrent calls for one tree share one admission.
+
+**Templates held.** The class holds at most `templates` templates. A template that a
+child runs, or that a child is moving to, is never dropped. Any other template is kept
+as a cache: when a `publish` needs a place, the host drops the one least recently
+published or used, and with none to drop answers `Error(Full(Templates(n)))`. An
+operation that names a dropped template answers `Error(Unpublished)`, and publishing its
+tree again gives the same `Template`. The class's templates are roots of the launcher's
+collection ("Collect") beside `groups`, `deploys` and `pins`.
+
+**`ensure`.** Through `on(p, template)`, `ensure` is the transaction of "`ensure`" with
+one more row: a template the class does not hold answers `Error(Unpublished)` and changes
+nothing. The child's group row names that template's assembly record. A template is no
+part of a child's identity: `ensure` of an existing key answers `Exists` whatever
+template the child runs, and never moves it.
+
+**`upgrade`.** `upgrade(on(p, template), key, fates)` moves one child to `template`:
+
+| The catalog has | Answer |
+|---|---|
+| no registered child for the key | `Error(Gone)` |
+| the template not held | `Error(Unpublished)` |
+| the child already on the template | `Ok(Current)` |
+| a request of the child to another template that is not terminal | `Error(Busy)` |
+| otherwise | the outcome of the request below |
+
+The move is one deploy request of the child's group. Its D is derived from the child's
+`PlaceKey`, its incarnation and the template, so a caller that lost its answer calls
+again and joins the same request or reads `Current`. The request records the principal
+`Hub(class)`. The template is admitted and assembled, so the request starts at Preparing
+and follows the deploy steps of any group (RUNNER-SPEC §14.3). For a cold child,
+`upgrade` starts the Store-control owner at the recorded StoreId and activation. This
+also applies when OLD's template has been revoked. A registered child with no recorded
+StoreId cannot open a Store-control owner. Before genesis its upgrade answers `Busy`
+while the class holds OLD and `Denied` after revocation. The host uses OLD's recorded
+Describe for preview. NEW's prepare child and the owner then run the ordinary
+prepare, import, and cutover sequence. Arrival and due-time wakes stay behind the
+owner. On install, the catalog selects NEW and writes both child template references
+before the host accepts NEW's serving generation.
+
+The settler evaluates the same five facts ("The settler") under this rule:
+
+- **Authority was settled at `publish` and no call changes it.** `gate`, `grants` and
+  `approvals` are read from the template's row. The transaction that clears the request
+  for its cutover checks that the class still holds the template and that the class
+  line still states every grant the template binds, and otherwise fails the request
+  `Denied`.
+- **The Hub's call is the decision on the data facts.** A Hub's `upgrade` decides both
+  `migration` and `runs`. The migration is the template's own and never holds, unlike an
+  operator request's, which holds for a Decide ("The Hub decides the data facts" gives
+  the reason). For `runs` the call stands where an operator's Begin stands: `fates` are
+  the fates the Hub names, where `all` is the Hub's stated policy.
+- **A fact that is not clear refuses. It never holds.** A held group with no fate, or
+  an unmatched path, answers `Error(Unsettled(report))` with the pending trigger
+  report's codec bytes. A prepare or install that fails answers `Error(Failed(detail))`.
+  A cutover that drift still refuses after the host's retries answers `Error(Busy)`. No
+  request of a `Hub` principal is ever in `AwaitDecision`, and `hirsel op decide` has
+  nothing to answer for one.
+- **"From check to cutover" applies unchanged.** OLD checks the settlement itself
+  against the fates the Hub gave, and the cutover names the PREPARED digest the settler
+  cleared.
+
+A refusal leaves the Store and selected template at OLD. For a cold child the host
+disposes of the Store-control owner. A later wake can open OLD while the class still
+holds its template. If the class withdrew it, the child stays cold and its route
+answers 503. Moving back is an `upgrade` to an earlier held template, with that
+template's own migration. Each `upgrade` counts against the
+tenant's deploy rate and answers `Error(Full(Rate))` over it.
+
+A Hub that keeps its children with `hirsel.ai/tenants@1` records on each directory row the template
+its child was ensured or last moved on, and moves a class's children from one template to
+another with that package's rollout steps
+([TEN-2](https://hirsel.ai/docs/v0.4.4-pre/spec/tenants.md#ten-2-directories), [TEN-8](https://hirsel.ai/docs/v0.4.4-pre/spec/tenants.md#ten-8-rollout)).
+
+**A line that narrows.** When an approved deploy leaves an open line with fewer `grants`
+or `package_roots`, the host drops every template that binds a grant or links a root the
+new line does not state. A child on a dropped template does not start, and a request on
+its Place route answers 503, until the Hub moves it. The decision states how many
+templates and children the new line refuses. If those counts change before approval,
+the operator sees the updated decision. If a cleared cutover still needs a
+template the new line would drop, approval answers `Busy`. The operator can retry
+the approval once the cutover settles. A line approved before clearing takes effect
+in the clearing check.
+
+**Bounds.** Each bound has one place where it is charged:
+
+| Bound | Named by | Charged to | Over it |
+|---|---|---|---|
+| source of one publish | `host.operator.source_bytes` | the request | `Full(SourceBytes(n))` |
+| processor, memory and wall time of each build, gate and describe child | [`host.places.publish.cpu_seconds`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-places-publish-cpu-seconds), [`host.places.publish.memory_bytes`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-places-publish-memory-bytes), [`host.places.publish.wall_ms`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-places-publish-wall-ms), enforced as the caps of a `Compiler` worker are ([PACK-3](https://hirsel.ai/docs/v0.4.4-pre/spec/packing.md#worker-seats-and-caps)), inside `host.operator.admission_ms` | the request | `Full(Cpu)`, `Full(BuildMemory(n))`, `Full(Wall)` |
+| publishes at once | [`host.places.publish.slots`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-places-publish-slots), fewer than the launcher's admission slots, so one slot is never a Hub's | the host | `Busy`, with no queue |
+| publishes and upgrades over time | the tenant's deploy rate (`quotas`); a `publish` answered from the class row is not counted | the Hub's tenant | `Full(Rate)` |
+| one image | [`host.places.image_bytes`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-places-image-bytes) | the request | `Full(ImageBytes(n))` |
+| templates held | the line's `templates` | the class | `Full(Templates(n))` |
+| stored recipes and images | the tenant's byte quota (`quotas`) | the Hub's tenant | `Full(TenantBytes(n))` |
+| children, and each child's memory | the line's `children` and `memory_bytes`, and the tenant's group quota | the class and the tenant | `Full(Class(n))`, `Full(Tenant(n))` |
+
+A child's own processor and bytes while it runs are its Place allowance, as for any
+packed Place ([In-process code loading](https://hirsel.ai/docs/v0.4.4-pre/spec/packing.md)). A build that reaches a cap ends its
+child and leaves the launcher, the host and every other admission as they were.
+
+**Laws** (planned). Each names the bug it catches and the harness it joins:
+
+- `open_class_never_widens`, as cases of `class_never_widens` in
+  `platform_preview_laws.hirsel`. Trees whose recipes bind `Net`, a `Secret`, a
+  `Places` parameter, reach Foreign through a dependency, select a dedicated executor,
+  or import a row outside the serving mask each refuse at `publish` and record no
+  template; so does a tree whose `grants` state less than its recipe binds. Over every
+  sequence of publish, `ensure`, `upgrade` and a narrowed line, each child that starts
+  binds only grants the line stated at that start. Oracle: the class line and the
+  decision log. Bug: a Hub's user gains authority the operator never approved.
+- `open_upgrade_settles_or_refuses`, beside `settler_holds_each_fact`. One template adds
+  a table and moves with no person. One holds a run with no fate: `Unsettled`, OLD
+  serves and its store is unchanged; with a fate it moves and PREPARED applies exactly
+  that fate. One fails its migration: `Failed`. No `Hub` request reaches
+  `AwaitDecision`. Bug: a Hub's move waits for an operator nobody asks, or applies a
+  fate nobody gave.
+- `open_template_held`, in `platform_class_laws.hirsel`. At the `templates` bound a
+  publish drops only a template no child runs or moves to, and a child wakes on its
+  template after any number of later publishes and a launcher collection. Publishing a
+  dropped tree gives the same `Template`. Bug: an image is collected under a cold
+  child.
+- `open_publish_bounded` (launcher). A tree whose build spins, or allocates past the
+  cap, ends at the cap with its typed answer while a second admission completes; with
+  every Hub slot taken an operator's Begin still admits. Bug: a Hub's user stalls the
+  host's deploys.
+- `class_charge` gains the template bytes: the tenant's stored bytes equal the bytes of
+  the templates the class holds at every commit, across crashes.
+
+#### Self-editing
+
+*Specified 2026-12-01 (retire-editor-principal-9067; Sam's ruling of that day). Planned with
+"Open classes". It replaces the editor principal, an OS UID on a socket of its own that the
+operator set per group, which was specified on 2026-11-25 and never built.*
+
+A self-editing app is a Hub with an open class. The Hub is the part a person approved: the
+operator deploys it, and it changes only by an operator's deploy. The part that edits
+itself is a class child, often the only child of its class. An agent proposes source, the
+Hub publishes it with `places.publish`, and the Hub moves the child to it with
+`places.upgrade`. Nothing else on a host runs code that no person approved.
+
+**What each side holds.**
+
+- **The Hub** holds every grant that reaches outside the app (`Net`, `Secret`, `Cred`,
+  `Env`, `Dir`) and the `Places` grant. No edit changes the Hub's code, so none of these
+  grants reaches code an agent wrote.
+- **The edited child** holds its derived store, its `places.Seed`, and whichever of
+  `Clock`, `Random` and `Tasks` the line states. It runs packed, so it is never an OS
+  process of the launcher's user.
+
+**Outside effects go through the Hub.** An open line may not state `Net` or a `Secret`
+("The grants are an allow list"), and this section adds no exception. Edited code that
+needs an outside effect describes it as data, in a row or in an entry's answer. The Hub
+reads the description, applies its own policy, performs the effect under its own grants,
+and passes the result to an entry of the child ("Front route"). The child's `Caller` policy
+and its answers are edited code, so the Hub treats every answer as a request to check and
+never as an instruction.
+
+*Example.* An agent app's edited code wants a completion from a model provider. The retired
+design let the operator give the editable group an inet `Net` rule for the provider and
+name the `Secret` line of its API key, and the edited code then held both: it could send
+the key, or any row of its store, to every address the rule admitted. Under an open class
+the Hub holds that `Net` rule and that `Secret`. The child answers with the model and the
+prompt it wants. The Hub checks the model and the tenant's budget, makes the request, and
+calls the child with the completion. The key's bytes never enter the child, and the child
+reaches the provider only through requests the Hub chose to make.
+
+An editable group could also hold `Stdout`, `Stderr`, an `Env` line and a `Dir`. A child
+has none of them: its files are its derived store, and its configuration is its seed.
+
+**The Hub decides the data facts.** A template's migration is the template's own and never
+holds, and the Hub names the fate of each held run of the child ("`upgrade`"). No edit
+waits for the operator. A hold on a child's migration would protect nothing, because the
+edited code owns every row of the child's store and can rewrite or delete any of them in
+an ordinary transaction. The cutover's own safety is unchanged: a refused move leaves OLD
+serving on an unchanged store ("From check to cutover"). So:
+
+- Data that edited code must not be able to destroy belongs in the Hub's store.
+- A Hub that wants a person to review an edit asks its own user before it calls
+  `upgrade`. That is the app's policy and no platform hold.
+
+**What the operator approves.** The open line, once, and every later change of it or of
+the Hub ("The line holds like any line"). The operator approves no edit.
+
+**Publishing a harness proposal.** An app that enables `harness.release` keeps its
+proposals in the Hub's store. The app's tools propose the source rows and the package they
+build. The Hub's publish step turns one proposal into one template and one move:
+
+1. **The tree.** The step builds a `places.Tree` from the proposal's rows: `package`, the
+   `grants` the tree asks for, and every file. The workspace includes its `hirsel.lock`,
+   and each root the lock pins must be one of the line's `package_roots`.
+2. **Publish.** It calls `places.publish(p, tree)`. One tree gives one `Template`, and a
+   tree the class holds answers from the class row, so a step that runs again after a
+   crash or a lost answer compiles nothing twice.
+3. **The entries.** It reads `Published.describe` and checks each entry the Hub calls on
+   the child: its kind, its identity and both codec fingerprints. A template that lacks
+   one, or changes one, settles the proposal Rejected, and no child moves.
+4. **Move.** It calls `places.upgrade(places.on(p, template), key, fates)`. The request's
+   D is derived from the child's `PlaceKey`, its incarnation and the template, so a
+   repeated call joins the same request or reads `Current`.
+
+The step settles the proposal in a transaction of the Hub's store:
+
+| Answer | Settlement |
+|---|---|
+| `Moved` or `Current` | Published |
+| from `publish`: `Uncompiled`, `Red`, `Denied`, `Invalid`, or a `Full` that names the request's own size or build cost (`SourceBytes`, `ImageBytes`, `Memory`, `BuildMemory`, `Cpu`, `Wall`) | Rejected, keeping the refusal's text |
+| from `upgrade`: `Failed(detail)`, `Denied` or `Gone` | Rejected, keeping the refusal's text |
+| `Unsettled(report)` | the Hub's fate policy: it names fates and calls again, or settles Rejected |
+| `Unpublished` | outstanding: the step publishes the same tree again and gets the same `Template` |
+| `Busy`, `Unavailable`, or a `Full` that names a rate or a quota (`Rate`, `Templates`, `TenantBytes`) | outstanding: the step runs again |
+
+The agent's turn runs in the Hub, which holds the model's `Net` and `Secret`, so a move of
+the child never holds the turn that proposed it. A run of the child that is in flight at
+the move is a held run, and `fates` is the Hub's stated policy for it: `Release` declares
+its recorded steps valid on the new code, and `Cancel` ends it (RUNNER-SPEC §14.6). With no
+fate the move answers `Unsettled` and the child serves on, unchanged. After `Moved` the Hub
+starts a fresh turn against the new template. Every refusal of a move leaves the child on
+the template it had, so a Rejected proposal needs no undo.
+
+**Laws.** Self-editing adds none: `open_class_never_widens`,
+`open_upgrade_settles_or_refuses`, `open_template_held` and `open_publish_bounded` cover a
+class of one child as they cover any class.
+
+### The launcher
+
+The **launcher** starts the installed Hirsel supervisor with a private control
+stream. The supervisor owns the child inventory for that launcher lifetime.
+Loss of the supervisor ends the launcher and drains its children. The host's
+catalog holds the durable decision records. What it keeps on disk is
+content-addressed: the code store, the image store and the assembly records, each named by
+the hash of its own content (above). Such a file is either complete or absent after a crash,
+so keeping it is caching, not state. Its operations are these:
+
+`hirsel launcher --control SOCKET --state DIR` serves the control
+session of RUNNER-SPEC §14.5. It holds the launcher lock and the groups' listeners, starts
+children, and collects unused objects. `Bind` names the group and its listener address. An
+empty address binds no listener: a class child is bound so, from the turn that commits it,
+and its only way in is its Place route ("Front route").
+`Start` selects
+the child's mode, and a serving `Start` may name a recording (its 16-byte recording ID
+and destination). The child receives the destination as `HIRSEL_RECORD` and the ID as
+`HIRSEL_RECORD_ID`. A recording assembly requires this capture on a serving start
+([local scheduler order](https://hirsel.ai/docs/v0.4.4-pre/recording.md#local-scheduler-order)).
+The launcher waits on a single epoll set for its control session, cold listeners,
+child endpoints, pidfds and cgroup population changes.
+
+A new catalog's `Hello` lists each accepted start, including a queued child,
+as `Pending` until the launch outcome is known. A serving child's inventory
+entry includes the activation and assembly selected by its start. A duplicate
+`Start` while pending shares that outcome.
+
+For a Linux process start, the launcher may report `Launched(child, Started)`
+on zero-byte EOF from the exec error pipe if it has observed neither the child's
+exit nor a pending KILL or TERM for that child. An exit or signal in the same
+batch as EOF counts. In that case the launcher reaps the child, drains its
+group, releases its claim once and reports `Ended` with status `Unconfirmed`.
+It retains this end for inventory until acknowledged. An exec error still
+reports a spawn refusal. Only the runner's authenticated ReadyFrame proves
+that the serving image is running.
+
+The catalog sends `SelectServing(child, cut generation)` after the first
+accepted Ready for a Dirty generation and after the transaction committing a
+cut. It repeats its committed selection on each reconciliation with that live
+child. The launcher holds the latest selection in memory per group incarnation
+and refuses an older cut. Only the selected, authenticated live child with its
+own accepted Store and published route table receives new Front sessions.
+Existing sessions keep their owner. The supervisor marks a Store accepted after
+the launcher writes the complete acknowledgement to that child's control stream.
+Until then, Hello replays the child's opening proof after the inventory. Cutover acknowledgement releases OLD's saved result, including on abort.
+Before transferring the listener to a new generation, the supervisor withdraws
+the old generation through its private Front control endpoint. The Front
+interrupts any pending accept and hands back the listener only after it has
+accounted for that accept. This acknowledgement ends old-generation acceptance.
+Clients in the kernel backlog stay on the same listener. The old generation
+finishes its admitted exchanges and closes each connection at the exchange
+boundary. Withdrawal also releases a listener whose Place has yet to publish routes.
+
+**Serving executor.** The launcher resolves the admitted recipe named by the selected
+assembly. A Place runs in a dedicated OS process if it reaches Foreign or Exec,
+requires independent hard-kill, requires a raw TCP or UDP listener outside the
+Front's protocols, or declares a need for confidentiality from its co-tenants.
+The launcher also selects a dedicated process when the recipe grants `Exec` or a
+secret-bearing capability, including Secret, Cred or a TLS private key.
+Other Places may share a pack host across owners when their policy bits permit it.
+The host must admit the serving module's complete import table under
+[PACK-7](https://hirsel.ai/docs/v0.4.4-pre/spec/packing.md#pack-7-the-import-mask). The launcher supplies the release and
+its recipe under the group's approved grants. The endpoint starts the package's
+[serving factory](https://hirsel.ai/docs/v0.4.4-pre/spec/packing.md#pack-17-runner-installed-image-and-place-instance)
+in that Place's execution. Both serving executors give the Place one connected
+duplex stream to the Front. Only the toolchain Runner can take it. Release
+admission checks the enclosing definition's toolchain package and module for
+this operation. A Place whose recipe has a `Places` or `places.Seed` parameter also gets its
+own `places` stream from either executor ("The `places` service"): a dedicated child at
+descriptor 8, and a packed one with its start, after its lifecycle and Front streams.
+Describe, preview, prepare and install use their process modes. For a Packed
+root Prepare or cold class Install the launcher starts its pack-host helper
+on the selected module. Only a serving start can enter that module's factory.
+The Prepare helper checks the recipe and module digest before entering the
+private Prepare root. Each declared Dir resolves to the named predecessor
+export with its original read-only flag. The helper receives the attempt,
+candidate module digest, factory revision and fates, and uses the private
+lifecycle stream for row catch-up. OLD keeps custody of the live Store.
+
+The packed endpoint keys starts, commands, stops and end reports by the same child
+identity as a process launch. A repeated start of a live child returns its existing
+phase. `Stop` requests the Place's ordinary drain. `Kill` requests a run stop on its
+execution. The launcher reports `Ended` after the tasks of that execution have ended
+and released their Store and router. Ingress keeps the group's listener across a stop
+or replacement. A forced end supplies no clean report. Other Places in the pool retain
+their routes, Store handles and executions. A pool process
+loss ends each of its live children without a clean report.
+A replacement stages in its head's execution only when its launch plan names the
+grants that execution was opened with, because the grant table is fixed when an
+execution opens. The pool refuses any other replacement at Stage, and the launcher
+replaces that Place cold: it stops the head and, after the head's end, starts the new
+release under the same child. A candidate the head refuses is given up at once, which
+releases its lease.
+
+**Cold-wake budget.** The packed Cranelift recovery fixture has a 1,000 ms budget for the first
+`GET /hirsel/status` after the group reports `Cold`. The timer starts before the client
+connects and ends when it has read the complete `200 ready` response. It includes the
+wait in the listener backlog, the host's start order, Place execution startup, native
+module loading, Store open and recovery, Front registration, and the response.
+
+The probe uses a release build, the default idle interval, and the same pack host across
+the idle stop and wake. The pack host keeps the last admitted release's launch plan and
+serving descriptors in memory. It opens the assembled native module on wake and checks
+it against those descriptors. The budget measures this fixture under those conditions.
+
+Run [`cold_wake_probe.py`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/tools/tests/cold_wake_probe.py) from the repository root
+with the release bundle directory as its argument. Use a private `TMPDIR` and set
+`HIRSEL_MEMORY_LIMIT=8G` for the deploy setup. The probe checks the response, serving
+generation, pack host PID, and elapsed time.
+
+**Move envelope.** For install mode (tag 0), the fields are the generation, install
+kind and `move_envelope`. For serving mode (tag 1), the fields are the generation and
+the serving record, where `move_envelope` follows `witness`. Both encode
+the platform-authored envelope as a little-endian u32 length followed by the opaque
+bytes. Serving mode follows the envelope with the packed-only flag and the Place's
+optional seat (fleet.md FLT-10), then the launch's recording option. The limit is
+`MAX_MOVE_ENVELOPE = 4096` bytes. The decoder refuses a larger length as
+`MoveEnvelopeTooLarge`. An empty envelope
+is a zero length. The launcher carries the bytes to the child in its private
+`--hirsel-move-envelope=HEX`<!-- doc-ref: external --> prefix. The runtime offers the length at launch word 25
+and the bytes at word 26. The fake launcher retains the same bytes for each start.
+The platform host sends the claim a Fleet move brought the group here under, and an
+empty envelope for a group no move brought here (RUNNER-SPEC §14.12.2). Both executors
+read it from the same serving record. Fleet's claim protocol is specified in
+[Fleet](https://hirsel.ai/docs/v0.4.4-pre/spec/fleet.md).
+
+- **Publish and assemble.** It admits recipes (steps 1-8 above) and assembles images. It
+  writes objects with the "Durable publication" order above, steps 1-3. Step 4, the pending
+  record, is a host catalog row, which the host commits only after the launcher has
+  answered that steps 1-3 are synced. Admission runs on the control session, one attempt
+  per deploy attempt, at most four at once:
+  1. `Admit(group, attempt, input, approvals, deadlineMs)` opens it. The last field is
+     the absolute Unix millisecond deadline the host recorded at Begin. It covers the
+     source upload, publication, law gate, verification, object exchange and final input
+     EOF. Reattachment keeps the original deadline. The launcher converts it to a
+     monotonic deadline on receipt and shares that deadline between its phases. A refusal
+     names the phase that ran out. The input is `Attested(root, recipeBytes)`,
+     whose missing objects the host requests from its client, or `Publication(root)`,
+     whose objects the launcher reads from its own code store, or `Source(tree)`. A tree
+     is the codec bytes of `launcher.Tree`: a package path, the grants and `--dir`
+     bindings to publish with, and the files (within the admitted content allowance, plain relative paths,
+     no repeats). The launcher writes the files to fresh scratch and runs its own
+     `hirsel build PACKAGE --emit recipe --code-store DIR --frozen` there as a child, under the launcher's compiler
+     store, package store and code store and the toolchain's memory limit, which it
+     inherits. The tree therefore carries its `hirsel.lock`, and its dependencies come
+     only from packages the host already holds. A clean exit is a publication H in the
+     launcher's code store, which the attempt then admits as `Publication(H)`: admission
+     sees only publications. A refused check is `Uncompiled` with the checker's
+     diagnostics up to [`host.operator.diagnostics_bytes`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-operator-diagnostics-bytes), with an omission marker if truncated; a compiler out of memory is `Exhausted`. Neither
+     records a recipe. The same tree always gives the same H as `hirsel build --emit recipe --code-store DIR` of the
+     same files. A gated source (`Source(tree, gate: true)`) runs the law gate in the same
+     scratch after the publish and before it records H's recipe ("The law gate"); a
+     red gate is `AdmissionFailed(Red(rows))` and records no recipe, and a lost compiler
+     session is `AdmissionFailed(GateLost(detail))`.
+  2. For an attested input the launcher opens the verifier exchange with the root and
+     recipe from Begin or Register. The verifier computes the distinct object keys the
+     recipe lists that are missing locally and returns them in ordered
+     `Need(attempt, keys, last)` events of at most 65536 keys. The final part is sent even for an empty set.
+     The client sends the requested object frames and final tag in bounded Data chunks,
+     followed by EndInput. The verifier checks each object's kind, length and content hash,
+     including its staged bytes, and verifies the closure against the recipe's entry roots
+     before reporting Admitted. Missing, mismatched or unsolicited objects fail the attempt
+     as Invalid. The host can issue Display or accept Confirm only after admission. The
+     prior installation stays committed on refusal. A
+     recipe whose hash is not the attested root is refused before any Need, and so is any
+     input after the verifier's final tag. The launcher reads the session no further
+     while a verifier has a frame of input it has not taken, so a slow upload bounds the
+     launcher's buffer; children's ends are still reported while it waits, and later
+     requests wait only until the verifier takes that frame.
+  3. `Admitted(attempt, root, summary, display)` reports the verified root, its root
+     limit beside the approved OLD recipe's, the grant diff against OLD's recipe,
+     the recipe's target and place allowance, the gate's `Green(tree, H, toolchain)` when
+     the admission ran it, and the approval text (foreign archives and `Exec` profiles).
+     The host records the green verdict in D's row and decides the approvals from it. OLD and NEW serve side by
+     side through the cutover, so the two root limits together must fit the group's
+     memory limit, or the host answers `Refused(Memory)`, which releases the attempt. A
+     nonempty grant diff the operator has not approved releases the attempt and holds the
+     request for a decision ("Deploy preview"). Nonempty
+     approval text waits for the operator to confirm exactly that text. An untrusted
+     author's deploy is source only, without Foreign or `Exec` grants, and is refused
+     before `Admit`. The host checks NEW's preview against the target and allowance, and records its identity digest.
+  4. `Assemble(attempt)` builds and syncs the image and its assembly record, and
+     `Assembled(attempt, assembly, digest, fetch, assembly_ns)` answers it with the
+     assembly name, the image digest and the fetch and assembly times in nanoseconds. The
+     launcher then holds a reservation of the assembly for the attempt until the host
+     releases it, which it does once the deploy's Preparing row is durable.
+  `AdmissionFailed(attempt, failure)` (`Denied`, `Invalid`, `Unassembled`, `Uncompiled`,
+  `Exhausted`, `Red(rows)` or `GateLost`) ends an attempt at any step. `Release(attempt)` or a new session cancels a running attempt.
+- **Launch.** It starts a group's children: install (genesis and standalone install),
+  describe, preview, prepare, serving and Store control. Application children run a retained
+  image by digest in the group's working directory with descriptors for their mode
+  ("Child modes" below). Each
+  launch is keyed by the child's identity, and the launcher holds at most one serving
+  launch per group outside a cutover (RUNNER-SPEC §14.3). It reports each child's end to
+  the host, with the Clean report of RUNNER-SPEC §14.4 when the child sends one.
+
+  An install start selects `Genesis` (activation 1 on an empty store) or
+  `Standalone(v)` (install exactly at the next store version `v`). The check
+  and install take the same store lock. The child writes one bounded value on
+  standard output after it closes the store. The launcher reports
+  `Placed(child, PlaceInstalled(v, false))` on success or
+  `Placed(child, PlaceInstallRefused(reason))` on a typed refusal. It keeps that
+  answer until the host acknowledges `Ended`. An end without proof leaves the
+  outcome uncertain. A recovery probe can resolve it by opening the store under
+  its lock ("When the host starts" above). The hot deploy protocol still uses
+  OLD's cutover and a serving candidate.
+- **Collect.** It removes objects only when the host names the full root set: the union
+  that "Durable publication" lists, which the host reads from `groups`, `deploys` and `pins`,
+  together with the launcher's own live reservations. A reservation is an object set that
+  the launcher has synced for an attempt whose pending row the host has not yet committed;
+  it lives in the launcher's memory and ends when the host commits or abandons the row. The
+  host releases a reservation only after its pending row's commit is durable. "Durable
+  publication" requires one collection lock; the root read and the unlink are now in two
+  processes, so the lock becomes a **collection fence** that spans both, in this order:
+  1. The host sends `CollectBegin`. The launcher takes the fence and answers. While it is
+     held, the launcher still makes reservations, but it ends none: a release the host
+     sends is deferred until the fence ends.
+  2. The host reads the roots from one catalog snapshot taken after that answer, and
+     sends them in `Collect(roots)`: each group's current and retained assemblies, NEW's
+     assembly of each Preparing, Pending or Undecided deploy (OLD's is the group's current
+     one, so an unresolved deploy keeps both choices), and each unexpired recording pin's.
+     A Failed or Installed deploy row is history and roots nothing. The host starts a
+     collection every [`host.gc.interval`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-gc-interval) seconds on a monotonic clock, after the session's inventory is
+     reconciled. One collection runs at a time.
+     If it cannot read the snapshot it sends `CollectAbort` instead: the launcher removes
+     nothing, ends the fence at once, applies the releases it deferred and answers
+     `Collected(0)`, so a later collection can run in the same session.
+  3. The launcher removes each object that neither those roots nor any reservation it holds
+     reaches, then ends the fence and applies the deferred releases. A kept assembly record
+     keeps its image and its recipe's closure in the code store (recipe, groups, bodies,
+     annexes, foreign archives). The code store is collected under the admission lock: the
+     launcher first applies the running admissions' notes, keeps every object an admission
+     still holds, and an admission gives up its hold only after its assembly record is put.
+     Nor is any code object removed within [`host.gc.publication_grace`](https://github.com/hirsel-lang/hirsel/blob/v0.4.4-pre/docs/launch-settings.md#host-gc-publication-grace) seconds of its publication: a publish that
+     finds an object already stored refreshes its modification time, so every object of a
+     publication's closure, shared ones included, outlives a collection that runs between
+     the publish and the `Admit` that names it (git's `gc.pruneExpire`, for the same
+     reason). Only a publication left unadmitted beyond that grace may be removed, and its admission
+     then fails (`AdmissionFailed`) until it is published again.
+
+  An object synced under a reservation is therefore either named by a pending row that was
+  durable before the host's snapshot, or still reserved when the launcher unlinks. A new
+  control session drops a fence without removing anything (RUNNER-SPEC §14.5), and a
+  launcher that has no current root set from the host removes nothing.
+
+**Restarts.** The launcher keeps no decision record, but a live launcher does know its
+children. The host learns them over the control session: `Hello` ends the old session, and
+its answer is an inventory taken in the launcher's one state loop, after which every event
+follows in order (RUNNER-SPEC §14.5). An ended child stays in the inventory until the host
+acknowledges its end, with its exit status, its report, the selection it was launched with and
+the last answer it gave before ending (a `PlaceCurrent` with any read it carries, a refusal or
+`PlaceStoreMismatch`), and the host applies that answer before the end. A **host restart** adopts the live children the
+inventory names, reconciles each pending deploy as "When the host starts" says above, and
+probes only the `Dirty` rows left without a child. A **launcher loss** is fenced by the
+launcher lock. The child identities in the delegated cgroup tree are the process
+inventory left by the predecessor. A successor in the same delegation empties and removes
+those cgroups under the lock before it can answer `Hello`. It removes staging and
+answers with no child. The host binds the groups' addresses again and probes every
+`Dirty` row. A launcher loss also loses the listener backlogs.
+
+**One control socket.** The launcher's control socket is the platform's single
+authority boundary, as the control socket of "Authority" is. Its filesystem permission
+admits only the host's OS user. Operators and tenants reach the platform through the host,
+which decides and records each request before it asks the launcher. `hirsel host run` is this
+pair: the launcher, plus the platform host it starts as its first group. `hirsel deploy DIR`
+and `hirsel deploy` send their requests to the host.
+
+**The launcher is the parent, not an `Exec` child.** The host does not start groups
+through an `Exec` grant, and it does not start the launcher as one either. An `Exec`
+profile could pin the launcher's own image (EXEC-4), so the pin is not the reason. These
+are:
+
+- **Groups outlive the host.** A run's children die with it (EXEC-6). If the launcher were
+  the host's `Exec` child, a host crash would end the launcher, every live group and every
+  listener, so one fault in the operator's group would stop every tenant. With the launcher
+  as the parent, a host crash ends only the host: live groups keep serving, cold groups'
+  listeners keep their backlogs, and the restarted host adopts the live children (above).
+- **Descriptors.** An `Exec` child receives only descriptors 0, 1 and 2 (EXEC-1, EXEC-3).
+  The launcher retains the group's listening descriptor for ingress and passes the
+  serving child's private lifecycle and Front descriptors at launch.
+
+A trusted group may hold an approved `Exec` grant to run tools. The launcher's control
+socket belongs to the host. No group child inherits it.
+
+**Runner startup.** Each serving Execution has a sealed startup record. Runner
+takes the Front stream, the lifecycle control stream, the group's scoped scratch
+directory, the typed serving launch fields and the opaque installed-bindings handle once. It passes its checked startup
+values to the serving factory. Both executors use the lifecycle stream and the
+scratch directory for export and backup. The Front stream carries ingress.
+A directly launched executable, such as a dev Place, serves through its own
+local Front. Runner then takes only the lifecycle stream and the scratch
+directory from the record, and answers the open on that stream.
+The serving fields include the child generation that the launcher assigned to
+this stream. Dev supplies its serving generation and a local Front uses its
+own generation. Runner uses that value for the acceptor fence. A Store
+activation version can persist across serving generations. A managed
+recording preserves the generation for replay. The fields also tell Runner
+whether startup received a Fleet seat. Runner refuses a seat backing without
+a seat and refuses any other backing when the launch supplies a seat.
+
+**Ingress rights.** The host-side Front runs in the ingress Execution, a second process
+of the platform host image that the launcher starts with the one argument `ingress`
+and supervises apart from the catalog host. A catalog host restart leaves it running.
+For each start the launcher creates a fresh unnamed Unix datagram pair and a fresh Unix
+stream pair and passes one end of each through that child's descriptor table only (3
+and 4), named by `HIRSEL_INGRESS=PPID:3:4` (or `PPID:3:4:5:6:7` when the host has public
+edge listeners: TCP 443 on 5, TCP 80 on 6, and UDP 443 on 7, in one descriptor list). Before
+any guest code runs, the runtime checks the variable against its parent, checks that
+descriptor 3 is an unnamed connected Unix datagram socket whose peer is its parent under its
+own UID, then reads one challenge naming its own PID with a fresh 16-byte receiver number.
+When public edge descriptors are named, the runtime also checks that 5 and 6 are listening
+TCP sockets and 7 is a bound, unconnected UDP socket. Every check must pass before the
+runtime answers the challenge and makes those descriptors available to the ingress, each
+once. A failed check ends the process. The launcher sends no group attachment before that
+answer. The rights are Net sockets, so only a live run of an image granted Net answers.
+Any other image leaves the challenge unanswered and receives no right.
+
+One transfer is one datagram: version 1, kind 1, the receiver number and a 64-bit
+transfer number, with these rights in this order: a duplicate of the group's
+listening TCP socket, absent for a group with no listener, and the Front end of one serving
+child's connected Unix stream. A group with no listener needs a key in its `Attach`.
+The launcher never reuses a transfer number on a receiver. The runtime gives Runner a
+listener only for a transfer newer than every earlier one, and the Place stream only
+after that listener. It receives every right close-on-exec and closes every delivered
+descriptor when the datagram is truncated, carries any other control message, names
+another receiver or transfer, or holds any other socket kinds. A replayed or older
+transfer consumes nothing.
+
+The stream (4) carries length-prefixed control records, a kind byte followed by
+little-endian 64-bit words. The launcher orders `Attach(1, transfer, generation,
+sockets_max, role, key)` after it has sent the datagram and `Withdraw(2, transfer)` at a cutover or
+stop. The key is the rest of the Attach record, and may be empty. The ingress answers `Attached(1, transfer)`, `Refused(2, transfer)` or
+`Withdrawn(3, transfer)` and reports `Ended(4, transfer)` when an attached group has
+finished. A withdrawn group stops accepting and keeps its open exchanges. The
+launcher's copy of the listener keeps the backlog. The ingress asks `Sought(5, 0, key)`
+about a key under which no Place is live, and the launcher relays it to the catalog host
+as `PlaceSought(key)`. The host answers `PlaceFound(key, finding)`, which the launcher
+orders as `Found(3, finding, key)`: 1 no Place is registered under the key, 2 the host
+does not wake the Place, 3 the host is waking it.
+
+The launcher attaches a group's selected serving child once that child's Store is
+accepted, and never before the ingress has answered its challenge. It starts every
+serving child with `--hirsel-generation=<child generation>`<!-- doc-ref: external --> and orders the attachment
+with the same generation, so the Place and its Front refuse each other's frames from any
+other generation. The serving Place reports its Front socket count in
+`PlaceReady.ingress_sockets`. It requests its configured Wire session count, one slot
+to answer a Wire refusal, and the app router's declared socket count when present.
+An in-process shard already holds its Front and requests zero ingress sockets.
+Dev and supervision send the selected child's count in `Attach`. Ingress reserves
+the entire group grant from its own remaining task allowance. On a host with public
+edge listeners, each socket can fund the larger of the HTTP/1 tasks and the HTTP/2 driver.
+If the reservation fails, it closes the transferred rights and answers
+`FrontCapacity(6, transfer, requested_bytes, available_bytes)`. The launcher reports
+the capacity refusal for that child. A withdrawn group keeps its grant until it ends.
+At its socket limit the group stops accepting from its listener, leaving pending
+connections in the listener backlog until a slot opens. It closes an excess socket
+already accepted by the shared edge. HTTP/2 stream legs use exchange rows and
+consume no additional socket slots.
+
+At most one transfer accepts on a group's listener: when the selection moves, or
+the group retires or closes, the launcher orders `Withdraw` and attaches the next
+selected child only after `Withdrawn`, `Refused` or `Ended` for the old transfer. After
+the attachment the launcher closes its copy of the Front end, so the ingress holds the
+only host-side end of that Place stream. A serving child whose attachment is refused,
+or whose group ends while it still accepts, receives SIGTERM. The built-in
+`certs@1` attachment has the lifetime specified below.
+
+**Place routes.** Every listener the ingress holds serves one more route beside its
+own Place's routes: every path below `/place/<key>/` reaches the Place registered under
+`<key>`, its Wire under `/hirsel` and its app HTTP routes alike: a WebSocket upgrade,
+plain HTTP, an SSE stream and a keyed operation. A browser
+on one origin reaches every Place of the host this way and needs no other port. The
+Front has no direct-port route to a Place.
+
+A key is 1 to 128 bytes of ASCII letters, digits, `-`, `.`, `_` and `~`. The Front
+treats it as opaque. The launcher sends a group's name as its key when the name has
+that form, and an empty key otherwise: such a group serves its own listener and is not
+reachable by key. A built-in Place of the host (`certs@1`) is attached under its own
+name. `@` is outside the key alphabet, so no request path names it, and only the
+ingress's own dial reaches it ("The edge feed" below). An attached group registers its key once its Place has published its
+routes. The registration ends when the group is withdrawn or ends. A later registration
+under the same key replaces the earlier one, and the end of the earlier group then
+changes nothing.
+
+The Front caches live registrations only. It holds an entry for a key while a group is
+attached under it, and nothing for a Place the host has registered that has no attached
+group, so its memory grows with the Places that serve and not with the Places that
+exist. A key with no live registration is resolved by asking the host. The host answers
+that the key names no registered Place, which covers a key never registered and a Place
+since removed, or that the Place is registered and not serving. A request for a
+registered cold Place is a wake cause: the host starts the Place and the Front serves
+the exchange once the group attaches. A host that does not wake the Place answers that
+it is stopped. The Front asks once for a key however many exchanges wait on it, and asks
+again on the next miss after the host answers that it is waking the Place. An exchange
+waits for the registration for at most the Front's handler time (`handler_ms`) and is
+then answered as for a stopped Place.
+
+The Front resolves the key once, when the request head is complete, and the exchange
+stays with that registrant until it ends. A registration change applies to later
+exchanges only. The Front never replays an exchange to another registrant. This is the
+rule Envoy applies to a route update (xDS changes select the cluster for new requests
+and leave streams in flight on their host) and Kubernetes applies to an Endpoints change
+behind an Ingress; it differs from a Cloudflare Durable Object, whose name is routed to
+one live instance that the platform starts on demand.
+
+**Readers under a key** (RUNNER-SPEC §16.6). A key has at most one holder and at most
+one local reader. The holder is a group of this host, or the peer link that reaches the
+holder's host. Each kind of registration replaces only the earlier one of its kind, and the
+end of a registration changes only its own kind: a reader that withdraws or ends leaves the
+holder, and a holder that moves leaves the reader. An exchange under the key goes to the
+reader while one is registered, and otherwise to the holder; a key whose holder has stopped
+and that has no reader answers as stopped. A reader registers once its first catch-up has
+returned, withdraws while its follower restarts, and is never started by a request: a
+request for a cold Place wakes or reaches the holder. The reader's session task sends `OpenWriteLeg` on its launcher Front
+stream to reach the holder under its own registered key. The reader sends the client's clear
+Authorization value on that stream before the holder's dial. For an exchange opened on a registered
+group's own launcher stream, the Front sets `caller = Some(PlaceCaller(key, role,
+registration))` from its live table.
+Opens on unauthenticated peer links and all listener opens carry `None`. Dialing the
+reader group's address follows the same reader-first rule as any other listener.
+The launcher takes the attachment's role from the selected child's placement. The
+role word is 0 for a holder and 1 for a local reader. Reattaching that child
+preserves its role.
+
+The registered Place receives the exchange on its own Front stream as it receives its
+own: the target and the request line carry no `/place/<key>` prefix, the route key is
+the one its published routes give that path, and every header is unchanged. The Front
+authorizes nothing. It checks that the key names a live registration, or asks the host. The Origin is
+checked where it is for the Place's own listener: the registrant applies its
+`std.http_origin.OriginPolicy` to the upgrade, and the page's origin is the listener's.
+The exchange counts toward the registrant's connections.
+
+A client receives exactly one of these for each exchange:
+
+| Condition | Answer |
+|-----------|--------|
+| The key has a live registration | The registrant serves the exchange |
+| The host has no Place registered under the key (never registered, or removed), the key is malformed, or nothing follows the key (`/place/<key>` with no `/`) | `404` with the body `{"refused":"place_unknown"}` and `Connection: close`. A removed Place never answers `503`, which would invite a retry |
+| The Place is registered, has no live registration, and the host does not wake it | `503` with `Retry-After: 1`, the body `{"refused":"place_stopped"}` and `Connection: close` |
+| The registrant ends, or refuses the exchange for its connection limit, before any response byte | The same `503` |
+| The registrant ends during an upgraded session | A WebSocket Close frame with code 1012 and the reason `place_stopped`, between two of the registrant's frames, then the connection closes |
+| The registrant ends inside an HTTP response, or inside a WebSocket frame | The connection closes |
+
+A Place's own routes are one table on its Front: the Wire routes under `/hirsel`, then
+the app HTTP routes the Place configured (`PlaceConfig.http`, RUNNER-SPEC §12.1), all on
+the Place's one listener and one Front stream. The Place refuses at start an app route
+whose first path segment is `hirsel` or `place`, so an app route never shadows the Wire
+or a Place route.
+
+`/place` and every path below it are reserved on every listener: a Front with no
+directory answers them with the `404`. A session reached through another group's
+listener also ends, without the close frame, when that group's own Place stream ends.
+
+When the ingress Execution ends, every Place stream it held closes. For ordinary groups
+the launcher sends SIGTERM to each serving child whose Front end it had sent and
+reports each child's `Ended` to the catalog host. A child whose Front end the launcher
+still holds keeps running and attaches to the replacement. The launcher starts a
+new ingress with new pairs and a new receiver number, at once the first time,
+then after 250 ms doubling to 8 s, reset by
+an answered challenge. A launcher loss ends the ingress with its control session.
+
+The catalog host owns the lifecycle and placement of `certs@1` (CERT-9). Loss or
+refusal of its Front attachment ends the exchanges on that stream. Its serving child
+keeps its Store open and the launcher retains the selected child and its role. Once
+the new ingress answers the launcher's challenge, the launcher creates a fresh Front
+stream pair. It passes the Place end to the live child over its private launcher
+channel and attaches the Front end under the same key and role with a fresh transfer
+number. The launcher announces replacement rights in the certificate child's Store
+acceptance. Each replacement on the private lifecycle stream is an empty length-prefixed
+frame followed by a service byte carrying one `SCM_RIGHTS` descriptor. The child
+ends the old attachment's sessions before it publishes routes on the replacement.
+This also applies to a Fleet host's local `certs@1` reader. Reattachment needs neither
+a catalog command nor a new Store claim.
+
+**Dedicated child lifecycle.** The launcher starts the image directly in a
+new session, enters its working directory by descriptor, and passes only its mode's
+descriptors. Standard streams use files or `/dev/null`. The runtime consumes the
+verified image descriptor at entry. A serving child receives its private control endpoint (descriptor 4),
+and connected Front stream (7). HTTP and SSE reach its router through host ingress. A dedicated
+raw protocol service may receive a separate listener under its declared network grants.
+
+The Linux service uses managed lifecycle. The development launcher tracks direct children.
+
+- Managed lifecycle requires a delegated cgroup v2 subtree and fails startup before
+  opening stores or binding sockets if one cannot be opened (no cgroup2 mount or cgroup v2
+  membership, membership outside every cgroup2 root, or a non-delegated cgroup directory).
+  The launcher uses a subtree keyed by its state directory, found through
+  `/proc/self/mountinfo`: the cgroup2 mount whose root holds the `0::` path of
+  `/proc/self/cgroup`, joined with that path less the root, so a relocated or namespaced
+  mount resolves. Each child is born in its own cgroup with a pidfd. After the leader exits,
+  the launcher requests `cgroup.kill` and reads `cgroup.events`. If the cgroup is still
+  populated, epoll waits for a population change. The launcher reports `Ended` after
+  observing `populated 0`, reaping any adopted descendants and removing the cgroup. An
+  explicit kill targets the whole cgroup.
+- `hirsel dev launcher` uses direct-child tracking without creating or
+  recovering cgroups. The pidfd tracks and reaps the direct child; its descendants can
+  outlive it and can keep inherited descriptors open.
+
+**macOS** (macOS slice S12). macOS has no cgroups, so use the development launcher on macOS.
+It starts each child with
+`posix_spawn` in a new session (`POSIX_SPAWN_SETSID`), never with `fork`, tracks it with
+`EVFILT_PROC` registered in its kqueue before it can be reaped, and kills its process group.
+A child that exits before its watch is registered is reported at the next turn.
+Darwin executes by path only, so a verified image runs from a private clone of exactly the
+file the launcher verified (`fclonefileat`, else a copy, mode 0500 in a 0700 directory),
+which is also the child's image descriptor; the clone lives as long as the child. Each
+clone is a new file, and macOS charges about 130 ms on the first exec of a file.
+`posix_spawn` fixes the environment before the child has a PID, so a raw protocol service's
+`LISTEN_PID` names the launcher, its parent (net.md, inherited listener).
+A descendant that starts its own session escapes the group kill and can outlive `Ended`.
+That is the same limit as the Linux development launcher, stated here for operators. The
+cgroup inventory a successor recovers, `cgroup.kill` and the `cgroup_lifecycle` law do not
+apply. Directory watches use `EVFILT_VNODE` on directory descriptors where Linux uses inotify.
+
+### The Telemetry Unit
+
+A host whose `host.telemetry.endpoint` is assigned runs one Telemetry Unit: the
+toolchain's `telemetry` package, run by the launcher as a dedicated process and
+supervised apart from the catalog host, like the ingress. It is no group and no Place, it
+has no store, and it is in no pack host. It holds the collector's credential, and a
+secret-bearing program never shares a process with other owners' code
+([packing](https://hirsel.ai/docs/v0.4.4-pre/spec/packing.md)). A slow or failing collector therefore costs no Place memory and
+no Place scheduler turn. A host that leaves the endpoint unassigned starts no Unit and
+makes no sink, and every sink operation there is one load and a return.
+
+**Sinks are launcher memory.** A process cannot make its own sinks and no program
+attaches them. The launcher makes a **sink region** for a process before it starts it: an
+unnamed shared memory object (a memfd sealed against resizing on Linux, an unlinked POSIX
+shared memory object on macOS) holding a header with the region's geometry, three process
+words (the operations that had no sink, the tied sinks handed out and the recording
+runtime's acknowledgement that it mapped the region), then the process's unit sinks by
+directory slot and its tied sinks. The geometry
+is the host's: `unit_sinks`, `tied_sinks`, `ring_bytes`, `open_spans` and `cells` of
+`host.telemetry`. The same geometry serves every process of the host.
+
+The process inherits the region on one descriptor, named in
+`HIRSEL_TELEMETRY_SINK=PPID:FD`: descriptor 5, or 9 for ingress and dev serving children. The ingress uses 3 for rights,
+4 for control, 5 for HTTPS, 6 for HTTP and 7 for QUIC. It reserves 8 for secret rights. Before any guest code runs, the runtime checks the
+variable against its parent with its other rights, checks that the descriptor is a
+shared memory object of exactly the size its header states (sealed against resizing on
+Linux), maps it, closes the descriptor and removes the variable. A failed check ends the
+process. A process
+started without the variable has no sink. A unit whose directory slot is past
+`unit_sinks`, and a tied thread past `tied_sinks`, has no sink either, and the region
+counts each of its operations.
+
+The launcher gives a region to each pack host, each dedicated serving child, the ingress
+and the catalog host. Describe, preview, prepare and install children, compiler workers
+and installed helpers get none. The region outlives its process: the records a process
+wrote before it crashed stay readable.
+
+**Funding.** `host.telemetry.memory_bytes` is all the memory telemetry takes on the host:
+every live region and the Unit's batch. The launcher charges a region when it makes it
+and releases the charge when the Unit has let it go (below). A configuration whose one
+region and batch do not fit the allowance is refused at host start
+([SET-3](https://hirsel.ai/docs/v0.4.4-pre/spec/settings.md#set-3-refusal-and-activation)). After that, a process whose region
+does not fit what is left starts with no region, and the launcher counts it. A start is
+never refused or delayed for telemetry.
+
+**Grants.** The Unit's grants are its recipe's grant bindings, as every program's are
+("Release recipe and host assembly"). The launcher derives them from `host.telemetry` and
+builds the installation's own `telemetry` package with them in a compiler child,
+`hirsel build telemetry@1 --entry ENTRY --grant ...`. The build subject is the toolchain
+package by name, never a copy of its files, so
+[CAP-11](https://hirsel.ai/docs/v0.4.4-pre/spec/capabilities.md#cap-11-the-telemetry-sink)'s admission of `TelemetrySource` holds.
+The image is content-addressed by the compiler identity and the build's arguments, under
+`STATE/telemetry/`: unchanged settings build nothing on a later start. The host serves
+while the first build runs, and the rings fill and drop until the Unit drains them. A
+build that fails is reported and the host serves without a Unit.
+
+For the endpoint `SCHEME://HOST[:PORT]`, with the port defaulting to 443 for `https` and
+80 for `http`, the derived grants are exactly these and no others, beside `Clock` and
+`Tasks`:
+
+| Endpoint | `Net` rules |
+|---|---|
+| `https`, DNS name | `Resolve HOST;Connect 0.0.0.0/0 PORT-PORT;Connect ::/0 PORT-PORT;Tls HOST PORT-PORT System` |
+| `https`, IPv4 literal | `Connect HOST/32 PORT-PORT;Tls HOST PORT-PORT System` |
+| `https`, IPv6 literal | `Connect HOST/128 PORT-PORT;Tls HOST PORT-PORT System` |
+| `http` | the same rules without the `Tls` rule |
+
+A DNS name's addresses are not fixed at host start, because a collector's addresses
+change while the host runs. What a name-bound grant pins is the name: the `Tls` rule
+admits only a handshake that verifies `HOST` under the system roots.
+
+When `host.telemetry.credential` is assigned, the launcher adds
+`Secret:key=SOURCE to HOST`, with a source of `env:VAR`, `file:PATH`,
+`dotenv:PATH#NAME` or `sealed:NAME` ([TLS-5](https://hirsel.ai/docs/v0.4.4-pre/spec/tls.md#tls-5-secrets)). The credential
+therefore reaches no other host, and no grant names `*`. A credential with an `http`
+endpoint is refused at host start, because a `to` policy admits only a verified TLS
+peer. An entry grant is present or the run does not start
+([CAP-4](https://hirsel.ai/docs/v0.4.4-pre/spec/capabilities.md#cap-4-entry-grants)), so the package has two entries and the
+launcher builds the one the settings select: `exporter.main_keyed`, which takes the
+`Secret`, when a credential is assigned, and `exporter.main`, which takes none, when it
+is not.
+
+**Starting the Unit.** The launcher starts the Unit with a fresh unnamed Unix datagram
+pair and a fresh Unix stream pair, named in `HIRSEL_TELEMETRY=PPID:RIGHTS:CONTROL`, and
+the runtime answers the same challenge as for `HIRSEL_INGRESS` ("Ingress rights") before
+any guest code runs. The launcher sends no region before that answer. The Unit's
+arguments are the launcher's alone: the endpoint, the header name, `batch_bytes` and
+`interval_ms`. It reads no sink count, allowance or geometry from its arguments.
+
+One transfer is one datagram: version 1, kind 1, the receiver number and a 64-bit
+transfer number, with exactly one right, a duplicate of one process's region. The stream
+carries length-prefixed control records as the ingress stream does. After the datagram
+the launcher orders `Attach(1, transfer, geometry, kind, name)`: the region's six
+geometry words, the process kind (1 pack host, 2 dedicated child, 3 ingress, 4 catalog
+host) and, for a dedicated child, its group name. The words are little-endian, as in the
+ingress's orders, and the name runs to the record's end. When that process has ended it orders
+`Detach(2, transfer)`. The Unit answers `Attached(1, transfer)` or
+`Refused(2, transfer)`, and `Detached(3, transfer)` once it has drained what the region
+still held and unmapped it. The launcher releases the region's charge at `Detached` or
+when the Unit ends. Whenever its count of processes started with no region changes, and
+once after a restart, it orders `Unfunded(3, count)`. Any other order ends the session,
+and the launcher starts the Unit again.
+
+A runtime host thread serves this session, apart from guest code. It maps each region
+with its `Attach` geometry into a table of region slots that the Unit's
+`telemetry.drain` and `telemetry.cell` read by slot ([CAP-11](https://hirsel.ai/docs/v0.4.4-pre/spec/capabilities.md#cap-11-the-telemetry-sink));
+a slot whose region was released is reused. A slot's region cell 0 is the transfer it
+holds, so the Unit restarts a slot's cumulative cells when its transfer changes. The
+Unit's entries are `exporter.main(source, net, clock, tasks, args)` and
+`exporter.main_keyed(source, net, clock, tasks, key, args)`. It exits 64 for arguments it
+cannot read.
+
+The Unit drains every attached region in turn into its one batch. It takes a region's
+geometry from the launcher's `Attach` record and never from the region's header, and it
+reduces every index it reads from a region to that geometry: a dedicated child may run
+foreign code, which can write its own region. A record that does not fit what its ring
+holds ends that drain; the Unit discards the ring's backlog and counts it. Its memory is
+its one batch, whatever a region holds. Beside its other cells the Unit exports
+`hirsel.telemetry.unfunded`, the launcher's count of processes started with no region,
+and for each region `hirsel.telemetry.no_sink`, its operations that had no sink, and
+`hirsel.telemetry.discarded`, its backlogs discarded. Every point read from a region
+carries the attribute `process`, the region's transfer.
+
+**Restart.** The launcher watches the Unit's pidfd and starts it again as it does the
+ingress. Regions, with their rings and cumulative cells, stay as they are across the
+restart, and the launcher transfers every live region again under new transfer numbers.
+A Unit that exits 64 has refused its settings. The launcher stops restarting it and
+sends `TelemetryRefusedSettings` (launcher event tag 28) to the catalog host on the
+control session. The launcher retains the incident and sends it again after `Inventory`
+on each `Hello`. The host keeps serving and reports the incident in its reply to
+`LauncherIncident` on the operator socket. While no Unit runs, the rings fill and drop,
+and each drop is counted.
+
+**Settings.** All are `host.telemetry` fields of `host_v1.Host`, bound by the launcher at
+host start. Every default is policy.
+
+| Setting | Meaning |
+|---|---|
+| `endpoint` | The OTLP/HTTP base URL. No default. Unassigned means no Unit and no region. |
+| `header` | The request header that carries the credential. Defaults to `authorization`. |
+| `credential` | The source may be `env:VAR`, `file:PATH`, `dotenv:PATH#NAME` or `sealed:NAME`. Unassigned means the Unit sends no credential header and holds no `Secret`. |
+| `unit_sinks`, `tied_sinks` | The unit and tied sinks of each region. |
+| `ring_bytes`, `open_spans`, `cells` | The bounds of each sink. |
+| `memory_bytes` | The allowance for every region and the batch. |
+| `batch_bytes`, `interval_ms` | The Unit's batch buffer and metric interval. |
+
+### Child modes
+
+| Mode | Runs | Store | Inherited listener | Private descriptors |
+|---|---|---|---|---|
+| install (genesis, standalone) | `place`, `migrate`, `handles` | the group's store | none | its answer on stdout |
+| cold class install (Packed) | the Serve entry's Store setup and class activation | the child's existing Store under lock | none | the helper's bounded Install answer |
+| describe | `place` | none | none | its answer on stdout |
+| preview | `place` | none | none | its answer on stdout |
+| prepare | `place`, `migrate`, `handles` | the export directory | none | none |
+| serving | the place | the group's store | none for HTTP/SSE | its private lifecycle endpoint (4) |
+| Store control | the installed Runner helper | the group's existing Directory Store | none | its lifecycle stream (0 and 1), Store (8) and scratch (9) |
+
+A Store-control start names the StoreId, activation, release binding and allowance.
+The helper reads the active Describe from the Store after recovery under LOCK. The
+launcher opens the Store and scratch descriptors and holds the group's Store slot
+for the helper's generation. This start grants no application capabilities. The
+launcher never selects the helper for Front routing. The helper speaks the normal
+export, import, cutover and abort protocol and can capture a prepared digest for
+recovery. See RUNNER-SPEC §14.3.
+
+A serving start sends `PlaceOpened` after opening and checking its Store. It waits
+for `HostStoreAccepted` before application takeover, orphan-session recovery, keyed
+recovery or due triggers. The Runner starts serving once its publisher and Front
+are ready.
+
+A managed archive open supplies a nonzero logical binding, Fleet identity,
+group incarnation, attachment epoch, canonical sink and a genesis or existing
+Store target. The launch carries the requested policy revision, read and write
+grant handles, and a positive operation budget. Both supervisors require the
+matching activation receipt and verified base before acknowledging the open.
+The launcher accepts a managed open only on its PID-pinned Catalog session.
+For both dedicated and packed workers, the launcher resolves each handle against
+the receiving host's sealed vault and pins the recipient and generation. It
+delivers the read and write credentials, their endpoint network grants and the
+encoded open on the Execution's private rights descriptor. The installed Runner
+imports an opaque Store serving grant from that descriptor. Package entry grants
+cannot resolve the reserved archive roles. The serving worker receives no
+expiry credential.
+
+For genesis the receipt supplies the actual StoreId. The separate policy
+receipt identifies the irrevocable Catalog decision by request and commit
+time, and records the installed archive head revision and strong ETag.
+The installer accepts a Fleet signature over the full codec decision in the
+"hirsel fleet archive policy decision v1" domain (NUL-terminated). It checks
+the signature against the Fleet identity pinned in the archive head. Serving
+opens and standalone archive descriptors carry neither the proof nor the expiry
+owner's clock authority.
+
+After the Front idle fence and the serving and head tasks have both joined, the
+managed drain sends one `WakeReport(Option[u64])` on its lifecycle stream and
+waits for the write. The launcher keeps the report on the authenticated serving
+child's inventory row. A second report is a protocol error and invalidates the
+first. Only a proven successful end delivers the report with `Ended`. Without
+that proof the catalog keeps the row Dirty and probes it.
+
+The image's recipe declares its Hirsel grants. The launcher runs children under its
+OS user and uses cgroups for lifecycle management in managed mode. The serving child's private endpoint
+reaches only the launcher's handler for that child. Serving also gets the group's private
+staging directory for the export exchange. Prepare receives the path of the named export
+directory and syncs `PREPARED` there before it exits.
+
+When the serving child can resolve names, descriptor 4 carries its private launcher
+channel. The launcher supplies Runner's lifecycle stream over that channel. Each
+resolver call receives its answer on a separate stream bound to that call. The
+launcher checks the child's instance and its Net or credential grant before lookup.
+
+`hirsel launcher run IMAGE [-- arguments...]` starts a built Hirsel executable with the resolver ceiling recorded in its launch section.
+The public `hirsel` command (the `hirsel-launcher-<host>` release asset) serves this command itself.
+It needs no installed toolchain and no manager home, so a host that only runs built programs ships that one file.
+An image that designates a compiler worker is the exception: it runs under the selected toolchain.
+`hirsel run`, `hirsel dev` and `hirsel test` also supply the resolver for programs
+with these grants. A raw `./image` whose grants need it does not start ("Launcher
+services"). See [NET-11](https://hirsel.ai/docs/v0.4.4-pre/spec/net.md#net-11-name-resolution).
+
+### Launcher services
+
+Some grants are served by the launcher, never by the executable itself. The executable
+does not start its own resolver or compiler worker: that would give the program
+authority outside the ceiling the launcher enforces. The launcher hands a built
+executable these services:
+
+| Service | Carried by | Needed by |
+|---|---|---|
+| resolver | descriptor 4 and `HIRSEL_RESOLVER_INSTANCE` (32 hexadecimal digits) | a `Net` parameter whose grant has a `Resolve` rule; a `Cred` parameter whose STS endpoint is a DNS name |
+| compiler worker | `HIRSEL_LAUNCH_COMPILER` (an absolute path) | a `Compiler` parameter |
+| places | `HIRSEL_PLACES` (the decimal number of an inherited descriptor, a connected Unix stream to the platform host) | a `Places` parameter; a `places.Seed` parameter |
+
+`hirsel run`, `hirsel dev`, `hirsel test`, `hirsel launcher run` and the serving launcher
+supply each service the executable's grants need. Install and prepare children resolve
+no names, so they are given no resolver: their `Net` grant has no rules, and an STS
+endpoint named by DNS is `Denied` there.
+
+When a run needs a service it was not given, it does not start, exactly like a missing
+grant ([CAP-4](https://hirsel.ai/docs/v0.4.4-pre/spec/capabilities.md#cap-4-entry-grants)): it runs no program code, exits with
+guest status 103, and prints one line per parameter that needs the service, in
+parameter order and among the other missing grants:
+
+```text
+not started: grant `NAME` needs the launcher's SERVICE; start it with `hirsel run` or `hirsel launcher run`
+```
+
+`NAME` is the parameter's name and `SERVICE` is `resolver`, `compiler worker` or `places service`. A
+service that is present but malformed also refuses startup with status 103, with one line:
+
+```text
+not started: the launcher's SERVICE is malformed: DETAIL; start it with `hirsel run` or `hirsel launcher run`
+```
+
+`DETAIL` is one of: `HIRSEL_RESOLVER_INSTANCE is not 32 hexadecimal digits`, `descriptor 4
+is not open`, `descriptor 4 is not a Unix stream socket`, `HIRSEL_RESOLVER_INSTANCE is
+set, but this program has no grant that uses it`, `HIRSEL_LAUNCH_COMPILER is not an
+absolute path`, `HIRSEL_PLACES is not a descriptor number`, `the places descriptor is not
+open`, `the places descriptor is not a Unix stream socket`, or `HIRSEL_PLACES is set, but
+this program has no grant that uses it`. No lookup, compiler call or `places` operation
+ever runs without its service.
+
+**The `places` service.** Only a platform host serves it. The serving launcher gives
+each install, prepare and serving child whose image has a `Places` or `places.Seed`
+parameter its own stream, at descriptor 8 of a dedicated child or with a packed child's
+start to its pack host, and relays each request to the host (RUNNER-SPEC §14.5 "The
+places relay"). A describe or preview child binds no grant and gets none. The stream is bound to one group and incarnation: the host answers each
+operation for the classes of that group only, whatever the request says. A class child's `Seed` is
+read from the same service at startup. `hirsel dev` and `hirsel test` supply a harness
+provider, the installation's `places_harness` helper, which keeps the classes and their
+children in memory with the platform host's own catalog code, under the rules of "Place
+classes" below. Each test with a `Places` or `places.Seed` parameter gets its own harness,
+so a test never sees another test's Places. `hirsel dev` starts a harness the first time
+an image needs one. Each start of the program gets a new stream to it, so the session's
+Places outlive a restart. The class of a request is the program's `Places` parameter at
+its position, approved at its first request. The harness registers each Place and never
+starts it. Its `Reach.base` is the Place's Front route alone.
+
+A run that declares a `places.Seed` is a child of the harness's class `seed`. A test can
+choose its application key and seed bytes in its named `TestRun` in `hirsel.hcfg`, for
+example `place_seed: Some(PlaceSeed(key: b"repo", body: b"seed"))`. Both byte strings
+are empty when the field is omitted and in dev sessions. At the first seed request the
+harness registers the child with the catalog's `ensure`. Every start reads that row.
+Classes default to fixed in the harness (`publish` answers `Denied("the class is not open")`,
+and `upgrade` and `places.on` answer `Denied`). A test can approve specific `Places`
+parameters as open classes in its named `TestRun` with `open_places: Some(["apps"])`,
+allowing `publish`, `places.on`, and `upgrade` against the harness catalog with the
+open-class grant allow list (`Clock`, `Random`, `Tasks`) while undeclared parameters stay
+fixed. `hirsel run` and `hirsel launcher run` supply no `places` service, so a program with a
+`Places` or `Seed` parameter does not start there.
+For this service the line ends `; run it under a platform host, hirsel dev or hirsel test`.
+
+The other descriptors a launcher may pass (the serving lifecycle endpoint, socket
+activation, the ingress pair, the dev store and the test runner's inherited directory
+slots) select a launch mode or a directory grant; they are not services a grant needs.
+A test runner's inherited directory slot that is absent refuses startup as a directory
+grant that cannot be opened.
+
+### Preparing the pending trigger report
+
+The prepare child scans the triggers in the staged store after `migrate` and after opening
+both handle sets. It writes `TRIGGERS` beside `PREPARED` in the export directory before
+syncing `PREPARED`, and the launcher relays that file as the child's answer when it exits 0
+("Deploy preview").
+
+For each pending trigger row of the staged catalog (`store.triggers.pending`, branch 0), the
+child classifies it against NEW exactly as NEW's head will at dispatch (RUNNER-SPEC §14.6).
+The classes are tried in this order, which is the order of `advance_trigger`, and a row
+takes the first that applies:
+
+1. **`cancelling`**: a row whose cancel was requested, parked or not. NEW's head finishes it
+   as cancelled at its due time before it looks at its entry, so NEW's entries do not
+   matter.
+2. **`held`**: a granted trigger that is parked under a hold, or whose attempt is at least
+   1 **and** whose revision stamp differs from NEW's identity digest. The stamp is the
+   identity digest of the release that started it (or the one a release selected; RUNNER-SPEC
+   v2.42 §14.6). The
+   activation commit settles every such row by its fate (RUNNER-SPEC §14.6 "The activation
+   fate"): `Release` restamps it with NEW's identity digest so that NEW runs its next attempt,
+   and `Cancel` requests its cancel so that NEW's head ends it `Cancelled`. So NEW never parks a
+   row that this activation would have held. This class comes before `gone`: `triggers.start` runs before
+   the head looks for the entry, so a started granted run under another digest whose entry
+   NEW removes is held, not consumed. A parked `Request` hold is held even when the
+   digests are equal.
+3. **`gone`**: NEW's trigger entry list does not allow its entry, or no registered entry of
+   NEW has its kind, path and argument schema. NEW's head will consume it with the terminal
+   `Gone` when it comes due. Two records can share an identity (the same code under another
+   backend, or a recipe that changed only grants); then a started granted run passes
+   `triggers.start` and lands here if its entry is gone. NEW's head consumes these rows even when NEW lists no trigger entry at all
+   (RUNNER-SPEC §12.1).
+4. **`changed`**: an allowed entry whose `revision` (PROG-9) differs from OLD's. It runs
+   NEW's code when it comes due.
+5. **`unchanged`**: every other row.
+
+The report gives the exact count and earliest due time for each (class, kind, entry path,
+argument schema). Each `held` group also carries `fate: Option[HeldFate]`, resolved from the
+deploy's `Fates` (the prepare launch's fourth argument). Each `held` group is also keyed by
+`hold: Option[HeldBy]`, `None` on other classes, with `HeldBy = Cut | Revision(same_code: bool) | Request(same_code: bool)`: `Cut` is a started run that is not
+parked, `Revision` and `Request` name its hold, and `same_code` is true when the rows' stamp
+equals NEW's identity digest. A `Request(same_code: true)` group was held by this code, and a `Revision(same_code: true)` group is a
+rollback to the code that started it. The fate is one per entry path; `hold` informs it and never selects it
+(RUNNER-SPEC v2.66 §14.6, residual R-2393-1). TRIGGERS is the value-codec
+`TriggerReport { rows: List[TriggerScanRow], unmatched: List[Bytes] }`, and `unmatched` lists
+each `entries` path that is the entry path of no pending row and of no entry OLD or NEW
+registers. When every held group has a fate and `unmatched`
+is empty, the child writes PREPARED with one activation rewrite per held row (STORE-SPEC v2.103
+§3.5a; when NEW's migration replaces `store.triggers.pending`, the scan reads the staged range and the settled rows travel in that range instead); a rewrite list that does not fit fails prepare with `Limit(triggers)`. Otherwise it writes TRIGGERS and no PREPARED, and exits 0; the host holds the request for
+a decision ("Holds and decisions"). When it writes no PREPARED (planned), the child also reports the
+migration it staged, the 0x0082 payloads and the 0x0083 (id, kind) list, beside TRIGGERS,
+so a hold shows the migration and the runs together. That side report is only displayed:
+with no PREPARED nothing can cut over, and a PREPARED's facts come from OLD ("From check to
+cutover"). A report above the prepare child's bound fails
+prepare with `Limit(triggers)`. The guard on started granted runs uses the identity digest,
+whose entry revision covers changes in `handles` such as table names, bindings and key codecs,
+and which a rebuild of the same code by another backend leaves equal.
+
+Laws. Built for both the launcher (`crates/hirsel-cli/src/launcher/laws.rs`) and the
+platform host (`core/programs/platform/platform.hirsel`, `core/programs/platform/platform_laws.hirsel`
+covering L39, L41–L43, L45, L48–L49, L51–L52, and `runner.hirsel` L40): `group_one_head`, where a cutover's NEW head opens the store only after
+OLD's head has closed it, and an extra launch of the group is refused `Held`;
+`launcher_restart_stateless`, where a launcher killed at every step of a deploy and
+restarted gives the host's reconciliation the same result as the host's records alone,
+and a host killed at every step adopts the live children and starts no second serving
+child of any group; `child_mode_authority`, for descriptors and the control socket;
+`collect_reservation_handoff`; and L46 (RUNNER-SPEC §14.3), where a child's end samples
+its listener before the watch resumes. The delegated `cgroup_lifecycle` law checks
+that a successor recovers the predecessor's cgroup inventory and that an ordinary child's
+grandchild PID is gone by `Ended`, and `law_managed_lifecycle_fails_without_delegation`
+checks that managed startup fails startup without a delegatable cgroup v2 subtree
+instead of falling back silently. The platform host suite
+(`platform_laws.hirsel`) also covers `collect_reservation_handoff`'s host half,
+admit-after-collect, store-identity enforcement, and drift-retry pause recovery.
+
+## The Front terminates public TLS
+
+**H1** (dependency H1 of [TURN-2](https://hirsel.ai/docs/v0.4.4-pre/spec/turn.md#turn-2-the-tcp-fallback)). The ingress Execution
+("Ingress rights" above) is the edge of a host. It holds the host's public ports 443 and 80,
+performs every public TLS handshake, and routes each connection by its SNI name: to the
+Front route table for HTTP, or to a Place's stream listener for a TLS-wrapped byte stream
+(TURN over TLS). The reference deployment has no other TLS front. Certificates and their
+keys are rows of the built-in Place [`certs@1`](https://hirsel.ai/docs/v0.4.4-pre/spec/certs.md), issued over ACME and installed by
+the ingress without a restart.
+
+This section says how the ingress accepts a public connection, how a place's non-HTTP
+stream listener sits behind it, and how that program learns the client's real address. The
+stream contract is general: the listener receives a plaintext byte stream from a named TLS
+client and its address, and nothing in it is specific to TURN.
+
+### The shape: the ingress terminates, and streams get a PROXY v2 header
+
+The launcher binds one TCP listener for 443, one UDP socket for 443 (QUIC / HTTP/3), and
+one TCP listener for 80 on the host's public address and passes a duplicate of each to the
+ingress in `HIRSEL_INGRESS` (`PPID:3:4:5:6:7`) under the same rights challenge. They are
+**shared listeners**: they belong to no group, and the launcher's copies keep their backlogs
+and UDP receive queue across an ingress restart. For each connection accepted on 443 the
+ingress does this:
+
+1. It calls `tls.hello` ([TLS-9](https://hirsel.ai/docs/v0.4.4-pre/spec/tls.md#tls-9-server-handshake)) and reads `server_name`
+   and `alpn_offers`.
+2. A hello whose ALPN offers include `acme-tls/1` (RFC 8737 §3) is a TLS-ALPN-01 validation. The
+   ingress answers it from the challenge row for that name
+   ([CERT-4](https://hirsel.ai/docs/v0.4.4-pre/spec/certs.md#cert-4-challenges)) and closes.
+3. Otherwise it reads its **certificate set**, a `Latest` value that maps each served name
+   to a chain and a `Secret` with use `tls_serve`. It takes a `secret.share` of the key and
+   calls `tls.accept`.
+4. It routes by the name's `forward` (below). `Http` enters the Front route table. For
+   `Stream` and `Turn` the ingress opens a TCP connection to the place's stream listener,
+   writes one PROXY protocol version 2 header first (HAProxy, `proxy-protocol.txt` §2.2),
+   then relays plaintext both ways. The place reads and checks the header before any byte
+   reaches the program's protocol code.
+5. A name with no entry in the certificate set is declined by dropping the `Hello`, which
+   sends `unrecognized_name`. The ingress starts no order for it.
+
+When the UDP 443 socket is present alongside TCP 443, the ingress also serves HTTP/3 over
+QUIC v1 ([HTTP B-15](https://hirsel.ai/docs/v0.4.4-pre/spec/http.md#b-15-edge-front-http3-alt-svc-priorities-and-goaway-drain))
+from the same `std.https` certificate set and edge routes table: only `Http` routes are
+served over QUIC, keys stay confined to `tls_serve`, `Alt-Svc: h3` is advertised on TCP
+443 responses only while HTTP/3 is active, RFC 9218 `PRIORITY_UPDATE` schedules QUIC
+streams, A4 stream credit returns only on handler release, and `Stop(D)` drains HTTP/3
+through two-phase RFC 9114 §5.2 `GOAWAY` alongside TCP 443 and port 80.
+
+*Not reversible without a new section:* the PROXY v2 header is the ingress contract for
+every non-HTTP stream, and the ingress Execution is where public TLS ends.
+
+Port 80 serves two things and routes nothing: an HTTP-01 validation
+([CERT-4](https://hirsel.ai/docs/v0.4.4-pre/spec/certs.md#cert-4-challenges)), and for every other request a `308` to the same
+host (without an explicit `:80` port or trailing dot) and target under `https`. When TLS ends upstream, an operator can activate only
+the named HTTP listener. Port 80 then selects the HTTP group by the request's Host and
+path policy. An unknown host receives 421, including requests to a reserved Place
+path. A known host without a matching path receives 404.
+
+Why the ingress terminates, and neither each group nor a separate product does:
+
+- **One process per host already sees every connection.** The address is shared by many
+  groups, so something must read SNI before any group sees the connection. The ingress
+  holds every group's listener and the Front end of every Place stream, so it is that
+  reader without a second product to install, configure and keep in step with the catalog.
+- **No group holds a serving key.** Terminating in each group would put server
+  certificates, private keys and renewal in every group's process. Only the ingress
+  unwraps a serving key, and it holds no group's code. A program can still terminate TLS
+  itself on a listener it owns (TLS-9), as a standalone run, a local mock or a proxy does.
+- **The launcher and the catalog host still proxy no bytes** ("Routing" above). The
+  ingress already carries every HTTP byte; it also relays streams.
+- **The header is the one reputable fronts send.** HAProxy `send-proxy-v2`, nginx stream
+  `proxy_protocol`, Envoy's upstream `proxy_protocol` transport socket and Caddy L4 all
+  write it, and LiveKit runs TURN over TLS behind one (`ExternalTLS` and `ProxyProtocol`
+  with trusted CIDRs, `pkg/service/turn.go:279`). A place's stream listener therefore
+  also works behind an operator's own front, which is outside this contract.
+- **Not taken:** version 1 (text) headers. A receiver must not guess the format (§2), and
+  one decoder is enough. *Reversible:* v1 can be added as a second accepted signature
+  later without changing anything here.
+- **Not taken:** issuing at handshake time for a name the catalog does not hold. No caller
+  chooses a served name.
+
+An operator may put a CDN in front of a host. The CDN then terminates the client's TLS, the
+host's names use the HTTP-01 or DNS-01 challenge (CERT-4), and HTTP's `ingress` prefixes
+(HTTP-1 `Config.ingress`) name the CDN as before.
+
+### Declaring a stream listener
+
+A place opens its stream listener as it opens any listener: `host.listen` under its `Net`
+`Listen` rule ([NET-1](https://hirsel.ai/docs/v0.4.4-pre/spec/net.md#net-1-socket-operation-declarations)), or the inherited listener
+a dedicated raw protocol service receives from the launcher. What makes it an H1 listener is that the program
+accepts on it through `proxy.accept` (below), configured with the trusted front prefixes.
+Those prefixes come from the same place configuration as HTTP's `ingress` field (HTTP-1
+`Config.ingress`, "configured proxies"). For a hosted place they are the loopback
+addresses, where the ingress dials from.
+
+For a hosted group, the catalog's `groups` row has `fronts: List[Front]`, with
+`Front { names: List[FrontName], forward: Http(List[EdgePolicy]) | Stream | Turn(u32) }`. These are the SNI names the ingress
+routes to the group, the way it forwards them (as HTTP through the Front route table, or
+as a stream with a PROXY v2 header), with the host selecting the ACME challenge for each name
+([CERT-4](https://hirsel.ai/docs/v0.4.4-pre/spec/certs.md#cert-4-challenges)). A `Turn` forward carries the
+Place's resolved [`place.turn.lifetime_max_s`](https://github.com/hirsel-lang/realtime/blob/106520de3018dbf66b2feb4b6aeb57cb4d87915a/turn/relay.hirsel#L39)
+in seconds, so the route is visibly a TURN allocation owner rather than an unknown stream.
+A group can own an HTTP signaling name and a TURN/TLS name together. HTTP routes by
+the group key, while TURN receives PROXY v2 on that group's loopback listener. The host's
+routing table carries every binding in `fronts`. The ingress receives that table over the edge feed
+(below). The holder of `certs@1` projects its names in the certificate Store
+([CERT-1](https://hirsel.ai/docs/v0.4.4-pre/spec/certs.md#cert-1-tables)). An
+`Http` front is refused `InvalidName` on a group whose name is not a Place key ("Place
+routes" above), because the ingress reaches the group by that key. *Reversible:* the field
+is catalog data.
+
+### Routing by SNI
+
+- A stream name maps to one group. HTTP groups may share a name with disjoint path bindings. The ingress reads the ClientHello's `server_name` (RFC 6066 §3)
+  and picks the route from the name alone. No ALPN is required. Browsers send none for TURN,
+  so TURN cannot depend on one. The one ALPN the ingress reads is `acme-tls/1`, which
+  marks a validation and never a client.
+- A name is a DNS name or a wildcard `*.<name>`. A wildcard matches exactly one leftmost
+  label (RFC 6125 §6.4.3), and an exact name wins over a wildcard that also matches.
+  At most one wildcard covers a name, because the label it replaces is the leftmost one.
+  The order is therefore total: the exact name, else the one wildcard, else the
+  connection is declined.
+- A wildcard is one `front` name of one group, written and checked as any other name.
+  Two groups cannot hold the same wildcard and path binding (`NameTaken`). A group may hold an exact name
+  that another group's wildcard covers, and that name is then the exact group's alone.
+- The route and the certificate are each picked by this order, separately. A name whose
+  exact certificate is not yet issued completes its handshake with a wildcard certificate
+  that covers it, and still routes to the exact name's group.
+- A ClientHello with no SNI, or with a name not in the table, never reaches a stream
+  listener or a route. The ingress declines it with `unrecognized_name`.
+- An HTTPS name and a stream name cannot be the same name, because without ALPN nothing tells
+  the two apart. A place that serves both uses two names, for example `turn.example.org` and
+  `example.org`. *Reversible:* an ALPN split for a protocol whose clients do send ALPN can be
+  added as a second key later.
+
+### Wildcard names and the default group
+
+The group that holds a wildcard name with a fallback HTTP policy is the **default group** of
+every name the wildcard covers. No other field declares it. The ingress reads nothing
+from the label the wildcard matched, and no rule ties a label to a Place key.
+
+An HTTP connection belongs to the Front. Each exchange first selects its [path policy](https://hirsel.ai/docs/v0.4.4-pre/spec/http.md#public-front-route-policy). An explicit prefix routes to its own group. For a fallback policy the target selects the destination as follows.
+
+| target | served by |
+|---|---|
+| `/place/<key>/…` | the registrant of `<key>`, resolved through the Front directory ("Place routes" above), whether or not the default group is attached |
+| every other target | the default group, as its own listener serves it |
+
+Both are exchanges on the one origin of the name the client dialed, so a page served by
+the default group opens a WebSocket or fetches a blob under `/place/<key>/…` with no
+cross-origin request. Each exchange travels from the ingress to its registrant's Place
+stream. The default group's process relays no byte of a `/place/<key>/…` exchange and is
+not started by one.
+
+A target for a default group with no attached serving child is resolved as a key with no
+live registration is: the ingress asks the host, a cold group is woken, and the answers
+are those of the "Place routes" table. An exact name follows the same rules; a wildcard
+changes only which names reach the group.
+
+A `Stream` or `Turn` wildcard relays every covered name to the group's stream listener.
+
+### The edge feed
+
+The ingress holds no durable state. Everything it routes and serves by arrives over two
+legs, each from the process that owns the data:
+
+| leg | data | source | carrier |
+|---|---|---|---|
+| routes | the name to group table | the catalog host's routing table | a launcher relay on the ingress control stream |
+| rows | certificate rows and challenge rows | `certs@1` | one Wire session that the ingress dials through its own Front directory |
+
+**Routes.** After every `Inventory`, and after every catalog commit that changes the
+routing table, the catalog host sends the launcher the whole table at its committed
+catalog position. For each group with a `front` it carries the group identity, each
+name with its resolved challenge, and one of `Http(key, policies)`, `Stream(listen, idle_ns)` or
+`Turn(listen, lifetime_s)`. The launcher keeps the latest table and a serial that it
+raises for each one, and orders `Routes(4, serial, table)` on the control stream: to a
+started ingress after its challenge and before any `Attach`, and to a running ingress at
+each new table. The ingress validates the complete table before replacing its routes and
+advancing its serial. Stale or invalid candidates leave the active table in service. The record carries the whole table and is never a
+difference, so a lost or repeated record needs no repair beyond the next one. A table's
+encoding is at most 262,144 bytes; a `front` write that would pass that is refused
+`TableFull`.
+
+A connection keeps the route it was accepted under. A name that leaves the table is
+declined from the next ClientHello.
+
+The grant is the control stream itself: only the launcher holds its other end, and the
+ingress has proven itself to the launcher by the challenge ("Ingress rights" above). The
+catalog host reaches the ingress in no other way and still proxies no byte.
+
+On receipt of a table, the ingress sends its name declarations and catalog position
+in a holder-directed reconciliation call to `certs@1` (CERT-1). If the subscription
+is on a reader, the ingress opens the call directly to the holder. This call requires
+the same authenticated ingress origin as the rows subscription, scoped to the source
+host's own catalog. The ingress keeps the latest whole table for retry until the
+holder commits it or a newer table supersedes it. The launcher serial orders route
+delivery within a launcher lifetime. The catalog position orders durable name
+updates across launcher restarts. A missing table supplies no declarations to apply.
+An explicitly empty table withdraws that catalog's names.
+
+**Rows.** The ingress opens one Wire session to `certs@1` by a local dial through its
+Front directory, under the name `certs@1`, and subscribes to the one query `edge`
+([CERT-5](https://hirsel.ai/docs/v0.4.4-pre/spec/certs.md#cert-5-the-ingress-installs-by-proof)). Only the supervised Front's
+private edge-feed task can originate an Open with transport peer `Ingress`. The Front sends
+that Open on the selected certificate Place's Front stream. A listener, another
+local dial or a group's launcher stream cannot select this origin. The receiving
+Runner binds it to the Wire session before dispatch. Each answer holds every
+certificate row and every pending challenge row of one snapshot. The ingress installs
+each row it has not proven yet, removes the served names the answer no longer holds, and
+registers and clears challenge routes to match.
+
+**Recovery.** Each leg recovers by sending its whole state again, and neither waits for
+the other.
+
+| event | routes | rows |
+|---|---|---|
+| the ingress restarts while the catalog host is down | the launcher sends its retained routes and grants the configured KEK generations again | the launcher reattaches the selected certificate child. The ingress dials the local reader or holder and proves the first `edge` answer |
+| the catalog host restarts | the ingress keeps its table; the host sends the table again after `Inventory` | unchanged |
+| the launcher restarts | the ingress ends with its control session. The catalog host supplies a new table after `Inventory` | the new ingress reads a first answer once a certificate reader or holder is reachable |
+| `certs@1` moves, loses its holder, or its serving child ends | unchanged | the session ends; the ingress keeps its installed set and dials again, at once and then after 250 ms doubling to 8 s. The directory resolves the name to a local reader, else to the holder on this host or on a peer link |
+
+A started ingress accepts on 80 for HTTP-01 validations and redirects immediately, without
+waiting for `certs@1` rows. It accepts on 443 once it holds a routes table and has installed
+the rows of a first `edge` answer. Until then 443 connections wait in the launcher-held
+backlogs. Reconciliation of names at the holder does not gate these reads. A catalog
+outage alone delays neither leg of an ingress restart. If the certificate child
+also died and no eligible reader or holder is reachable, the 443 listeners keep their
+backlogs until the rows leg recovers while port 80 stays up for HTTP-01.
+
+Why two legs and not one subscription from the catalog host:
+
+- **Each fact has one owner.** Routes are facts of this host's catalog, and exist for a
+  cold group. Rows are facts of `certs@1`, the same on every host of a Fleet. A single
+  feed would make one owner relay the other's data.
+- **The catalog host serves no Wire and holds no Place stream.** It speaks to the
+  launcher alone. The relay adds one request and one record to links that exist; a Wire
+  client to the catalog host would add a serving surface to it.
+- **Rows through the catalog host would put it in the certificate path.** Its restart
+  would then delay an install, and a host could not rebuild its set while the catalog
+  host is down.
+- **Not taken:** certificate rows on the control stream. The launcher would copy every
+  chain, and the Front directory already finds `certs@1` wherever it serves.
+
+*Reversible:* both legs are private to a host and change with one release of the
+platform host image.
+
+<a id="host-sealed-sources"></a>
+
+**Host-sealed sources.** A Secret or Cred entry grant may name `sealed:NAME`.
+The manifest form for a Secret is `Sealed("NAME")`. Names use ASCII letters, digits,
+underscore and hyphen and fit in a single filename. A sealed Cred contains the AWS
+credential fields `AccessKeyId`, `SecretAccessKey`, `Token` and `Expiration` in the
+IMDS response format. `cred.fetch` returns the access key as an opaque Secret. The
+ID, token and expiration have their normal TLS-7 visibility.
+
+The launcher resolves a sealed binding from its private state at each dedicated
+install, prepare or serving start. It passes the entry's policy and per-kind index
+on the rights pipe. Startup consumes the descriptor before binding the parameter.
+A missing right or a policy mismatch refuses the start. The runtime exposes entry
+rights only through their typed parameters. Neither application Dir mounts nor
+Exec children receive plaintext files or secret-bearing descriptors. An approved
+Exec profile runs with the OS user's authority over host files and services,
+including host-key files and any user-accessible TPM unwrap. [EXEC-1 trust boundary](https://hirsel.ai/docs/v0.4.4-pre/spec/exec.md#exec-1-an-exec-grant-confers-what-its-programs-can-do-and-hirsel-does-not-confine-them) and [EXEC-3 spawn](https://hirsel.ai/docs/v0.4.4-pre/spec/exec.md#exec-3-spawn).
+
+Each sealed store has a random 256-bit root. The host key lives separately under
+`$XDG_CONFIG_HOME/hirsel-sealing/host.key` (default `~/.config/hirsel-sealing`).
+Hirsel wraps the root with its HKDF-SHA512/ChaCha20-Poly1305 key-wrap provider.
+On a machine with TPM2 the host additionally seals that wrapped root with
+`systemd-creds --with-key=tpm2`. A TPM failure refuses unwrap. On a machine
+without TPM2, status reports `host`. In that mode anyone who copies both the host key
+and the sealed store can open them. For offline theft protection, protect the host
+key on a separate or encrypted volume.
+
+HKDF derives the application's X25519 recipient key from the root with a distinct
+purpose. Clients generate an ephemeral X25519 share and use the shared secret with
+the same authenticated key-wrap provider. The authenticated context includes both
+public shares, the entry name and its generation. A different recipient or altered
+envelope gives `HostSealRefused`. A separately encrypted copy of the root can be
+opened only with the operator's recovery key. Recovery uses its own authenticated
+purpose and atomically installs a machine seal for the replacement host.
+
+**Secret rights.** A process the launcher starts may receive `Secret`s outside its entry
+grants. An entry grant binds one source to one `main` parameter
+([CAP-4](https://hirsel.ai/docs/v0.4.4-pre/spec/capabilities.md), [TLS-5](https://hirsel.ai/docs/v0.4.4-pre/spec/tls.md)), so it cannot carry a list whose length the
+operator's settings decide. A secret right can.
+
+- **Descriptor.** The launcher reads every source and passes the read end of a pipe
+  at spawn. It writes the rights without blocking its supervision loop and closes
+  the write end after the last byte.
+  `HIRSEL_SECRET_RIGHTS=PPID:FD` names it. The bytes are in no argument, environment
+  value or file. The whole descriptor is at most 64 KiB: one version byte (1), then per
+  right a `u64` label, the policy text under a `u16` length and the bytes under a `u32`
+  length, every integer little-endian. A right with no bytes is refused.
+- **Receipt.** The runtime removes the variable, refuses a designation whose parent is
+  not its own or whose descriptor is not a pipe, reads the pipe to its end and closes it,
+  all before any worker or guest code runs. It holds each right as a granted `Secret`
+  under the launcher's policy. A descriptor that is not wholly records ends the start.
+  Secret and Cred entry bindings can receive their pipe without a Net grant. A recorded
+  or replayed run receives none.
+- **Use.** The toolchain Runner's `runner.secret_rights()` gives each right as its set,
+  its number in that set and a `Secret`. The program never holds the bytes: the `Secret`
+  is opaque exactly as an entry grant is
+  ([FLT-9](https://hirsel.ai/docs/v0.4.4-pre/spec/fleet.md#flt-9-the-edge-place-certs1-and-the-edge-kek)). No loadable Place
+  binds the getters.
+- **Labels.** The label is the set in the high 32 bits and the number in the low 32.
+  Set 1 is the edge KEK: the number is the generation and the policy is `wrap`. Set 2 is
+  a DNS provider credential: each public grant carries the label of the right it names
+  ([CERT-9](https://hirsel.ai/docs/v0.4.4-pre/spec/certs.md#cert-9-the-host-starts-certs1)).
+  Set 3 belongs to a Fleet seat. Its records carry the endpoint, region, bucket and prefix,
+  the Net ceiling, and the sealed Cred source and material for this launch.
+  Runner's private getters read those records from the current Execution. The public
+  `runner.secret_rights()` getter cannot see set 3. A packed Start passes the read end
+  on its order stream. The launcher streams the descriptor while the pack host reads it,
+  before the pack host reports the start.
+  Sets 4 and 5 bind sealed Secret and Cred parameters respectively. Their numbers count
+  parameters within each kind.
+- **Taken once.** A running process takes no new right. The launcher reads the sources
+  again at the next start of that process.
+
+- **Not taken:** one entry grant per generation. `main` would need a parameter per
+  generation, and a host with one more generation would need another image.
+- **Not taken:** the bytes in the environment or an argument. Both are readable by the
+  program and by other processes of the same user.
+
+*Reversible:* the descriptor is private to a host's launcher and its children and changes
+with one release of the platform host image.
+
+<a id="journal-slot-right"></a>
+
+**Journal slot right.** A streamed [Fleet seat](https://hirsel.ai/docs/v0.4.4-pre/spec/fleet.md#the-seats-journal-slot)
+carries two connected Unix stream descriptors as one right. The first carries the
+attachment and frame chunks. The second carries head, settle, fence and detach reports
+independently of a full frame queue, and carries the helper's grants, acknowledgements,
+polls, settle requests and terminal outcomes back to the child. The helper owns the
+ordinary slot's data, doorbell and report clients and rings the local doorbell. The
+wire carries Store records and frame bytes. Process-local clients stay in the helper.
+
+On each helper start the catalog host supplies the enrolled bucket coordinates,
+stream plan, `host.journal.op_ms`, `host.journal.lanes` and
+`host.journal.janitor_share`. The launcher grants the configured host bucket
+credential and endpoint access as it does for a seat. A child attachment carries
+neither a Store opening nor an object cache descriptor. The helper reconstructs
+the [janitor opening](https://hirsel.ai/docs/v0.4.4-pre/spec/fleet.md#the-seats-journal-slot) from its host inputs, the
+Place head and fresh catalog admission.
+
+The launcher creates fresh unnamed socket pairs. Using the receiver- and
+transfer-number checks of "Ingress rights", it passes the helper ends on a private
+descriptor-transfer channel with the catalog-authorized child identity and Place
+prefix. The helper binds both to the same ordinary slot and answers admission before
+the launcher delivers the child ends. The helper supplies the stream ID, coordinates,
+root and Store slot limits for Runner to validate against the seat before open.
+The launcher closes its copies after transfer and participates in no
+slot traffic. An incomplete or refused transfer closes both pairs.
+
+A dedicated child inherits the pair in its seat. The seat record designates the two
+descriptor numbers. Before guest code, the runtime verifies the launcher parent, the
+streamed serving mode and two distinct, connected, unnamed Unix stream sockets,
+rejects collisions with other launch descriptors and takes both close-on-exec. For a
+packed child the pair travels with that child's authenticated start and belongs to
+that Execution alone. Runner takes it once from the sealed startup record. Only a
+streamed serving seat accepts this right. A missing, extra or malformed descriptor
+refuses the start. The secret-rights pipe still encodes only secret records. Neither
+the group's entry nor `runner.secret_rights()` can take a slot.
+
+The helper fixes the slot number and prefix from admission and refuses attachment to a
+different prefix or a second binding. Both ends bound record lengths before allocation
+and apply Store's chunk, queue and acknowledgement rules (§12.11.12 of STORE-SPEC).
+Transfer buffers are bounded per admitted slot and charged at admission. A stalled
+child can block only its own frames. Loss of either stream ends that slot. Socket
+writes and EOF never acknowledge a Store ticket or release a durable pin.
+
+The private catalog control connection also handles prefix lookup for a rebuilt
+pin and admission for a janitor ask. A lookup returns only the assigned Place
+prefix. An admission reply applies once, to the outstanding ask on that connection
+for the named group incarnation, Place, prefix, StoreId and observed head pair.
+It carries the row's matching `Continue` attempt. The observation includes the ORIGIN from the same head read. Recovery
+and its catalog commit precede the reply and require no child descriptor. A
+genesis slot grant binds the catalog's prospective StoreId before the child
+can publish its absent-only head. Losing the connection discards unused replies. The catalog reconciles any close already in progress before it
+admits a competing start. After either peer dies during descriptor transfer,
+the launcher drops partial transfers. It reports the inventory of delivered
+children and waits for the old helper's end before replacing it. An already
+delivered child whose helper died ends its streamed open or run on connection
+loss. Ending that child and accounting for its exit precede another start or
+close of the group.
+
+The transport adapts Goose's separation of framed process traffic from its worker
+queue. PostgreSQL's single-reader, single-writer shared-memory queue would require
+shared mappings and process wakeups for each direction. The launcher's existing Unix
+descriptor transfer supplies both isolation and peer-death notification.
+[Goose LSP transport](https://github.com/aardappel/goose/blob/96bc6e2d0efaa1dd87ec1b645d9f6a799590c242/src/lsp_rpc.h)
+and [PostgreSQL `shm_mq`](https://github.com/postgres/postgres/blob/9ebc9a458c38465cd9609814cfc9ca3a2f46fef5/src/backend/storage/ipc/shm_mq.c).
+
+**The edge KEK.** The launcher opens each sealed generation that `host.edge.kek` lists at every
+start of the ingress and of the `certs@1` host, and passes the generations as secret
+rights of set 1. A running process takes no new generation.
+
+**The `certs@1` host.** A host whose `host.edge.kek` lists a generation runs the
+installed helper `certs_host` as the serving child of the group `certs@1`
+([CERT-9](https://hirsel.ai/docs/v0.4.4-pre/spec/certs.md#cert-9-the-host-starts-certs1)). The launcher resolves that group's
+assembly to the helper instead of a code store, runs it in `certs` under the host's
+state directory, and at each start passes the KEK generations, the credential of each
+`host.certs.dns` entry as a secret right of set 2. A single argument contains a codec-encoded
+list of provider coordinates, entry names and the corresponding secret-right labels.
+The catalog host learns only how many generations there are, which
+decides whether it holds the group.
+
+### Certificates
+
+The ingress selects the certificate by the same SNI name. It holds a serving key only as a
+`Secret` with use `tls_serve`, unwrapped from a `certs@1` row under the edge KEK
+([CERT-6](https://hirsel.ai/docs/v0.4.4-pre/spec/certs.md#cert-6-keys-at-rest-and-the-edge-kek)). A place behind the ingress holds no server
+key and sees no handshake. The TURN URL's host name (`turns:turn.example.org:443`) is the
+certificate's name.
+
+**Installing a set.** When a certificate row arrives, the ingress proves it and only then
+publishes a new certificate set with `latest.publish`, under the one rotation lifecycle
+([TLS-10](https://hirsel.ai/docs/v0.4.4-pre/spec/tls.md#tls-10-rotation)). A row that fails its proof is not installed, the set in
+use stays, and the host's status names the row and the failed check.
+
+**No connection drops for a certificate.** A serving key is used once per connection, for
+the handshake signature. An established connection holds its own traffic keys. A handshake
+in flight holds its own `secret.share` and the chain it read. Publishing a set touches
+neither, and the ingress is never restarted for a certificate.
+
+**Start.** A started ingress builds its certificate set from the first answer of the edge
+feed's rows leg before it accepts on 443 ("The edge feed" above). Until then the
+connections wait in the launcher-held backlog.
+
+### What the program sees
+
+A plaintext byte stream on an accepted `Socket`, with the same operations, bounds and deadlines
+as any accepted TCP socket (NET-1). The ingress ends TLS both ways:
+
+- the client's `close_notify`, a TLS failure or a TCP end closes the upstream connection, and
+  the program sees end of stream (receive returns 0, or `Reset`), which is its "disconnected";
+- the program closing its socket makes the ingress send `close_notify` to the client;
+- the ingress's idle timeout must be long enough for the program's own idle or refresh rule,
+  so the ingress never cuts a stream the program still counts as live. TURN routes carry the
+  allocation lifetime and apply the exact bound in [TURN-2](https://hirsel.ai/docs/v0.4.4-pre/spec/turn.md#turn-2-the-tcp-fallback).
+
+`host.accept`'s `Addr` and `net.peer_addr` stay the kernel's peer, which is the ingress. The
+client's address is a value that `proxy.accept` returns. The std implementation splits
+the accepted socket for the bounded read, then rejoins it under NET-7.
+
+### The header: required, checked, consumed exactly
+
+```hirsel signatures std/proxy
+// package std, module proxy
+pub type Header { source: Addr, destination: Addr }  // the client, and the address it dialed
+pub type Refusal = Untrusted | Missing | Malformed | Local | Family | TooLong | Silent | Ended | Failed(NetError)
+pub type Step = Need(u64) | Done(Header, u64)  // total bytes needed so far; or the header and its length
+pub type Config: shareable + send { trusted: List[net.Prefix], header_max: u64, header_ms: u64 }
+
+pub fn config(trusted: List[net.Prefix], header_max: u64, header_ms: u64) -> Result[Config, ()]
+pub fn step(b: Bytes, header_max: u64) -> Result[Step, Refusal] noalloc  // sans-IO; slice U6
+pub fn accept(take s: Socket, peer: Addr, c: Config, time: Clock, accepted_ns: u64) -> Result[(Socket, Header), Refusal] waits
+```
+
+`config` refuses an empty `trusted` list, since such a listener could accept nothing. It also
+refuses a `header_max` below 28 or above 65,551 (16 + 65,535). The defaults are `header_max`
+536, the spec's smallest TCP segment payload (§2), and `header_ms` 3,000, the spec's "at least
+3 seconds to cover a TCP retransmit" (§2).
+
+On an H1 listener the header is **required**. `accept` takes the socket and returns it only
+with a valid header. Every refusal drops the socket inside `accept`, which closes the
+connection before any byte reaches the program. The checks run in this order:
+
+1. **`Untrusted`.** `peer` (IPv4-mapped IPv6 normalized as in `wsock`) is outside every
+   `trusted` prefix. This is checked before any byte is read. Ignoring the header, as
+   `X-Forwarded-For` is ignored from an untrusted peer, is wrong on a byte stream. The 12-byte
+   signature would reach the protocol code, and for STUN its first byte 0x0D reads as a
+   message start. LiveKit uses the same REQUIRE-or-REJECT policy.
+2. **`Missing`.** The first 12 bytes are not the signature
+   `0D 0A 0D 0A 00 0D 0A 51 55 49 54 0A`. This includes a version 1 `PROXY ` line and a
+   direct client that skipped the front.
+3. **`Malformed`.** The version nibble of byte 13 is not 2, or the command nibble is neither
+   0 nor 1. Or byte 14 is not a value §2.2 lists. Or the length in bytes 15 and 16 is shorter
+   than the family's address block (12 for IPv4, 36 for IPv6). Or the bytes after the address
+   block do not tile exactly into TLVs (type, two-byte length, value).
+4. **`Local`.** Command 0 (LOCAL). §2.2 says a receiver accepts LOCAL with the real endpoints.
+   On an H1 listener those endpoints are the front's, so a LOCAL connection would carry the
+   front's address as the client's. *Deliberate deviation.* A health check of an H1 listener
+   is a plain TCP connect, which closes `Missing` after the connect has already proven the
+   listener up.
+5. **`Family`.** A PROXY command with byte 14 not `0x11` (TCP over IPv4) or `0x21` (TCP over
+   IPv6): UNSPEC, UDP, or UNIX.
+6. **`TooLong`.** 16 + length exceeds `header_max`. This is checked as soon as the first 16
+   bytes are in, before the rest is read.
+7. **`Silent`** and **`Ended`.** The header is incomplete at `accepted_ns + header_ms` on
+   `clock`, or the peer ends first. **`Failed`** carries any other receive error.
+
+`accept` reads exactly the header and nothing more. It receives with `max_receive` set to
+the bytes `step` still needs (16 first, then 16 + length), so the program's first receive
+returns the first byte after the header. TLVs are skipped, `PP2_TYPE_CRC32C` included: the
+checksum is not verified, since the front is trusted and the link is local. *Reversible.*
+A new TLV need adds a reader and changes nothing above.
+
+`Header.source` is the client's address: the program's peer for every purpose, including
+admission keys, quotas and TURN's XOR-MAPPED-ADDRESS. `Header.destination` is the address the
+client dialed: the program's local address for that connection, which TURN's nonce binds.
+
+**Where the deadline runs.** `accept` runs in the connection task the program spawns for
+each accepted socket, never in the acceptor. A silent trusted peer therefore holds one
+connection slot for `header_ms` and never stalls accepting. A cold hosted group works
+unchanged: the header waits in the launcher-held backlog with the connection, and
+`accepted_ns` is the accept, not the connect.
+
+### Trust boundary
+
+- The stream listener must be reachable only from the front. A hosted place binds it to
+  loopback, where the ingress of the same host dials it. A trusted prefix trusts every
+  process at that address. A loopback prefix trusts every local process, so a loopback
+  listener is safe only on a host where every local process is the operator's.
+- Net authority is unchanged. The header names addresses and grants none. Accepted peers
+  inherit the listener's authority (NET-6), and `source` is data the program keys on.
+- The trusted list is the operator's, never the client's, and is separate from Net, as
+  HTTP's `ingress` is.
+
+### Build slices
+
+| slice | depends on | content |
+|---|---|---|
+| **U6** (turn.md) | — | `proxy.step`, the sans-IO decoder: signature, version and command, family, length, TLV tiling, `TooLong` |
+| **H1-a** stream accept | U6 | `proxy.config`, `proxy.accept`: the trust check before reading, exact reads, deadline from `accepted_ns`, drop on refusal; std API page |
+| **A1** `alpn_offers` | — | the accessor of [TLS-9](https://hirsel.ai/docs/v0.4.4-pre/spec/tls.md#tls-9-server-handshake) in core and the TLS provider, with its recording |
+| **A8** edge feed | A4, [A9](https://hirsel.ai/docs/v0.4.4-pre/spec/certs.md#build-slices) | the routes relay (`Routes`, the launcher's kept table, the catalog host's send after `Inventory` and after a commit), the `edge` query and the ingress's session to `certs@1`, the KEK generations at ingress start, wildcard `front` names in the catalog, and `Http` connections served from the Front route table with a default group |
+| **A4** ingress TLS | A1, [`certs@1`](https://hirsel.ai/docs/v0.4.4-pre/spec/certs.md#build-slices) | the shared 443 and 80 listeners, hello and SNI routing, the certificate set on `Latest`, prove-then-publish, the challenge answerers, and the stream relay with its PROXY v2 header. It deletes what the ingress supersedes: the external front configurations under `deploy/wire` and `deploy/ingress`, their container check, and the generator that wrote a front's configuration from the catalog |
+
+### Laws
+
+- **`proxy_v2_header`** (U6 and H1-a, in std's own laws). It catches a decoder that misreads
+  the layout, accepts what §2.2 forbids, ignores an untrusted or missing header instead of
+  closing, or reads past the header. Cases: TCP4 and TCP6 headers built by hand from §2.2's
+  layout, with and without a TLV, give exactly their `source` and `destination`. The same
+  header delivered one byte at a time gives the same result. A stream byte written right after
+  the header is the program's first received byte. An untrusted peer and a missing header are
+  each closed with no byte read past the decision. LOCAL, UNSPEC, UDP, UNIX, version 1,
+  a short length, a TLV overrunning the length, and a length over `header_max` are each closed.
+  A silent trusted peer is closed at `header_ms`. *Oracle:* `proxy-protocol.txt` §2.2's byte
+  layout, by hand.
+- **`tls_front_stream`** (A4, in `tools/tests/ingress_front.py`, with the ingress as the
+  front under test). It catches an ingress that routes by anything but SNI, forwards a
+  stream name without the header, or leaks one name's traffic to the other's listener.
+  `openssl s_client -connect 127.0.0.1:443 -servername stream.test` with no `-alpn`
+  reaches the stream listener. The listener's `Header.source` equals the `s_client`
+  socket's address, and bytes echo both ways. `-servername web.test` reaches the HTTP
+  route, whose exchange carries the `s_client` address as its peer. `-noservername` and
+  an unknown name each end with the `unrecognized_name` alert and reach no listener. A
+  direct connection to the stream listener from a non-loopback address is closed. Closing
+  `s_client` ends the program's stream. *Oracle:* OpenSSL's own client and the kernel's
+  view of its socket, not Hirsel's decoder.
+- **`edge_feed_follows_catalog`** (A8, cases of `tools/tests/ingress_front.py` beside
+  `tls_front_stream`, on a launcher, a catalog host and an ingress as started in
+  production). It catches an ingress that is never told a route, keeps a route whose row
+  is gone, applies an older table over a newer one, or comes back from a restart with no
+  routes. A `front` row written through the operator socket makes `openssl s_client
+  -servername` for its name reach that group's listener, with no step on the ingress.
+  Removing the row ends the next hello with `unrecognized_name`. After the ingress is
+  killed, with the catalog host stopped, the same certificate child stays live. The
+  replacement ingress serves the previously issued leaf on its first successful handshake
+  and the same names reach the same listeners. *Oracle:* the launcher's child identity,
+  OpenSSL's peer certificate and the listener's accepted socket.
+- **`wildcard_default_group`** (A8). It catches a wildcard that matches two labels or
+  none, a wildcard that beats an exact name, a `/place/<key>/` exchange that waits on or
+  wakes the default group, and a non-Place target that reaches a Place. The match table
+  joins `core/programs/runner/runner-front-route-law.hirsel`: for `*.w.test` held by one
+  group and `x.w.test` by another, `a.w.test` gives the first, `x.w.test` the second, and
+  `w.test` and `a.b.w.test` give none. *Oracle:* RFC 6125 §6.4.3, by hand. The served case
+  joins `tools/tests/ingress_front.py`: with the default group cold, `-servername
+  a.w.test` and a request for `/place/<key>/…` is answered by the Place registered under
+  the key while the default group's listener receives no connection, and a request for
+  `/` on the same name is answered by the default group. *Oracle:* each program's own
+  response body and the launcher's `Arrived` events.
+- The catalog cases of wildcard names (a wildcard accepted with `Dns01`, the same
+  wildcard refused `NameTaken` in a second group, an exact name under another group's
+  wildcard accepted) join the `front` cases of
+  `core/programs/platform/platform_front_laws.hirsel`. *Oracle:* the rules of "Routing by
+  SNI" above.
+- **`edge_handshake_never_gaps`**, **`edge_rows_reach_set`** and the other certificate
+  laws are in [Certs](https://hirsel.ai/docs/v0.4.4-pre/spec/certs.md#laws).

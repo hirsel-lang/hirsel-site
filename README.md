@@ -20,6 +20,7 @@ curl -fsSL https://hirsel.ai/install.sh | env HIRSEL_VERSION=v0.4.2-pre sh
 | `content/` | The gallery and blog: one Markdown file per gallery entry (`content/gallery/`) and per post (`content/blog/`), their WebP images, the diagrams (`content/diagrams/`), and each gallery page (`content/gallery/<slug>/`: its stage fragment, JS/worker glue). Gallery `.hirsel` sources and Wasm32 SDKs are built from pinned upstream repos at build time |
 | `tools/` | Slim Python data extractors (`site_routes.py`, the one docs route manifest; `site_data.py`, `site_checks.py`, `build_site.py`, `release_channels.py`, `site_sync.py`) that produce typed `_site/data/site-data.json`, `_site/search-index.json`, `llms.txt`, `llms-full.txt`, `sitemap.xml`, Atom feed, and compile pinned gallery Wasm SDKs |
 | `tests/site_laws.hirsel` | The server's laws (`hirsel test --locked`) covering clean URLs, docs routes and the 404 page, `_headers`, typed HTML + Rocket components, self-hosted `datastar-rocket.js` SHA-256, and live `/_ds/*` SSE endpoints |
+| `editions/` | Published docs editions, one directory per release tag, never edited |
 | `tests/test_site_search.py` | The search index's laws, checked against the built site data and its sources |
 | `hirsel.hcfg` | The package, pinned `html@2` and `datastar@3` libraries, and the server's limit and grants |
 | `Dockerfile`, `fly.toml`, `.github/workflows/deploy.yml` | The image and its deployment |
@@ -70,7 +71,15 @@ Every HTML page on the site is rendered directly in Hirsel using `hirsel.ai/html
   post advertises its Markdown alternate with a `Link: <…>; rel="alternate"` header, and its
   URL is negotiated: a request whose `Accept` names `text/markdown` at least as highly as
   `text/html` gets the alternate's bytes there (`Content-Location` names the `.md` URL).
-  Both representations carry `Vary: Accept`; the `.md` URLs themselves are not negotiated.
+  Both representations carry `Vary: Accept` and the page's cache policy; the `.md` URLs
+  themselves are not negotiated.
+- Each release's docs are an immutable edition at `/docs/<tag>/`: HTML pages, Markdown, search
+  data, `llms.txt` and `llms-full.txt`, relocated into the tag's space and frozen file by file in
+  `editions/<tag>/manifest.json`. `python3 tools/docs_edition.py publish --site _site --tag TAG
+  --hirsel-repo PATH` publishes one from a site built for that tag, once; the build refuses an
+  edition whose bytes differ from its manifest, the deploy refuses one that differs from the live
+  listing (`/docs/editions.json`), and the post-deploy check fetches every file. Site-authored
+  guides (install, packages) stay live and are linked, not copied.
 - Wasm playgrounds (`/gallery/payment-ledger/` and `/gallery/workflow-engine/`) wrap
   their interactive stages in `data-ignore-morph` so Rocket/Datastar morphing never disturbs live
   worker DOM state.
