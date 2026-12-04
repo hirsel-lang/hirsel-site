@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Emit the agent-facing documents into a built site directory.
 
-Writes primer.md, cookbook.md, api-index.md, llms.txt, llms-full.txt and sitemap.xml into
---out-dir from the Hirsel checkout (HIRSEL_REPO): its docs/PRIMER.md, docs/COOKBOOK.md,
-core/std/API-INDEX.md, skills/hirsel/SKILL.md, README.md and docs/spec/, read at --ref.
-The gallery and blog rows of llms.txt and sitemap.xml come from this repository's content/ and
-the gallery pages named in tools/site_data.py.
-A release tag reads them with git at that tag; `main` reads the checkout's working tree.
-Nothing is written into either repository.
+Writes the Markdown alternate of every docs route in tools/site_routes.py (for example
+/primer.md, /cookbook.md, /api-index.md, /docs/places.md, /docs/std/http.md and
+/docs/spec/ownership.md), plus llms.txt, llms-full.txt and sitemap.xml, into --out-dir.
+Hirsel sources come from the checkout named by HIRSEL_REPO, read at --ref (git for a release
+tag, the working tree for main). Site-authored guides come from content/docs/. The gallery and
+blog rows of llms.txt and sitemap.xml come from this repository's content/ and the gallery
+pages named in tools/site_data.py. Nothing is written into either repository.
 
 Usage: tools/site_sync.py --ref REF --out-dir DIR [--lastmod YYYY-MM-DD]
 """
+
+from __future__ import annotations
 
 import argparse
 import pathlib
@@ -19,30 +21,102 @@ import subprocess
 import sys
 
 import site_data
-from site_data import list_spec_files
-
-from site_paths import HIRSEL
-
-ROOT = HIRSEL
-PRIMER = ROOT / "docs" / "PRIMER.md"
-COOKBOOK = ROOT / "docs" / "COOKBOOK.md"
-INDEX = ROOT / "core" / "std" / "API-INDEX.md"
-SKILL = ROOT / "skills" / "hirsel" / "SKILL.md"
-README = ROOT / "README.md"
+import site_routes
+from site_routes import ORIGIN, Manifest, Route, resolve_doc_link
 
 GITHUB = "https://github.com/hirsel-lang/hirsel/"
+RECORDS = pathlib.Path(__file__).resolve().parents[1] / "releases"
 
-SITEMAP_ENTRIES = (
-    ("https://hirsel.ai/", "weekly", "1.0"),
-    ("https://hirsel.ai/docs/", "weekly", "0.95"),
-    ("https://hirsel.ai/docs/std/", "weekly", "0.85"),
-    ("https://hirsel.ai/docs/spec/", "weekly", "0.85"),
-    ("https://hirsel.ai/llms.txt", "weekly", "0.5"),
-    ("https://hirsel.ai/llms-full.txt", "weekly", "0.5"),
-)
+FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
+LINK_RE = re.compile(r"(\]\()([^)\s]+)(\))")
+REF_DEF_RE = re.compile(r"^(\s*\[[^\]^]+\]:\s+)(\S+)(.*)$")
+CODE_SPAN_RE = re.compile(r"(`+[^`]*`+)")
+
+# Guide alternates listed under "Guides" in llms.txt, with one line on what each covers.
+GUIDE_NOTES = {
+    "/docs/install/": "install the toolchain, pin a release or uninstall",
+    "/docs/quickstart/": "first day: install, run, add a library, test and record",
+    "/docs/why/": "what Hirsel is for and the trade-offs it makes",
+    "/docs/editors/": "editor support: VS Code, Zed and Neovim",
+    "/docs/faq/": "common questions, including platform support",
+    "/docs/places/": "build a stateful backend as a Place",
+    "/docs/deploy/": "build, launch and run a Place in production",
+    "/docs/packages/": "browse, audit and publish registry packages",
+    "/docs/examples/": "worked examples of the language",
+    "/docs/building/": "build, run, test, profile and cross-compile",
+    "/docs/recording/": "record runs to tapes and replay them offline",
+}
 
 
-def llms_header(ref: str, content: site_data.Content) -> str:
+def bootstrap_tag() -> str:
+    return (RECORDS / "bootstrap-tag").read_text(encoding="utf-8").strip()
+
+
+def release_banner(ref: str) -> str:
+    return (
+        f"> Documentation for Hirsel `{ref}`. Always run `hirsel explain primer` from your installed "
+        "binary as the exact authority for your installed version."
+    )
+
+
+def rewrite_links(text: str, fn) -> str:
+    """Apply `fn` to every Markdown link target outside fenced code and code spans."""
+    out: list[str] = []
+    fence = ""
+    for line in text.splitlines(keepends=True):
+        if fm := FENCE_RE.match(line):
+            mark = fm.group(1)
+            if not fence:
+                fence = mark
+            elif mark[0] == fence[0] and len(mark) >= len(fence) and not line.strip()[len(mark):].strip():
+                fence = ""
+            out.append(line)
+            continue
+        if fence:
+            out.append(line)
+            continue
+        if rd := REF_DEF_RE.match(line.rstrip("\n")):
+            out.append(rd.group(1) + fn(rd.group(2)) + rd.group(3) + ("\n" if line.endswith("\n") else ""))
+            continue
+        parts = CODE_SPAN_RE.split(line)
+        for i in range(0, len(parts), 2):
+            parts[i] = LINK_RE.sub(lambda m: m.group(1) + fn(m.group(2)) + m.group(3), parts[i])
+        out.append("".join(parts))
+    return "".join(out)
+
+
+def stamp_release_banner(doc: str, banner: str) -> str:
+    lines = doc.splitlines(keepends=True)
+    if lines and lines[0].startswith("# "):
+        return lines[0] + "\n" + banner + "\n" + "".join(lines[1:])
+    return banner + "\n\n" + doc
+
+
+def expand_site_source(text: str, ref: str, install_sh: str) -> str:
+    """Fill the release-dependent values of a site-authored guide (content/docs/*.md)."""
+    pin = ref if ref != "main" else bootstrap_tag()
+    quiesced = " --quiesced" if "\n# bootstrap_tag=" in install_sh else ""
+    return text.replace("{{pin_tag}}", pin).replace("{{uninstall_flags}}", quiesced)
+
+
+def alternate_text(man: Manifest, route: Route, install_sh: str) -> str:
+    text = man.texts[route.route]
+    if route.origin == "site":
+        text = expand_site_source(text, man.ref, install_sh)
+        text = text.replace("\n@installer\n", f"\nRead it at {ORIGIN}/install.sh.\n")
+        return rewrite_links(text, lambda h: resolve_doc_link(man, route.source, h, absolute=True, origin="site"))
+    text = rewrite_links(text, lambda h: resolve_doc_link(man, route.source, h, absolute=True))
+    if man.ref != "main":
+        text = stamp_release_banner(text, release_banner(man.ref))
+    return text
+
+
+def alt_file(alt: str) -> str:
+    return alt.lstrip("/")
+
+
+def llms_header(man: Manifest, content: site_data.Content) -> str:
+    ref = man.ref
     tag_note = (
         f"Published web docs align with release `{ref}`."
         if ref != "main"
@@ -50,10 +124,15 @@ def llms_header(ref: str, content: site_data.Content) -> str:
     )
     gallery_titles = ", ".join(e.meta["title"] for e in content.entries)
     page_lines = "\n".join(
-        f"  - [{p.title}](https://hirsel.ai/gallery/{p.slug}/): {p.description}" for p in site_data.PAGES
+        f"  - [{p.title}]({ORIGIN}/gallery/{p.slug}/): {p.description}" for p in site_data.PAGES
+    )
+    guide_lines = "\n".join(
+        f"- [{r.label}]({ORIGIN}{r.alt}): {GUIDE_NOTES[r.route]}"
+        for r in man.of_kind("guide")
+        if r.route in GUIDE_NOTES
     )
     blog_lines = "\n".join(
-        f"- [{p.meta['title']}](https://hirsel.ai/blog/{p.slug}.md): {p.meta['lede']}" for p in content.posts
+        f"- [{p.meta['title']}]({ORIGIN}/blog/{p.slug}.md): {p.meta['lede']}" for p in content.posts
     )
     return f"""# Hirsel
 
@@ -76,77 +155,26 @@ hirsel dev
 
 ## Docs
 
-- [Primer](https://hirsel.ai/primer.md): whole language in one page — syntax, ownership, capabilities, budgets, and the CLI loop
-- [Cookbook](https://hirsel.ai/cookbook.md): tested task-shaped recipes (CLI, files, HTTP router, Store, tasks/units, `sim` testing & laws, `Inline`/`Simd`)
-- [Standard library index](https://hirsel.ai/api-index.md): every `std` module and its operations
-- [Specification reference](https://hirsel.ai/docs/spec/): normative chapters for syntax, ownership, memory, budgets, capabilities, CLI, packages, and protocols
+- [Primer]({ORIGIN}/primer.md): the whole language on one page: syntax, ownership, capabilities, budgets and the CLI loop
+- [Cookbook]({ORIGIN}/cookbook.md): tested task-shaped recipes (CLI, files, HTTP router, Store, tasks/units, `sim` testing & laws, `Inline`/`Simd`)
+- [Standard library index]({ORIGIN}/api-index.md): every `std` module and its operations; each module's contract is at `{ORIGIN}/docs/std/<module>.md`
+- [Specification]({ORIGIN}/docs/spec.md): normative chapters for syntax, ownership, memory, budgets, capabilities, CLI, packages and protocols; each chapter is at `{ORIGIN}/docs/spec/<chapter>.md`
 - [Package registry](https://pkg.hirsel.ai): signed, capability-audited Hirsel libraries
-- [Gallery](https://hirsel.ai/gallery/): systems built in Hirsel ({gallery_titles})
+- [Gallery]({ORIGIN}/gallery/): systems built in Hirsel ({gallery_titles})
 {page_lines}
-- [Blog](https://hirsel.ai/blog/): notes on Hirsel's language, compiler, runtime, and the systems built with it; every post has a Markdown alternate (listed below)
-- [Full agent bundle (llms-full.txt)](https://hirsel.ai/llms-full.txt): single-file bundle containing intro, primer, cookbook, std API index, and agent skill
+- [Blog]({ORIGIN}/blog/): notes on Hirsel's language, compiler, runtime, and the systems built with it; every post has a Markdown alternate (listed below)
+- [Full agent bundle (llms-full.txt)]({ORIGIN}/llms-full.txt): single-file bundle containing intro, primer, cookbook, std API index, and agent skill
 - [Agent skill (SKILL.md)]({GITHUB}blob/{ref}/skills/hirsel/SKILL.md): iterative check/explain/inspect workflow for coding agents
-- [Install script](https://hirsel.ai/install.sh): release installer for Linux x86_64 and macOS on Apple Silicon
+- [Install script]({ORIGIN}/install.sh): release installer for Linux x86_64 and macOS on Apple Silicon
+
+## Guides
+
+{guide_lines}
 
 ## Blog
 
 {blog_lines}
 """
-
-
-def git_read(ref: str, rel_path: str) -> bytes | None:
-    proc = subprocess.run(
-        ["git", "show", f"{ref}:{rel_path}"],
-        cwd=ROOT,
-        capture_output=True,
-    )
-    if proc.returncode != 0:
-        return None
-    return proc.stdout
-
-
-def rewrite_github_links(text: str, ref: str) -> str:
-    def repl(match: re.Match[str]) -> str:
-        target = match[1]
-        if "://" in target or target.startswith("#"):
-            return match[0]
-        path = target.split("#", 1)[0]
-        kind = "tree" if path.endswith("/") else "blob"
-        return f"]({GITHUB}{kind}/{ref}/{target})"
-
-    return re.sub(r"\]\(([^)]+)\)", repl, text)
-
-
-def rewrite_primer_links(primer: bytes, ref: str) -> bytes:
-    spec_prefix = f"{GITHUB}blob/{ref}/docs/spec/".encode()
-    primer = primer.replace(b"](spec/", b"](" + spec_prefix)
-    if ref != "main":
-        primer = primer.replace(
-            f"{GITHUB}blob/main/docs/spec/".encode(),
-            spec_prefix,
-        )
-    return primer
-
-
-def stamp_release_banner(doc: bytes, banner: str) -> bytes:
-    text = doc.decode("utf-8")
-    lines = text.splitlines(keepends=True)
-    if lines and lines[0].startswith("# "):
-        return (lines[0] + "\n" + banner + "\n" + "".join(lines[1:])).encode("utf-8")
-    return (banner + "\n\n" + text).encode("utf-8")
-
-
-def rewrite_cookbook_links(cookbook: bytes, ref: str) -> bytes:
-    text = cookbook.decode("utf-8")
-    text = text.replace("](PRIMER.md)", "](https://hirsel.ai/primer.md)")
-    text = text.replace("](spec/", f"]({GITHUB}blob/{ref}/docs/spec/")
-    return text.encode("utf-8")
-
-
-def rewrite_index_links(index: bytes, ref: str) -> bytes:
-    std_prefix = f"{GITHUB}blob/{ref}/core/std/".encode()
-    index = index.replace(b"](api/", b"](" + std_prefix + b"api/")
-    return index.replace(b"](API.md)", b"](" + std_prefix + b"API.md)")
 
 
 def readme_catalog(readme_text: str, ref: str) -> str:
@@ -160,34 +188,52 @@ def readme_catalog(readme_text: str, ref: str) -> str:
         raise ValueError(f"README.md at {ref!r} has no package catalog heading")
     start = readme_text.index(start_marker)
     end = readme_text.index(end_marker, start)
-    return rewrite_github_links(readme_text[start:end], ref)
+
+    def github(target: str) -> str:
+        if "://" in target or target.startswith("#"):
+            return target
+        kind = "tree" if target.split("#", 1)[0].endswith("/") else "blob"
+        return f"{GITHUB}{kind}/{ref}/{target}"
+
+    return rewrite_links(readme_text[start:end], github)
 
 
-def render_sitemap(ref: str, lastmod: str, content: site_data.Content) -> bytes:
-    entries = [(loc, freq, priority, lastmod) for loc, freq, priority in SITEMAP_ENTRIES]
-    for fname in list_spec_files(ref):
-        if fname != "index.md" and fname.endswith(".md"):
-            entries.append((f"https://hirsel.ai/docs/spec/{fname[:-3]}/", "weekly", "0.75", lastmod))
+def sitemap_entries(man: Manifest, lastmod: str, content: site_data.Content) -> list[tuple[str, str, str, str]]:
+    """(loc, changefreq, priority, lastmod) for every public page and agent document."""
+    entries = [(f"{ORIGIN}/", "weekly", "1.0", lastmod)]
+    for r in man.routes:
+        priority = "0.95" if r.route == "/docs/" else "0.85" if r.kind in ("guide", "site") or r.route in ("/docs/std/", "/docs/spec/") else "0.6"
+        entries.append((f"{ORIGIN}{r.route}", "weekly", priority, lastmod))
+    for g in man.group_routes():
+        entries.append((f"{ORIGIN}{g}", "weekly", "0.5", lastmod))
+    for r in man.alternates():
+        entries.append((f"{ORIGIN}{r.alt}", "weekly", "0.4", lastmod))
+    for name in ("llms.txt", "llms-full.txt", "install.sh"):
+        entries.append((f"{ORIGIN}/{name}", "weekly", "0.5", lastmod))
     if content.posts:
         newest = max(p.updated for p in content.posts).isoformat()
-        entries.append(("https://hirsel.ai/blog/", "weekly", "0.8", newest))
+        entries.append((f"{ORIGIN}/blog/", "weekly", "0.8", newest))
         for post in content.posts:
-            entries.append((f"https://hirsel.ai/blog/{post.slug}/", "monthly", "0.7", post.updated.isoformat()))
+            entries.append((f"{ORIGIN}/blog/{post.slug}/", "monthly", "0.7", post.updated.isoformat()))
+            entries.append((f"{ORIGIN}/blog/{post.slug}.md", "monthly", "0.4", post.updated.isoformat()))
     gallery_date = max((p.updated for p in content.posts if p.meta.get("gallery")), default=None)
-    entries.append(("https://hirsel.ai/gallery/", "weekly", "0.9", gallery_date.isoformat() if gallery_date else lastmod))
+    entries.append((f"{ORIGIN}/gallery/", "weekly", "0.9", gallery_date.isoformat() if gallery_date else lastmod))
     for page in site_data.PAGES:
-        entries.append((f"https://hirsel.ai/gallery/{page.slug}/", "monthly", "0.8", lastmod))
-    entries.append(("https://hirsel.ai/releases/", "daily", "0.7", lastmod))
-    rows = []
-    for loc, freq, priority, date in entries:
-        rows.append(
-            "  <url>\n"
-            f"    <loc>{loc}</loc>\n"
-            f"    <lastmod>{date}</lastmod>\n"
-            f"    <changefreq>{freq}</changefreq>\n"
-            f"    <priority>{priority}</priority>\n"
-            "  </url>"
-        )
+        entries.append((f"{ORIGIN}/gallery/{page.slug}/", "monthly", "0.8", lastmod))
+    entries.append((f"{ORIGIN}/releases/", "daily", "0.7", lastmod))
+    return entries
+
+
+def render_sitemap(entries: list[tuple[str, str, str, str]]) -> bytes:
+    rows = [
+        "  <url>\n"
+        f"    <loc>{loc}</loc>\n"
+        f"    <lastmod>{date}</lastmod>\n"
+        f"    <changefreq>{freq}</changefreq>\n"
+        f"    <priority>{priority}</priority>\n"
+        "  </url>"
+        for loc, freq, priority, date in entries
+    ]
     body = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
@@ -199,80 +245,42 @@ def render_sitemap(ref: str, lastmod: str, content: site_data.Content) -> bytes:
 
 def ref_date(ref: str) -> str:
     """The committer date of ref (HEAD for main), so the sitemap changes only with the docs."""
+    root = site_routes.hirsel_root()
     proc = subprocess.run(
         ["git", "log", "-1", "--format=%cs", "HEAD" if ref == "main" else ref],
-        cwd=ROOT, capture_output=True, text=True,
+        cwd=root, capture_output=True, text=True,
     )
     if proc.returncode != 0 or not proc.stdout.strip():
-        raise ValueError(f"git ref {ref!r} has no commit date in {ROOT}")
+        raise ValueError(f"git ref {ref!r} has no commit date in {root}")
     return proc.stdout.strip()
 
 
-def build_site_docs(ref: str, lastmod: str) -> dict[str, bytes]:
-    if ref == "main":
-        primer_raw = PRIMER.read_bytes()
-        cookbook_raw = COOKBOOK.read_bytes()
-        index_raw = INDEX.read_bytes()
-        skill_raw = SKILL.read_bytes()
-        readme_text = README.read_text(encoding="utf-8")
-        cookbook_ref = "main"
-    else:
-        primer_raw = git_read(ref, "docs/PRIMER.md")
-        if primer_raw is None:
-            raise ValueError(f"git ref {ref!r} has no docs/PRIMER.md")
-        index_raw = git_read(ref, "core/std/API-INDEX.md")
-        if index_raw is None:
-            raise ValueError(f"git ref {ref!r} has no core/std/API-INDEX.md")
-        primer_raw = stamp_release_banner(
-            primer_raw,
-            f"> Documentation for Hirsel `{ref}`. Always run `hirsel explain primer` from your installed binary as the exact authority for your installed version.",
-        )
-        cookbook_at_ref = git_read(ref, "docs/COOKBOOK.md")
-        if cookbook_at_ref is not None:
-            cookbook_raw = cookbook_at_ref
-            cookbook_ref = ref
-        else:
-            cookbook_raw = stamp_release_banner(
-                COOKBOOK.read_bytes(),
-                f"> Note: this cookbook tracks `main`. Always run `hirsel explain primer` and `hirsel inspect --std --interface` from your installed `{ref}` binary for exact signatures.",
-            )
-            cookbook_ref = "main"
-        skill_raw = git_read(ref, "skills/hirsel/SKILL.md")
-        if skill_raw is None:
-            raise ValueError(f"git ref {ref!r} has no skills/hirsel/SKILL.md")
-        readme_raw = git_read(ref, "README.md")
-        if readme_raw is None:
-            raise ValueError(f"git ref {ref!r} has no README.md")
-        readme_text = readme_raw.decode("utf-8")
+def build_site_docs(ref: str, lastmod: str, install_sh: str) -> tuple[dict[str, bytes], Manifest]:
+    man = site_routes.manifest(ref)
+    skill = site_routes.read_source(ref, "skills/hirsel/SKILL.md")
+    if skill is None:
+        raise ValueError(f"git ref {ref!r} has no skills/hirsel/SKILL.md")
+    readme = site_routes.read_source(ref, "README.md")
+    if readme is None:
+        raise ValueError(f"git ref {ref!r} has no README.md")
 
-    primer = rewrite_primer_links(primer_raw, ref)
-    cookbook = rewrite_cookbook_links(cookbook_raw, cookbook_ref)
-    index = rewrite_index_links(index_raw, ref)
+    docs: dict[str, bytes] = {}
+    for r in man.alternates():
+        docs[alt_file(r.alt)] = alternate_text(man, r, install_sh).encode("utf-8")
+
     content = site_data.load_or_exit()
-    llms = (llms_header(ref, content) + readme_catalog(readme_text, ref)).encode("utf-8")
-
-    skill_text = skill_raw.decode("utf-8").strip()
+    llms = llms_header(man, content) + readme_catalog(readme, ref)
+    bundle = [llms.rstrip()] + [docs[name].decode("utf-8").rstrip() for name in ("primer.md", "cookbook.md", "api-index.md")]
     llms_full = (
-        llms.decode("utf-8").rstrip()
-        + "\n\n---\n\n"
-        + primer.decode("utf-8").rstrip()
-        + "\n\n---\n\n"
-        + cookbook.decode("utf-8").rstrip()
-        + "\n\n---\n\n"
-        + index.decode("utf-8").rstrip()
+        "\n\n---\n\n".join(bundle)
         + "\n\n---\n\n# Agent Skill (skills/hirsel/SKILL.md)\n\n"
-        + skill_text
+        + skill.strip()
         + "\n"
-    ).encode("utf-8")
-
-    return {
-        "primer.md": primer,
-        "cookbook.md": cookbook,
-        "api-index.md": index,
-        "llms.txt": llms,
-        "llms-full.txt": llms_full,
-        "sitemap.xml": render_sitemap(ref=ref, lastmod=lastmod, content=content),
-    }
+    )
+    docs["llms.txt"] = llms.encode("utf-8")
+    docs["llms-full.txt"] = llms_full.encode("utf-8")
+    docs["sitemap.xml"] = render_sitemap(sitemap_entries(man, lastmod, content))
+    return docs, man
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -285,14 +293,21 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args(sys.argv[1:])
+    install = args.out_dir / "install.sh"
+    if not install.is_file():
+        sys.stderr.write(f"site_sync: {install} is missing; copy the release installer first\n")
+        return 1
     try:
-        docs = build_site_docs(ref=args.ref, lastmod=args.lastmod or ref_date(args.ref))
+        docs, man = build_site_docs(args.ref, args.lastmod or ref_date(args.ref), install.read_text(encoding="utf-8"))
     except (ValueError, OSError) as error:
         sys.stderr.write(str(error) + "\n")
         return 1
-    args.out_dir.mkdir(parents=True, exist_ok=True)
+    for r in man.pending:
+        print(f"pending: {r.source} -> {r.route}", file=sys.stderr)
     for name, data in docs.items():
-        (args.out_dir / name).write_bytes(data)
+        dest = args.out_dir / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(data)
     return 0
 
 
