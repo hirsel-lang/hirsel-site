@@ -2,16 +2,119 @@ name: Deploy
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: deploy
-  cancel-in-progress: false
+  group: site-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  # The site's toolchain: the Dockerfile's HIRSEL_VERSION.
+  HIRSEL_RELEASE: v0.4.4-pre
 jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: hirsel-lang/.github/.github/actions/setup-hirsel-github@613de1fa5b471a26aa357b0a8adead1da8b77ea7
+        with:
+          version: ${{ env.HIRSEL_RELEASE }}
+      - name: Run the site's laws and require every listed law to execute
+        run: |
+          set +e -uo pipefail
+          out="$RUNNER_TEMP/laws"
+          mkdir -p "$out"
+          hirsel fetch . --locked || exit 1
+          hirsel test . --locked --list --json > "$out/list.json"
+          list_status=$?
+          hirsel test . --locked --rerun -j 2 --json > "$out/run.json"
+          run_status=$?
+          python3 -I - "$out/list.json" "$list_status" "$out/run.json" "$run_status" <<'PY'
+          import json
+          import sys
+
+          list_path, list_status, run_path, run_status = sys.argv[1:]
+
+          def load(path):
+              try:
+                  with open(path) as f:
+                      return json.load(f)
+              except (OSError, ValueError) as error:
+                  return {"unreadable": str(error)}
+
+          listed, ran = load(list_path), load(run_path)
+          for doc, what in ((listed, "the test list"), (ran, "the law run")):
+              if "tests" not in doc:
+                  print(f"::error::{what} was refused")
+                  print(json.dumps(doc.get("result", doc), indent=2))
+                  sys.exit(1)
+
+          def key(test):
+              return (test["definition"], test.get("seed"))
+
+          expected = [key(t) for t in listed["tests"]]
+          results = {}
+          for test in ran["tests"]:
+              results.setdefault(key(test), []).append(test)
+          executed = 0
+          problems = []
+          for k in expected:
+              name = k[0] if k[1] is None else f"{k[0]} seed {k[1]}"
+              runs = results.pop(k, [])
+              if len(runs) != 1:
+                  problems.append(f"{name}: {len(runs)} results")
+                  continue
+              test = runs[0]
+              if test.get("source") != "executed":
+                  problems.append(f"{name}: {test.get('source')}, not executed")
+                  continue
+              if not test.get("passed"):
+                  failure = test.get("failure") or {}
+                  detail = failure.get("detail") or ("timed out" if test.get("timed_out") else f"exit {test.get('status')}")
+                  problems.append(f"{name}: {failure.get('kind', 'failed')} {detail} at {failure.get('site', '?')}")
+                  if test.get("stdout"):
+                      problems.append("  stdout: " + test["stdout"].rstrip().replace("\n", "\n          "))
+                  continue
+              executed += 1
+          for k in results:
+              problems.append(f"{k[0]}: ran but was not listed")
+
+          print(f"hirsel test .: {executed} executed of {len(expected)} expected")
+          print(f"summary: {json.dumps(ran.get('summary'))}")
+          for problem in problems:
+              print(problem)
+          ok = (expected and executed == len(expected) and not problems
+                and list_status == "0" and run_status == "0")
+          if not expected:
+              print("::error::hirsel test . lists no laws")
+          elif not ok:
+              print(f"::error::hirsel test .: {executed} executed of {len(expected)} expected")
+          sys.exit(0 if ok else 1)
+          PY
+      - name: Build the site and run site_checks.py on the source and the built site
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-cryptography
+          pip3 install --break-system-packages --no-cache-dir 'tree-sitter==0.25.2'
+          git clone --quiet --depth 1 --branch "$HIRSEL_RELEASE" https://github.com/hirsel-lang/hirsel "$RUNNER_TEMP/hirsel"
+          python3 tools/release_channels.py fetch-installer "$(cat releases/bootstrap-tag)" "$RUNNER_TEMP/install.sh"
+          sh -n "$RUNNER_TEMP/install.sh"
+          # build_site.py runs `site_checks.py --check` first and `site_checks.py --check-built` last.
+          python3 tools/build_site.py --release-tag "$HIRSEL_RELEASE" --hirsel-repo "$RUNNER_TEMP/hirsel" \
+            --hirsel "$(command -v hirsel)" --installer "$RUNNER_TEMP/install.sh" --out "$RUNNER_TEMP/_site"
+
   deploy:
+    needs: test
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
         with:
