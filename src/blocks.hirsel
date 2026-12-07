@@ -108,13 +108,6 @@ pub fn render_code_lines(mut h: html.Writer, lines: List[model.CodeLine]) {
 }
 
 pub fn render_code_card(mut h: html.Writer, card: model.CodeCard) {
-    render_code_card_with(mut h, card, true)
-}
-
-// Hirsel gap: a <hirsel-copy-button> inside another Light component's children (the homepage
-// hero's <hirsel-code-tabs>) has its $$props read in the outer component's scope, which throws,
-// so cards inside tabs pass `with_copy: false`.
-pub fn render_code_card_with(mut h: html.Writer, card: model.CodeCard, with_copy: bool) {
     html.div(mut h, fn(mut a) {
         html.class(mut a, if card.is_output {
             "code-block is-output"
@@ -137,7 +130,7 @@ pub fn render_code_card_with(mut h: html.Writer, card: model.CodeCard, with_copy
                     }, "refused by checker")
                 }
             })
-            if with_copy && !card.is_output {
+            if !card.is_output {
                 rocket.render_copy_button(mut bar, "", "Copy", "Copied", true, "code")
             }
         })

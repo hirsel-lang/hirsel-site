@@ -138,8 +138,10 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
             })
         }, fn(mut root) {
             rocket.declare_theme_toggle(mut root)
-            rocket.declare_copy_button(mut root)
+            // Declare the tabs before the copy button nested in them, so the Light tabs host
+            // upgrades and places its children before the button renders.
             rocket.declare_code_tabs(mut root)
+            rocket.declare_copy_button(mut root)
             html.header(mut root, html.plain, fn(mut hd) {
                 html.button_text(mut hd, fn(mut a) {
                     html.class(mut a, "wm wmfont")
@@ -661,7 +663,7 @@ fn render_hero(mut h: html.Writer, hero: model.HomeHero) {
             rocket.render_tabs(mut cd, "Example programs", "hero-", heads, fn(mut pn, i) {
                 let tab = hero.tabs[i]
                 for card in tab.cards {
-                    blocks.render_code_card_with(mut pn, card, false)
+                    blocks.render_code_card(mut pn, card)
                 }
                 html.p(mut pn, fn(mut a) {
                     html.class(mut a, "hero-note")

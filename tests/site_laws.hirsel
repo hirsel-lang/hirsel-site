@@ -368,6 +368,46 @@ fn law_typed_html_and_rocket() -> Result[(), ()] {
     Ok(())
 }
 
+// Verify both homepage hero tabs carry a copy button on their code card, and that the page
+// declares <hirsel-code-tabs> before <hirsel-copy-button>: the Light tabs host must upgrade and
+// place its children first, or the nested button reads its props from the wrong scope and throws.
+@test
+fn law_hero_tabs_copy_buttons() -> Result[(), ()] {
+    let mut data = sample_site_data()
+    let card = model.CodeCard(lang_label: "main.hirsel", is_output: false, has_refusal: false,
+        lines: [model.CodeLine(refused: false, spans: [model.CodeSpan(cls: "k", text: "fn")])])
+    data.home.tabs = [model.HeroTab(id: "cli", label: "CLI", cards: [clone(card)]), model.HeroTab(
+        id: "place", label: "Place", cards: [take card])]
+    let mut buf: Bytes = list.new()
+    result.unwrap(pages.render_home(mut buf, data))
+    let home = result.unwrap(string.from_utf8(take buf))
+    let Some(cli) = string.find(home, 0, "id=\"hero-panel-cli\"") else {
+        fail("home missing the cli hero panel")
+    }
+    let Some(place) = string.find(home, cli, "id=\"hero-panel-place\"") else {
+        fail("home missing the place hero panel")
+    }
+    let Some(in_cli) = string.find(home, cli, "<hirsel-copy-button") else {
+        fail("cli hero tab has no copy button")
+    }
+    if in_cli > place {
+        fail("cli hero tab has no copy button")
+    }
+    if let None = string.find(home, place, "<hirsel-copy-button") {
+        fail("place hero tab has no copy button")
+    }
+    let Some(tabs_decl) = string.find(home, 0, "data-rocket:hirsel-code-tabs") else {
+        fail("home missing the code-tabs declaration")
+    }
+    let Some(copy_decl) = string.find(home, 0, "data-rocket:hirsel-copy-button") else {
+        fail("home missing the copy-button declaration")
+    }
+    if copy_decl < tabs_decl {
+        fail("home declares hirsel-copy-button before hirsel-code-tabs")
+    }
+    Ok(())
+}
+
 // Verify homepage JSON-LD softwareVersion is dynamically derived from data.releases.latest_tag
 // (never hardcoded), produces valid JSON, and escapes HTML script-breakout characters.
 @test

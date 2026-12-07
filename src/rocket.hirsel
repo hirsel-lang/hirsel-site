@@ -802,8 +802,8 @@ pub fn render_sidenote(mut h: html.Writer, num: u32, body: scoped fn(mut html.Wr
 /// Emit all Rocket component <template data-rocket:...> declarations once per document.
 pub fn declare_all(mut h: html.Writer) {
     declare_theme_toggle(mut h)
-    declare_copy_button(mut h)
     declare_code_tabs(mut h)
+    declare_copy_button(mut h)
     declare_reading_check(mut h)
     declare_sidenote(mut h)
 }
