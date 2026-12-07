@@ -1,5 +1,5 @@
-// The server's whole authority: listen on any IPv4 address, read the built site below
-// _site/ (relative to where the executable starts), and read its three settings.
+// The server's whole authority: listen on any IPv4 address, read catalog results on IPv4 loopback, and read the built site below
+// _site/ (relative to where the executable starts), and read its settings.
 pkg_v1.Package(
     name: "local/hirsel_site",
     version: "1.0.0",
@@ -53,10 +53,11 @@ pkg_v1.Package(
         module: Some("main"),
         grants: Some([
             Net(Listen(cidr: "0.0.0.0/0", first_port: 1, last_port: 65535)),
+            Net(Connect(cidr: "127.0.0.1/32", first_port: 1, last_port: 65535)),
             Dir("_site"),
             Clock,
             Tasks,
-            Env(["PORT", "BUCKET_NAME", "AWS_ENDPOINT_URL_S3"]),
+            Env(["PORT", "BUCKET_NAME", "AWS_ENDPOINT_URL_S3", "RELEASE_CATALOG_PORT"]),
             Process,
             Stderr,
         ]),

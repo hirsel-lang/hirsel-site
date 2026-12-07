@@ -40,7 +40,6 @@ def write_cache_validators(out: Path) -> None:
         "docs/search.json": ("/docs/search.json",),
         ".well-known/hirsel-registry.json": ("/.well-known/hirsel-registry.json",),
         "install.sh": ("/install.sh",),
-        "releases/v1/channels.json": ("/releases/v1/channels.json",),
     }
     bootstrap_tag = (RECORDS / "bootstrap-tag").read_text().strip()
     with (out / "_headers").open("a", encoding="utf-8") as rules:
@@ -50,8 +49,6 @@ def write_cache_validators(out: Path) -> None:
                 rules.write(f"\n{url}\n  ETag: {validator}\n")
                 if name == "install.sh":
                     rules.write(f"  X-Hirsel-Bootstrap-Tag: {bootstrap_tag}\n")
-                elif name == "releases/v1/channels.json":
-                    rules.write("  Cache-Control: public, max-age=60, s-maxage=60\n")
 
 
 def latest_release_tag(repo: Path) -> str:

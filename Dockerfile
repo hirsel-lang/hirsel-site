@@ -53,12 +53,12 @@ COPY site/ site/
 COPY content/ content/
 COPY editions/ editions/
 COPY examples/hero/ examples/hero/
-COPY tests/test_site_search.py tests/test_site_cli.py tests/test_install_matrix.py tests/
+COPY tests/test_site_search.py tests/test_site_cli.py tests/test_install_matrix.py tests/test_live_catalog.py tests/
 COPY tests/release-catalog/ tests/release-catalog/
 COPY --from=installer /installer/install.sh /installer/install.sh
 ENV HIRSEL_REPO=/src/hirsel HIRSEL=/opt/hirsel/hirsel
 RUN python3 tools/build_site.py --release-tag "${HIRSEL_REF}" --installer /installer/install.sh --out /out/_site \
-    && SITE_DIR=/out/_site RELEASE_TAG="${HIRSEL_REF}" python3 -m unittest tests/test_site_search.py tests/test_site_cli.py tests/test_install_matrix.py
+    && SITE_DIR=/out/_site RELEASE_TAG="${HIRSEL_REF}" python3 -m unittest tests/test_site_search.py tests/test_site_cli.py tests/test_install_matrix.py tests/test_live_catalog.py
 
 # ---- The server: laws, then a release build ---------------------------------------------
 FROM debian:bookworm-slim AS server
@@ -91,14 +91,15 @@ RUN set -eu; \
     grep -v ': active;' /tmp/audit.txt | diff /tmp/audit-saved.txt -; \
     rm -f /tmp/hero-cli /tmp/audit.txt /tmp/audit-saved.txt
 
-# ---- Runtime: the executable and the site, nothing else --------------------------------
+# ---- Runtime: the site and its local release catalog reader --------------------------------
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates python3-cryptography \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=server /out/hirsel-site ./hirsel-site
 COPY --from=site /out/_site ./_site
+COPY tools/site_catalog.py tools/install_matrix.py tools/release_channels.py tools/site_routes.py tools/site_paths.py ./tools/
 USER nobody
 ENV PORT=8080
 EXPOSE 8080
-CMD ["/app/hirsel-site"]
+CMD ["python3", "/app/tools/site_catalog.py", "/app/hirsel-site"]

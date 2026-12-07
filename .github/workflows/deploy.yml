@@ -100,6 +100,7 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends python3-cryptography
+          /usr/bin/python3 -m unittest tests/test_live_catalog.py tests/test_install_matrix.py
           pip3 install --break-system-packages --no-cache-dir 'tree-sitter==0.25.2'
           git clone --quiet --depth 1 --branch "$HIRSEL_RELEASE" https://github.com/hirsel-lang/hirsel "$RUNNER_TEMP/hirsel"
           python3 tools/release_channels.py fetch-installer "$(cat releases/bootstrap-tag)" "$RUNNER_TEMP/install.sh"
@@ -128,6 +129,8 @@ jobs:
           set -euo pipefail
           python3 tools/docs_edition.py guard
           flyctl deploy --remote-only --strategy bluegreen
-          python3 tools/release_channels.py verify-live "$(cat releases/bootstrap-tag)"
-          python3 tools/smoke_site.py
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-cryptography
+          /usr/bin/python3 tools/release_channels.py verify-live "$(cat releases/bootstrap-tag)"
+          /usr/bin/python3 tools/smoke_site.py
           python3 tools/docs_edition.py verify

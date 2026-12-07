@@ -103,7 +103,6 @@ SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 PUB_FN_RE = re.compile(r"^[ \t]*pub fn\s+([a-z_][a-z0-9_]*)", re.M)
 
 ROOT_FINGERPRINT = "d729020554d216a9dfe97c453f186219a44b92a70a1f55c1d982d44a95154a0f"
-LAST_WITHOUT_CHANNEL_FLAG = "v0.4.2-pre"
 HOST_NAMES = {
     "x86_64-unknown-linux-gnu": "Linux x86_64",
     "aarch64-unknown-linux-gnu": "Linux arm64",
@@ -2138,8 +2137,6 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
 
         # ---- 7. Releases --------------------------------------------------------------------
         hist = load_history()
-        newest_stable = next((r for r in hist if "-" not in r["tag"]), None)
-        shown_ch = "stable" if newest_stable else "pre"
         rel_rows = [
             {
                 "tag": r["tag"],
@@ -2157,15 +2154,12 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
                     else site_routes.bootstrap_install_command(r["tag"])
                 ),
                 "homebrew": r.get("homebrew", False),
-                "channel": "pre" if "-" in r["tag"] else "stable",
             }
             for r in hist
         ]
         releases_data = {
             "latest_tag": site_routes.bootstrap_tag(),
-            "shown_channel": shown_ch,
             "root_fingerprint": ROOT_FINGERPRINT,
-            "last_without_channel": LAST_WITHOUT_CHANNEL_FLAG,
             "rows": rel_rows,
         }
 

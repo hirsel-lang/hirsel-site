@@ -56,10 +56,17 @@ pub type Rule: shareable + send {
 
 /// The site: static + pre-rendered HTML files, `_headers` rules, and optional typed `SiteData`
 /// powering live Datastar SSE routes.
+pub type CatalogConnection: shareable + send {
+    net: Net,
+    clock: Clock,
+    port: u16,
+}
+
 pub type Site: shareable + send {
     files: Map[String, Asset],
     rules: List[Rule],
     data: Option[model.SiteData],
+    catalog: Option[CatalogConnection],
     // the styled 404 page, served for every Missing path
     not_found: Arc[Bytes]
 }
@@ -233,6 +240,18 @@ pub fn resolve(site: Site, segments: List[String], trailing: bool) -> Resolved {
     let mut key = string.new()
     string.join(mut key, parts, "/")
     let count = list.len(parts)
+    if option.is_some(site.data) {
+        if key == "releases" {
+            return if trailing {
+                Serve(string.from("releases/index.html"))
+            } else {
+                Redirect(string.from("/releases/"))
+            }
+        }
+        if key == "releases/index.html" && !trailing {
+            return Redirect(string.from("/releases/"))
+        }
+    }
     if count == 0 || trailing {
         let index = index_of(key)
         return if map.contains(site.files, index) {
@@ -323,10 +342,6 @@ fn prerender_all(mut files: Map[String, Asset], data: model.SiteData) -> Result[
         }
         insert_html(mut files, key, replace(mut buf, list.with_capacity(32768)))
     }
-    if let Error(_) = pages.render_releases_page(mut buf, data) {
-        return Error(string.from("failed to render /releases/"))
-    }
-    insert_html(mut files, "releases/index.html", take buf)
     Ok(())
 }
 
@@ -396,6 +411,7 @@ pub fn load(root: Dir) -> Result[Site, String] waits {
         files: take files,
         rules: take rules,
         data: take site_data,
+        catalog: None,
         not_found: arc.new(take not_found),
     ))
 }
@@ -607,7 +623,10 @@ fn accept_values(req: std.http.Request) -> List[String] {
 /// `_headers` Link field names a Markdown alternate is negotiated: `Accept` picks the HTML or
 /// the alternate's bytes at the page's own URL, and both carry `Vary: Accept` and the page's
 /// cache policy (edges that ignore Vary keep one object per URL).
-pub fn respond(req: std.http.Request, s: Site) -> Result[std.http.Response, std.http.HandlerError] {
+pub fn respond(
+    req: std.http.Request,
+    s: Site,
+) -> Result[std.http.Response, std.http.HandlerError] waits {
     let raw = std.http.path(req)
     let trailing = list.len(raw) > 0 && raw[list.len(raw) - 1] == b'/'
     let segments = std.http.segments(req)
@@ -616,6 +635,20 @@ pub fn respond(req: std.http.Request, s: Site) -> Result[std.http.Response, std.
     let mut negotiated = false
     let mut alternate_url = string.new()
     let mut reply = match resolve(s, segments, trailing) {
+        Serve(key) if key == "releases/index.html" => {
+            let Some(d) = s.data else {
+                return not_found_reply(s, found)
+            }
+            let selection = channel_selection(s.catalog, "/pre")
+            let mut body: Bytes = list.with_capacity(32768)
+            if let Error(_) = pages.render_releases_page(mut body, d, selection) {
+                return plain(500, "release page unavailable\n")
+            }
+            let mut reply = std.http.response(200, take body, false)?
+            replace_field(mut found, "Cache-Control", string.from("no-store"))
+            set_field(mut reply, "Content-Type", "text/html; charset=utf-8")?
+            take reply
+        },
         Serve(key) => {
             let mut chosen = string.from(key)
             if let Some(alt) = markdown_alternate(found) {
@@ -708,7 +741,7 @@ fn page(
     scratch: Region,
     mut out: std.http.Responder,
     s: Site,
-) -> Result[std.http.Outcome, std.http.HandlerError] {
+) -> Result[std.http.Outcome, std.http.HandlerError] waits {
     Ok(Reply(respond(req, s)?))
 }
 
@@ -782,29 +815,127 @@ fn ds_check(
     }
 }
 
+fn catalog_body(catalog: Option[CatalogConnection], target: String) -> Option[Bytes] waits {
+    let Some(connection) = catalog else {
+        return None
+    }
+    let mut authority = string.from("127.0.0.1:")
+    string.push_u64(mut authority, int.widen(connection.port))
+    let catalog_request = std.http_client.Request(
+        method: "GET",
+        target: string.from(target),
+        headers: list.new(),
+        body: Fixed(0),
+    )
+    let until = clock.deadline_after_ms(host.mono_ns(connection.clock), 5000)
+    let Ok(
+        take opened,
+    ) = std.http_client.dial(
+        connection.net,
+        std.net.localhost(connection.port),
+        authority,
+        connection.clock,
+        catalog_request,
+        until,
+    ) else {
+        return None
+    }
+    let mut client = take opened
+    let limit = 131072u64
+    if let Error(_) = std.http_client.finish_request(mut client, limit) {
+        return None
+    }
+    let length = {
+        let head = std.http_client.head(client)
+        if std.http_client.status(head) != 200 {
+            return None
+        }
+        let Some(length) = std.http_client.advertised_length(head) else {
+            return None
+        }
+        length
+    }
+    if length > limit {
+        return None
+    }
+    let mut body: Bytes = list.with_capacity(length + 1)
+    loop {
+        match std.http_client.read(mut client, mut body) {
+            Ok(0) => return Some(take body),
+            Ok(_) => {},
+            Error(_) => return None,
+        }
+    }
+}
+
+fn channel_selection(
+    catalog: Option[CatalogConnection],
+    target: String,
+) -> model.ChannelSelection waits {
+    if let Some(take body) = catalog_body(catalog, target) {
+        let fmt_result: Result[
+            std.json.Format[model.ChannelSelection],
+            std.json.TypedError,
+        ] = std.json.typed()
+        if let Ok(take fmt) = fmt_result {
+            if let Ok(take source) = string.from_utf8(take body) {
+                if let Ok(take selection) = std.json.from_string_in_scope(fmt, source) {
+                    return take selection
+                }
+            }
+        }
+    }
+    model.ChannelSelection(latest_tag: string.new(), row: None)
+}
+
+fn v1_channels(
+    req: std.http.Request,
+    scratch: Region,
+    mut out: std.http.Responder,
+    s: Site,
+) -> Result[std.http.Outcome, std.http.HandlerError] waits {
+    let body = match catalog_body(s.catalog, "/v1") {
+        Some(take body) => take body,
+        None => std.http.copy_bytes(b"{\"v\":1,\"stable\":null,\"latest\":null}"),
+    }
+    let mut reply = std.http.response(200, take body, false)?
+    set_field(mut reply, "Content-Type", "application/json")?
+    set_field(mut reply, "Cache-Control", "no-store")?
+    set_field(mut reply, "X-Content-Type-Options", "nosniff")?
+    set_field(mut reply, "Content-Security-Policy", API_CSP)?
+    Ok(Reply(take reply))
+}
+
 fn ds_release(
     req: std.http.Request,
     scratch: Region,
     mut out: std.http.Responder,
     s: Site,
-) -> Result[std.http.Outcome, std.http.HandlerError] {
-    let ch = get_query_param(req, "ch")
-    match s.data {
-        Some(d) => {
-            let mut reply = datastar.elements_reply(
-                200u16,
-                datastar.patch_options(),
-                fn(mut h) {
-                    pages.render_release_panel(mut h, d.releases, ch)
-                },
-            )
-                ?=> map_patch_err
-            set_field(mut reply, "X-Content-Type-Options", "nosniff")?
-            set_field(mut reply, "Content-Security-Policy", API_CSP)?
-            Ok(Reply(take reply))
-        },
-        None => Ok(Reply(plain(404, "no site data\n")?)),
+) -> Result[std.http.Outcome, std.http.HandlerError] waits {
+    let chosen = get_query_param(req, "ch")
+    let ch = if chosen == "stable" {
+        "stable"
+    } else {
+        "pre"
     }
+    let target = if ch == "stable" {
+        "/stable"
+    } else {
+        "/pre"
+    }
+    let selection = channel_selection(s.catalog, target)
+    let mut reply = datastar.elements_reply(
+        200u16,
+        datastar.patch_options(),
+        fn(mut h) {
+            pages.render_release_panel(mut h, selection.row, ch)
+        },
+    )
+        ?=> map_patch_err
+    set_field(mut reply, "Cache-Control", "no-store")?
+    set_field(mut reply, "X-Content-Type-Options", "nosniff")?
+    set_field(mut reply, "Content-Security-Policy", API_CSP)?
+    Ok(Reply(take reply))
 }
 
 fn ds_theme(
@@ -848,6 +979,11 @@ pub fn routes() -> Option[std.router.Router[Site]] {
         return None
     }
     if let Error(_) = std.router.add(mut b, "GET", "/_ds/release", std.router.raw(ds_release)) {
+        return None
+    }
+    if let Error(
+        _,
+    ) = std.router.add(mut b, "GET", "/releases/v1/channels.json", std.router.raw(v1_channels)) {
         return None
     }
     if let Error(_) = std.router.add(mut b, "GET", "/_ds/theme", std.router.raw(ds_theme)) {

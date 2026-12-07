@@ -5,6 +5,7 @@
 //   BUCKET_NAME          a Tigris bucket the site may use for stored content (optional)
 //   AWS_ENDPOINT_URL_S3  that bucket's S3 endpoint (optional)
 // A SIGTERM or SIGINT stops admission and gives open exchanges STOP_GRACE_MS to finish.
+//   RELEASE_CATALOG_PORT loopback listener for the signed catalog reader
 const STOP_GRACE_MS: u64 = 5000u64
 
 const BACKLOG: u16 = 512u16
@@ -14,12 +15,14 @@ pub type Storage = Tigris(String, String) | Unattached
 
 type Settings {
     port: u16,
-    storage: Storage
+    storage: Storage,
+    catalog_port: u16,
 }
 
 fn settings(e: Env, a: Args) -> Result[Settings, String] {
-    let mut r = std.config.new(Some(e), a, 4)
+    let mut r = std.config.new(Some(e), a, 5)
     let port = std.config.port_or(mut r, "PORT", 8080)
+    let catalog_port = std.config.port_or(mut r, "RELEASE_CATALOG_PORT", 0)
     let bucket = std.config.string_or(mut r, "BUCKET_NAME", string.new())
     let endpoint = std.config.string_or(mut r, "AWS_ENDPOINT_URL_S3", string.new())
     match std.config.finish(take r) {
@@ -35,7 +38,7 @@ fn settings(e: Env, a: Args) -> Result[Settings, String] {
     } else {
         Unattached
     }
-    Ok(Settings(port: port, storage: take storage))
+    Ok(Settings(port: port, storage: take storage, catalog_port: catalog_port))
 }
 
 type StopWatch: send {
@@ -76,9 +79,12 @@ pub fn main(
         Ok(take cfg) => take cfg,
         Error(problem) => return quit(errors, problem),
     }
-    let loaded = match site.load(root) {
+    let mut loaded = match site.load(root) {
         Ok(take loaded) => take loaded,
         Error(problem) => return quit(errors, problem),
+    }
+    if cfg.catalog_port != 0 {
+        loaded.catalog = Some(site.CatalogConnection(net: n, clock: c, port: cfg.catalog_port))
     }
     let Some(take routes) = site.routes() else {
         return quit(errors, string.from("the route table did not build"))

@@ -180,13 +180,10 @@ fn sample_site_data() -> model.SiteData {
         has_record: true,
         install_command: "curl -fsSL https://hirsel.ai/install.sh | env HIRSEL_VERSION=v0.4.2-pre sh",
         homebrew: false,
-        channel: "pre",
     )
     let rel = model.ReleasesData(
         latest_tag: "v0.4.2-pre",
-        shown_channel: "pre",
         root_fingerprint: "d729020554d216a9dfe97c453f186219a44b92a70a1f55c1d982d44a95154a0f",
-        last_without_channel: "v0.4.2-pre",
         rows: [take rel_row],
     )
     let json_ops: List[
@@ -800,7 +797,8 @@ fn law_wire(files: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> Result[(
     let rel_text = result.unwrap(string.from_utf8(std.http.copy_bytes(rel_r.body)))
     if rel_r.status != 200
         || !has(rel_r, "content-type: text/event-stream")
-        || !string.contains(rel_text, "v0.4.2-pre") {
+        || !string.contains(rel_text, "No verified release is available on this channel.")
+        || string.contains(rel_text, "v0.4.2-pre") {
         fail("GET /_ds/release")
     }
     let thm_r = ask(n, addr, c, "GET", "/_ds/theme?mode=dark")
@@ -884,6 +882,84 @@ fn law_csp_headers(
     let rel_sse = ask(n, addr, c, "GET", "/_ds/release?ch=pre")
     if rel_sse.status != 200 || !has(rel_sse, want_api_header) {
         fail("SSE response missing Content-Security-Policy")
+    }
+    let _ = task.cancel_join(take server)
+    Ok(())
+}
+
+// A served release comes from the reader, even when its tag is absent from history.
+@test
+fn law_live_release(
+    files: Dir,
+    n: Net,
+    c: Clock,
+    tasks: Tasks,
+    err: Stderr,
+) -> Result[(), ()] waits {
+    put(
+        files,
+        "pre",
+        "{\"latest_tag\":\"v0.9.9-pre\",\"row\":{\"tag\":\"v0.9.9-pre\",\"commit\":\"0123456789012345678901234567890123456789\",\"commit_short\":\"0123456\",\"published_iso\":\"2026-12-01T00:00:00Z\",\"published_date\":\"2026-12-01\",\"published_time\":\"00:00 UTC\",\"hosts\":[\"aarch64-unknown-linux-gnu\"],\"host_labels\":[\"Linux ARM64\"],\"has_record\":true,\"install_command\":\"example\",\"homebrew\":false}}",
+    )
+    put(
+        files,
+        "v1",
+        "{\"v\":1,\"stable\":null,\"latest\":{\"tag\":\"v0.9.9-pre\",\"sums_sha256\":\"0123456789012345678901234567890123456789012345678901234567890123\"}}",
+    )
+    let reader = result.unwrap(site.load(files))
+    let (take reader_listener, reader_addr) = result.unwrap(host.listen(n, std.net.localhost(0), 8))
+    let reader_task = task.spawn(
+        tasks,
+        bytes 16777216,
+        ServerJob(
+            listener: take reader_listener,
+            clock: c,
+            tasks: tasks,
+            err: err,
+            site: take reader,
+        ),
+        serve_fixture,
+    )
+    let mut loaded = fixture(files)
+    loaded.data = Some(sample_site_data())
+    loaded.catalog = Some(CatalogConnection(net: n, clock: c, port: reader_addr.port))
+    let (take listener, addr) = result.unwrap(host.listen(n, std.net.localhost(0), 8))
+    let server = task.spawn(
+        tasks,
+        bytes 16777216,
+        ServerJob(listener: take listener, clock: c, tasks: tasks, err: err, site: take loaded),
+        serve_fixture,
+    )
+    for path in ["/releases/", "/_ds/release?ch=pre"] {
+        let reply = ask(n, addr, c, "GET", string.from(path))
+        let markup = result.unwrap(string.from_utf8(std.http.copy_bytes(reply.body)))
+        if reply.status != 200
+            || !has(reply, "cache-control: no-store")
+            || !string.contains(markup, "hirsel-v0.9.9-pre-aarch64-unknown-linux-gnu.tar.gz")
+            || string.contains(markup, "hirsel-v0.9.9-pre-x86_64-unknown-linux-gnu.tar.gz") {
+            let mut issue = string.from(path)
+            string.push(
+                mut issue,
+                ": release must use the live tag and its exact host set, status ",
+            )
+            string.push_u64(mut issue, int.widen(reply.status))
+            if string.contains(markup, "No verified release is available") {
+                string.push(mut issue, ", rendered as unavailable")
+            }
+            fail(take issue)
+        }
+    }
+    let compat = ask(n, addr, c, "GET", "/releases/v1/channels.json")
+    let json_text = result.unwrap(string.from_utf8(std.http.copy_bytes(compat.body)))
+    if compat.status != 200
+        || !has(compat, "cache-control: no-store")
+        || !string.contains(json_text, "v0.9.9-pre") {
+        fail("v1 must follow the same live catalog")
+    }
+    let _ = task.cancel_join(take reader_task)
+    let compat_unavailable = ask(n, addr, c, "GET", "/releases/v1/channels.json")
+    if compat_unavailable.body != b"{\"v\":1,\"stable\":null,\"latest\":null}" {
+        fail("v1 must remove the active release when the catalog reader is unavailable")
     }
     let _ = task.cancel_join(take server)
     Ok(())

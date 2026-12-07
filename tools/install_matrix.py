@@ -33,13 +33,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import quote
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-from release_channels import RECORDS, fetch, installer_targets_of
+from release_channels import IDS, NUMBER, RECORDS, fetch, installer_targets_of
 from site_routes import bootstrap_install_command, bootstrap_tag
 
+TAG = re.compile(rf"v{NUMBER}\.{NUMBER}\.{NUMBER}(?:-{IDS})?(?:\+{IDS})?")
+TRIPLE = re.compile(r"[a-z0-9_]+(?:-[a-z0-9_]+){2,}")
+ETAG = re.compile(r'(?:W/)?"[!#-~]*"')
 CATALOG = "https://hirsel.ai/releases/v2"
 GITHUB_DOWNLOAD = "https://github.com/hirsel-lang/hirsel/releases/download"
 ROLLING_BASE = "https://dl.hirsel.ai/assets"
@@ -98,27 +102,56 @@ class Source:
 
     def __init__(self, fixture: Path | None = None):
         self.fixture = fixture
+        self.opener = build_opener(ProxyHandler({}), NoCatalogRedirect())
+        self.cached = {}
 
     def catalog(self, path: str) -> bytes | None:
         if self.fixture is not None:
             p = self.fixture / "catalog" / path
             return p.read_bytes() if p.is_file() else None
-        return optional(f"{CATALOG}/{path}")
+        return self.refresh(path, path)
+
+    def refresh(self, path: str, slot: str) -> bytes | None:
+        if self.fixture is not None:
+            return self.catalog(path)
+        # Each slot retains at most one representation, and validators never cross resource URLs.
+        cached = self.cached.pop(slot, None)
+        validator = cached[1] if cached and cached[0] == path else None
+        headers = {"User-Agent": "Hirsel-Site-Release/1", "Cache-Control": "no-cache"}
+        if validator:
+            headers["If-None-Match"] = validator
+        url = f"{CATALOG}/{path}"
+        try:
+            response = self.opener.open(Request(url, headers=headers), timeout=3)
+        except HTTPError as error:
+            response = error
+        with response:
+            if response.geturl() != url:
+                raise Unverified("catalog response came from another URL")
+            tags = response.headers.get_all("ETag", ())
+            etag = tags[0] if len(tags) == 1 and ETAG.fullmatch(tags[0]) else None
+            if response.code in (404, 410):
+                return None
+            if response.code == 304 and validator and etag == validator:
+                body = cached[2]
+            elif response.code == 200:
+                body = response.read(ENVELOPE_LIMIT + 1)
+                if len(body) > ENVELOPE_LIMIT:
+                    raise Unverified("catalog response exceeds 131072 bytes")
+            else:
+                raise Unverified(f"catalog returned HTTP {response.code} for {path}")
+            if etag:
+                self.cached[slot] = (path, etag, body)
+            return body
 
     def url(self, url: str) -> bytes:
         body, _ = fetch(url)
         return body
 
 
-def optional(url: str) -> bytes | None:
-    """The body at `url`, or None for a 404. Every other failure propagates and fails the build."""
-    try:
-        body, _ = fetch(url)
-    except HTTPError as error:
-        if error.code == 404:
-            return None
-        raise
-    return body
+class NoCatalogRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 # ---- Signed statements -------------------------------------------------------------------------
@@ -255,7 +288,11 @@ def verify_pointer(data: bytes, keys, selector: str, now: int) -> dict:
     body, _ = open_envelope(data, b"hirsel.release.pointer.v2", keys, pointer_covers(selector))
     exact_fields(body, {"schema", "sequence", "valid_from", "expires", "selector", "tag", "record_sha256"},
                  "pointer")
-    if body["schema"] != 2 or body["selector"] != selector or not isinstance(body["tag"], str):
+    tag = body["tag"]
+    if body["schema"] != 2 or body["selector"] != selector or not isinstance(tag, str) or not TAG.fullmatch(tag):
+        raise Unverified("pointer schema, selector or tag is wrong")
+    classes = ("stable", "pre") if selector == "latest" else (selector,)
+    if tag_class(tag) not in classes:
         raise Unverified("pointer schema, selector or tag is wrong")
     u64(body["sequence"], "sequence", positive=True)
     valid_from = u64(body["valid_from"], "valid_from")
@@ -289,13 +326,16 @@ def verify_record(data: bytes, keys, tag: str, digest: str) -> dict:
             raise Unverified("host is not an object")
         exact_fields(host, {"host", "name", "size", "sha256", "targets", "assets"}, "host")
         triple = host["host"]
-        if not isinstance(triple, str) or triple in triples or host["name"] != f"hirsel-{tag}-{triple}.tar.gz":
+        if (not isinstance(triple, str) or not TRIPLE.fullmatch(triple) or triple in triples
+                or host["name"] != f"hirsel-{tag}-{triple}.tar.gz"):
             raise Unverified(f"host {triple!r} is duplicated or misnamed")
         triples.add(triple)
         u64(host["size"], "size", positive=True)
         hex64(host["sha256"], "sha256")
-        if not isinstance(host["targets"], list) or triple not in host["targets"]:
-            raise Unverified(f"host {triple} does not list itself as a target")
+        targets = host["targets"]
+        if (not isinstance(targets, list) or any(not isinstance(t, str) or not TRIPLE.fullmatch(t) for t in targets)
+                or len(targets) != len(set(targets)) or triple not in targets):
+            raise Unverified(f"host {triple} has malformed targets")
         if not isinstance(host["assets"], list):
             raise Unverified("assets is not an array")
         for asset in host["assets"]:
@@ -343,37 +383,74 @@ def asset_base(tag: str) -> str:
     return f"{ROLLING_BASE if tag_class(tag) in ('canary', 'nightly') else GITHUB_DOWNLOAD}/{quote(tag, safe='')}"
 
 
-def resolve_channel(src: Source, keys, selector: str, now: int) -> Channel:
-    path = "channels.json" if selector in ("stable", "pre", "latest") else f"rolling/{selector}.json"
-    raw = src.catalog(path)
-    if raw is None:
-        return Channel(selector, reason=f"the release catalog publishes no {selector} pointer")
-    if selector in ("stable", "pre", "latest"):
-        channels = strict_json(raw)
-        if channels.get(selector) is None:
-            return Channel(selector, reason=f"no {selector} release is published yet")
-        raw = json.dumps(channels[selector]).encode()
+class LiveCatalog:
+    """Revalidate the root grants, pointer and named tag on every observation."""
+
+    def __init__(self, source=None, now=time.time):
+        self.source = Source() if source is None else source
+        self.now = now
+        self.accepted = {}
+
+    def read(self, selector: str) -> Channel:
+        return self.read_many(selector)[0]
+
+    def read_many(self, *selectors: str) -> list[Channel]:
+        try:
+            raw = self.source.catalog("keys.json")
+            if raw is None:
+                raise Unverified("catalog publishes no signing keys")
+            keys = verify_keys(raw)
+            channels = self.source.catalog("channels.json") if any(
+                selector in ("stable", "pre", "latest") for selector in selectors
+            ) else None
+            tagged = strict_json(channels) if channels is not None else {}
+        except (OSError, ValueError, RecursionError) as error:
+            return [Channel(selector, reason=str(error)) for selector in selectors]
+        return [self._read(selector, keys, tagged) for selector in selectors]
+
+    def _read(self, selector: str, keys, tagged: dict) -> Channel:
+        if selector not in ("stable", "pre", "latest", "canary", "nightly"):
+            return Channel(selector, reason="unknown release channel")
+        try:
+            if selector in ("stable", "pre", "latest"):
+                envelope = tagged.get(selector)
+                raw = json.dumps(envelope).encode() if envelope is not None else None
+            else:
+                raw = self.source.catalog(f"rolling/{selector}.json")
+            if raw is None:
+                return Channel(selector, reason=f"no {selector} release is published")
+            pointer = verify_pointer(raw, keys, selector, int(self.now()))
+            accepted = self.accepted.get(selector)
+            if accepted and (pointer["sequence"] < accepted["sequence"]
+                             or pointer["sequence"] == accepted["sequence"] and pointer != accepted):
+                raise Unverified("pointer sequence did not advance")
+            tag = pointer["tag"]
+            rec_raw = self.source.refresh(f"tags/{quote(tag, safe='')}.json", f"record:{selector}")
+            if rec_raw is None:
+                return Channel(selector, tag=tag, reason=f"{tag} is withdrawn from the release catalog")
+            record = verify_record(rec_raw, keys, tag, pointer["record_sha256"])
+            if not pointer["valid_from"] <= int(self.now()) < pointer["expires"]:
+                raise Unverified("pointer expired during refresh")
+            self.accepted[selector] = pointer
+            return Channel(selector, tag=tag, record=record, expires=pointer["expires"], base=asset_base(tag))
+        except (OSError, ValueError, RecursionError) as error:
+            return Channel(selector, reason=f"the signed {selector} channel is unavailable ({error})")
+
+
+def verify_published_sums(src: Source, channel: Channel) -> Channel:
+    if channel.record is None:
+        return channel
     try:
-        pointer = verify_pointer(raw, keys, selector, now)
-    except Unverified as error:
-        return Channel(selector, reason=f"the signed {selector} pointer failed verification ({error})")
-    tag = pointer["tag"]
-    rec_raw = src.catalog(f"tags/{quote(tag, safe='')}.json")
-    if rec_raw is None:
-        return Channel(selector, tag=tag, reason=f"{tag} is withdrawn from the release catalog")
-    try:
-        record = verify_record(rec_raw, keys, tag, pointer["record_sha256"])
-        base = asset_base(tag)
-        sums = src.url(f"{base}/SHA256SUMS")
-        if hashlib.sha256(sums).hexdigest() != record["sums_sha256"]:
+        sums = src.url(f"{channel.base}/SHA256SUMS")
+        if hashlib.sha256(sums).hexdigest() != channel.record["sums_sha256"]:
             raise Unverified("published SHA256SUMS differs from the record")
         rows = parse_sums(sums)
-        for host in record["hosts"]:
-            if rows.get(host["name"]) != host["sha256"]:
+        for host in channel.record["hosts"]:
+            if rows.get(host["name"]) != host["sha256"].lower():
                 raise Unverified(f"SHA256SUMS does not list {host['name']} at the record's digest")
-    except Unverified as error:
-        return Channel(selector, tag=tag, reason=f"the signed {tag} record failed verification ({error})")
-    return Channel(selector, tag=tag, record=record, expires=pointer["expires"], base=base)
+    except (OSError, ValueError) as error:
+        return Channel(channel.selector, tag=channel.tag, reason=f"the signed {channel.tag} record failed verification ({error})")
+    return channel
 
 
 @dataclass
@@ -423,9 +500,17 @@ TARBALL_NOTE = ("The archive is checked against `SHA256SUMS` and `PATH` is set f
                 "`export PATH=\"$HOME/.local/opt/hirsel-{tag}:$PATH\"` to your shell profile.")
 
 
-def archive_install_command(tag: str, hosts: list[str], base: str | None = None) -> str:
+def archive_install_command(tag: str, hosts: list[str], base: str | None = None, *, sums_sha256: str = "") -> str:
     cases = "\n".join(f"        {ARCHIVE_PLATFORMS[host]}) target={host} ;;" for host in hosts)
     base_expr = (base or GITHUB_DOWNLOAD + "/$tag").replace(tag, "$tag")
+    digest_check = (f"    printf '%s  SHA256SUMS\\n' '{sums_sha256}' > inventory.sha256\n"
+                    if sums_sha256 else "")
+    if digest_check:
+        digest_check += ("    if command -v sha256sum >/dev/null 2>&1; then\n"
+                         "        sha256sum --strict -c inventory.sha256\n"
+                         "    else\n"
+                         "        shasum -a 256 -c inventory.sha256\n"
+                         "    fi\n")
     return f"""tag={tag}
 install_dir="$HOME/.local/opt/hirsel-$tag"
 
@@ -441,7 +526,7 @@ install_dir="$HOME/.local/opt/hirsel-$tag"
     trap 'rm -rf "$downloads"' 0
     cd "$downloads"
     curl -fsSLO "$base/SHA256SUMS"
-    curl -fsSLO "$base/$archive"
+{digest_check}    curl -fsSLO "$base/$archive"
     awk -v file="$archive" '$2 == file {{ print; count++ }} END {{ if (count != 1) exit 1 }}' \\
         SHA256SUMS > archive.sha256
     if command -v sha256sum >/dev/null 2>&1; then
@@ -510,7 +595,7 @@ def pre_cell(args, triple, label, pre: Channel, q: Qualified, bootstrap, hosted_
     method = args[3]
     if method == "shell":
         if pre.record is None:
-            return cell(*args, reason=f"The hosted installer follows the signed pre channel, and {pre.reason}.")
+            return cell(*args, reason=f"No signed prerelease was available at qualification time: {pre.reason}.")
         if pre.tag != bootstrap:
             return cell(*args, reason=f"The signed pre channel names {pre.tag}, but the hosted installer "
                         f"serves only {bootstrap}.")
@@ -520,7 +605,7 @@ def pre_cell(args, triple, label, pre: Channel, q: Qualified, bootstrap, hosted_
                         "Use Homebrew or the tarball." if triple.endswith("linux-gnu") else
                         f"The hosted {bootstrap} installer has no {label} build.")
         return cell(*args, available=True, tag=pre.tag, command=bootstrap_install_command(pre.tag),
-                    source=f"Signed pre channel → {pre.tag} · hosted /install.sh (bootstrap {bootstrap})",
+                    source=f"Hosted /install.sh · exact bootstrap {bootstrap}",
                     digest=host["sha256"], note=SHELL_NOTE)
     if method == "brew":
         if not triple.endswith("linux-gnu"):
@@ -538,7 +623,7 @@ def pre_cell(args, triple, label, pre: Channel, q: Qualified, bootstrap, hosted_
     host = pre.host(triple)
     if host is not None:
         return cell(*args, available=True, tag=pre.tag, command=archive_install_command(pre.tag, [triple]),
-                    source=f"Signed pre channel → {pre.tag} · GitHub release archive", digest=host["sha256"],
+                    source=f"GitHub {pre.tag} archive · verified signed record", digest=host["sha256"],
                     note=TARBALL_NOTE.format(tag=pre.tag))
     return cell(*args, reason=f"No verified pre-release archive exists for {label}.")
 
@@ -560,7 +645,7 @@ def canary_cell(args, triple, label, canary: Channel, installer_tag) -> dict:
                     "(unsupported record schema). Use the tarball.")
     return cell(*args, available=True, tag=canary.tag,
                 command=archive_install_command(canary.tag, [triple], canary.base),
-                source=f"Signed canary pointer → {canary.tag} · dl.hirsel.ai archive", digest=host["sha256"],
+                source=f"dl.hirsel.ai {canary.tag} archive · verified signed record", digest=host["sha256"],
                 note=TARBALL_NOTE.format(tag=canary.tag),
                 valid_until=iso(canary.expires), valid_until_label=day(canary.expires))
 
@@ -616,16 +701,8 @@ def build_matrix(hosted_installer: str, now: int | None = None, fixture: Path | 
     now = int(time.time()) if now is None else now
     src = Source(fixture)
     bootstrap = bootstrap_tag()
-    keys_raw = src.catalog("keys.json")
-    if keys_raw is None:
-        raise SystemExit("install_matrix: the release catalog serves no keys.json")
-    try:
-        keys = verify_keys(keys_raw)
-    except Unverified as error:
-        keys = {}
-        print(f"install_matrix: keys.json is unusable ({error}); every signed cell is unavailable")
-    pre = resolve_channel(src, keys, "pre", now)
-    canary = resolve_channel(src, keys, "canary", now)
+    pre, canary = (verify_published_sums(src, channel) for channel in
+                   LiveCatalog(src, now=lambda: now).read_many("pre", "canary"))
     q = resolve_qualified(src)
     cells = build_cells(pre, canary, q, bootstrap, installer_targets_of(hosted_installer))
     for ch in (pre, canary):

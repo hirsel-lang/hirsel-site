@@ -9,6 +9,7 @@ import secrets
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+from install_matrix import LiveCatalog
 from release_channels import LIVE, RECORDS
 
 
@@ -32,11 +33,16 @@ def smoke(base):
     headers, events = get("/_ds/release?ch=pre")
     assert headers.get_content_type() == "text/event-stream"
     assert b"datastar-patch-elements" in events
-    assert all(f"hirsel-{tag}-{host}.tar.gz".encode() in events for host in release["hosts"])
-    if not release["record"]:
-        assert f"hirsel upgrade --version {tag}".encode() not in events
-        assert b'href="/docs/install/#start-locally"' in events
-    print(f"GitHub release panel serves {tag} archives over SSE")
+    channel = LiveCatalog().read("pre")
+    if channel.record is None:
+        assert b"No verified release is available" in events
+    else:
+        for host in channel.record["hosts"]:
+            assert host["name"].encode() in events, f"pre panel lacks {host['name']}"
+        assert f"hirsel upgrade --version {channel.tag}".encode() in events
+    policies = ",".join(headers.get_all("Cache-Control", ()))
+    assert "no-store" in {policy.strip() for policy in policies.split(",")}
+    print(f"Signed release panel serves {channel.tag if channel.record else 'unavailable'} over SSE")
 
     headers, hub = get("/docs/")
     assert "Content-Security-Policy" in headers
@@ -62,6 +68,7 @@ def smoke(base):
     assert f"HIRSEL_VERSION={bootstrap}".encode() in guide
     assert b"data-im" in guide and f"tag={qualified}".encode() in guide
     assert b"sha256sum" in guide
+    assert b"pending a desktop smoke test" in guide
     css_path = re.search(rb'href="(/site\.css\?v=([a-f0-9]{12}))"', guide)
     assert css_path, "the stylesheet URL carries no content digest, so caches serve stale CSS"
     _, css = get(css_path[1].decode())

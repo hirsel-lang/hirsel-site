@@ -4,7 +4,7 @@ One toolchain bundles Cranelift, LLVM, the standard library, the simulation runt
 
 ## Start locally
 
-Choose a build, your platform and an install method to get the exact command. Every enabled command was checked against the signed release catalog or its GitHub release when this page was built.
+Choose a build, your platform and an install method to get the exact command. Every enabled command was checked against the signed release catalog or its GitHub release when this page was built. These commands select exact versions. See [Releases](/releases/) for the current signed channels.
 
 @install-matrix
 

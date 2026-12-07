@@ -45,7 +45,7 @@ arms differ from the platforms the site's copy names (`SUPPORTED_TARGETS` in
 `tools/build_site.py`); change that copy and the set together.
 
 The install selector on `/docs/install/` comes from `tools/install_matrix.py`. It verifies the
-signed release catalog at `dl.hirsel.ai` and reads `releases/qualified.json` for the GitHub
+signed release catalog at `hirsel.ai` and reads `releases/qualified.json` for the GitHub
 pre-release archives and the Homebrew tap. Commands appear only for targets that verify; the rest
 are listed with the reason. To render other catalog states, pass `--catalog-fixture DIR` (a local
 copy of the catalog tree) and `--now SECONDS` (the clock used for pointer validity).
@@ -57,7 +57,10 @@ Every HTML page on the site is rendered directly in Hirsel using `hirsel.ai/html
 `/datastar/datastar-rocket.js` and `/datastar/register.js` — zero external CDN scripts).
 
 - At startup, the server loads `_site/data/site-data.json` into typed Hirsel values (`src/model.hirsel`)
-  and pre-renders every HTML route into in-memory `Arc[Bytes]` buffers.
+  and pre-renders the static HTML routes into in-memory `Arc[Bytes]` buffers.
+- The release page, its channel switcher and `/releases/v1/channels.json` read the current signed
+  catalog through a loopback-only reader. It revalidates the pointer, root grants and referenced
+  tag on each request. Catalog failures leave channels unavailable.
 - Interactive components (`<hirsel-theme-toggle>`, `<hirsel-copy-button>`, `<hirsel-code-tabs>`,
   `<hirsel-reading-check>`, `<hirsel-sidenote>`) are declared once via typed
   `datastar.component` / `PropCodec` templates with scoped `$$` signals.
@@ -90,12 +93,12 @@ Every HTML page on the site is rendered directly in Hirsel using `hirsel.ai/html
 ```sh
 hirsel test --locked
 hirsel build --release -o hirsel-site
-PORT=8080 ./hirsel-site
+PORT=8080 python3 tools/site_catalog.py ./hirsel-site
 ```
 
 Its authority is declared in `hirsel.hcfg`:
 
-- `Net=Listen 0.0.0.0/0`
+- `Net=Listen 0.0.0.0/0`, `Net=Connect 127.0.0.1/32`
 - the `_site` directory
 - `Env` for `PORT` (default `8080`), `BUCKET_NAME` and `AWS_ENDPOINT_URL_S3`
 - `Clock`, `Tasks`, `Process` (for SIGTERM) and `Stderr`

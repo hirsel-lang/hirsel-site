@@ -369,15 +369,17 @@ pub type ReleaseRow: codec + shareable + send {
     has_record: bool,
     install_command: String,
     homebrew: bool,
-    channel: String,
 }
 
 pub type ReleasesData: codec + shareable + send {
     latest_tag: String,
-    shown_channel: String,
     root_fingerprint: String,
-    last_without_channel: String,
     rows: List[ReleaseRow],
+}
+
+pub type ChannelSelection: codec + send {
+    latest_tag: String,
+    row: Option[ReleaseRow],
 }
 
 pub type QuickJump: codec + shareable + send {

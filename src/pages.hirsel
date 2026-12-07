@@ -2503,20 +2503,6 @@ pub fn render_blog_post(mut out: Bytes, data: model.SiteData, pos: u64) -> Resul
 }
 
 // ---- 7. /releases/ + SSE /_ds/release -------------------------------------------------------
-fn find_release_for_channel(
-    rel: model.ReleasesData,
-    ch: String,
-) -> Option[View[model.ReleaseRow]] in rel {
-    for row in rel.rows {
-        if ch == "stable" && !string.contains(row.tag, "-") {
-            return Some(row)
-        } else if ch == "pre" && string.contains(row.tag, "-") {
-            return Some(row)
-        }
-    }
-    None
-}
-
 fn release_install_buttons(mut h: html.Writer, row: model.ReleaseRow, compact: bool) {
     html.div(
         mut h,
@@ -2548,20 +2534,15 @@ fn release_install_buttons(mut h: html.Writer, row: model.ReleaseRow, compact: b
     )
 }
 
-pub fn render_release_panel(mut h: html.Writer, rel: model.ReleasesData, raw_ch: String) {
-    let ch = if raw_ch == "stable" || raw_ch == "pre" {
-        string.from(raw_ch)
-    } else {
-        string.from(rel.shown_channel)
-    }
+pub fn render_release_panel(mut h: html.Writer, current: Option[model.ReleaseRow], ch: String) {
     html.div(
         mut h,
         fn(mut a) {
             blocks.set_id_safe(mut a, "rel-panel")
         },
         fn(mut p) {
-            let Some(row) = find_release_for_channel(rel, ch) else {
-                html.p_text(mut p, html.plain, "No releases published on this channel yet.")
+            let Some(row) = current else {
+                html.p_text(mut p, html.plain, "No verified release is available on this channel.")
                 return
             }
             let class_lbl = if ch == "stable" {
@@ -2696,62 +2677,52 @@ pub fn render_release_panel(mut h: html.Writer, rel: model.ReleasesData, raw_ch:
                     )
                 },
             )
-            release_install_buttons(mut p, row, false)
-            if row.has_record {
-                let mut upg_cmd = string.from("hirsel upgrade --version ")
-                string.push(mut upg_cmd, row.tag)
-                html.div(
-                    mut p,
-                    fn(mut a) {
-                        html.class(mut a, "upg")
-                    },
-                    fn(mut u) {
-                        html.span_text(mut u, html.plain, "Upgrade an installed toolchain")
-                        html.div(
-                            mut u,
-                            fn(mut a) {
-                                html.class(mut a, "code-block one")
-                            },
-                            fn(mut cb) {
-                                html.pre(
-                                    mut cb,
-                                    html.plain,
-                                    fn(mut pr) {
-                                        html.code_text(mut pr, html.plain, upg_cmd)
-                                    },
-                                )
-                                rocket.render_copy_button(
-                                    mut cb,
-                                    upg_cmd,
-                                    "Copy",
-                                    "Copied",
-                                    false,
-                                    "code",
-                                )
-                            },
-                        )
-                    },
-                )
-            } else {
-                html.p(
-                    mut p,
-                    html.plain,
-                    fn(mut note) {
-                        html.a_text(
-                            mut note,
-                            fn(mut a) {
-                                blocks.set_href_safe(mut a, "/docs/install/#start-locally")
-                            },
-                            "Install from the GitHub archives",
-                        )
-                    },
-                )
+            if string.byte_len(row.install_command) > 0 {
+                release_install_buttons(mut p, row, false)
             }
+            let mut upg_cmd = string.from("hirsel upgrade --version ")
+            string.push(mut upg_cmd, row.tag)
+            html.div(
+                mut p,
+                fn(mut a) {
+                    html.class(mut a, "upg")
+                },
+                fn(mut u) {
+                    html.span_text(mut u, html.plain, "Upgrade an installed toolchain")
+                    html.div(
+                        mut u,
+                        fn(mut a) {
+                            html.class(mut a, "code-block one")
+                        },
+                        fn(mut cb) {
+                            html.pre(
+                                mut cb,
+                                html.plain,
+                                fn(mut pr) {
+                                    html.code_text(mut pr, html.plain, upg_cmd)
+                                },
+                            )
+                            rocket.render_copy_button(
+                                mut cb,
+                                upg_cmd,
+                                "Copy",
+                                "Copied",
+                                false,
+                                "code",
+                            )
+                        },
+                    )
+                },
+            )
         },
     )
 }
 
-pub fn render_releases_page(mut out: Bytes, data: model.SiteData) -> Result[(), html.Error] {
+pub fn render_releases_page(
+    mut out: Bytes,
+    data: model.SiteData,
+    selection: model.ChannelSelection,
+) -> Result[(), html.Error] {
     let chrome = layout.PageChrome(
         title: "Releases — Hirsel",
         description: "Download Hirsel toolchain archives from GitHub or verify a release through the signed catalog.",
@@ -2785,7 +2756,7 @@ pub fn render_releases_page(mut out: Bytes, data: model.SiteData) -> Result[(), 
                         option.unwrap(html.name("rel_ch")),
                         Root,
                         fn(mut e) {
-                            html.js_str(mut e, data.releases.shown_channel)
+                            html.js_str(mut e, "pre")
                         },
                     )
                 },
@@ -2806,10 +2777,18 @@ pub fn render_releases_page(mut out: Bytes, data: model.SiteData) -> Result[(), 
                                 fn(mut ld) {
                                     html.text(
                                         mut ld,
-                                        "Every Hirsel toolchain release, its archives and its signed record. The signed release channel is on ",
+                                        "Every Hirsel toolchain release, its archives and its signed record. ",
                                     )
-                                    html.code_text(mut ld, html.plain, data.releases.latest_tag)
-                                    html.text(mut ld, ".")
+                                    if string.byte_len(selection.latest_tag) > 0 {
+                                        html.text(mut ld, "The signed release channel is on ")
+                                        html.code_text(mut ld, html.plain, selection.latest_tag)
+                                        html.text(mut ld, ".")
+                                    } else {
+                                        html.text(
+                                            mut ld,
+                                            "No verified release is available on the signed latest channel.",
+                                        )
+                                    }
                                 },
                             )
                             html.p(
@@ -2860,7 +2839,7 @@ pub fn render_releases_page(mut out: Bytes, data: model.SiteData) -> Result[(), 
                                         fn(mut a) {
                                             blocks.set_id_safe(mut a, "latest")
                                         },
-                                        "GitHub downloads",
+                                        "Signed channel downloads",
                                     )
                                     html.div(
                                         mut sh,
@@ -2933,11 +2912,7 @@ pub fn render_releases_page(mut out: Bytes, data: model.SiteData) -> Result[(), 
                                     )
                                 },
                             )
-                            render_release_panel(
-                                mut sec,
-                                data.releases,
-                                data.releases.shown_channel,
-                            )
+                            render_release_panel(mut sec, selection.row, "pre")
                         },
                     )
                     html.section(

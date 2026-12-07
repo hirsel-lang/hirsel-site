@@ -1452,24 +1452,9 @@ def check_alternates(out_dir: Path, site_data: dict[str, Any]) -> list[str]:
 def check_release_catalog_consistency() -> list[str]:
     errs: list[str] = []
     hist_path = ROOT / "releases" / "history.json"
-    v1_path = ROOT / "site" / "releases" / "v1" / "channels.json"
-    boot_path = ROOT / "releases" / "bootstrap-tag"
-    if not hist_path.is_file() or not v1_path.is_file():
-        return errs
     history = json.loads(hist_path.read_text(encoding="utf-8"))
-    v1 = json.loads(v1_path.read_text(encoding="utf-8"))
     if not history:
         errs.append("releases/history.json is empty")
-        return errs
-    v1_tag = (v1.get("latest") or {}).get("tag")
-    if not any(row.get("tag") == v1_tag and row.get("record") for row in history):
-        errs.append(f"release catalog mismatch: signed latest {v1_tag!r} has no signed history row")
-    if boot_path.is_file():
-        boot_tag = boot_path.read_text(encoding="utf-8").strip()
-        if v1_tag != boot_tag:
-            errs.append(
-                f"release catalog mismatch: site/releases/v1/channels.json latest.tag={v1_tag!r} != releases/bootstrap-tag={boot_tag!r}"
-            )
     pages_path = ROOT / "src" / "pages.hirsel"
     if pages_path.is_file():
         pages_src = pages_path.read_text(encoding="utf-8")
