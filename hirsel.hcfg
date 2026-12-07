@@ -17,30 +17,36 @@ pkg_v1.Package(
     ],
     dependencies: [
         ("std", Toolchain(package: "std", major: 1, authority: [])),
-        ("html", Published(
-            package: "hirsel.ai/html",
-            major: 2,
-            root: "sha256:95786d5dc0c0a20f7821127cabf312f4f09f8fd45d8e9357df3005daf3f193ef",
-            locator: Git(
-                url: "https://github.com/hirsel-lang/html",
-                rev: "24b79460b51c41749e8c92c9486e292a40bb70c3",
-                reference: None,
-                dir: None,
+        (
+            "html",
+            Published(
+                package: "hirsel.ai/html",
+                major: 2,
+                root: "sha256:95786d5dc0c0a20f7821127cabf312f4f09f8fd45d8e9357df3005daf3f193ef",
+                locator: Git(
+                    url: "https://github.com/hirsel-lang/html",
+                    rev: "24b79460b51c41749e8c92c9486e292a40bb70c3",
+                    reference: None,
+                    dir: None,
+                ),
+                authority: [],
             ),
-            authority: [],
-        )),
-        ("datastar", Published(
-            package: "hirsel.ai/datastar",
-            major: 3,
-            root: "sha256:8c4942095a05fc0a64d13bad19fd342cea702e6af1507ff5ceca5f9c0dd1cde8",
-            locator: Git(
-                url: "https://github.com/hirsel-lang/datastar",
-                rev: "aaecf830453f182a222a6f575d9d42e2c08926a6",
-                reference: None,
-                dir: None,
+        ),
+        (
+            "datastar",
+            Published(
+                package: "hirsel.ai/datastar",
+                major: 3,
+                root: "sha256:8c4942095a05fc0a64d13bad19fd342cea702e6af1507ff5ceca5f9c0dd1cde8",
+                locator: Git(
+                    url: "https://github.com/hirsel-lang/datastar",
+                    rev: "aaecf830453f182a222a6f575d9d42e2c08926a6",
+                    reference: None,
+                    dir: None,
+                ),
+                authority: [],
             ),
-            authority: [],
-        )),
+        ),
     ],
     build: Some(Build(root_limit: Some(268435456))),
     program: Some(Program(

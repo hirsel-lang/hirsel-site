@@ -7,8 +7,12 @@ type Note: codec + send {
 
 pub type Notes = store.Table[u32, Note]
 
-pub fn save(mut tx: store.Tx, notes: Notes, _who: runner.Caller, take note: (u32, Note)) -> Result[
-    (), String] {
+pub fn save(
+    mut tx: store.Tx,
+    notes: Notes,
+    _who: runner.Caller,
+    take note: (u32, Note),
+) -> Result[(), String] {
     Ok(store.put(mut tx, notes, note.0, note.1) ?=> |_| "could not save the note")
 }
 

@@ -17,11 +17,18 @@ fn serve(take served: Mount) -> std.sim.fs.Fs waits {
     take image
 }
 
-pub fn mount(tasks: Tasks, clock: Clock, take image: std.sim.fs.Fs) -> (Dir, Task[
-    std.sim.fs.Fs]) waits {
+pub fn mount(
+    tasks: Tasks,
+    clock: Clock,
+    take image: std.sim.fs.Fs,
+) -> (Dir, Task[std.sim.fs.Fs]) waits {
     let (ready, wait_ready): (Sender[Dir], Receiver[Dir]) = channel.new(1u64)
-    let server = task.spawn(tasks, bytes 16777216u64,
-        Mount(image: take image, clock: clock, ready: take ready), serve)
+    let server = task.spawn(
+        tasks,
+        bytes 16777216u64,
+        Mount(image: take image, clock: clock, ready: take ready),
+        serve,
+    )
     (result.unwrap(channel.receive(wait_ready)), take server)
 }
 

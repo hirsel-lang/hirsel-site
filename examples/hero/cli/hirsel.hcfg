@@ -7,6 +7,10 @@ pkg_v1.Package(
     dependencies: [("std", Toolchain(package: "std", major: 1, authority: []))],
     build: Some(Build(root_limit: Some(67108864))),
     program: Some(Program(grants: Some([Stdout, Dir(".")]))),
-    tests: Some(Tests(sources: [("tests.hirsel", "main")], root_limit: Some(67108864), grants: [Tasks],
-        runs: [])),
+    tests: Some(Tests(
+        sources: [("tests.hirsel", "main")],
+        root_limit: Some(67108864),
+        grants: [Tasks],
+        runs: [],
+    )),
 )

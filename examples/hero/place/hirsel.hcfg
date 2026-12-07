@@ -9,6 +9,10 @@ pkg_v1.Package(
         ("store", Toolchain(package: "store", major: 1, authority: [])),
         ("runner", Toolchain(package: "runner", major: 1, authority: [])),
     ],
-    tests: Some(Tests(sources: [("tests.hirsel", "main"), ("sim_disk.hirsel", "sim_disk")],
-        root_limit: Some(268435456), grants: [Tasks], runs: [])),
+    tests: Some(Tests(
+        sources: [("tests.hirsel", "main"), ("sim_disk.hirsel", "sim_disk")],
+        root_limit: Some(268435456),
+        grants: [Tasks],
+        runs: [],
+    )),
 )

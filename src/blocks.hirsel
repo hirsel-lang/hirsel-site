@@ -36,27 +36,47 @@ pub fn render_inlines(mut h: html.Writer, nodes: List[model.InlineNode]) {
         } else if node.kind == "code" {
             html.code_text(mut h, html.plain, node.text)
         } else if node.kind == "code_w" {
-            html.code_text(mut h, fn(mut a) {
-                html.class(mut a, "w")
-            }, node.text)
+            html.code_text(
+                mut h,
+                fn(mut a) {
+                    html.class(mut a, "w")
+                },
+                node.text,
+            )
         } else if node.kind == "strong" {
-            html.strong(mut h, html.plain, fn(mut c) {
-                render_inlines(mut c, node.children)
-            })
+            html.strong(
+                mut h,
+                html.plain,
+                fn(mut c) {
+                    render_inlines(mut c, node.children)
+                },
+            )
         } else if node.kind == "em" {
-            html.em(mut h, html.plain, fn(mut c) {
-                render_inlines(mut c, node.children)
-            })
+            html.em(
+                mut h,
+                html.plain,
+                fn(mut c) {
+                    render_inlines(mut c, node.children)
+                },
+            )
         } else if node.kind == "link" {
-            html.a(mut h, fn(mut a) {
-                set_href_safe(mut a, node.href)
-            }, fn(mut c) {
-                render_inlines(mut c, node.children)
-            })
+            html.a(
+                mut h,
+                fn(mut a) {
+                    set_href_safe(mut a, node.href)
+                },
+                fn(mut c) {
+                    render_inlines(mut c, node.children)
+                },
+            )
         } else if node.kind == "sidenote" {
-            rocket.render_sidenote(mut h, node.num, fn(mut c) {
-                render_inlines(mut c, node.children)
-            })
+            rocket.render_sidenote(
+                mut h,
+                node.num,
+                fn(mut c) {
+                    render_inlines(mut c, node.children)
+                },
+            )
         } else {
             html.text(mut h, node.text)
         }
@@ -84,23 +104,34 @@ pub fn render_code_lines(mut h: html.Writer, lines: List[model.CodeLine]) {
     let n = list.len(lines)
     for i in 0u64 .. n {
         let line = lines[i]
-        html.span(mut h, fn(mut a) {
-            html.class(mut a, if line.refused {
-                "ln no"
-            } else {
-                "ln"
-            })
-        }, fn(mut c) {
-            for sp in line.spans {
-                if string.byte_len(sp.cls) == 0 {
-                    html.text(mut c, sp.text)
-                } else {
-                    html.span_text(mut c, fn(mut a) {
-                        html.class(mut a, sp.cls)
-                    }, sp.text)
+        html.span(
+            mut h,
+            fn(mut a) {
+                html.class(
+                    mut a,
+                    if line.refused {
+                        "ln no"
+                    } else {
+                        "ln"
+                    },
+                )
+            },
+            fn(mut c) {
+                for sp in line.spans {
+                    if string.byte_len(sp.cls) == 0 {
+                        html.text(mut c, sp.text)
+                    } else {
+                        html.span_text(
+                            mut c,
+                            fn(mut a) {
+                                html.class(mut a, sp.cls)
+                            },
+                            sp.text,
+                        )
+                    }
                 }
-            }
-        })
+            },
+        )
         if i + 1 < n {
             html.text(mut h, "\n")
         }
@@ -108,52 +139,96 @@ pub fn render_code_lines(mut h: html.Writer, lines: List[model.CodeLine]) {
 }
 
 pub fn render_code_card(mut h: html.Writer, card: model.CodeCard) {
-    html.div(mut h, fn(mut a) {
-        html.class(mut a, if card.is_output {
-            "code-block is-output"
-        } else {
-            "code-block"
-        })
-    }, fn(mut c) {
-        html.div(mut c, fn(mut a) {
-            html.class(mut a, "code-bar")
-        }, fn(mut bar) {
-            html.span(mut bar, fn(mut a) {
-                html.class(mut a, "code-meta")
-            }, fn(mut meta) {
-                html.span_text(mut meta, fn(mut a) {
-                    html.class(mut a, "code-lang")
-                }, card.lang_label)
-                if card.has_refusal {
-                    html.span_text(mut meta, fn(mut a) {
-                        html.class(mut a, "code-badge")
-                    }, "refused by checker")
-                }
-            })
-            if !card.is_output {
-                rocket.render_copy_button(mut bar, "", "Copy", "Copied", true, "code")
-            }
-        })
-        html.pre(mut c, html.plain, fn(mut p) {
-            html.code(mut p, html.plain, fn(mut cd) {
-                render_code_lines(mut cd, card.lines)
-            })
-        })
-    })
+    html.div(
+        mut h,
+        fn(mut a) {
+            html.class(
+                mut a,
+                if card.is_output {
+                    "code-block is-output"
+                } else {
+                    "code-block"
+                },
+            )
+        },
+        fn(mut c) {
+            html.div(
+                mut c,
+                fn(mut a) {
+                    html.class(mut a, "code-bar")
+                },
+                fn(mut bar) {
+                    html.span(
+                        mut bar,
+                        fn(mut a) {
+                            html.class(mut a, "code-meta")
+                        },
+                        fn(mut meta) {
+                            html.span_text(
+                                mut meta,
+                                fn(mut a) {
+                                    html.class(mut a, "code-lang")
+                                },
+                                card.lang_label,
+                            )
+                            if card.has_refusal {
+                                html.span_text(
+                                    mut meta,
+                                    fn(mut a) {
+                                        html.class(mut a, "code-badge")
+                                    },
+                                    "refused by checker",
+                                )
+                            }
+                        },
+                    )
+                    if !card.is_output {
+                        rocket.render_copy_button(mut bar, "", "Copy", "Copied", true, "code")
+                    }
+                },
+            )
+            html.pre(
+                mut c,
+                html.plain,
+                fn(mut p) {
+                    html.code(
+                        mut p,
+                        html.plain,
+                        fn(mut cd) {
+                            render_code_lines(mut cd, card.lines)
+                        },
+                    )
+                },
+            )
+        },
+    )
 }
 
 pub fn render_code_panel(mut h: html.Writer, card: model.CodeCard) {
-    html.pre(mut h, fn(mut a) {
-        html.class(mut a, "pl-code")
-    }, fn(mut p) {
-        html.code(mut p, html.plain, fn(mut cd) {
-            render_code_lines(mut cd, card.lines)
-        })
-    })
+    html.pre(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "pl-code")
+        },
+        fn(mut p) {
+            html.code(
+                mut p,
+                html.plain,
+                fn(mut cd) {
+                    render_code_lines(mut cd, card.lines)
+                },
+            )
+        },
+    )
 }
 
-fn render_heading_tag(mut h: html.Writer, level: u32, look: u32, id: String, inlines: List[
-    model.InlineNode]) {
+fn render_heading_tag(
+    mut h: html.Writer,
+    level: u32,
+    look: u32,
+    id: String,
+    inlines: List[model.InlineNode],
+) {
     let cls = if look != level {
         if look == 3 {
             "as-h3"
@@ -176,11 +251,15 @@ fn render_heading_tag(mut h: html.Writer, level: u32, look: u32, id: String, inl
         if string.byte_len(id) > 0 {
             let mut frag = string.from("#")
             string.push(mut frag, id)
-            html.a_text(mut c, fn(mut a) {
-                html.class(mut a, "anchor")
-                set_href_safe(mut a, frag)
-                html.aria(mut a, ARIA_LABEL, "Link to this section")
-            }, "#")
+            html.a_text(
+                mut c,
+                fn(mut a) {
+                    html.class(mut a, "anchor")
+                    set_href_safe(mut a, frag)
+                    html.aria(mut a, ARIA_LABEL, "Link to this section")
+                },
+                "#",
+            )
         }
     }
     if level == 2 {
@@ -192,24 +271,41 @@ fn render_heading_tag(mut h: html.Writer, level: u32, look: u32, id: String, inl
     }
 }
 
-fn render_mat(mut h: html.Writer, enter_href: String, enter_aria: String, enter_badge: String,
-    inner: scoped fn(mut html.Writer)) {
+fn render_mat(
+    mut h: html.Writer,
+    enter_href: String,
+    enter_aria: String,
+    enter_badge: String,
+    inner: scoped fn(mut html.Writer),
+) {
     if string.byte_len(enter_href) == 0 {
-        html.div(mut h, fn(mut a) {
-            html.class(mut a, "mat")
-        }, inner)
+        html.div(
+            mut h,
+            fn(mut a) {
+                html.class(mut a, "mat")
+            },
+            inner,
+        )
     } else {
-        html.a(mut h, fn(mut a) {
-            html.class(mut a, "mat mat-link")
-            set_href_safe(mut a, enter_href)
-            html.aria(mut a, ARIA_LABEL, enter_aria)
-        }, fn(mut c) {
-            inner(mut c)
-            html.span_text(mut c, fn(mut a) {
-                html.class(mut a, "mat-badge")
-                html.toggle(mut a, AriaHidden, true)
-            }, enter_badge)
-        })
+        html.a(
+            mut h,
+            fn(mut a) {
+                html.class(mut a, "mat mat-link")
+                set_href_safe(mut a, enter_href)
+                html.aria(mut a, ARIA_LABEL, enter_aria)
+            },
+            fn(mut c) {
+                inner(mut c)
+                html.span_text(
+                    mut c,
+                    fn(mut a) {
+                        html.class(mut a, "mat-badge")
+                        html.toggle(mut a, AriaHidden, true)
+                    },
+                    enter_badge,
+                )
+            },
+        )
     }
 }
 
@@ -221,63 +317,94 @@ pub fn render_figure(mut h: html.Writer, fig: model.FigureData) {
     if fig.hero {
         string.push(mut cls, " hero")
     }
-    html.figure(mut h, fn(mut a) {
-        html.class(mut a, cls)
-    }, fn(mut c) {
-        render_mat(mut c, fig.enter_href, fig.enter_aria, fig.enter_badge, fn(mut m) {
-            let has_dark = string.byte_len(fig.src_dark) > 0
-            html.img(mut m, fn(mut a) {
-                if has_dark {
-                    html.class(mut a, "shot-light")
-                }
-                set_src_safe(mut a, fig.src)
-                if fig.width > 0 {
-                    html.num(mut a, Width, int.widen(fig.width))
-                }
-                if fig.height > 0 {
-                    html.num(mut a, Height, int.widen(fig.height))
-                }
-                html.attr(mut a, Alt, fig.alt)
-                html.loading(mut a, if fig.eager {
-                    Eager
-                } else {
-                    Lazy
-                })
-            })
-            if has_dark {
-                html.img(mut m, fn(mut a) {
-                    html.class(mut a, "shot-dark")
-                    set_src_safe(mut a, fig.src_dark)
-                    if fig.width > 0 {
-                        html.num(mut a, Width, int.widen(fig.width))
+    html.figure(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, cls)
+        },
+        fn(mut c) {
+            render_mat(
+                mut c,
+                fig.enter_href,
+                fig.enter_aria,
+                fig.enter_badge,
+                fn(mut m) {
+                    let has_dark = string.byte_len(fig.src_dark) > 0
+                    html.img(
+                        mut m,
+                        fn(mut a) {
+                            if has_dark {
+                                html.class(mut a, "shot-light")
+                            }
+                            set_src_safe(mut a, fig.src)
+                            if fig.width > 0 {
+                                html.num(mut a, Width, int.widen(fig.width))
+                            }
+                            if fig.height > 0 {
+                                html.num(mut a, Height, int.widen(fig.height))
+                            }
+                            html.attr(mut a, Alt, fig.alt)
+                            html.loading(
+                                mut a,
+                                if fig.eager {
+                                    Eager
+                                } else {
+                                    Lazy
+                                },
+                            )
+                        },
+                    )
+                    if has_dark {
+                        html.img(
+                            mut m,
+                            fn(mut a) {
+                                html.class(mut a, "shot-dark")
+                                set_src_safe(mut a, fig.src_dark)
+                                if fig.width > 0 {
+                                    html.num(mut a, Width, int.widen(fig.width))
+                                }
+                                if fig.height > 0 {
+                                    html.num(mut a, Height, int.widen(fig.height))
+                                }
+                                html.attr(mut a, Alt, fig.alt)
+                                html.loading(mut a, Lazy)
+                            },
+                        )
                     }
-                    if fig.height > 0 {
-                        html.num(mut a, Height, int.widen(fig.height))
+                },
+            )
+            html.figcaption(
+                mut c,
+                html.plain,
+                fn(mut fc) {
+                    html.span(
+                        mut fc,
+                        fn(mut a) {
+                            html.class(mut a, "fig-no")
+                        },
+                        fn(mut fnm) {
+                            html.text(mut fnm, "FIG ")
+                            html.text_u64(mut fnm, int.widen(fig.number))
+                        },
+                    )
+                    render_inlines(mut fc, fig.caption)
+                    if list.len(fig.source) > 0 {
+                        html.text(mut fc, " ")
+                        html.span(
+                            mut fc,
+                            fn(mut a) {
+                                html.class(mut a, "fig-src")
+                            },
+                            fn(mut src) {
+                                html.text(mut src, "· ")
+                                render_inlines(mut src, fig.source)
+                            },
+                        )
                     }
-                    html.attr(mut a, Alt, fig.alt)
-                    html.loading(mut a, Lazy)
-                })
-            }
-        })
-        html.figcaption(mut c, html.plain, fn(mut fc) {
-            html.span(mut fc, fn(mut a) {
-                html.class(mut a, "fig-no")
-            }, fn(mut fnm) {
-                html.text(mut fnm, "FIG ")
-                html.text_u64(mut fnm, int.widen(fig.number))
-            })
-            render_inlines(mut fc, fig.caption)
-            if list.len(fig.source) > 0 {
-                html.text(mut fc, " ")
-                html.span(mut fc, fn(mut a) {
-                    html.class(mut a, "fig-src")
-                }, fn(mut src) {
-                    html.text(mut src, "· ")
-                    render_inlines(mut src, fig.source)
-                })
-            }
-        })
-    })
+                },
+            )
+        },
+    )
 }
 
 pub fn render_diagram(mut h: html.Writer, dg: model.DiagramData) {
@@ -294,37 +421,61 @@ pub fn render_diagram(mut h: html.Writer, dg: model.DiagramData) {
     let mut narrow_src = string.from("/diagrams/")
     string.push(mut narrow_src, dg.name)
     string.push(mut narrow_src, ".narrow.svg")
-    html.figure(mut h, fn(mut a) {
-        html.class(mut a, cls)
-    }, fn(mut c) {
-        render_mat(mut c, dg.enter_href, dg.enter_aria, dg.enter_badge, fn(mut m) {
-            html.img(mut m, fn(mut a) {
-                if dg.has_narrow {
-                    html.class(mut a, "dg-wide")
-                }
-                set_src_safe(mut a, wide_src)
-                html.attr(mut a, Alt, dg.title)
-                html.loading(mut a, Lazy)
-            })
-            if dg.has_narrow {
-                html.img(mut m, fn(mut a) {
-                    html.class(mut a, "dg-narrow")
-                    set_src_safe(mut a, narrow_src)
-                    html.attr(mut a, Alt, dg.title)
-                    html.loading(mut a, Lazy)
-                })
-            }
-        })
-        html.figcaption(mut c, html.plain, fn(mut fc) {
-            html.span(mut fc, fn(mut a) {
-                html.class(mut a, "fig-no")
-            }, fn(mut fnm) {
-                html.text(mut fnm, "FIG ")
-                html.text_u64(mut fnm, int.widen(dg.number))
-            })
-            render_inlines(mut fc, dg.caption)
-        })
-    })
+    html.figure(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, cls)
+        },
+        fn(mut c) {
+            render_mat(
+                mut c,
+                dg.enter_href,
+                dg.enter_aria,
+                dg.enter_badge,
+                fn(mut m) {
+                    html.img(
+                        mut m,
+                        fn(mut a) {
+                            if dg.has_narrow {
+                                html.class(mut a, "dg-wide")
+                            }
+                            set_src_safe(mut a, wide_src)
+                            html.attr(mut a, Alt, dg.title)
+                            html.loading(mut a, Lazy)
+                        },
+                    )
+                    if dg.has_narrow {
+                        html.img(
+                            mut m,
+                            fn(mut a) {
+                                html.class(mut a, "dg-narrow")
+                                set_src_safe(mut a, narrow_src)
+                                html.attr(mut a, Alt, dg.title)
+                                html.loading(mut a, Lazy)
+                            },
+                        )
+                    }
+                },
+            )
+            html.figcaption(
+                mut c,
+                html.plain,
+                fn(mut fc) {
+                    html.span(
+                        mut fc,
+                        fn(mut a) {
+                            html.class(mut a, "fig-no")
+                        },
+                        fn(mut fnm) {
+                            html.text(mut fnm, "FIG ")
+                            html.text_u64(mut fnm, int.widen(dg.number))
+                        },
+                    )
+                    render_inlines(mut fc, dg.caption)
+                },
+            )
+        },
+    )
 }
 
 pub fn render_proof(mut h: html.Writer, proof: model.ProofStrip) {
@@ -335,48 +486,76 @@ pub fn render_proof(mut h: html.Writer, proof: model.ProofStrip) {
     let numbered = list.len(proof.sources) > 1
     let mut cls = string.from("proof n")
     string.push_u64(mut cls, n)
-    html.dl(mut h, fn(mut a) {
-        html.class(mut a, cls)
-    }, fn(mut dl) {
-        for fact in proof.facts {
-            html.div(mut dl, html.plain, fn(mut d) {
-                html.dt(mut d, html.plain, fn(mut dt) {
-                    render_inlines(mut dt, fact.label)
-                })
-                html.dd(mut d, html.plain, fn(mut dd) {
-                    html.text(mut dd, fact.value)
-                    if numbered {
-                        html.sup(mut dd, html.plain, fn(mut sp) {
-                            html.text_u64(mut sp, int.widen(fact.source_index))
-                        })
-                    }
-                })
-            })
-        }
-    })
-    if list.len(proof.sources) > 0 {
-        html.p(mut h, fn(mut a) {
-            html.class(mut a, "proof-src")
-        }, fn(mut p) {
-            if numbered {
-                html.text(mut p, "Sources: ")
-                for i in 0u64 .. list.len(proof.sources) {
-                    if i > 0 {
-                        html.text(mut p, " · ")
-                    }
-                    html.span(mut p, fn(mut a) {
-                        html.class(mut a, "src-no")
-                    }, fn(mut sn) {
-                        html.text_u64(mut sn, i + 1)
-                    })
-                    html.text(mut p, " ")
-                    render_inlines(mut p, proof.sources[i])
-                }
-            } else {
-                html.text(mut p, "Source: ")
-                render_inlines(mut p, proof.sources[0])
+    html.dl(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, cls)
+        },
+        fn(mut dl) {
+            for fact in proof.facts {
+                html.div(
+                    mut dl,
+                    html.plain,
+                    fn(mut d) {
+                        html.dt(
+                            mut d,
+                            html.plain,
+                            fn(mut dt) {
+                                render_inlines(mut dt, fact.label)
+                            },
+                        )
+                        html.dd(
+                            mut d,
+                            html.plain,
+                            fn(mut dd) {
+                                html.text(mut dd, fact.value)
+                                if numbered {
+                                    html.sup(
+                                        mut dd,
+                                        html.plain,
+                                        fn(mut sp) {
+                                            html.text_u64(mut sp, int.widen(fact.source_index))
+                                        },
+                                    )
+                                }
+                            },
+                        )
+                    },
+                )
             }
-        })
+        },
+    )
+    if list.len(proof.sources) > 0 {
+        html.p(
+            mut h,
+            fn(mut a) {
+                html.class(mut a, "proof-src")
+            },
+            fn(mut p) {
+                if numbered {
+                    html.text(mut p, "Sources: ")
+                    for i in 0u64 .. list.len(proof.sources) {
+                        if i > 0 {
+                            html.text(mut p, " · ")
+                        }
+                        html.span(
+                            mut p,
+                            fn(mut a) {
+                                html.class(mut a, "src-no")
+                            },
+                            fn(mut sn) {
+                                html.text_u64(mut sn, i + 1)
+                            },
+                        )
+                        html.text(mut p, " ")
+                        render_inlines(mut p, proof.sources[i])
+                    }
+                } else {
+                    html.text(mut p, "Source: ")
+                    render_inlines(mut p, proof.sources[0])
+                }
+            },
+        )
     }
 }
 
@@ -385,24 +564,36 @@ pub fn render_blocks(mut h: html.Writer, list_blocks: List[model.Block]) {
         if blk.kind == "heading" {
             render_heading_tag(mut h, blk.level, blk.look, blk.id, blk.inlines)
         } else if blk.kind == "para" {
-            html.p(mut h, fn(mut a) {
-                if string.byte_len(blk.id) > 0 {
-                    set_id_safe(mut a, blk.id)
-                }
-            }, fn(mut p) {
-                render_inlines(mut p, blk.inlines)
-            })
+            html.p(
+                mut h,
+                fn(mut a) {
+                    if string.byte_len(blk.id) > 0 {
+                        set_id_safe(mut a, blk.id)
+                    }
+                },
+                fn(mut p) {
+                    render_inlines(mut p, blk.inlines)
+                },
+            )
         } else if blk.kind == "rule" {
-            html.p(mut h, fn(mut a) {
-                html.class(mut a, "rule")
-                set_id_safe(mut a, blk.id)
-            }, fn(mut p) {
-                render_inlines(mut p, blk.inlines)
-            })
+            html.p(
+                mut h,
+                fn(mut a) {
+                    html.class(mut a, "rule")
+                    set_id_safe(mut a, blk.id)
+                },
+                fn(mut p) {
+                    render_inlines(mut p, blk.inlines)
+                },
+            )
         } else if blk.kind == "outcome" {
-            html.p_text(mut h, fn(mut a) {
-                html.class(mut a, "outcome-note")
-            }, blk.text)
+            html.p_text(
+                mut h,
+                fn(mut a) {
+                    html.class(mut a, "outcome-note")
+                },
+                blk.text,
+            )
         } else if blk.kind == "code" {
             if let Some(card) = blk.code {
                 render_code_card(mut h, card)
@@ -412,81 +603,145 @@ pub fn render_blocks(mut h: html.Writer, list_blocks: List[model.Block]) {
             if list.len(blk.headers) > 0 {
                 region_label = plain_text(blk.headers[0].inlines)
             }
-            html.div(mut h, fn(mut a) {
-                html.class(mut a, "table-scroll")
-                html.role(mut a, ROLE_REGION)
-                html.aria(mut a, ARIA_LABEL, region_label)
-                html.tabindex(mut a, 0)
-            }, fn(mut w) {
-                html.table(mut w, html.plain, fn(mut t) {
-                    html.thead(mut t, html.plain, fn(mut thd) {
-                        html.tr(mut thd, html.plain, fn(mut tr) {
-                            for cell in blk.headers {
-                                html.th(mut tr, fn(mut a) {
-                                    if cell.numeric {
-                                        html.class(mut a, "num")
+            html.div(
+                mut h,
+                fn(mut a) {
+                    html.class(mut a, "table-scroll")
+                    html.role(mut a, ROLE_REGION)
+                    html.aria(mut a, ARIA_LABEL, region_label)
+                    html.tabindex(mut a, 0)
+                },
+                fn(mut w) {
+                    html.table(
+                        mut w,
+                        html.plain,
+                        fn(mut t) {
+                            html.thead(
+                                mut t,
+                                html.plain,
+                                fn(mut thd) {
+                                    html.tr(
+                                        mut thd,
+                                        html.plain,
+                                        fn(mut tr) {
+                                            for cell in blk.headers {
+                                                html.th(
+                                                    mut tr,
+                                                    fn(mut a) {
+                                                        if cell.numeric {
+                                                            html.class(mut a, "num")
+                                                        }
+                                                    },
+                                                    fn(mut th) {
+                                                        render_inlines(mut th, cell.inlines)
+                                                    },
+                                                )
+                                            }
+                                        },
+                                    )
+                                },
+                            )
+                            html.tbody(
+                                mut t,
+                                html.plain,
+                                fn(mut tb) {
+                                    for row in blk.rows {
+                                        html.tr(
+                                            mut tb,
+                                            html.plain,
+                                            fn(mut tr) {
+                                                for cell in row {
+                                                    html.td(
+                                                        mut tr,
+                                                        fn(mut a) {
+                                                            if cell.numeric {
+                                                                html.class(mut a, "num")
+                                                            }
+                                                        },
+                                                        fn(mut td) {
+                                                            render_inlines(mut td, cell.inlines)
+                                                        },
+                                                    )
+                                                }
+                                            },
+                                        )
                                     }
-                                }, fn(mut th) {
-                                    render_inlines(mut th, cell.inlines)
-                                })
-                            }
-                        })
-                    })
-                    html.tbody(mut t, html.plain, fn(mut tb) {
-                        for row in blk.rows {
-                            html.tr(mut tb, html.plain, fn(mut tr) {
-                                for cell in row {
-                                    html.td(mut tr, fn(mut a) {
-                                        if cell.numeric {
-                                            html.class(mut a, "num")
-                                        }
-                                    }, fn(mut td) {
-                                        render_inlines(mut td, cell.inlines)
-                                    })
-                                }
-                            })
-                        }
-                    })
-                })
-            })
+                                },
+                            )
+                        },
+                    )
+                },
+            )
         } else if blk.kind == "ul" {
-            html.ul(mut h, html.plain, fn(mut ul) {
-                for item in blk.items {
-                    html.li(mut ul, html.plain, fn(mut li) {
-                        html.p(mut li, html.plain, fn(mut p) {
-                            render_inlines(mut p, item.inlines)
-                        })
-                        if list.len(item.blocks) > 0 {
-                            render_blocks(mut li, item.blocks)
-                        }
-                    })
-                }
-            })
+            html.ul(
+                mut h,
+                html.plain,
+                fn(mut ul) {
+                    for item in blk.items {
+                        html.li(
+                            mut ul,
+                            html.plain,
+                            fn(mut li) {
+                                html.p(
+                                    mut li,
+                                    html.plain,
+                                    fn(mut p) {
+                                        render_inlines(mut p, item.inlines)
+                                    },
+                                )
+                                if list.len(item.blocks) > 0 {
+                                    render_blocks(mut li, item.blocks)
+                                }
+                            },
+                        )
+                    }
+                },
+            )
         } else if blk.kind == "ol" {
-            html.ol(mut h, html.plain, fn(mut ol) {
-                for item in blk.items {
-                    html.li(mut ol, html.plain, fn(mut li) {
-                        render_inlines(mut li, item.inlines)
-                        if list.len(item.blocks) > 0 {
-                            render_blocks(mut li, item.blocks)
-                        }
-                    })
-                }
-            })
+            html.ol(
+                mut h,
+                html.plain,
+                fn(mut ol) {
+                    for item in blk.items {
+                        html.li(
+                            mut ol,
+                            html.plain,
+                            fn(mut li) {
+                                render_inlines(mut li, item.inlines)
+                                if list.len(item.blocks) > 0 {
+                                    render_blocks(mut li, item.blocks)
+                                }
+                            },
+                        )
+                    }
+                },
+            )
         } else if blk.kind == "blockquote" {
-            html.blockquote(mut h, html.plain, fn(mut bq) {
-                html.p(mut bq, html.plain, fn(mut p) {
-                    render_inlines(mut p, blk.inlines)
-                })
-            })
+            html.blockquote(
+                mut h,
+                html.plain,
+                fn(mut bq) {
+                    html.p(
+                        mut bq,
+                        html.plain,
+                        fn(mut p) {
+                            render_inlines(mut p, blk.inlines)
+                        },
+                    )
+                },
+            )
         } else if blk.kind == "hr" {
             html.hr(mut h, html.plain)
         } else if blk.kind == "callout" {
-            html.div(mut h, fn(mut a) {
-                html.class(mut a, blk.text)
-            }, fn(mut c) {
-                render_blocks(mut c, blk.blocks)
-            })
+            html.div(
+                mut h,
+                fn(mut a) {
+                    html.class(mut a, blk.text)
+                },
+                fn(mut c) {
+                    render_blocks(mut c, blk.blocks)
+                },
+            )
         } else if blk.kind == "figure" {
             if let Some(fig) = blk.figure {
                 render_figure(mut h, fig)
@@ -500,70 +755,122 @@ pub fn render_blocks(mut h: html.Writer, list_blocks: List[model.Block]) {
                 render_proof(mut h, pf)
             }
         } else if blk.kind == "details_code" {
-            html.details(mut h, fn(mut a) {
-                html.class(mut a, "source-drawer")
-            }, fn(mut d) {
-                html.summary(mut d, html.plain, fn(mut s) {
-                    html.span(mut s, html.plain, fn(mut sp) {
-                        html.text(mut sp, "Show ")
-                        html.code_text(mut sp, html.plain, "install.sh")
-                    })
-                    html.span_text(mut s, fn(mut a) {
-                        html.class(mut a, "hint")
-                    }, blk.text)
-                })
-                if let Some(card) = blk.code {
-                    render_code_card(mut d, card)
-                }
-            })
+            html.details(
+                mut h,
+                fn(mut a) {
+                    html.class(mut a, "source-drawer")
+                },
+                fn(mut d) {
+                    html.summary(
+                        mut d,
+                        html.plain,
+                        fn(mut s) {
+                            html.span(
+                                mut s,
+                                html.plain,
+                                fn(mut sp) {
+                                    html.text(mut sp, "Show ")
+                                    html.code_text(mut sp, html.plain, "install.sh")
+                                },
+                            )
+                            html.span_text(
+                                mut s,
+                                fn(mut a) {
+                                    html.class(mut a, "hint")
+                                },
+                                blk.text,
+                            )
+                        },
+                    )
+                    if let Some(card) = blk.code {
+                        render_code_card(mut d, card)
+                    }
+                },
+            )
         } else if blk.kind == "install_matrix" {
             if let Some(m) = blk.matrix {
                 render_install_matrix(mut h, m)
             }
         } else if blk.kind == "anchor" {
-            html.span(mut h, fn(mut a) {
-                html.class(mut a, "anchor-target")
-                set_id_safe(mut a, blk.id)
-            }, html.empty)
+            html.span(
+                mut h,
+                fn(mut a) {
+                    html.class(mut a, "anchor-target")
+                    set_id_safe(mut a, blk.id)
+                },
+                html.empty,
+            )
         } else if blk.kind == "nav_cards" {
-            html.div(mut h, fn(mut a) {
-                html.class(mut a, "hub-cards")
-            }, fn(mut g) {
-                for card in blk.cards {
-                    html.a(mut g, fn(mut a) {
-                        html.class(mut a, "nav-card")
-                        set_id_safe(mut a, card.extra)
-                        set_href_safe(mut a, card.href)
-                    }, fn(mut c) {
-                        html.span_text(mut c, fn(mut a) {
-                            html.class(mut a, "title")
-                        }, card.title)
-                        if string.byte_len(card.subtitle) > 0 {
-                            html.span_text(mut c, fn(mut a) {
-                                html.class(mut a, "sub")
-                            }, card.subtitle)
-                        }
-                    })
-                }
-            })
+            html.div(
+                mut h,
+                fn(mut a) {
+                    html.class(mut a, "hub-cards")
+                },
+                fn(mut g) {
+                    for card in blk.cards {
+                        html.a(
+                            mut g,
+                            fn(mut a) {
+                                html.class(mut a, "nav-card")
+                                set_id_safe(mut a, card.extra)
+                                set_href_safe(mut a, card.href)
+                            },
+                            fn(mut c) {
+                                html.span_text(
+                                    mut c,
+                                    fn(mut a) {
+                                        html.class(mut a, "title")
+                                    },
+                                    card.title,
+                                )
+                                if string.byte_len(card.subtitle) > 0 {
+                                    html.span_text(
+                                        mut c,
+                                        fn(mut a) {
+                                            html.class(mut a, "sub")
+                                        },
+                                        card.subtitle,
+                                    )
+                                }
+                            },
+                        )
+                    }
+                },
+            )
         } else if blk.kind == "spec_grid" {
-            html.div(mut h, fn(mut a) {
-                html.class(mut a, "spec-grid")
-            }, fn(mut g) {
-                for card in blk.cards {
-                    html.a(mut g, fn(mut a) {
-                        html.class(mut a, "spec-card")
-                        set_href_safe(mut a, card.href)
-                    }, fn(mut c) {
-                        html.span_text(mut c, fn(mut a) {
-                            html.class(mut a, "sc-title")
-                        }, card.title)
-                        html.span_text(mut c, fn(mut a) {
-                            html.class(mut a, "sc-file")
-                        }, card.subtitle)
-                    })
-                }
-            })
+            html.div(
+                mut h,
+                fn(mut a) {
+                    html.class(mut a, "spec-grid")
+                },
+                fn(mut g) {
+                    for card in blk.cards {
+                        html.a(
+                            mut g,
+                            fn(mut a) {
+                                html.class(mut a, "spec-card")
+                                set_href_safe(mut a, card.href)
+                            },
+                            fn(mut c) {
+                                html.span_text(
+                                    mut c,
+                                    fn(mut a) {
+                                        html.class(mut a, "sc-title")
+                                    },
+                                    card.title,
+                                )
+                                html.span_text(
+                                    mut c,
+                                    fn(mut a) {
+                                        html.class(mut a, "sc-file")
+                                    },
+                                    card.subtitle,
+                                )
+                            },
+                        )
+                    }
+                },
+            )
         }
     }
 }
@@ -652,11 +959,14 @@ fn apply_dom_attrs(mut a: html.Attrs, attrs: List[model.AttrPair]) {
                 html.scope(mut a, Row)
             }
         } else if p.name == "loading" {
-            html.loading(mut a, if p.value == "eager" {
-                Eager
-            } else {
-                Lazy
-            })
+            html.loading(
+                mut a,
+                if p.value == "eager" {
+                    Eager
+                } else {
+                    Lazy
+                },
+            )
         } else if p.name == "type" {
             if p.value == "button" {
                 html.button_type(mut a, Button)
@@ -685,8 +995,11 @@ fn apply_dom_attrs(mut a: html.Attrs, attrs: List[model.AttrPair]) {
     }
 }
 
-pub fn render_dom_nodes(mut h: html.Writer, nodes: List[model.DomNode], tabs: List[
-    model.SourceTab]) {
+pub fn render_dom_nodes(
+    mut h: html.Writer,
+    nodes: List[model.DomNode],
+    tabs: List[model.SourceTab],
+) {
     for node in nodes {
         if node.kind == "text" {
             html.text(mut h, node.text)
@@ -694,13 +1007,17 @@ pub fn render_dom_nodes(mut h: html.Writer, nodes: List[model.DomNode], tabs: Li
             rocket.render_code_tabs(mut h, tabs, render_code_panel)
         } else if node.kind == "wasm_stage" {
             // Morph-safe boundary around Wasm playground canvas/worker state.
-            html.section(mut h, fn(mut a) {
-                apply_dom_attrs(mut a, node.attrs)
-                datastar.ignore_morph(mut a)
-                datastar.ignore(mut a)
-            }, fn(mut c) {
-                render_dom_nodes(mut c, node.children, tabs)
-            })
+            html.section(
+                mut h,
+                fn(mut a) {
+                    apply_dom_attrs(mut a, node.attrs)
+                    datastar.ignore_morph(mut a)
+                    datastar.ignore(mut a)
+                },
+                fn(mut c) {
+                    render_dom_nodes(mut c, node.children, tabs)
+                },
+            )
         } else {
             let write_a: scoped fn(mut html.Attrs) = fn(mut a) {
                 apply_dom_attrs(mut a, node.attrs)
@@ -785,10 +1102,14 @@ pub fn render_dom_nodes(mut h: html.Writer, nodes: List[model.DomNode], tabs: Li
             } else if node.tag == "picture" {
                 html.picture(mut h, write_a, write_c)
             } else if node.tag == "canvas" {
-                html.canvas(mut h, fn(mut a) {
-                    apply_dom_attrs(mut a, node.attrs)
-                    datastar.ignore_morph(mut a)
-                }, html.empty)
+                html.canvas(
+                    mut h,
+                    fn(mut a) {
+                        apply_dom_attrs(mut a, node.attrs)
+                        datastar.ignore_morph(mut a)
+                    },
+                    html.empty,
+                )
             } else if node.tag == "template" {
                 html.template(mut h, write_a, write_c)
             } else if node.tag == "textarea" {
@@ -862,233 +1183,385 @@ fn im_cell_class(cell: model.InstallCell) -> String {
 }
 
 fn render_im_row(mut h: html.Writer, m: model.InstallMatrix, dim: String) {
-    html.fieldset(mut h, fn(mut a) {
-        html.class(mut a, "im-row")
-    }, fn(mut f) {
-        html.legend(mut f, fn(mut a) {
-            html.class(mut a, "im-legend")
-        }, fn(mut l) {
-            html.text(mut l, im_legend(dim))
-        })
-        html.div(mut f, fn(mut a) {
-            html.class(mut a, "im-opts")
-        }, fn(mut o) {
-            for c in m.choices {
-                if c.dim == dim {
-                    let id = im_choice_id(c.dim, c.key)
-                    let mut group = string.from("im-")
-                    string.push(mut group, c.dim)
-                    html.input(mut o, fn(mut a) {
-                        html.class(mut a, "im-radio")
-                        html.input_type(mut a, Radio)
-                        set_id_safe(mut a, id)
-                        html.attr(mut a, FieldName, group)
-                        html.attr(mut a, Value, c.key)
-                        html.flag(mut a, Checked, c.checked)
-                    })
-                    html.label(mut o, fn(mut a) {
-                        html.class(mut a, "im-opt")
-                        if let Some(take for_id) = html.id(string.from(id)) {
-                            html.idref(mut a, For, for_id)
+    html.fieldset(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "im-row")
+        },
+        fn(mut f) {
+            html.legend(
+                mut f,
+                fn(mut a) {
+                    html.class(mut a, "im-legend")
+                },
+                fn(mut l) {
+                    html.text(mut l, im_legend(dim))
+                },
+            )
+            html.div(
+                mut f,
+                fn(mut a) {
+                    html.class(mut a, "im-opts")
+                },
+                fn(mut o) {
+                    for c in m.choices {
+                        if c.dim == dim {
+                            let id = im_choice_id(c.dim, c.key)
+                            let mut group = string.from("im-")
+                            string.push(mut group, c.dim)
+                            html.input(
+                                mut o,
+                                fn(mut a) {
+                                    html.class(mut a, "im-radio")
+                                    html.input_type(mut a, Radio)
+                                    set_id_safe(mut a, id)
+                                    html.attr(mut a, FieldName, group)
+                                    html.attr(mut a, Value, c.key)
+                                    html.flag(mut a, Checked, c.checked)
+                                },
+                            )
+                            html.label(
+                                mut o,
+                                fn(mut a) {
+                                    html.class(mut a, "im-opt")
+                                    if let Some(take for_id) = html.id(string.from(id)) {
+                                        html.idref(mut a, For, for_id)
+                                    }
+                                },
+                                fn(mut l) {
+                                    if string.byte_len(c.alt_label) > 0 {
+                                        html.span_text(
+                                            mut l,
+                                            fn(mut a) {
+                                                html.class(mut a, "im-std")
+                                            },
+                                            c.label,
+                                        )
+                                        html.span_text(
+                                            mut l,
+                                            fn(mut a) {
+                                                html.class(mut a, "im-alt")
+                                            },
+                                            c.alt_label,
+                                        )
+                                    } else {
+                                        html.text(mut l, c.label)
+                                    }
+                                },
+                            )
                         }
-                    }, fn(mut l) {
-                        if string.byte_len(c.alt_label) > 0 {
-                            html.span_text(mut l, fn(mut a) {
-                                html.class(mut a, "im-std")
-                            }, c.label)
-                            html.span_text(mut l, fn(mut a) {
-                                html.class(mut a, "im-alt")
-                            }, c.alt_label)
-                        } else {
-                            html.text(mut l, c.label)
-                        }
-                    })
-                }
-            }
-        })
-    })
+                    }
+                },
+            )
+        },
+    )
 }
 
 fn render_im_unavailable(mut h: html.Writer, reason: String, expired: bool) {
-    html.div(mut h, fn(mut a) {
-        html.class(mut a, "im-off")
-        html.role(mut a, ROLE_NOTE)
-        if expired {
-            html.data(mut a, DATA_IM_EXPIRED, "")
-            html.flag(mut a, Hidden, true)
-        }
-    }, fn(mut d) {
-        html.p_text(mut d, html.plain, reason)
-    })
+    html.div(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "im-off")
+            html.role(mut a, ROLE_NOTE)
+            if expired {
+                html.data(mut a, DATA_IM_EXPIRED, "")
+                html.flag(mut a, Hidden, true)
+            }
+        },
+        fn(mut d) {
+            html.p_text(mut d, html.plain, reason)
+        },
+    )
 }
 
 fn render_im_cell(mut h: html.Writer, m: model.InstallMatrix, cell: model.InstallCell) {
-    html.section(mut h, fn(mut a) {
-        html.class(mut a, im_cell_class(cell))
-        html.data(mut a, DATA_LABEL, cell.label)
-        html.data(mut a, DATA_TAG, cell.tag)
-        html.data(mut a, DATA_AVAILABLE, if cell.available {
-            "true"
-        } else {
-            "false"
-        })
-        if string.byte_len(cell.valid_until) > 0 {
-            html.data(mut a, DATA_VALID_UNTIL, cell.valid_until)
-        }
-    }, fn(mut s) {
-        html.h3(mut s, fn(mut a) {
-            html.class(mut a, "im-h")
-        }, fn(mut t) {
-            html.span_text(mut t, fn(mut a) {
-                html.class(mut a, "im-h-txt")
-            }, if cell.available {
-                "Run this command"
-            } else {
-                "Not available"
-            })
-            html.span_text(mut t, fn(mut a) {
-                html.class(mut a, "sr-only")
-            }, cell.label)
-        })
-        if cell.available {
-            html.div(mut s, fn(mut a) {
-                html.data(mut a, DATA_IM_LIVE, "")
-            }, fn(mut live) {
-                if cell.os == "wsl" {
-                    html.p_text(mut live, fn(mut a) {
-                        html.class(mut a, "im-step")
-                    }, m.wsl_step)
-                    render_code_card(mut live, m.wsl_code)
-                    html.p_text(mut live, fn(mut a) {
-                        html.class(mut a, "im-step")
-                    }, "Then run this command in the Ubuntu shell:")
-                }
-                if let Some(card) = cell.code {
-                    render_code_card(mut live, card)
-                }
-                html.p(mut live, fn(mut a) {
-                    html.class(mut a, "im-check")
-                }, fn(mut p) {
-                    html.text(mut p, "Check the install: ")
-                    html.code_text(mut p, html.plain, cell.check)
-                    html.text(mut p, " prints ")
-                    html.code_text(mut p, html.plain, cell.expect)
-                    html.text(mut p,
-                        " on its first line, followed by the toolchain's provenance digests.")
-                })
-                html.p(mut live, fn(mut a) {
-                    html.class(mut a, "im-note")
-                }, fn(mut p) {
-                    render_inlines(mut p, cell.note)
-                })
-                html.p(mut live, fn(mut a) {
-                    html.class(mut a, "im-prov")
-                }, fn(mut p) {
-                    html.text(mut p, cell.source)
-                    html.text(mut p, " · SHA-256 ")
-                    html.code_text(mut p, fn(mut a) {
-                        html.class(mut a, "w")
-                    }, cell.digest)
-                    if string.byte_len(cell.valid_until) > 0 {
-                        html.text(mut p, " · pointer valid until ")
-                        html.time(mut p, fn(mut a) {
-                            html.attr(mut a, Datetime, cell.valid_until)
-                        }, fn(mut tm) {
-                            html.text(mut tm, cell.valid_until_label)
-                        })
-                    }
-                })
-            })
+    html.section(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, im_cell_class(cell))
+            html.data(mut a, DATA_LABEL, cell.label)
+            html.data(mut a, DATA_TAG, cell.tag)
+            html.data(
+                mut a,
+                DATA_AVAILABLE,
+                if cell.available {
+                    "true"
+                } else {
+                    "false"
+                },
+            )
             if string.byte_len(cell.valid_until) > 0 {
-                render_im_unavailable(mut s, cell.expired_reason, true)
+                html.data(mut a, DATA_VALID_UNTIL, cell.valid_until)
             }
-        } else {
-            render_im_unavailable(mut s, cell.reason, false)
-        }
-        if cell.os == "wsl" {
-            html.p(mut s, fn(mut a) {
-                html.class(mut a, "im-caveat")
-            }, fn(mut p) {
-                html.text(mut p, m.wsl_caveat)
-                html.text(mut p, " ")
-                html.a_text(mut p, fn(mut a) {
-                    set_href_safe(mut a, "/docs/faq/#ubuntu-on-wsl2")
-                }, "WSL2 steps in the FAQ")
-            })
-        }
-    })
+        },
+        fn(mut s) {
+            html.h3(
+                mut s,
+                fn(mut a) {
+                    html.class(mut a, "im-h")
+                },
+                fn(mut t) {
+                    html.span_text(
+                        mut t,
+                        fn(mut a) {
+                            html.class(mut a, "im-h-txt")
+                        },
+                        if cell.available {
+                            "Run this command"
+                        } else {
+                            "Not available"
+                        },
+                    )
+                    html.span_text(
+                        mut t,
+                        fn(mut a) {
+                            html.class(mut a, "sr-only")
+                        },
+                        cell.label,
+                    )
+                },
+            )
+            if cell.available {
+                html.div(
+                    mut s,
+                    fn(mut a) {
+                        html.data(mut a, DATA_IM_LIVE, "")
+                    },
+                    fn(mut live) {
+                        if cell.os == "wsl" {
+                            html.p_text(
+                                mut live,
+                                fn(mut a) {
+                                    html.class(mut a, "im-step")
+                                },
+                                m.wsl_step,
+                            )
+                            render_code_card(mut live, m.wsl_code)
+                            html.p_text(
+                                mut live,
+                                fn(mut a) {
+                                    html.class(mut a, "im-step")
+                                },
+                                "Then run this command in the Ubuntu shell:",
+                            )
+                        }
+                        if let Some(card) = cell.code {
+                            render_code_card(mut live, card)
+                        }
+                        html.p(
+                            mut live,
+                            fn(mut a) {
+                                html.class(mut a, "im-check")
+                            },
+                            fn(mut p) {
+                                html.text(mut p, "Check the install: ")
+                                html.code_text(mut p, html.plain, cell.check)
+                                html.text(mut p, " prints ")
+                                html.code_text(mut p, html.plain, cell.expect)
+                                html.text(
+                                    mut p,
+                                    " on its first line, followed by the toolchain's provenance digests.",
+                                )
+                            },
+                        )
+                        html.p(
+                            mut live,
+                            fn(mut a) {
+                                html.class(mut a, "im-note")
+                            },
+                            fn(mut p) {
+                                render_inlines(mut p, cell.note)
+                            },
+                        )
+                        html.p(
+                            mut live,
+                            fn(mut a) {
+                                html.class(mut a, "im-prov")
+                            },
+                            fn(mut p) {
+                                html.text(mut p, cell.source)
+                                html.text(mut p, " · SHA-256 ")
+                                html.code_text(
+                                    mut p,
+                                    fn(mut a) {
+                                        html.class(mut a, "w")
+                                    },
+                                    cell.digest,
+                                )
+                                if string.byte_len(cell.valid_until) > 0 {
+                                    html.text(mut p, " · pointer valid until ")
+                                    html.time(
+                                        mut p,
+                                        fn(mut a) {
+                                            html.attr(mut a, Datetime, cell.valid_until)
+                                        },
+                                        fn(mut tm) {
+                                            html.text(mut tm, cell.valid_until_label)
+                                        },
+                                    )
+                                }
+                            },
+                        )
+                    },
+                )
+                if string.byte_len(cell.valid_until) > 0 {
+                    render_im_unavailable(mut s, cell.expired_reason, true)
+                }
+            } else {
+                render_im_unavailable(mut s, cell.reason, false)
+            }
+            if cell.os == "wsl" {
+                html.p(
+                    mut s,
+                    fn(mut a) {
+                        html.class(mut a, "im-caveat")
+                    },
+                    fn(mut p) {
+                        html.text(mut p, m.wsl_caveat)
+                        html.text(mut p, " ")
+                        html.a_text(
+                            mut p,
+                            fn(mut a) {
+                                set_href_safe(mut a, "/docs/faq/#ubuntu-on-wsl2")
+                            },
+                            "WSL2 steps in the FAQ",
+                        )
+                    },
+                )
+            }
+        },
+    )
 }
 
 pub fn render_install_matrix(mut h: html.Writer, m: model.InstallMatrix) {
-    html.div(mut h, fn(mut a) {
-        html.class(mut a, "im")
-        html.data(mut a, DATA_IM, "")
-    }, fn(mut im) {
-        render_im_row(mut im, m, "build")
-        render_im_row(mut im, m, "os")
-        render_im_row(mut im, m, "arch")
-        render_im_row(mut im, m, "method")
-        html.p(mut im, fn(mut a) {
-            html.class(mut a, "sr-only")
-            html.role(mut a, ROLE_STATUS)
-            html.aria(mut a, ARIA_LIVE, "polite")
-            html.data(mut a, DATA_IM_STATUS, "")
-        }, html.empty)
-        html.div(mut im, fn(mut a) {
-            html.class(mut a, "im-cells")
-        }, fn(mut cs) {
-            for cell in m.cells {
-                render_im_cell(mut cs, m, cell)
-            }
-        })
-        html.p(mut im, fn(mut a) {
-            html.class(mut a, "im-verified")
-        }, fn(mut p) {
-            html.text(mut p, "Commands verified against the signed release catalog and GitHub on ")
-            html.time(mut p, fn(mut a) {
-                html.attr(mut a, Datetime, m.resolved_at)
-            }, fn(mut tm) {
-                html.text(mut tm, m.resolved_label)
-            })
-            html.text(mut p, ".")
-        })
-        html.h3_text(mut im, fn(mut a) {
-            html.class(mut a, "im-sub")
-        }, "Not available yet")
-        html.ul(mut im, fn(mut a) {
-            html.class(mut a, "im-gaps")
-        }, fn(mut ul) {
-            for g in m.gaps {
-                html.li(mut ul, html.plain, fn(mut li) {
-                    html.strong(mut li, html.plain, fn(mut st) {
-                        html.text(mut st, g.build)
-                        html.text(mut st, ", ")
-                        html.text(mut st, g.target)
-                    })
-                    html.text(mut li, ". ")
-                    html.text(mut li, g.reason)
-                })
-            }
-        })
-        html.h3_text(mut im, fn(mut a) {
-            html.class(mut a, "im-sub")
-        }, "Editor support")
-        html.div(mut im, fn(mut a) {
-            html.class(mut a, "im-editors")
-        }, fn(mut g) {
-            for e in m.editors {
-                html.a(mut g, fn(mut a) {
-                    html.class(mut a, "nav-card")
-                    set_href_safe(mut a, e.href)
-                }, fn(mut c) {
-                    html.span_text(mut c, fn(mut a) {
-                        html.class(mut a, "title")
-                    }, e.label)
-                    html.span_text(mut c, fn(mut a) {
-                        html.class(mut a, "sub")
-                    }, e.sub)
-                })
-            }
-        })
-    })
+    html.div(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "im")
+            html.data(mut a, DATA_IM, "")
+        },
+        fn(mut im) {
+            render_im_row(mut im, m, "build")
+            render_im_row(mut im, m, "os")
+            render_im_row(mut im, m, "arch")
+            render_im_row(mut im, m, "method")
+            html.p(
+                mut im,
+                fn(mut a) {
+                    html.class(mut a, "sr-only")
+                    html.role(mut a, ROLE_STATUS)
+                    html.aria(mut a, ARIA_LIVE, "polite")
+                    html.data(mut a, DATA_IM_STATUS, "")
+                },
+                html.empty,
+            )
+            html.div(
+                mut im,
+                fn(mut a) {
+                    html.class(mut a, "im-cells")
+                },
+                fn(mut cs) {
+                    for cell in m.cells {
+                        render_im_cell(mut cs, m, cell)
+                    }
+                },
+            )
+            html.p(
+                mut im,
+                fn(mut a) {
+                    html.class(mut a, "im-verified")
+                },
+                fn(mut p) {
+                    html.text(
+                        mut p,
+                        "Commands verified against the signed release catalog and GitHub on ",
+                    )
+                    html.time(
+                        mut p,
+                        fn(mut a) {
+                            html.attr(mut a, Datetime, m.resolved_at)
+                        },
+                        fn(mut tm) {
+                            html.text(mut tm, m.resolved_label)
+                        },
+                    )
+                    html.text(mut p, ".")
+                },
+            )
+            html.h3_text(
+                mut im,
+                fn(mut a) {
+                    html.class(mut a, "im-sub")
+                },
+                "Not available yet",
+            )
+            html.ul(
+                mut im,
+                fn(mut a) {
+                    html.class(mut a, "im-gaps")
+                },
+                fn(mut ul) {
+                    for g in m.gaps {
+                        html.li(
+                            mut ul,
+                            html.plain,
+                            fn(mut li) {
+                                html.strong(
+                                    mut li,
+                                    html.plain,
+                                    fn(mut st) {
+                                        html.text(mut st, g.build)
+                                        html.text(mut st, ", ")
+                                        html.text(mut st, g.target)
+                                    },
+                                )
+                                html.text(mut li, ". ")
+                                html.text(mut li, g.reason)
+                            },
+                        )
+                    }
+                },
+            )
+            html.h3_text(
+                mut im,
+                fn(mut a) {
+                    html.class(mut a, "im-sub")
+                },
+                "Editor support",
+            )
+            html.div(
+                mut im,
+                fn(mut a) {
+                    html.class(mut a, "im-editors")
+                },
+                fn(mut g) {
+                    for e in m.editors {
+                        html.a(
+                            mut g,
+                            fn(mut a) {
+                                html.class(mut a, "nav-card")
+                                set_href_safe(mut a, e.href)
+                            },
+                            fn(mut c) {
+                                html.span_text(
+                                    mut c,
+                                    fn(mut a) {
+                                        html.class(mut a, "title")
+                                    },
+                                    e.label,
+                                )
+                                html.span_text(
+                                    mut c,
+                                    fn(mut a) {
+                                        html.class(mut a, "sub")
+                                    },
+                                    e.sub,
+                                )
+                            },
+                        )
+                    }
+                },
+            )
+        },
+    )
 }

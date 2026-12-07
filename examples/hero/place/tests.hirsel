@@ -17,8 +17,12 @@ fn a_note_survives_a_power_cut_then_expires(tasks: Tasks) -> Result[(), store.Er
 }
 
 // hero:end
-fn open(tasks: Tasks, d: Dir, time: Clock, mode: store.Mode) -> Result[(store.Db, Notes),
-    store.Error] waits {
+fn open(
+    tasks: Tasks,
+    d: Dir,
+    time: Clock,
+    mode: store.Mode,
+) -> Result[(store.Db, Notes), store.Error] waits {
     let options = store.writer_opening(Directory, 67108864u64, store.default_settings())
     let mut db = store.open(tasks, d, time, provide.random(7u64), options)?
     let notes = store.bind_declaration(mut db, mode, schema)?
@@ -26,15 +30,23 @@ fn open(tasks: Tasks, d: Dir, time: Clock, mode: store.Mode) -> Result[(store.Db
 }
 
 // Saves a note as note 1 and waits until the commit is on disk.
-fn save_and_sync(tasks: Tasks, d: Dir, time: Clock, take note: Note) -> Result[(),
-    store.Error] waits {
+fn save_and_sync(
+    tasks: Tasks,
+    d: Dir,
+    time: Clock,
+    take note: Note,
+) -> Result[(), store.Error] waits {
     let (take opened, notes) = open(tasks, d, time, Migrate)?
     let mut db = take opened
-    let saved = store.run(mut db, None, (notes, take note), fn(mut tx, env) -> Result[(),
-        store.Error] {
-        let local = store.Caller(issuer: 2u8, subject: b"local")
-        Ok(result.unwrap(save(mut tx, env.0, local, (1u32, clone(env.1)))))
-    })?
+    let saved = store.run(
+        mut db,
+        None,
+        (notes, take note),
+        fn(mut tx, env) -> Result[(), store.Error] {
+            let local = store.Caller(issuer: 2u8, subject: b"local")
+            Ok(result.unwrap(save(mut tx, env.0, local, (1u32, clone(env.1)))))
+        },
+    )?
     let Committed(done) = saved else {
         fail("the save did not commit")
     }

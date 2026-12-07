@@ -19,8 +19,10 @@ pub fn default_csp() -> String {
     }
     let mut s = string.from("default-src 'none'; script-src 'self' 'sha256-")
     std.base64.encode(mut s, digest_bytes)
-    string.push(mut s,
-        "' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+    string.push(
+        mut s,
+        "' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+    )
     take s
 }
 
@@ -150,8 +152,10 @@ pub fn parse_rules(source: String) -> Result[List[Rule], String] {
         if n == 0 {
             return Error(problem(number, "a field before any path pattern"))
         }
-        let added = Field(name: string.from(string.trim_ascii(name)),
-            value: string.from(string.trim_ascii(value)))
+        let added = Field(
+            name: string.from(string.trim_ascii(name)),
+            value: string.from(string.trim_ascii(value)),
+        )
         list.push(mut rules[n - 1].fields, take added)
     }
     Ok(take rules)
@@ -359,8 +363,10 @@ pub fn load(root: Dir) -> Result[Site, String] waits {
                 Ok(()) => {},
                 Error(_) => return Error(failed("cannot read UTF-8:", entry.name)),
             }
-            let fmt_res: Result[std.json.Format[model.SiteData], std.json.TypedError] =
-                std.json.typed()
+            let fmt_res: Result[
+                std.json.Format[model.SiteData],
+                std.json.TypedError,
+            ] = std.json.typed()
             let fmt = match take fmt_res {
                 Ok(take f) => take f,
                 Error(_) => return Error(string.from("cannot build SiteData JSON format")),
@@ -386,8 +392,12 @@ pub fn load(root: Dir) -> Result[Site, String] waits {
         let asset = Asset(body: arc.new(take body), media: media_type(entry.name))
         map.insert(mut files, string.from(entry.name), take asset)
     }
-    Ok(Site(files: take files, rules: take rules, data: take site_data,
-        not_found: arc.new(take not_found)))
+    Ok(Site(
+        files: take files,
+        rules: take rules,
+        data: take site_data,
+        not_found: arc.new(take not_found),
+    ))
 }
 
 fn failed(what: String, path: String) -> String {
@@ -418,10 +428,16 @@ fn replace_field(mut fields: List[Field], name: String, take value: String) {
     list.push(mut fields, Field(name: string.from(name), value: take value))
 }
 
-fn set_field(mut reply: std.http.Response, name: String, value: String) -> Result[(),
-    std.http.HandlerError] {
-    std.http.header(mut reply, std.http.copy_bytes(string.as_bytes(name)),
-        std.http.copy_bytes(string.as_bytes(value)))
+fn set_field(
+    mut reply: std.http.Response,
+    name: String,
+    value: String,
+) -> Result[(), std.http.HandlerError] {
+    std.http.header(
+        mut reply,
+        std.http.copy_bytes(string.as_bytes(name)),
+        std.http.copy_bytes(string.as_bytes(value)),
+    )
 }
 
 fn plain(status: u16, body: String) -> Result[std.http.Response, std.http.HandlerError] {
@@ -449,8 +465,9 @@ pub fn markdown_alternate(fields: List[Field]) -> Option[String] {
     let Some(link) = field_value(fields, "Link") else {
         return None
     }
-    if !string.starts_with(link, "</") || !string.contains(link, "rel=\"alternate\"") ||
-        !string.contains(link, "type=\"text/markdown\"") {
+    if !string.starts_with(link, "</")
+        || !string.contains(link, "rel=\"alternate\"")
+        || !string.contains(link, "type=\"text/markdown\"") {
         return None
     }
     let Some(close) = string.find(link, 1u64, ">") else {
@@ -667,14 +684,16 @@ pub fn respond(req: std.http.Request, s: Site) -> Result[std.http.Response, std.
 
 /// The styled 404 page: never cached, with the path's `_headers` fields other than its
 /// media type and cache policy.
-fn not_found_reply(s: Site, found: List[Field]) -> Result[std.http.Response,
-    std.http.HandlerError] {
+fn not_found_reply(
+    s: Site,
+    found: List[Field],
+) -> Result[std.http.Response, std.http.HandlerError] {
     let mut reply = std.http.response_shared(404, arc.share(s.not_found), false)?
     set_field(mut reply, "Content-Type", "text/html; charset=utf-8")?
     set_field(mut reply, "Cache-Control", "no-store")?
     for f in found {
-        if !string.eq_ignore_case(f.name, "Content-Type") &&
-            !string.eq_ignore_case(f.name, "Cache-Control") {
+        if !string.eq_ignore_case(f.name, "Content-Type")
+            && !string.eq_ignore_case(f.name, "Cache-Control") {
             set_field(mut reply, f.name, f.value)?
         }
     }
@@ -684,13 +703,21 @@ fn not_found_reply(s: Site, found: List[Field]) -> Result[std.http.Response,
     Ok(take reply)
 }
 
-fn page(req: std.http.Request, scratch: Region, mut out: std.http.Responder, s: Site) -> Result[
-    std.http.Outcome, std.http.HandlerError] {
+fn page(
+    req: std.http.Request,
+    scratch: Region,
+    mut out: std.http.Responder,
+    s: Site,
+) -> Result[std.http.Outcome, std.http.HandlerError] {
     Ok(Reply(respond(req, s)?))
 }
 
-fn health(req: std.http.Request, scratch: Region, mut out: std.http.Responder, s: Site) -> Result[
-    std.http.Outcome, std.http.HandlerError] {
+fn health(
+    req: std.http.Request,
+    scratch: Region,
+    mut out: std.http.Responder,
+    s: Site,
+) -> Result[std.http.Outcome, std.http.HandlerError] {
     let mut reply = plain(200, "ok\n")?
     set_field(mut reply, "Cache-Control", "no-store")?
     set_field(mut reply, "X-Content-Type-Options", "nosniff")?
@@ -698,8 +725,12 @@ fn health(req: std.http.Request, scratch: Region, mut out: std.http.Responder, s
     Ok(Reply(take reply))
 }
 
-fn ds_runtime(req: std.http.Request, scratch: Region, mut out: std.http.Responder, s: Site) ->
-    Result[std.http.Outcome, std.http.HandlerError] {
+fn ds_runtime(
+    req: std.http.Request,
+    scratch: Region,
+    mut out: std.http.Responder,
+    s: Site,
+) -> Result[std.http.Outcome, std.http.HandlerError] {
     let mut reply = datastar.module_reply(Runtime)?
     set_field(mut reply, "Cache-Control", "public, max-age=31536000, immutable")?
     set_field(mut reply, "X-Content-Type-Options", "nosniff")?
@@ -707,8 +738,12 @@ fn ds_runtime(req: std.http.Request, scratch: Region, mut out: std.http.Responde
     Ok(Reply(take reply))
 }
 
-fn ds_register(req: std.http.Request, scratch: Region, mut out: std.http.Responder, s: Site) ->
-    Result[std.http.Outcome, std.http.HandlerError] {
+fn ds_register(
+    req: std.http.Request,
+    scratch: Region,
+    mut out: std.http.Responder,
+    s: Site,
+) -> Result[std.http.Outcome, std.http.HandlerError] {
     let mut reply = datastar.module_reply(Registration)?
     set_field(mut reply, "Cache-Control", "public, max-age=31536000, immutable")?
     set_field(mut reply, "X-Content-Type-Options", "nosniff")?
@@ -716,8 +751,12 @@ fn ds_register(req: std.http.Request, scratch: Region, mut out: std.http.Respond
     Ok(Reply(take reply))
 }
 
-fn ds_check(req: std.http.Request, scratch: Region, mut out: std.http.Responder, s: Site) -> Result[
-    std.http.Outcome, std.http.HandlerError] {
+fn ds_check(
+    req: std.http.Request,
+    scratch: Region,
+    mut out: std.http.Responder,
+    s: Site,
+) -> Result[std.http.Outcome, std.http.HandlerError] {
     let qid = get_query_param(req, "qid")
     let choice_s = get_query_param(req, "choice")
     let parsed_choice: Result[u64, ParseError] = int.parse(choice_s)
@@ -727,9 +766,14 @@ fn ds_check(req: std.http.Request, scratch: Region, mut out: std.http.Responder,
     }
     match s.data {
         Some(d) => {
-            let mut reply = datastar.elements_reply(200u16, datastar.patch_options(), fn(mut h) {
-                pages.render_check_feedback(mut h, d, qid, choice)
-            }) ?=> map_patch_err
+            let mut reply = datastar.elements_reply(
+                200u16,
+                datastar.patch_options(),
+                fn(mut h) {
+                    pages.render_check_feedback(mut h, d, qid, choice)
+                },
+            )
+                ?=> map_patch_err
             set_field(mut reply, "X-Content-Type-Options", "nosniff")?
             set_field(mut reply, "Content-Security-Policy", API_CSP)?
             Ok(Reply(take reply))
@@ -738,14 +782,23 @@ fn ds_check(req: std.http.Request, scratch: Region, mut out: std.http.Responder,
     }
 }
 
-fn ds_release(req: std.http.Request, scratch: Region, mut out: std.http.Responder, s: Site) ->
-    Result[std.http.Outcome, std.http.HandlerError] {
+fn ds_release(
+    req: std.http.Request,
+    scratch: Region,
+    mut out: std.http.Responder,
+    s: Site,
+) -> Result[std.http.Outcome, std.http.HandlerError] {
     let ch = get_query_param(req, "ch")
     match s.data {
         Some(d) => {
-            let mut reply = datastar.elements_reply(200u16, datastar.patch_options(), fn(mut h) {
-                pages.render_release_panel(mut h, d.releases, ch)
-            }) ?=> map_patch_err
+            let mut reply = datastar.elements_reply(
+                200u16,
+                datastar.patch_options(),
+                fn(mut h) {
+                    pages.render_release_panel(mut h, d.releases, ch)
+                },
+            )
+                ?=> map_patch_err
             set_field(mut reply, "X-Content-Type-Options", "nosniff")?
             set_field(mut reply, "Content-Security-Policy", API_CSP)?
             Ok(Reply(take reply))
@@ -754,8 +807,12 @@ fn ds_release(req: std.http.Request, scratch: Region, mut out: std.http.Responde
     }
 }
 
-fn ds_theme(req: std.http.Request, scratch: Region, mut out: std.http.Responder, s: Site) -> Result[
-    std.http.Outcome, std.http.HandlerError] {
+fn ds_theme(
+    req: std.http.Request,
+    scratch: Region,
+    mut out: std.http.Responder,
+    s: Site,
+) -> Result[std.http.Outcome, std.http.HandlerError] {
     let mode = get_query_param(req, "mode")
     let theme = if mode == "dark" {
         "dark"
@@ -777,12 +834,14 @@ pub fn routes() -> Option[std.router.Router[Site]] {
     if let Error(_) = std.router.add(mut b, "GET", "/healthz", std.router.raw(health)) {
         return None
     }
-    if let Error(_) = std.router.add(mut b, "GET", "/datastar/datastar-rocket.js",
-        std.router.raw(ds_runtime)) {
+    if let Error(
+        _,
+    ) = std.router.add(mut b, "GET", "/datastar/datastar-rocket.js", std.router.raw(ds_runtime)) {
         return None
     }
-    if let Error(_) = std.router.add(mut b, "GET", "/datastar/register.js",
-        std.router.raw(ds_register)) {
+    if let Error(
+        _,
+    ) = std.router.add(mut b, "GET", "/datastar/register.js", std.router.raw(ds_register)) {
         return None
     }
     if let Error(_) = std.router.add(mut b, "GET", "/_ds/check", std.router.raw(ds_check)) {

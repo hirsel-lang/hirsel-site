@@ -4,9 +4,18 @@ pkg_v1.Package(
     min_hirsel: "0.4.4",
     charge: ChargeV1,
     sources: [("main.hirsel", "main")],
-    dependencies: [("decimal", Published(package: "hirsel.ai/decimal", major: 1,
-        root: "sha256:2bcf0023b294eee8f0e63d5a918d84ac9ce6881f86f99d57cd96a37e6e33cc82",
-        locator: Registry("https://pkg.hirsel.ai"), authority: [])), ("std", Toolchain(
-        package: "std", major: 1, authority: []))],
+    dependencies: [
+        (
+            "decimal",
+            Published(
+                package: "hirsel.ai/decimal",
+                major: 1,
+                root: "sha256:2bcf0023b294eee8f0e63d5a918d84ac9ce6881f86f99d57cd96a37e6e33cc82",
+                locator: Registry("https://pkg.hirsel.ai"),
+                authority: [],
+            ),
+        ),
+        ("std", Toolchain(package: "std", major: 1, authority: [])),
+    ],
     program: Some(Program(grants: Some([Stdout]))),
 )
