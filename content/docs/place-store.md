@@ -37,7 +37,7 @@ fn save_note(mut tx: store.Tx, tables: Tables, caller: runner.Caller, take edit:
 }
 ```
 
-In `register`, insert the following after `runner.allow_bucket_cutover(mut entries)` and keep the existing registrations. The last two arguments set the handler's byte and step budgets.
+Inside `register`, add this statement before the existing handler and query registrations. The last two arguments set the handler's byte and step budgets.
 
 ```text
 runner.transact_recovered(mut entries, code.describe(save_note), 65536u64,

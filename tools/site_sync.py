@@ -29,7 +29,7 @@ import site_data
 import site_routes
 from docs_edition import EDITIONS, tag_key
 from site_checks import render_cli_status
-from site_routes import ORIGIN, Manifest, Route, expand_site_source, release_banner, resolve_doc_link
+from site_routes import ORIGIN, Manifest, Route, bootstrap_tag, expand_site_source, release_banner, resolve_doc_link
 
 GITHUB = "https://github.com/hirsel-lang/hirsel/"
 
@@ -133,13 +133,15 @@ def llms_header(man: Manifest, content: site_data.Content) -> str:
 
 > Good fences make fast systems.
 
-Hirsel unifies the language, database, actor runtime, deterministic simulator and deployment fleet under one compiler and one capability model. It compiles fast, runs at Rust-class speed and frees memory without a garbage collector. A Place keeps durable tables, typed endpoints, live queries, scheduled jobs and authority checks in one program. Store supports S3-backed archival and point-in-time restore. Deterministic replay applies to the same build with the same inputs and limits. Native Foreign code and runs ended by a run stop fall outside that guarantee.
+Hirsel unifies the language, database, actor runtime, deterministic simulator and deployment fleet under one compiler and one capability model. It compiles fast, runs at Rust-class speed and frees memory without a garbage collector. A Place keeps durable tables, typed endpoints, live queries, scheduled jobs and authority checks in one program.
+
+Store supports S3-backed archival and point-in-time restore. Deterministic replay applies to the same build with the same inputs and limits. Native Foreign code and runs ended by a run stop fall outside that guarantee.
 
 **Authority rule:** Always run `hirsel explain primer` from your installed binary as the exact authority for your installed version. Use `hirsel explain RULE` for any diagnostic rule ID and `hirsel inspect --core --interface` / `hirsel inspect --std --interface` for exact function signatures. {tag_note}
 
 ## Quick start
 
-The Place quickstart needs `v0.4.4-pre` or later. Follow the [install guide]({ORIGIN}/docs/install/) for the Linux x86_64 and ARM64 GitHub archives.
+Use `v0.4.4-pre` for this Place example. In the [install selector]({ORIGIN}/docs/install/), choose a Linux x86-64 or ARM64 Homebrew or tarball command for that version.
 
 ```sh
 hirsel new app --place
@@ -147,6 +149,8 @@ cd app
 hirsel test
 hirsel dev
 ```
+
+Open the loopback sign-in link printed by `hirsel dev` and save a note.
 
 ## Docs
 
@@ -160,7 +164,7 @@ hirsel dev
 - [Blog]({ORIGIN}/blog/): notes on Hirsel's language, compiler, runtime, and the systems built with it; every post has a Markdown alternate (listed below)
 - [Full agent bundle (llms-full.txt)]({ORIGIN}/llms-full.txt): single-file bundle containing intro, primer, cookbook, std API index, and agent skill
 - [Agent skill (SKILL.md)]({GITHUB}blob/{ref}/skills/hirsel/SKILL.md): iterative check/explain/inspect workflow for coding agents
-- [Install script]({ORIGIN}/install.sh): release installer for Linux x86_64 and macOS on Apple Silicon
+- [Install script]({ORIGIN}/install.sh): hosted `{bootstrap_tag()}` installer for standalone projects on Linux x86-64 and macOS 26+ on Apple Silicon
 
 ## Versions
 

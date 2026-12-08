@@ -10,6 +10,8 @@ Choose a build, your platform and an install method to get the exact command. Ev
 
 ## Your first project
 
+The hosted `{{bootstrap_tag}}` installer supports this standalone project.
+
 `hirsel new` scaffolds a package with `hirsel.hcfg`, `main.hirsel` and `tests.hirsel`:
 
 ```sh
@@ -22,7 +24,9 @@ hirsel build --release --set build.root_limit=67108864 -o hello
 
 ## Your first Place
 
-Use Hirsel `v0.4.4-pre` or later for this example. Run `hirsel new app --place` to create a Place with a durable notes table, a live browser view, a local issuer for sign-in and tests. The `hirsel dev` command generates the browser SDK and prints a loopback sign-in link.
+Use `v0.4.4-pre` for this Place example. In the selector, choose a Linux x86-64 or ARM64 Homebrew or tarball command for that version.
+
+Run `hirsel new app --place` to create a Place with a durable notes table, a live browser view, a local issuer for sign-in and tests. The `hirsel dev` command generates the browser SDK.
 
 ```sh
 hirsel new app --place
@@ -31,9 +35,11 @@ hirsel test
 hirsel dev
 ```
 
+Open the loopback sign-in link printed by `hirsel dev` and save a note.
+
 ## Hosted installer options
 
-Use these options with the hosted `{{bootstrap_tag}}` installer.
+Use these options when installing `{{bootstrap_tag}}` for standalone projects.
 
 ```sh
 # Custom install directory (default: $HOME/.hirsel)

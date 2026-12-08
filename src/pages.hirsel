@@ -1173,7 +1173,7 @@ fn render_hero(mut h: html.Writer, hero: model.HomeHero) {
                                     } else {
                                         html.text(
                                             mut nt,
-                                            "The test saves a note and waits until it is on disk, cuts power to a simulated disk at a seeded point, reopens the store, then moves a simulated clock past the note’s expiry. Same seed, same result, every run.",
+                                            "The test saves a note and waits until it is on disk, cuts power to a simulated disk at a seeded point, reopens the store, then moves a simulated clock past the note’s expiry. With this build and these limits, the test repeats the same simulated disk failure for a given seed.",
                                         )
                                     }
                                 },
@@ -1203,13 +1203,12 @@ fn render_hero(mut h: html.Writer, hero: model.HomeHero) {
                             html.code_text(mut p, html.plain, "hirsel audit")
                             html.text(
                                 mut p,
-                                " reads the locked dependency graph and lists, for every function a package exports, the kinds of authority it can reach: files, network, clocks, processes. For ",
+                                " lists the kinds of authority each non-toolchain dependency can reach. All reported kinds for ",
                             )
                             html.code_text(mut p, html.plain, "hirsel.ai/decimal@1.0.0")
-                            html.text(
-                                mut p,
-                                " every list is empty, so the verdict is pure: it computes, and can do nothing else.",
-                            )
+                            html.text(mut p, " are empty, so this audit reports ")
+                            html.code_text(mut p, html.plain, "pure")
+                            html.text(mut p, ".")
                         },
                     )
                     blocks.render_code_card(mut au, hero.audit)
@@ -1217,10 +1216,7 @@ fn render_hero(mut h: html.Writer, hero: model.HomeHero) {
                         mut au,
                         html.plain,
                         fn(mut p) {
-                            html.text(
-                                mut p,
-                                "A reviewer, or an agent choosing a library, can accept a pure package without reading its source, and a package that reaches authority names exactly which. The answer comes from the compiled code, not from a description someone wrote.",
-                            )
+                            html.text(mut p, "Use the report to review dependency authority.")
                         },
                     )
                 },
@@ -1265,7 +1261,7 @@ fn render_hero(mut h: html.Writer, hero: model.HomeHero) {
                                 fn(mut w) {
                                     html.text(
                                         mut w,
-                                        "The authority each locked dependency can reach.",
+                                        "The authority each locked non-toolchain dependency can reach.",
                                     )
                                 },
                             )
@@ -1287,7 +1283,7 @@ fn render_hero(mut h: html.Writer, hero: model.HomeHero) {
                             )
                             loop_step(
                                 mut ol,
-                                "hirsel build / up",
+                                "hirsel build",
                                 fn(mut w) {
                                     timing(mut w, hero.timings.cli_build, "CLI")
                                 },
@@ -1295,18 +1291,18 @@ fn render_hero(mut h: html.Writer, hero: model.HomeHero) {
                                     html.code_text(mut w, html.plain, "hirsel build --release")
                                     html.text(
                                         mut w,
-                                        " gives a native binary to run anywhere. A Place ships through Fleet: ",
+                                        " produces a binary for the selected target. To host a Place, install a compatible host with ",
                                     )
                                     html.code_text(mut w, html.plain, "sudo hirsel up")
-                                    html.text(mut w, " installs a host and founds a Fleet, ")
-                                    html.code_text(
+                                    html.text(mut w, " and follow ")
+                                    html.a_text(
                                         mut w,
-                                        html.plain,
-                                        "sudo hirsel up --join <hj1_…>",
+                                        fn(mut a) {
+                                            blocks.set_href_safe(mut a, "/docs/v0.4.4-pre/deploy/")
+                                        },
+                                        "Deploy a Place",
                                     )
-                                    html.text(mut w, " joins one, and ")
-                                    html.code_text(mut w, html.plain, "hirsel deploy")
-                                    html.text(mut w, " rolls the release out.")
+                                    html.text(mut w, " for its operator context and plan.")
                                 },
                             )
                         },
@@ -1322,7 +1318,7 @@ fn render_hero(mut h: html.Writer, hero: model.HomeHero) {
                                 "Wall time, median of 7 runs with a source edit before each, ",
                             )
                             html.text(mut p, hero.timings.measured_on)
-                            html.text(mut p, ". Every site build checks and tests ")
+                            html.text(mut p, ". The release image build checks and tests ")
                             html.a_text(
                                 mut p,
                                 fn(mut a) {
@@ -1330,7 +1326,7 @@ fn render_hero(mut h: html.Writer, hero: model.HomeHero) {
                                 },
                                 "these examples",
                             )
-                            html.text(mut p, " and re-runs the audit.")
+                            html.text(mut p, " and reruns the Decimal audit.")
                         },
                     )
                 },
