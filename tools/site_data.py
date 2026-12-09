@@ -1063,6 +1063,16 @@ def parse_markdown_blocks(
                     rows.append([{"numeric": False, "inlines": parse_inlines(c, ref, href_rewriter, sidenotes)} for c in split_row(lines[i].strip())])
                     i += 1
                 out.append(empty_block("table", headers=hdrs, rows=rows))
+                if sections:
+                    sec = sections[-1]
+                    seen = set(sec["terms"])
+                    key_cells = [*hdrs, *(row[0] for row in rows if row)]
+                    for cell in key_cells:
+                        for tok in re.findall(r"[A-Za-z0-9][A-Za-z0-9_./+-]*", inlines_plain(cell["inlines"])):
+                            low = tok.lower()
+                            if len(low) >= 2 and low not in seen:
+                                seen.add(low)
+                                sec["terms"].append(low)
                 continue
             # List, nested through ListItem.blocks: an item owns every following line indented
             # past its marker, and a nested list or code fence among them parses as its blocks.
@@ -1824,7 +1834,10 @@ def build_search_index(ref: str, docs: DocsBuild, content: "Content", blog_secs:
     def add_secs(pi: int, sections: list[dict], cat: str) -> None:
         for sec in sections:
             flags = 0
-            e.append([pi, sec["anchor"], sec["title"], excerpt(sec["text"]), "", flags, sec.get("rule_id", ""), ""])
+            ex = excerpt(sec["text"])
+            seen_in_head = set(re.findall(r"[A-Za-z0-9][A-Za-z0-9_./+-]*", (sec["title"] + " " + ex).lower()))
+            terms = " ".join(t for t in sec.get("terms", ()) if t not in seen_in_head)
+            e.append([pi, sec["anchor"], sec["title"], ex, terms, flags, sec.get("rule_id", ""), ""])
 
     by_section = {"docs": [], "std": [], "spec": []}
     for page in docs.pages:

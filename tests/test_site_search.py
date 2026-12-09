@@ -165,6 +165,16 @@ class SearchIndexLaws(unittest.TestCase):
         bootstrap_tag = (ROOT / "releases" / "bootstrap-tag").read_text(encoding="utf-8").strip()
         self.assertEqual(site_data_json["releases"]["latest_tag"], bootstrap_tag)
 
+    def test_comparison_tables_are_indexed_on_why(self):
+        why_terms = " ".join(
+            f"{title} {excerpt} {terms}".lower()
+            for url, _anchor, title, excerpt, terms, *_ in self.entries
+            if url == "/docs/why/"
+        )
+        for name in ("spacetimedb", "unison", "foundationdb"):
+            with self.subTest(name=name):
+                self.assertIn(name, why_terms)
+
 
 if __name__ == "__main__":
     unittest.main()
