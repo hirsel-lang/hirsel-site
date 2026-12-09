@@ -89,6 +89,20 @@ def smoke(base):
         assert b'href="/docs/language/"' in page
     print("Explicit and missing docs paths serve the styled no-store 404")
 
+    for path in ("/", "/blog/", "/docs/install/", "/gallery/"):
+        _, page = get(path)
+        image = re.search(rb'<meta property="og:image" content="(https://[^/"]+)(/[^"]+)"', page)
+        assert image, f"{path}: no absolute https og:image, so link unfurls show no card"
+        width = re.search(rb'<meta property="og:image:width" content="(\d+)"', page)
+        height = re.search(rb'<meta property="og:image:height" content="(\d+)"', page)
+        assert width and height, f"{path}: og:image has no declared size"
+        assert re.search(rb'<meta name="twitter:card" content="summary_large_image"', page), f"{path}: no twitter:card"
+        headers, card = get(image[2].decode())
+        assert headers.get_content_type() == "image/png" and card[:8] == b"\x89PNG\r\n\x1a\n", f"{image[2]!r} is not a PNG"
+        size = (int.from_bytes(card[16:20], "big"), int.from_bytes(card[20:24], "big"))
+        assert size == (int(width[1]), int(height[1])), f"{image[2]!r} is {size}, the head declares {width[1]}x{height[1]}"
+    print("Home, blog, docs and gallery name a served PNG social card of the declared size")
+
 
 def negotiate(base, page, alternate):
     """A negotiated page answers each request with the representation its Accept selects, in

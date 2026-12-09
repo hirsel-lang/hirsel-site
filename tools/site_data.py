@@ -44,6 +44,7 @@ from site_checks import laws as check_laws
 from site_checks import qid as check_qid
 from site_checks import render_cli_status
 import install_matrix
+import site_diagrams
 import site_routes
 from site_typography import smart_quotes, smart_quotes_html
 
@@ -321,6 +322,21 @@ def narrow_diagram_path(name: str) -> Path:
 def diagram_title(svg: str) -> str:
     m = re.search(r"<title>([^<]+)</title>", svg)
     return html.unescape(m.group(1).strip()) if m else ""
+
+
+def diagram_data(name: str, number: int, caption: list, *, wide: bool, hero: bool = False,
+                 enter_href: str = "", enter_aria: str = "", enter_badge: str = "") -> dict:
+    """The typed DiagramData for one diagram: its title (the alt text) and both intrinsic sizes."""
+    svg = diagram_path(name).read_text(encoding="utf-8")
+    narrow = narrow_diagram_path(name)
+    width, height = site_diagrams.size(svg)
+    narrow_width, narrow_height = site_diagrams.size(narrow.read_text(encoding="utf-8")) if narrow.is_file() else (0, 0)
+    return {
+        "number": number, "name": name, "title": diagram_title(svg) or name,
+        "width": width, "height": height, "narrow_width": narrow_width, "narrow_height": narrow_height,
+        "wide": wide, "hero": hero, "caption": caption,
+        "enter_href": enter_href, "enter_aria": enter_aria, "enter_badge": enter_badge,
+    }
 
 
 def gallery_images(page: GalleryPage) -> list[str]:
@@ -1007,19 +1023,8 @@ def parse_markdown_blocks(
             if dg_m := DIAGRAM_LINE_RE.match(s):
                 fig_no[0] += 1
                 dname, cap_s = dg_m.group(1), dg_m.group(2) or ""
-                svg_text = diagram_path(dname).read_text(encoding="utf-8")
-                dg_obj = {
-                    "number": fig_no[0],
-                    "name": dname,
-                    "title": diagram_title(svg_text) or dname,
-                    "has_narrow": narrow_diagram_path(dname).is_file(),
-                    "wide": True,
-                    "hero": False,
-                    "caption": parse_inlines(cap_s.strip() or diagram_title(svg_text), ref, href_rewriter, sidenotes),
-                    "enter_href": "",
-                    "enter_aria": "",
-                    "enter_badge": "",
-                }
+                cap_s = cap_s.strip() or diagram_title(diagram_path(dname).read_text(encoding="utf-8"))
+                dg_obj = diagram_data(dname, fig_no[0], parse_inlines(cap_s, ref, href_rewriter, sidenotes), wide=True)
                 out.append(empty_block("diagram", diagram=dg_obj))
                 i += 1
                 continue
@@ -2012,14 +2017,9 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
             elif vkind == "diagram":
                 fig_n += 1
                 dname = vis["name"]
-                svg_t = diagram_path(dname).read_text(encoding="utf-8")
-                dg_obj = {
-                    "number": fig_n, "name": dname, "title": diagram_title(svg_t) or dname,
-                    "has_narrow": narrow_diagram_path(dname).is_file(), "wide": False, "hero": False,
-                    "caption": parse_inlines(vis["caption"], ref),
-                    "enter_href": enter_href, "enter_aria": enter_label or m["title"],
-                    "enter_badge": f"{enter_label} →" if enter_href else "",
-                }
+                dg_obj = diagram_data(dname, fig_n, parse_inlines(vis["caption"], ref), wide=False,
+                                      enter_href=enter_href, enter_aria=enter_label or m["title"],
+                                      enter_badge=f"{enter_label} →" if enter_href else "")
             elif vkind == "code":
                 code_obj = make_code_card(vis["code"].strip("\n").splitlines(), vis.get("lang", "hirsel"), ts_parser, ts_query, f"gallery/{e.slug}", tolerant=True)
                 if vis.get("caption"):
@@ -2064,13 +2064,7 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
                 fc[0] += 1
                 if "diagram" in hero:
                     dname = hero["diagram"]
-                    svg_t = diagram_path(dname).read_text(encoding="utf-8")
-                    hero_dg = {
-                        "number": fc[0], "name": dname, "title": diagram_title(svg_t) or dname,
-                        "has_narrow": narrow_diagram_path(dname).is_file(), "wide": True, "hero": True,
-                        "caption": parse_inlines(hero["caption"], ref),
-                        "enter_href": "", "enter_aria": "", "enter_badge": "",
-                    }
+                    hero_dg = diagram_data(dname, fc[0], parse_inlines(hero["caption"], ref), wide=True, hero=True)
                 else:
                     p = resolve_image("blog", hero["src"])
                     w, h = image_size(p)
@@ -2181,10 +2175,11 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
             shutil.copyfile(img, dest)
         if diagrams:
             (out_dir / "diagrams").mkdir(parents=True, exist_ok=True)
+            tokens = site_diagrams.site_tokens()
             for name in sorted(diagrams):
-                shutil.copyfile(diagram_path(name), out_dir / "diagrams" / f"{name}.svg")
-                if narrow_diagram_path(name).is_file():
-                    shutil.copyfile(narrow_diagram_path(name), out_dir / "diagrams" / f"{name}.narrow.svg")
+                for source in (diagram_path(name), narrow_diagram_path(name)):
+                    if source.is_file():
+                        site_diagrams.write_built(source, out_dir / "diagrams", tokens)
 
         site_data = {
             "ref_name": ref,

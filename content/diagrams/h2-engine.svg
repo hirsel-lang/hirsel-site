@@ -6,7 +6,7 @@
 <rect x="24" y="24" width="160" height="50" rx="6"/>
 <rect x="272" y="24" width="176" height="50" rx="6"/>
 <rect x="536" y="24" width="160" height="50" rx="6"/>
-<rect x="240" y="160" width="240" height="96" rx="8" fill="#CB271F" stroke="none"/>
+<rect class="accent" x="240" y="160" width="240" height="96" rx="8"/>
 <path d="M184 49H270" marker-end="url(#h2-engine-arrow)"/>
 <path d="M448 49H534" marker-end="url(#h2-engine-arrow)"/>
 <path d="M330 74V158" marker-end="url(#h2-engine-arrow)"/>
@@ -14,22 +14,22 @@
 </g>
 <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="currentColor">
 <text x="36" y="46" font-weight="700">reader task</text>
-<text x="36" y="64" fill-opacity=".65">owns ReadHalf</text>
+<text class="mute" x="36" y="64">owns ReadHalf</text>
 <text x="284" y="46" font-weight="700">connection task</text>
-<text x="284" y="64" fill-opacity=".65">timers, streams</text>
+<text class="mute" x="284" y="64">timers, streams</text>
 <text x="548" y="46" font-weight="700">writer task</text>
-<text x="548" y="64" fill-opacity=".65">owns WriteHalf</text>
-<text x="190" y="42" fill-opacity=".65">chunks</text>
-<text x="454" y="42" fill-opacity=".65">out</text>
-<text x="24" y="108" fill-opacity=".65">conn: reaches Net · Clock · Tasks</text>
+<text class="mute" x="548" y="64">owns WriteHalf</text>
+<text class="mute" x="190" y="42">chunks</text>
+<text class="mute" x="454" y="42">out</text>
+<text class="mute" x="24" y="108">conn: reaches Net · Clock · Tasks</text>
 <text x="322" y="142" text-anchor="end">receive(bytes)</text>
 <text x="398" y="142">Event + out bytes</text>
-<text x="256" y="188" fill="#FBF8F1" font-weight="700">engine</text>
-<text x="256" y="210" fill="#FBF8F1">no authority</text>
-<text x="256" y="230" fill="#FBF8F1">every byte reserved at new</text>
-<text x="24" y="196" fill-opacity=".65">floods end in</text>
+<text class="on-accent" x="256" y="188" font-weight="700">engine</text>
+<text class="on-accent" x="256" y="210">no authority</text>
+<text class="on-accent" x="256" y="230">every byte reserved at new</text>
+<text class="mute" x="24" y="196">floods end in</text>
 <text x="24" y="216">ENHANCE_YOUR_CALM</text>
-<text x="500" y="196" fill-opacity=".65">DATA is a range of the</text>
-<text x="500" y="216" fill-opacity=".65">caller's input, not copied</text>
+<text class="mute" x="500" y="196">DATA is a range of the</text>
+<text class="mute" x="500" y="216">caller's input, not copied</text>
 </g>
 </svg>

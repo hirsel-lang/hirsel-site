@@ -6,7 +6,7 @@
 <rect x="20" y="100" width="200" height="44" rx="6"/>
 <rect x="20" y="160" width="200" height="44" rx="6"/>
 <rect x="20" y="222" width="200" height="66" rx="6" stroke-dasharray="4 4"/>
-<rect x="258" y="40" width="88" height="234" rx="8" fill="#CB271F" stroke="none"/>
+<rect class="accent" x="258" y="40" width="88" height="234" rx="8"/>
 <path d="M220 62H256" marker-end="url(#codecs-boundary-arrow)"/><path d="M220 122H256" marker-end="url(#codecs-boundary-arrow)"/><path d="M220 182H256" marker-end="url(#codecs-boundary-arrow)"/>
 <rect x="388" y="40" width="130" height="34" rx="6"/>
 <rect x="388" y="80" width="130" height="34" rx="6"/>
@@ -18,17 +18,17 @@
 <path d="M518 57H548M518 97H548M518 137H548M518 177H548M518 217H548M518 257H548" stroke-dasharray="2 3"/>
 </g>
 <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="currentColor">
-<text x="20" y="26" fill-opacity=".65">binds with authority: [Foreign]</text>
-<text x="388" y="26" fill-opacity=".65">package</text>
-<text x="552" y="26" fill-opacity=".65">native library</text>
+<text class="mute" x="20" y="26">binds with authority: [Foreign]</text>
+<text class="mute" x="388" y="26">package</text>
+<text class="mute" x="552" y="26">native library</text>
 <text x="32" y="67" font-weight="700">image_pipeline</text>
 <text x="32" y="127" font-weight="700">video_thumb</text>
 <text x="32" y="187" font-weight="700">video_transcode</text>
-<text x="32" y="242" fill-opacity=".65">no Foreign:</text>
+<text class="mute" x="32" y="242">no Foreign:</text>
 <text x="32" y="259">image_core</text>
 <text x="32" y="276">video_packager</text>
-<text x="272" y="152" fill="#FBF8F1" font-weight="700">Foreign</text>
-<text x="272" y="170" fill="#FBF8F1">grant</text>
+<text class="on-accent" x="272" y="152" font-weight="700">Foreign</text>
+<text class="on-accent" x="272" y="170">grant</text>
 <text x="400" y="62" font-weight="700">av1</text>
 <text x="400" y="102" font-weight="700">opus</text>
 <text x="400" y="142" font-weight="700">h264</text>

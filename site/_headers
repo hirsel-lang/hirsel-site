@@ -21,6 +21,9 @@
 /*.webp
   Cache-Control: public, max-age=86400, stale-while-revalidate=86400
 
+/diagrams/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=86400
+
 /favicon.*
   Cache-Control: public, max-age=86400, stale-while-revalidate=86400
 

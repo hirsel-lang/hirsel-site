@@ -27,6 +27,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
+import site_diagrams
 import site_routes
 from site_routes import GUIDES
 
@@ -1493,6 +1494,71 @@ def check_headers_csp() -> list[str]:
     return errs
 
 
+
+def check_diagram_sources() -> list[str]:
+    """Every source diagram is drawn in roles (tools/site_diagrams.py), never in colours."""
+    errs: list[str] = []
+    for path in sorted(site_diagrams.DIAGRAMS.glob("*.svg")):
+        errs.extend(site_diagrams.source_problems(f"content/diagrams/{path.name}", path.read_text(encoding="utf-8")))
+        if path.name.endswith(".narrow.svg") and not path.with_name(path.name.replace(".narrow.svg", ".svg")).is_file():
+            errs.append(f"content/diagrams/{path.name}: no wide drawing beside it")
+    return errs
+
+
+def check_built_diagrams(out_dir: Path) -> list[str]:
+    """Each built diagram ships in both themes, and its text reads at AA on its surface there."""
+    tokens = site_diagrams.site_tokens()
+    built = out_dir / "diagrams"
+    errs: list[str] = []
+    for light in sorted(p for p in built.glob("*.svg") if not p.name.endswith(".dark.svg")):
+        stem = light.name[: -len(".svg")]
+        for theme in site_diagrams.THEMES:
+            path = built / site_diagrams.built_name(stem, theme)
+            if not path.is_file():
+                errs.append(f"{out_dir.name}/diagrams/{path.name}: missing ({theme} drawing of {stem})")
+                continue
+            errs.extend(site_diagrams.built_problems(f"diagrams/{path.name}", path.read_text(encoding="utf-8"), tokens[theme], theme))
+    return errs
+
+
+SOCIAL_TAG_RE = re.compile(r'social_tag\(mut out, b"(?:property|name)", b"([a-z:_]+)", "?([^")]*)"?\)')
+
+
+def png_size(data: bytes) -> tuple[int, int] | None:
+    """A PNG's (width, height) from its IHDR chunk, or None when data is not a PNG."""
+    if data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
+        return None
+    return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+
+
+def check_social_card() -> list[str]:
+    """The preview image the page head names is a site PNG of the size the head declares."""
+    src = (ROOT / "src" / "layout.hirsel").read_text(encoding="utf-8")
+    m = re.search(r'SOCIAL_CARD_URL: String = "([^"]+)"', src)
+    if not m:
+        return ["src/layout.hirsel: no SOCIAL_CARD_URL"]
+    url = urlsplit(m.group(1))
+    if url.scheme != "https" or url.netloc != "hirsel.ai":
+        return [f"SOCIAL_CARD_URL {m.group(1)!r}: unfurlers need an absolute https://hirsel.ai URL"]
+    path = ROOT / "site" / url.path.lstrip("/")
+    if not path.is_file():
+        return [f"SOCIAL_CARD_URL {m.group(1)!r}: no site/{url.path.lstrip('/')}"]
+    size = png_size(path.read_bytes())
+    tags = dict(SOCIAL_TAG_RE.findall(src))
+    declared = (int(tags.get("og:image:width", "0")), int(tags.get("og:image:height", "0")))
+    errs: list[str] = []
+    if size is None:
+        errs.append(f"site/{path.name}: not a PNG")
+    elif size != declared:
+        errs.append(f"site/{path.name} is {size[0]}x{size[1]}; the head declares {declared[0]}x{declared[1]}")
+    for tag in ("og:image", "twitter:image"):
+        if tags.get(tag) != "SOCIAL_CARD_URL":
+            errs.append(f"src/layout.hirsel: write_social_meta does not write {tag} = SOCIAL_CARD_URL")
+    for tag in ("og:title", "og:description", "og:image:alt", "twitter:card"):
+        if not tags.get(tag):
+            errs.append(f"src/layout.hirsel: write_social_meta does not write {tag}")
+    return errs
+
 REGISTRY = "https://pkg.hirsel.ai"
 REGISTRY_ADD_RE = re.compile(r"\bhirsel add ([a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)+/[a-z0-9_]+)@([0-9A-Za-z.+-]+)")
 SEMVER_RE = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?")
@@ -1559,6 +1625,7 @@ def check_built_site(out_dir: Path, hirsel_repo: Path, hirsel: str) -> list[str]
         if data_tag != boot_tag:
             errs.append(f"site-data.json releases.latest_tag={data_tag!r} != releases/bootstrap-tag={boot_tag!r}")
     errs.extend(check_headers_csp())
+    errs.extend(check_built_diagrams(out_dir))
     errs.extend(check_external_github_links(site_data))
     errs.extend(check_internal_hrefs(out_dir, site_data))
     errs.extend(check_sitemap(out_dir, site_data))
@@ -1570,12 +1637,13 @@ def check_built_site(out_dir: Path, hirsel_repo: Path, hirsel: str) -> list[str]
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="check reading questions, CSP headers, and release catalog consistency")
+    parser.add_argument("--check", action="store_true", help="check reading questions, CSP headers, diagram sources, the social card, and release catalog consistency")
     parser.add_argument("--check-built", type=Path, metavar="OUT_DIR", help="verify internal hrefs and hirsel CLI commands in a built site directory")
     parser.add_argument("--hirsel-repo", type=Path, default=Path(os.environ["HIRSEL_REPO"]) if os.environ.get("HIRSEL_REPO") else None, help="path to hirsel-lang/hirsel checkout (for CLI command table)")
     parser.add_argument("--hirsel", default=os.environ.get("HIRSEL", "hirsel"), help="release binary to run for each documented command path")
     args = parser.parse_args()
-    errs = laws() + check_release_catalog_consistency() + check_headers_csp() + check_external_github_links()
+    errs = (laws() + check_release_catalog_consistency() + check_headers_csp() + check_diagram_sources()
+            + check_social_card() + check_external_github_links())
     if args.check_built is not None:
         if args.hirsel_repo is None:
             sys.exit("site_checks: --check-built requires --hirsel-repo or HIRSEL_REPO")
@@ -1583,7 +1651,7 @@ def main() -> None:
         errs.extend(check_built_site(args.check_built, args.hirsel_repo.resolve(), args.hirsel))
     if errs:
         sys.exit("site_checks:\n  " + "\n  ".join(errs))
-    extra = f", built site {args.check_built} verified (internal hrefs + external links + sitemap + CLI commands + registry adds)" if args.check_built else ""
+    extra = f", built site {args.check_built} verified (internal hrefs + external links + sitemap + diagrams + CLI commands + registry adds)" if args.check_built else ""
     print(f"site_checks: ok ({len(HOME)} home + {sum(len(v) for v in DOCS.values()) + len(STD) + len(SPEC_INDEX) + sum(len(v) for v in CHAPTERS.values())} docs questions{extra})")
 
 

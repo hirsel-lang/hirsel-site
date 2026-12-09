@@ -275,6 +275,10 @@ the flagged-line gutter in code listings).
 - Screenshots and diagrams sit in a paper mat with 8px padding and 12px corners, both themes'
   captures swapping with the theme. The caption carries a vermilion mono figure number, the
   description and a mono source/date line.
+- Diagrams in `content/diagrams/` are drawn in roles, never colours: `currentColor` for ink and
+  the classes `mute`, `accent`, `on-accent` and `knockout`. The build compiles one file per theme
+  from the `site.css` tokens (`tools/site_diagrams.py`), and `site_checks` refuses colour
+  literals, faded text and any label under 4.5:1 in either theme.
 
 ## Do's and Don'ts
 

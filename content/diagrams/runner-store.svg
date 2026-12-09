@@ -4,30 +4,30 @@
 <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="none" stroke="currentColor" stroke-width="1.25">
 <rect x="20" y="66" width="170" height="64" rx="6"/>
 <rect x="20" y="176" width="170" height="64" rx="6"/>
-<rect x="250" y="24" width="280" height="252" rx="10" fill="#CB271F" stroke="none"/>
-<rect x="270" y="66" width="240" height="88" rx="6" stroke="#FBF8F1"/>
-<rect x="270" y="170" width="240" height="88" rx="6" stroke="#FBF8F1"/>
+<rect class="accent" x="250" y="24" width="280" height="252" rx="10"/>
+<rect class="on-accent" x="270" y="66" width="240" height="88" rx="6"/>
+<rect class="on-accent" x="270" y="170" width="240" height="88" rx="6"/>
 <rect x="600" y="176" width="130" height="64" rx="6"/>
 <path d="M190 98H268" marker-end="url(#runner-store-arrow)"/>
 <path d="M190 208H222V134H268" marker-end="url(#runner-store-arrow)"/>
-<path d="M390 154V170" stroke="#FBF8F1"/>
+<path class="on-accent" d="M390 154V170"/>
 <path d="M512 214H598" marker-start="url(#runner-store-arrow)" marker-end="url(#runner-store-arrow)"/>
 </g>
 <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="currentColor">
 <text x="32" y="93" font-weight="700">Browser</text>
-<text x="32" y="113" fill-opacity=".65">HTTP · WebSockets</text>
+<text class="mute" x="32" y="113">HTTP · WebSockets</text>
 <text x="32" y="203" font-weight="700">TS / Swift SDK</text>
-<text x="32" y="223" fill-opacity=".65">hirsel sdk ts|swift</text>
-<text x="266" y="50" fill="#FBF8F1" font-weight="700">one binary · one Place</text>
-<text x="284" y="92" fill="#FBF8F1" font-weight="700">Runner</text>
-<text x="284" y="114" fill="#FBF8F1">HTTP/1.1 · WebSockets</text>
-<text x="284" y="134" fill="#FBF8F1">subscriptions · Rooms · jobs</text>
-<text x="284" y="196" fill="#FBF8F1" font-weight="700">Store</text>
-<text x="284" y="218" fill="#FBF8F1">B+tree · journal · indexes</text>
-<text x="284" y="238" fill="#FBF8F1">one fenced writer</text>
+<text class="mute" x="32" y="223">hirsel sdk ts|swift</text>
+<text class="on-accent" x="266" y="50" font-weight="700">one binary · one Place</text>
+<text class="on-accent" x="284" y="92" font-weight="700">Runner</text>
+<text class="on-accent" x="284" y="114">HTTP/1.1 · WebSockets</text>
+<text class="on-accent" x="284" y="134">subscriptions · Rooms · jobs</text>
+<text class="on-accent" x="284" y="196" font-weight="700">Store</text>
+<text class="on-accent" x="284" y="218">B+tree · journal · indexes</text>
+<text class="on-accent" x="284" y="238">one fenced writer</text>
 <text x="612" y="203" font-weight="700">S3-compatible</text>
-<text x="612" y="223" fill-opacity=".65">object storage</text>
-<text x="530" y="204" fill-opacity=".65">archive</text>
-<text x="530" y="232" fill-opacity=".65">restore</text>
+<text class="mute" x="612" y="223">object storage</text>
+<text class="mute" x="565" y="204" text-anchor="middle">archive</text>
+<text class="mute" x="565" y="232" text-anchor="middle">restore</text>
 </g>
 </svg>

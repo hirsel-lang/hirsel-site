@@ -39,6 +39,8 @@ fn push_two_digits(mut out: String, n: u32) {
 }
 
 // ---- 1. Homepage (/) ------------------------------------------------------------------------
+const HOME_TITLE: String = "Hirsel | Good fences make fast systems"
+
 const HOME_DESCRIPTION: String =
     "A compiled programming system with built-in durability, explicit capabilities, and deterministic testing — from a single binary to a distributed Fleet, with no GC and no cloud lock-in."
 
@@ -112,34 +114,12 @@ pub fn write_home_json_ld(mut out: Bytes, latest_tag: String) {
     )
 }
 
-fn find_bytes(haystack: Bytes, needle: Bytes) -> Option[u64] {
-    let hn = list.len(haystack)
-    let nn = list.len(needle)
-    if nn == 0 || nn > hn {
-        return None
-    }
-    let limit = hn - nn + 1
-    for i in 0u64 .. limit {
-        let mut matched = true
-        for j in 0u64 .. nn {
-            if haystack[i + j] != needle[j] {
-                matched = false
-                break
-            }
-        }
-        if matched {
-            return Some(i)
-        }
-    }
-    None
-}
-
 pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Error] {
     let mut doc: Bytes = list.with_capacity(16384)
     html.document(
         mut doc,
         LANG_EN,
-        "Hirsel | Good fences make fast systems",
+        HOME_TITLE,
         fn(mut hd) {
             layout.write_head(mut hd, data, HOME_DESCRIPTION, data.home_css, data.home_js, false)
         },
@@ -1082,16 +1062,16 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
             )
         },
     )?
-    // Hirsel gap: hirsel.ai/html@2 lacks a typed <script type="application/ld+json"> head helper.
-    if let Some(pos) = find_bytes(doc, b"</head><body>") {
-        list.append(mut out, list.slice(doc, 0, pos))
-        list.append(mut out, b"<script type=\"application/ld+json\">")
-        write_home_json_ld(mut out, data.releases.latest_tag)
-        list.append(mut out, b"</script>")
-        list.append(mut out, list.slice(doc, pos, list.len(doc)))
-    } else {
-        list.append(mut out, doc)
-    }
+    layout.splice_head(
+        mut out,
+        doc,
+        fn(mut head) {
+            layout.write_social_meta(mut head, HOME_TITLE, HOME_DESCRIPTION)
+            list.append(mut head, b"<script type=\"application/ld+json\">")
+            write_home_json_ld(mut head, data.releases.latest_tag)
+            list.append(mut head, b"</script>")
+        },
+    )
     Ok(())
 }
 

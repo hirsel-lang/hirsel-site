@@ -54,7 +54,11 @@ pub type DiagramData: codec + shareable + send {
     number: u32,
     name: String,
     title: String,
-    has_narrow: bool,
+    // intrinsic sizes from the viewBoxes; narrow_width is 0 when there is no narrow drawing
+    width: u32,
+    height: u32,
+    narrow_width: u32,
+    narrow_height: u32,
     wide: bool,
     hero: bool,
     caption: List[InlineNode],

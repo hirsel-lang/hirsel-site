@@ -6,34 +6,34 @@
 <rect x="16" y="56" width="166" height="84" rx="6"/>
 <rect x="244" y="56" width="252" height="84" rx="6"/>
 <rect x="558" y="56" width="166" height="84" rx="6"/>
-<rect x="244" y="196" width="252" height="102" rx="8" fill="#CB271F" stroke="none"/>
+<rect class="accent" x="244" y="196" width="252" height="102" rx="8"/>
 <path d="M182 98H242" marker-end="url(#datastar-sse-arrow)"/>
 <path d="M496 98H556" marker-end="url(#datastar-sse-arrow)"/>
 <path d="M326 140V194" marker-end="url(#datastar-sse-arrow)"/>
 <path d="M414 196V142" marker-end="url(#datastar-sse-arrow)"/>
 </g>
 <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="currentColor">
-<text x="370" y="20" text-anchor="middle" fill-opacity=".65">@post + Idempotency-Key → command → datastar.reply (signals only)</text>
+<text class="mute" x="370" y="20" text-anchor="middle">@post + Idempotency-Key → command → datastar.reply (signals only)</text>
 <text x="28" y="80" font-weight="700">Place query</text>
-<text x="28" y="100" fill-opacity=".65">Store commits</text>
-<text x="28" y="118" fill-opacity=".65">Caller-scoped diffs</text>
+<text class="mute" x="28" y="100">Store commits</text>
+<text class="mute" x="28" y="118">Caller-scoped diffs</text>
 <text x="258" y="80" font-weight="700">Runner HTTP stream</text>
-<text x="258" y="100" fill-opacity=".65">auth guard · release fence</text>
-<text x="258" y="118" fill-opacity=".65">bound bytes · steps · isolate</text>
+<text class="mute" x="258" y="100">auth guard · release fence</text>
+<text class="mute" x="258" y="118">bound bytes · steps · isolate</text>
 <text x="570" y="80" font-weight="700">Browser DOM</text>
-<text x="570" y="100" fill-opacity=".65">datastar.js only</text>
-<text x="570" y="118" fill-opacity=".65">stable row ids</text>
-<text x="212" y="88" text-anchor="middle" fill-opacity=".65">Batch</text>
-<text x="526" y="88" text-anchor="middle" fill-opacity=".65">SSE</text>
+<text class="mute" x="570" y="100">datastar.js only</text>
+<text class="mute" x="570" y="118">stable row ids</text>
+<text class="mute" x="212" y="88" text-anchor="middle">Batch</text>
+<text class="mute" x="526" y="88" text-anchor="middle">SSE</text>
 <text x="318" y="172" text-anchor="end">batch + image</text>
 <text x="422" y="172">image + event</text>
-<text x="260" y="224" fill="#FBF8F1" font-weight="700">datastar.render</text>
-<text x="260" y="246" fill="#FBF8F1">no raw HTML · no authority</text>
-<text x="260" y="266" fill="#FBF8F1">complete → 1 patch</text>
-<text x="260" y="284" fill="#FBF8F1">delta → keyed row patches</text>
-<text x="16" y="236" fill-opacity=".65">expiry or revocation →</text>
+<text class="on-accent" x="260" y="224" font-weight="700">datastar.render</text>
+<text class="on-accent" x="260" y="246">no raw HTML · no authority</text>
+<text class="on-accent" x="260" y="266">complete → 1 patch</text>
+<text class="on-accent" x="260" y="284">delta → keyed row patches</text>
+<text class="mute" x="16" y="236">expiry or revocation →</text>
 <text x="16" y="256">data-withdrawn=""</text>
-<text x="514" y="236" fill-opacity=".65">initial over-budget →</text>
+<text class="mute" x="514" y="236">initial over-budget →</text>
 <text x="514" y="256">503 {"refused":"reset"}</text>
 </g>
 </svg>

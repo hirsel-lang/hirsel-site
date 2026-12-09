@@ -334,7 +334,7 @@ pub fn render_figure(mut h: html.Writer, fig: model.FigureData) {
                         mut m,
                         fn(mut a) {
                             if has_dark {
-                                html.class(mut a, "shot-light")
+                                html.class(mut a, "theme-light")
                             }
                             set_src_safe(mut a, fig.src)
                             if fig.width > 0 {
@@ -358,7 +358,7 @@ pub fn render_figure(mut h: html.Writer, fig: model.FigureData) {
                         html.img(
                             mut m,
                             fn(mut a) {
-                                html.class(mut a, "shot-dark")
+                                html.class(mut a, "theme-dark")
                                 set_src_safe(mut a, fig.src_dark)
                                 if fig.width > 0 {
                                     html.num(mut a, Width, int.widen(fig.width))
@@ -407,6 +407,37 @@ pub fn render_figure(mut h: html.Writer, fig: model.FigureData) {
     )
 }
 
+/// A built diagram's URL: `/diagrams/<name>[.narrow][.dark].svg` (tools/site_diagrams.py).
+fn diagram_src(name: String, narrow: bool, dark: bool) -> String {
+    let mut s = string.from("/diagrams/")
+    string.push(mut s, name)
+    if narrow {
+        string.push(mut s, ".narrow")
+    }
+    if dark {
+        string.push(mut s, ".dark")
+    }
+    string.push(mut s, ".svg")
+    take s
+}
+
+fn diagram_img(mut m: html.Writer, src: String, cls: String, width: u32, height: u32, alt: String) {
+    html.img(
+        mut m,
+        fn(mut a) {
+            html.class(mut a, cls)
+            set_src_safe(mut a, src)
+            html.num(mut a, Width, int.widen(width))
+            html.num(mut a, Height, int.widen(height))
+            html.attr(mut a, Alt, alt)
+            html.loading(mut a, Lazy)
+        },
+    )
+}
+
+/// A numbered diagram plate. Each drawing ships once per theme and, when it has one, once more
+/// for narrow screens; site.css shows the one that fits (theme-light/theme-dark, dg-wide/dg-narrow),
+/// and the lazy hidden ones are never fetched.
 pub fn render_diagram(mut h: html.Writer, dg: model.DiagramData) {
     let mut cls = string.from("plate diagram")
     if dg.wide {
@@ -415,12 +446,7 @@ pub fn render_diagram(mut h: html.Writer, dg: model.DiagramData) {
     if dg.hero {
         string.push(mut cls, " hero")
     }
-    let mut wide_src = string.from("/diagrams/")
-    string.push(mut wide_src, dg.name)
-    string.push(mut wide_src, ".svg")
-    let mut narrow_src = string.from("/diagrams/")
-    string.push(mut narrow_src, dg.name)
-    string.push(mut narrow_src, ".narrow.svg")
+    let has_narrow = dg.narrow_width > 0
     html.figure(
         mut h,
         fn(mut a) {
@@ -433,26 +459,36 @@ pub fn render_diagram(mut h: html.Writer, dg: model.DiagramData) {
                 dg.enter_aria,
                 dg.enter_badge,
                 fn(mut m) {
-                    html.img(
-                        mut m,
-                        fn(mut a) {
-                            if dg.has_narrow {
-                                html.class(mut a, "dg-wide")
-                            }
-                            set_src_safe(mut a, wide_src)
-                            html.attr(mut a, Alt, dg.title)
-                            html.loading(mut a, Lazy)
-                        },
-                    )
-                    if dg.has_narrow {
-                        html.img(
+                    let light_cls = if has_narrow {
+                        "theme-light dg-wide"
+                    } else {
+                        "theme-light"
+                    }
+                    let dark_cls = if has_narrow {
+                        "theme-dark dg-wide"
+                    } else {
+                        "theme-dark"
+                    }
+                    diagram_img(mut m, diagram_src(dg.name, false, false), light_cls, dg.width,
+                        dg.height, dg.title)
+                    diagram_img(mut m, diagram_src(dg.name, false, true), dark_cls, dg.width,
+                        dg.height, dg.title)
+                    if has_narrow {
+                        diagram_img(
                             mut m,
-                            fn(mut a) {
-                                html.class(mut a, "dg-narrow")
-                                set_src_safe(mut a, narrow_src)
-                                html.attr(mut a, Alt, dg.title)
-                                html.loading(mut a, Lazy)
-                            },
+                            diagram_src(dg.name, true, false),
+                            "theme-light dg-narrow",
+                            dg.narrow_width,
+                            dg.narrow_height,
+                            dg.title,
+                        )
+                        diagram_img(
+                            mut m,
+                            diagram_src(dg.name, true, true),
+                            "theme-dark dg-narrow",
+                            dg.narrow_width,
+                            dg.narrow_height,
+                            dg.title,
                         )
                     }
                 },
