@@ -43,8 +43,8 @@ pub type PageChrome {
     shell_mode: String,
     main_class: String,
     ref_name: String,
-    // sidebar group of a docs page, shown in the narrow-screen location strip; empty for none
-    group: String,
+    // a docs page's ancestors, shown linked in the location strip; empty for none
+    trail: List[model.CrumbLink],
     // the current page's short label in the location strip
     crumb: String,
     extra_css: String,
@@ -1016,27 +1016,55 @@ pub fn render_gallery_sidebar(mut h: html.Writer, groups: List[model.GalleryGrou
     )
 }
 
+/// The location strip: each ancestor links to its page, and the page itself is plain text.
 fn render_doc_crumb(mut h: html.Writer, chrome: PageChrome) {
-    if string.byte_len(chrome.group) == 0 {
+    if list.len(chrome.trail) == 0 {
         return
     }
-    html.p(
+    html.nav(
         mut h,
         fn(mut a) {
             html.class(mut a, "doc-crumb")
+            html.aria(mut a, ARIA_LABEL, "Breadcrumb")
         },
-        fn(mut p) {
-            html.text(mut p, chrome.group)
-            if string.byte_len(chrome.crumb) > 0 {
-                html.text(mut p, " › ")
-                html.span_text(
-                    mut p,
-                    fn(mut a) {
-                        html.class(mut a, "cur")
-                    },
-                    chrome.crumb,
-                )
-            }
+        fn(mut n) {
+            html.ol(
+                mut n,
+                html.plain,
+                fn(mut ol) {
+                    for c in chrome.trail {
+                        html.li(
+                            mut ol,
+                            html.plain,
+                            fn(mut li) {
+                                html.a_text(
+                                    mut li,
+                                    fn(mut a) {
+                                        blocks.set_href_safe(mut a, c.href)
+                                    },
+                                    c.label,
+                                )
+                            },
+                        )
+                    }
+                    if string.byte_len(chrome.crumb) > 0 {
+                        html.li(
+                            mut ol,
+                            html.plain,
+                            fn(mut li) {
+                                html.span_text(
+                                    mut li,
+                                    fn(mut a) {
+                                        html.class(mut a, "cur")
+                                        html.aria(mut a, ARIA_CURRENT, "page")
+                                    },
+                                    chrome.crumb,
+                                )
+                            },
+                        )
+                    }
+                },
+            )
         },
     )
 }

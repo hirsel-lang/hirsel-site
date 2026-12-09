@@ -1341,12 +1341,20 @@ def doc_section(route: str) -> str:
     return "docs"
 
 
-def doc_group(r: site_routes.Route) -> str:
+def doc_trail(man: site_routes.Manifest, r: site_routes.Route) -> list[dict]:
+    """The page's ancestors in the location strip, each linked to a real page: a sidebar group
+    to its card grid on the hub (/docs/#reference), then the std or spec index, then a nested
+    std module's parent page (/docs/std/sim/). The page itself is not part of its trail."""
+    group = "Reference" if r.kind in ("std", "spec") else r.group
+    trail = [{"label": group, "href": f"/docs/#{group.lower()}"}]
     if r.kind == "std" and r.route != "/docs/std/":
-        return "Reference › Standard library"
+        trail.append({"label": "Standard library", "href": "/docs/std/"})
+        parent = r.slug.rsplit("/", 1)[0] if "/" in r.slug else ""
+        if parent and (parent in man.std_groups or any(x.route == f"/docs/std/{parent}/" for x in man.routes)):
+            trail.append({"label": parent, "href": f"/docs/std/{parent}/"})
     if r.kind == "spec" and r.route != "/docs/spec/":
-        return "Reference › Specification"
-    return r.group
+        trail.append({"label": "Specification", "href": "/docs/spec/"})
+    return trail
 
 
 def source_urls(ref: str, r: site_routes.Route) -> tuple[str, str]:
@@ -1588,7 +1596,7 @@ def build_docs(man: site_routes.Manifest, ref: str, install_sh: str, matrix: dic
     def page(r: site_routes.Route, **kw) -> dict:
         src_url, edit_url = source_urls(ref, r)
         base = {
-            "route": r.route, "kind": r.kind, "section": doc_section(r.route), "group": doc_group(r),
+            "route": r.route, "kind": r.kind, "section": doc_section(r.route), "trail": doc_trail(man, r),
             "title": r.label, "lead": [], "banner": [], "meta_links": [], "blocks": [], "toc": [],
             "source_path": r.source, "source_url": src_url, "edit_url": edit_url, "alt_url": r.alt,
             "ops": [], "extends_core": False, "check": None, "prev": None, "next": None,
@@ -1821,6 +1829,10 @@ SEARCH_BUDGET_RAW = 640 * 1000
 SEARCH_BUDGET_COMPRESSED = 200 * 1000
 
 
+def crumb_text(trail: list[dict]) -> str:
+    return " › ".join(c["label"] for c in trail)
+
+
 def build_search_index(ref: str, docs: DocsBuild, content: "Content", blog_secs: dict[str, list[dict]]) -> dict:
     """Search index v2 (pages, then entries pointing at them), in docs, std, spec, blog, gallery
     order, so ties in ranking keep that order."""
@@ -1843,11 +1855,11 @@ def build_search_index(ref: str, docs: DocsBuild, content: "Content", blog_secs:
     for page in docs.pages:
         by_section[page["section"]].append(page)
     for page in by_section["docs"]:
-        pi = add_page(page["route"], page["title"], "docs", page["group"])
+        pi = add_page(page["route"], page["title"], "docs", crumb_text(page["trail"]))
         e.append([pi, "", page["title"], excerpt(inlines_plain(page["lead"])), "", FLAG_TOP, "", ""])
         add_secs(pi, docs.secs[page["route"]], "docs")
     for page in by_section["std"]:
-        pi = add_page(page["route"], page["title"], "std", page["group"])
+        pi = add_page(page["route"], page["title"], "std", crumb_text(page["trail"]))
         if page["route"] == "/docs/std/":
             e.append([pi, "", page["title"], excerpt(inlines_plain(page["lead"])), "std stdlib", FLAG_TOP, "", ""])
         else:
@@ -1859,7 +1871,7 @@ def build_search_index(ref: str, docs: DocsBuild, content: "Content", blog_secs:
                           page["title"], FLAG_CODE, "", op["name"]])
         add_secs(pi, docs.secs[page["route"]], "std")
     for page in by_section["spec"]:
-        pi = add_page(page["route"], page["title"], "spec", page["group"])
+        pi = add_page(page["route"], page["title"], "spec", crumb_text(page["trail"]))
         e.append([pi, "", page["title"], excerpt(inlines_plain(page["lead"])), "spec", FLAG_TOP, "", ""])
         add_secs(pi, docs.secs[page["route"]], "spec")
     pi = add_page("/blog/", "Blog", "blog", "Blog")

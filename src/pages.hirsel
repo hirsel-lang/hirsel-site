@@ -1960,6 +1960,14 @@ fn pager_link(card: Option[model.CardLink]) -> Option[layout.PagerLink] {
     }
 }
 
+fn crumb_trail(trail: List[model.CrumbLink]) -> List[model.CrumbLink] {
+    let mut out: List[model.CrumbLink] = list.new()
+    for c in trail {
+        list.push(mut out, model.CrumbLink(label: string.from(c.label), href: string.from(c.href)))
+    }
+    take out
+}
+
 /// One docs route from the manifest.
 pub fn render_doc_page(mut out: Bytes, data: model.SiteData, pos: u64) -> Result[(), html.Error] {
     let page = data.doc_pages[pos]
@@ -1973,7 +1981,7 @@ pub fn render_doc_page(mut out: Bytes, data: model.SiteData, pos: u64) -> Result
         shell_mode: "sidebar",
         main_class: "",
         ref_name: string.from(data.ref_name),
-        group: string.from(page.group),
+        trail: crumb_trail(page.trail),
         crumb: string.from(page.title),
         extra_css: "",
         extra_js: "",
@@ -2037,7 +2045,7 @@ pub fn render_not_found(mut out: Bytes, data: model.SiteData) -> Result[(), html
         shell_mode: "reading",
         main_class: "not-found",
         ref_name: string.from(data.ref_name),
-        group: "",
+        trail: list.new(),
         crumb: "",
         extra_css: "",
         extra_js: "",
@@ -2134,7 +2142,7 @@ pub fn render_gallery_index(mut out: Bytes, data: model.SiteData) -> Result[(), 
         shell_mode: "sidebar",
         main_class: "",
         ref_name: string.from(data.ref_name),
-        group: "",
+        trail: list.new(),
         crumb: "",
         extra_css: "",
         extra_js: "",
@@ -2364,7 +2372,7 @@ pub fn render_gallery_page(
         shell_mode: "reading",
         main_class: "gallery-page",
         ref_name: string.from(data.ref_name),
-        group: "",
+        trail: list.new(),
         crumb: "",
         extra_css: string.from(gp.css_href),
         extra_js: string.from(gp.js_href),
@@ -2395,7 +2403,7 @@ pub fn render_blog_index(mut out: Bytes, data: model.SiteData) -> Result[(), htm
         shell_mode: "reading",
         main_class: "blog-index",
         ref_name: string.from(data.ref_name),
-        group: "",
+        trail: list.new(),
         crumb: "",
         extra_css: "",
         extra_js: "",
@@ -2547,7 +2555,7 @@ pub fn render_blog_post(mut out: Bytes, data: model.SiteData, pos: u64) -> Resul
         shell_mode: "reading",
         main_class: "post-page",
         ref_name: string.from(data.ref_name),
-        group: "",
+        trail: list.new(),
         crumb: "",
         extra_css: "",
         extra_js: "",
@@ -2960,7 +2968,7 @@ pub fn render_releases_page(
         shell_mode: "reading",
         main_class: "",
         ref_name: string.from(data.ref_name),
-        group: "",
+        trail: list.new(),
         crumb: "",
         extra_css: "",
         extra_js: "",

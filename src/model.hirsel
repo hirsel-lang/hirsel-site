@@ -205,6 +205,12 @@ pub type NavItem: codec + shareable + send {
     children: List[NavItem],
 }
 
+// One ancestor in a docs page's location strip, linked to the page that holds it.
+pub type CrumbLink: codec + shareable + send {
+    label: String,
+    href: String,
+}
+
 pub type NavGroup: codec + shareable + send {
     label: String,
     items: List[NavItem],
@@ -225,8 +231,8 @@ pub type DocPage: codec + shareable + send {
     kind: String,
     // top-nav key: "docs" | "std" | "spec"
     section: String,
-    // sidebar group label, shown in the location strip
-    group: String,
+    // the page's ancestors, outermost first, shown linked in the location strip
+    trail: List[CrumbLink],
     title: String,
     lead: List[InlineNode],
     banner: List[InlineNode],
