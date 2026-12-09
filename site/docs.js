@@ -210,6 +210,13 @@
           (ok ? "installs " + cur.getAttribute("data-tag") : "not available");
       }
     };
+    /* Start on the visitor's own OS: the server renders Linux, which sent every Mac visitor to
+       a Linux command. Phones and tablets keep the default; they install nothing. */
+    var nav = window.navigator;
+    var plat = (nav.userAgentData && nav.userAgentData.platform) || nav.platform || "";
+    var own = /^mac/i.test(plat) && !(nav.maxTouchPoints > 1) ? "macos" : /^win/i.test(plat) ? "wsl" : "";
+    var ownRadio = own && doc.getElementById("im-os-" + own);
+    if (ownRadio) ownRadio.checked = true;
     cells.forEach(expire);
     im.addEventListener("change", function () { update(true); });
     window.addEventListener("pageshow", function () { update(false); });
