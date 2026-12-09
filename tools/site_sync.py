@@ -43,6 +43,7 @@ GUIDE_NOTES = {
     "/docs/install/": "install the toolchain, pin a release or uninstall",
     "/docs/quickstart/": "first day: install, run, add a library, test and record",
     "/docs/why/": "what Hirsel is for and the trade-offs it makes",
+    "/docs/status/": "pre-1.0 compatibility policy, readiness by area, and path toward 1.0",
     "/docs/editors/": "editor support: VS Code, Cursor, Zed and Neovim",
     "/docs/faq/": "common questions, including platform support",
     "/docs/places/": "build a stateful backend as a Place",

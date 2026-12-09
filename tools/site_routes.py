@@ -65,11 +65,12 @@ class Route:
 # release may not carry yet; flip them in the change that bumps the pin.
 GUIDES: tuple[Route, ...] = (
     Route("/docs/", "", "", "Start", 0, True, "site", "Overview", "site"),
-    Route("/docs/install/", "content/docs/install.md", "/docs/install.md", "Start", 1, True, "guide", "Install", "site"),
-    Route("/docs/quickstart/", "docs/FIRST-DAY.md", "/docs/quickstart.md", "Start", 2, False, "guide", "Quickstart"),
-    Route("/docs/why/", "docs/WHY.md", "/docs/why.md", "Start", 3, False, "guide", "Why Hirsel"),
-    Route("/docs/editors/", "docs/EDITORS.md", "/docs/editors.md", "Start", 4, False, "guide", "Editors"),
-    Route("/docs/faq/", "docs/FAQ.md", "/docs/faq.md", "Start", 5, False, "guide", "FAQ"),
+    Route("/docs/why/", "docs/WHY.md", "/docs/why.md", "Start", 1, False, "guide", "Why Hirsel"),
+    Route("/docs/status/", "docs/STATUS.md", "/docs/status.md", "Start", 2, False, "guide", "Status"),
+    Route("/docs/install/", "content/docs/install.md", "/docs/install.md", "Start", 3, True, "guide", "Install", "site"),
+    Route("/docs/quickstart/", "docs/FIRST-DAY.md", "/docs/quickstart.md", "Start", 4, False, "guide", "Quickstart"),
+    Route("/docs/editors/", "docs/EDITORS.md", "/docs/editors.md", "Start", 5, False, "guide", "Editors"),
+    Route("/docs/faq/", "docs/FAQ.md", "/docs/faq.md", "Start", 6, False, "guide", "FAQ"),
     Route("/docs/language/", "docs/PRIMER.md", "/primer.md", "Build", 10, True, "guide", "Language"),
     Route("/docs/cookbook/", "docs/COOKBOOK.md", "/cookbook.md", "Build", 11, True, "guide", "Cookbook"),
     Route("/docs/places/", "docs/PLACES.md", "/docs/places.md", "Build", 12, False, "guide", "Places"),
@@ -446,9 +447,11 @@ def resolve_doc_link(man: Manifest, source_path: str, href: str, *, absolute: bo
     elif base.startswith(ORIGIN + "/") or (base.startswith("/") and not base.startswith("//")):
         path = base[len(ORIGIN):] if base.startswith(ORIGIN) else base
         for r in man.routes:
-            if r.alt and path == r.alt:
+            if (r.alt and path == r.alt) or path == r.route:
                 return link_to(r, frag, absolute)
-        return f"{ORIGIN}{path}{frag}" if absolute and not base.startswith(ORIGIN) else href
+        if absolute:
+            return f"{ORIGIN}{path}{frag}"
+        return f"{path}{frag}"
     elif SCHEME_RE.match(base) or base.startswith("//"):
         return href
     else:
