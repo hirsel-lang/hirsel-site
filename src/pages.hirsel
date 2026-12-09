@@ -1563,9 +1563,9 @@ fn section_heading(mut h: html.Writer, id: String, text: String) {
     )
 }
 
-/// Where a page comes from: its source file at the pinned ref, its Markdown alternate and
-/// its edit link. Std module pages lead with their scope and operation count.
-fn render_doc_meta(mut h: html.Writer, data: model.SiteData, page: model.DocPage) {
+/// Quiet bottom footnote for a doc page: its GitHub source file at the pinned ref and its
+/// Markdown alternate (never an Edit link). Std module pages include their scope and op count.
+fn render_doc_footnote(mut h: html.Writer, data: model.SiteData, page: model.DocPage) {
     let has_source = string.byte_len(page.source_path) > 0
     if !has_source && string.byte_len(page.alt_url) == 0 && list.len(page.ops) == 0 {
         return
@@ -1573,7 +1573,7 @@ fn render_doc_meta(mut h: html.Writer, data: model.SiteData, page: model.DocPage
     html.p(
         mut h,
         fn(mut a) {
-            html.class(mut a, "doc-meta")
+            html.class(mut a, "doc-footnote")
         },
         fn(mut p) {
             if page.extends_core {
@@ -1631,21 +1631,6 @@ fn render_doc_meta(mut h: html.Writer, data: model.SiteData, page: model.DocPage
                                 blocks.set_href_safe(mut a, page.alt_url)
                             },
                             "Markdown",
-                        )
-                    },
-                )
-            }
-            if string.byte_len(page.edit_url) > 0 {
-                html.span(
-                    mut p,
-                    html.plain,
-                    fn(mut sp) {
-                        html.a_text(
-                            mut sp,
-                            fn(mut a) {
-                                blocks.set_href_safe(mut a, page.edit_url)
-                            },
-                            "Edit",
                         )
                     },
                 )
@@ -2008,7 +1993,6 @@ pub fn render_doc_page(mut out: Bytes, data: model.SiteData, pos: u64) -> Result
             blocks.render_inlines(mut ld, page.lead)
         },
         fn(mut m) {
-            render_doc_meta(mut m, data, page)
             let write_body: scoped fn(mut html.Writer) = fn(mut b) {
                 if list.len(page.ops) > 0 {
                     render_std_ops(mut b, page.ops)
@@ -2038,6 +2022,7 @@ pub fn render_doc_page(mut out: Bytes, data: model.SiteData, pos: u64) -> Result
             } else {
                 write_body(mut m)
             }
+            render_doc_footnote(mut m, data, page)
         },
     )
 }
