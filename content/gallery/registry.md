@@ -4,7 +4,7 @@ group   = "live"
 order   = 20
 status  = "live"
 kicker  = "live · pkg.hirsel.ai · unwitnessed preview"
-summary = "The public package registry runs in Hirsel from `core/programs/registry`. Admission checks content roots, compiles public interfaces and lists the capabilities each release reaches; two signed append-only logs record releases and their status."
+summary = "The public package registry runs in Hirsel from `hirsel-lang/registry`, sharing its policy kernel in `core/programs/registry_policy`. Admission checks content roots, compiles public interfaces and lists the capabilities each release reaches; two signed append-only logs record releases and their status."
 post    = "package-registry"
 
 [visual]
@@ -17,7 +17,7 @@ source  = "pkg.hirsel.ai/p/hirsel.ai/math@1, captured 2026-11-29"
 [[proof]]
 value  = "2"
 label  = "signed append-only logs"
-source = "[core/programs/registry](https://github.com/hirsel-lang/hirsel/tree/main/core/programs/registry)"
+source = "[hirsel-lang/registry](https://github.com/hirsel-lang/registry)"
 
 [[proof]]
 value  = "0"
@@ -36,7 +36,7 @@ live  = true
 
 [[links]]
 label = "Source"
-href  = "https://github.com/hirsel-lang/hirsel/tree/main/core/programs/registry"
+href  = "https://github.com/hirsel-lang/registry"
 
 [[links]]
 label = "Registry spec"

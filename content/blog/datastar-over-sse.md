@@ -57,7 +57,7 @@ The work splits across two layers:
 
 We built it to show that Runner does not tie an app to Hirsel's TypeScript WebSocket client kernel. An off-the-shelf hypermedia client can read Place queries over plain HTTP and SSE.
 
-[^pkg]: Runner's managed HTTP render hook ships in Hirsel `v0.4.2-pre`. See `core/programs/runner/runner-http-render.hirsel` and the [datastar README](https://github.com/hirsel-lang/datastar#readme).
+[^pkg]: Runner's managed HTTP render hook first shipped in Hirsel `v0.4.2-pre`. See `core/programs/runner/runner-http-render.hirsel` and the [datastar README](https://github.com/hirsel-lang/datastar#readme).
 
 ## How a batch becomes SSE
 
@@ -136,7 +136,7 @@ Query scoping keeps rows out before that. In the dispatch board example, a techn
 Stream admission reserves `allowance` for the life of the connection. Runner charges it for the retained `image` capacity, every staged batch in the queue (including the one being rendered), and the rendered event's capacity until the writer confirms it sent. Whatever remains (`available`) bounds each render call directly:
 
 ```hirsel
-// Excerpt from core/programs/runner/runner-http-render.hirsel
+// From core/programs/runner/runner-http-render.hirsel
 fn http_render_batch(
     selected: View[HttpRenderer],
     mut image: Bytes,
@@ -145,19 +145,61 @@ fn http_render_batch(
     take payload: Arc[Bytes],
     staged: u64,
 ) -> Result[HttpEventBody, std.json.TypedWriteError] {
-    let available = selected.allowance - charged
-    let ran = bound bytes available {
-        isolate(scoped fn() -> Result[HttpRendered, core.OutOfTime] {
-            bound steps selected.steps {
-                (selected.render)(batch, image)
-            }
-        })
+    if complete {
+        image = list.new()
     }
-    let Ok(Ok(Ok(Ok(HttpRendered(
-        image: take next_image,
-        event: take event_bytes,
-    ))))) = take ran else {
+    let charged = int.saturating_add(wire_round(list.capacity(image)), staged)
+    if charged > selected.allowance {
         return Error(LengthOverflow)
+    }
+    let available = selected.allowance - charged
+    let head = http_group_head(payload, complete) ?=> |_| Binary(Invalid(0u64))
+    let mut cursor = head.rows_at
+    let row_count: u64 = int.widen(std.codec.take_u32(payload, mut cursor) ?=> Binary)
+    for _ in 0 .. row_count {
+        let _ = http_envelope_row(payload, mut cursor) ?=> |_| Binary(Invalid(0u64))
+    }
+    let value: Option[View[Bytes]] = match head.value {
+        Some(span) => Some(list.slice(payload, span.start, span.end)),
+        None => None,
+    }
+    let events: Option[View[Bytes]] = if complete {
+        None
+    } else {
+        Some(list.slice(payload, cursor, list.len(payload)))
+    }
+    let batch = HttpRenderBatch(
+        version: at,
+        complete,
+        value,
+        rows: list.slice(payload, head.rows_at, cursor),
+        events,
+    )
+    let ran = bound bytes available {
+        isolate(
+            scoped fn() -> Result[HttpRendered, core.OutOfTime] {
+                bound steps selected.steps {
+                    (selected.render)(batch, image)
+                }
+            },
+        )
+    }
+    let Ok(
+        Ok(Ok(Ok(HttpRendered(image: take next_image, event: take event_bytes)))),
+    ) = take ran else {
+        return Error(LengthOverflow)
+    }
+    let length = list.len(event_bytes)
+    let retained = wire_round(list.capacity(event_bytes))
+    if length == 0u64 || wire_round(list.capacity(next_image)) > available {
+        return Error(LengthOverflow)
+    }
+    image = take next_image
+    let body: std.http.BodyWriter = fn(
+        mut _out: Bytes,
+        flush: scoped fn(Bytes) -> bool waits,
+    ) -> bool waits {
+        flush(event_bytes)
     }
     Ok(HttpEventBody(length, retained, body: take body))
 }

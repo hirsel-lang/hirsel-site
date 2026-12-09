@@ -61,7 +61,7 @@ Budgets are explicit. `Options.task_bytes` funds the connection task, and a requ
 A consumer binds the package with this row:
 
 ```hcfg
-("h2", Published(package: "hirsel.ai/h2", major: 1, root: "sha256:…", locator: …,
+("h2", Published(package: "hirsel.ai/h2", major: 4, root: "sha256:…", locator: …,
     authority: [Net, Clock, Tasks, Secret])),
 ```
 
