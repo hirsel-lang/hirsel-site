@@ -1418,7 +1418,7 @@ fn render_home_about(mut h: html.Writer) {
                         mut dl,
                         "0.94×",
                         "op time vs matched safe Rust across 30 Structures benchmarks on Zen 5",
-                        "https://github.com/hirsel-lang/hirsel#readme",
+                        "/docs/benchmarks/",
                     )
                     about_stat(
                         mut dl,
@@ -1429,8 +1429,8 @@ fn render_home_about(mut h: html.Writer) {
                     about_stat(
                         mut dl,
                         "0 sorry",
-                        "Lean 4 ownership soundness proof plus 11 TLA+ specs (68/68 Store mutants caught)",
-                        "https://github.com/hirsel-lang/hirsel/tree/main/proofs",
+                        "Lean 4 ownership soundness proof plus 19 TLA+ models (68/68 Store mutants caught)",
+                        "/docs/verification/",
                     )
                     about_stat(
                         mut dl,
