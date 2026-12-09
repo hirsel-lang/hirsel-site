@@ -1,23 +1,23 @@
 # Packages and registry
 
-The preview registry at [`https://pkg.hirsel.ai`](https://pkg.hirsel.ai) serves signed, content-addressed libraries with their public interfaces and declared authority. Its transparency log has no independent witnesses yet.
+[`https://pkg.hirsel.ai`](https://pkg.hirsel.ai) serves signed, content-addressed Hirsel libraries alongside their public interfaces and declared capability ceilings. It runs as a single-operator preview; its transparency log has no independent witnesses yet.
 
 ## Browsing and adding packages
 
-Inspect a library's versions and public interface in the browser. For example, open [Decimal 1.0.0](https://pkg.hirsel.ai/p/hirsel.ai/decimal@1/1.0.0) or [search the registry](https://pkg.hirsel.ai/search). Hirsel's built-in registry route points at `https://pkg.hirsel.ai`.
+You can inspect versions and public interfaces directly in the browser. Open [Decimal 1.0.0](https://pkg.hirsel.ai/p/hirsel.ai/decimal@1/1.0.0) or [search the catalog](https://pkg.hirsel.ai/search); Hirsel points at `https://pkg.hirsel.ai` out of the box.
 
-A package release can include a publisher README or usage guide. See [the Analytics README](https://pkg.hirsel.ai/p/hirsel.ai/analytics@1/1.0.2/README.html) for an example. The registry authenticates those bytes with the release. It labels the content as untrusted publisher text.
+Publishers can attach a `README.md` or `USAGE.md` to a version (for example, [the Analytics README](https://pkg.hirsel.ai/p/hirsel.ai/analytics@1/1.0.2/README.html)). The service authenticates those bytes with the version and labels them as untrusted publisher text.
 
 ```sh
 hirsel add hirsel.ai/archive@1.0.0
 hirsel update
 ```
 
-A major such as `hirsel.ai/archive@1` selects the newest release that has passed the automatic-selection wait (72 hours by default). An exact version takes a newer release now.
+Adding a major (`hirsel.ai/archive@1`) selects the newest version that has cleared the 72-hour cooldown. Pin an exact version when you want a newly published build right away.
 
 ## Pack a library offline
 
-Create the library with a scoped package name. This scaffold writes `example.com/bytesize` into `hirsel.hcfg` and creates the `bytesize` directory. Packing requires a scoped name. Registry enrollment is required for publishing.
+Start a library with a scoped package name. This scaffold writes `example.com/bytesize` into `hirsel.hcfg` and creates the `bytesize` directory. Packing requires a scoped name; publishing also requires scope enrollment.
 
 ```sh
 hirsel new example.com/bytesize --lib
@@ -29,17 +29,17 @@ hirsel inspect ../bytesize.hpkg --interface
 hirsel prepare-closure ../bytesize.hpkg --output ../bytesize.closure --max-bytes 10000000 --max-packages 10
 ```
 
-`hirsel check` validates the source. `hirsel test` builds and runs the manifest's test suites with their configured grants and limits. `hirsel pack` writes the package and its exact dependency closure, using locally available dependencies. Keep the `.hpkg` extension so this release recognizes the archive in `hirsel inspect`. To inspect source before packing, use `hirsel inspect . --interface`.
+`hirsel check` validates your source, `hirsel test` runs the manifest's suites under their configured grants and limits, and `hirsel pack` bundles the library and its exact dependency closure from local inputs. Keep the `.hpkg` extension so `hirsel inspect` recognizes the archive; run `hirsel inspect . --interface` to view declarations before packing.
 
-`hirsel inspect ../bytesize.hpkg --interface` prints the archive's public declarations. `hirsel prepare-closure` verifies the archive, exits 0 without printing a receipt and writes the verified bytes to `../bytesize.closure`. To confirm that the files match, run `cmp ../bytesize.hpkg ../bytesize.closure`. Pass the closure bytes to `compiler.closure` for [guest compilation](/docs/spec/packing/#guest-source).
+`hirsel inspect ../bytesize.hpkg --interface` prints the archive's public API. `hirsel prepare-closure` verifies the archive, exits `0` quietly, and writes the verified bytes to `../bytesize.closure` (`cmp ../bytesize.hpkg ../bytesize.closure` confirms byte equality). Pass that closure to `compiler.closure` for [guest compilation](/docs/spec/packing/#guest-source).
 
-`--max-bytes` bounds the complete transfer and `--max-packages` counts the root package and its dependencies.
+`--max-bytes` caps the complete transfer size, and `--max-packages` counts the root package plus its dependencies.
 
-To make a packed library an ordinary dependency, put its `.hpkg` in the consumer workspace and run `hirsel add ./bytesize.hpkg` from the consumer directory. Keep the packed library's scoped name.
+To depend on a packed library offline, copy its `.hpkg` into the consumer workspace and run `hirsel add ./bytesize.hpkg`, keeping its scoped name.
 
 ## Auditing package authority
 
-Every package row in `hirsel.hcfg` declares an `authority` list. Pure libraries work with `authority: []`. Run [`hirsel audit`](/docs/spec/cli/#auditing-dependencies) to compare each external dependency's reachable authority with its declared ceiling. A project that uses only bundled `std` can pass with zero rows.
+Every dependency row in `hirsel.hcfg` declares an `authority` list; pure libraries pass with `authority: []`. Run [`hirsel audit`](/docs/spec/cli/#auditing-dependencies) to check what each external dependency can reach against the ceiling you declared, or pass `--since REV` in CI to fail with exit `2` if a branch grants any export in your own workspace a new capability kind. A project using only bundled `std` passes with zero rows.
 
 ```sh
 hirsel audit
@@ -48,9 +48,9 @@ hirsel audit --json
 
 ## Enrolling a scope and publishing
 
-With a toolchain that supports publisher docs, put `README.md` or `USAGE.md` in the library directory before packing or publishing. The two files share a 64 KiB payload limit, including framing. Hirsel records a separate docs digest. Editing these files leaves the package's code root unchanged.
+Place `README.md` or `USAGE.md` in the library directory before packing or publishing; both files share a 64 KiB payload limit including framing. Hirsel hashes documentation under a separate digest, so editing your README leaves the library's code root unchanged.
 
-Once your scope is enrolled, publish a single member, or a whole workspace in dependency order. Read the [registry specification](/docs/spec/registry/) and the [packages specification](/docs/spec/packages/).
+Once your scope is enrolled, publish one package or a whole workspace in dependency order. See the [registry specification](/docs/spec/registry/) and [packages specification](/docs/spec/packages/).
 
 ```sh
 hirsel publish

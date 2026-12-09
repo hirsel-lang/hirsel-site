@@ -47,11 +47,16 @@ GUIDE_NOTES = {
     "/docs/faq/": "common questions, including platform support",
     "/docs/places/": "build a stateful backend as a Place",
     "/docs/place-store/": "Store architecture, durability, S3-compatible Bucket Places, indexes, Tiered collections, projectors, forks and operator commands",
+    "/docs/fleet-and-scaling/": "scaling past one Place with Place Classes, tenants@1, cross-Place outboxes, exact-version forks and Fleet moves",
     "/docs/deploy/": "package a Place and run a test deployment on a Hirsel host",
     "/docs/packages/": "browse, audit and publish registry packages",
+    "/docs/foreign/": "four-layer ecosystem, Wasmtime-contained Foreign and audited native archives",
     "/docs/examples/": "worked examples of the language",
     "/docs/building/": "build, run, test, profile and cross-compile",
+    "/docs/testing-and-simulation/": "hirsel test, std.prop, std.model, law strength, std.sim deterministic simulation and replay tapes",
     "/docs/recording/": "record runs to tapes and replay them offline",
+    "/docs/verification/": "Lean 4 ownership soundness, Veil unbounded Fleet fencing, 19 TLA+ models, mutants and live trace validation",
+    "/docs/benchmarks/": "dated, reproducible benchmarks against Rust and Go across Structures, AWFY, Store, Place density and Checkboxes",
 }
 
 
