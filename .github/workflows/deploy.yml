@@ -4,14 +4,17 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '17 5 * * *'
 permissions:
   contents: read
 concurrency:
   group: site-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
-  # The site's toolchain: the Dockerfile's HIRSEL_VERSION.
+  # The site's toolchain (Dockerfile HIRSEL_VERSION) and latest Hirsel docs ref.
   HIRSEL_RELEASE: v0.4.4-pre
+  HIRSEL_DOCS_REF: main
 jobs:
   test:
     runs-on: ubuntu-24.04
@@ -102,11 +105,11 @@ jobs:
           sudo apt-get install -y --no-install-recommends python3-cryptography
           /usr/bin/python3 -m unittest tests/test_live_catalog.py tests/test_install_matrix.py
           pip3 install --break-system-packages --no-cache-dir 'tree-sitter==0.25.2'
-          git clone --quiet --depth 1 --branch "$HIRSEL_RELEASE" https://github.com/hirsel-lang/hirsel "$RUNNER_TEMP/hirsel"
+          git clone --quiet --depth 1 --branch "$HIRSEL_DOCS_REF" https://github.com/hirsel-lang/hirsel "$RUNNER_TEMP/hirsel"
           python3 tools/release_channels.py fetch-installer "$(cat releases/bootstrap-tag)" "$RUNNER_TEMP/install.sh"
           sh -n "$RUNNER_TEMP/install.sh"
           # build_site.py runs `site_checks.py --check` first and `site_checks.py --check-built` last.
-          python3 tools/build_site.py --release-tag "$HIRSEL_RELEASE" --hirsel-repo "$RUNNER_TEMP/hirsel" \
+          python3 tools/build_site.py --release-tag "$HIRSEL_DOCS_REF" --hirsel-repo "$RUNNER_TEMP/hirsel" \
             --hirsel "$(command -v hirsel)" --installer "$RUNNER_TEMP/install.sh" --out "$RUNNER_TEMP/_site"
 
   deploy:
@@ -128,7 +131,11 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/docs_edition.py guard
-          flyctl deploy --remote-only --strategy bluegreen
+          DOCS_SHA=$(git ls-remote https://github.com/hirsel-lang/hirsel "refs/heads/$HIRSEL_DOCS_REF" | awk 'NR==1 {print $1}')
+          test -n "$DOCS_SHA"
+          flyctl deploy --remote-only --strategy bluegreen \
+            --build-arg HIRSEL_DOCS_REF="$HIRSEL_DOCS_REF" \
+            --build-arg HIRSEL_DOCS_SHA="$DOCS_SHA"
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends python3-cryptography
           /usr/bin/python3 tools/release_channels.py verify-live "$(cat releases/bootstrap-tag)"

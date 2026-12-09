@@ -248,6 +248,12 @@ fn sample_site_data() -> model.SiteData {
                 has_refusal: false,
                 lines: list.new(),
             ),
+            refusal: model.CodeCard(
+                lang_label: "hirsel",
+                is_output: false,
+                has_refusal: true,
+                lines: list.new(),
+            ),
             timings: model.HeroTimings(
                 cli_check: "",
                 place_check: "",

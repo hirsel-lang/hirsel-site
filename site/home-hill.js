@@ -1063,7 +1063,8 @@ SC.hill = (g) => {
      language's. Fixed by the layout, so they are laid out once and only their ink changes. */
   const trails = {};
   {
-    const rS = document.getElementById('walkIn').getBoundingClientRect(), rL = document.getElementById('walkLang').getBoundingClientRect();
+    const elS = document.getElementById('walkIn'), elL = document.getElementById('walkLang') || elS;
+    const rS = elS.getBoundingClientRect(), rL = elL.getBoundingClientRect();
     const F = MOB ? [W * .8, ex.t - 8] : [Math.max(rS.right, rL.right) - st.left + 24, (rL.top + rL.bottom) / 2 - st.top];
     const ends = MOB ? { stack: W * .3, language: W * .9 } : { stack: F[0] + (W - F[0]) * .3, language: F[0] + (W - F[0]) * .86 };
     for (const t of ['stack', 'language']) {
@@ -2928,6 +2929,8 @@ function renderDom(v, quiet) {
   document.documentElement.classList.toggle('walk-mode', !hill);
   document.body.classList.toggle('in-walk', !hill);
   $('wm').hidden = hill; $('idx').hidden = hill; $('land').hidden = !hill; $('footStrip').hidden = !hill; $('hero').hidden = !hill; $('about').hidden = !hill;
+  if ($('proofs')) $('proofs').hidden = !hill;
+  if ($('homeFooter')) $('homeFooter').hidden = !hill;
   $('panel').hidden = hill; $('bar').hidden = hill;
   if (!hill) layTrail(t);
   [...strip.querySelectorAll('button'), ...listBtns()].forEach(b => { const on = b.dataset.v === v; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
@@ -2988,7 +2991,9 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fo
 $('wm').addEventListener('click', () => setView('hill'));
 /* the cover's two ways in: each opens its trail at the first stop, and inks its trail on the hill while pointed at */
 for (const id of ['walkIn', 'walkLang']) {
-  const b = $(id), t = b.dataset.t, hi = on => { trailWant[t] = on ? 1 : 0; if (reduced) { trailHi[t] = trailWant[t]; if (view === 'hill') draw(); } };
+  const b = $(id);
+  if (!b) continue;
+  const t = b.dataset.t, hi = on => { trailWant[t] = on ? 1 : 0; if (reduced) { trailHi[t] = trailWant[t]; if (view === 'hill') draw(); } };
   b.addEventListener('click', () => { hi(false); setView(TRAILS[t][0]); });
   b.addEventListener('pointerenter', () => hi(true)); b.addEventListener('pointerleave', () => hi(false));
   b.addEventListener('focus', () => hi(true)); b.addEventListener('blur', () => hi(false));

@@ -58,7 +58,7 @@ BUILDS = [("pre", "Pre-release"), ("canary", "Canary")]
 OSES = [("macos", "macOS"), ("linux", "Linux"), ("wsl", "Windows (WSL2)")]
 ARCHES = [("arm64", "ARM64"), ("x64", "x86-64")]
 METHODS = [("shell", "Shell (curl)"), ("brew", "Homebrew"), ("tarball", "Tarball")]
-DEFAULTS = {"build": "pre", "os": "linux", "arch": "x64", "method": "shell"}
+DEFAULTS = {"build": "pre", "os": "linux", "arch": "x64", "method": "tarball"}
 HOSTS = {
     ("macos", "arm64"): "aarch64-apple-darwin",
     ("linux", "arm64"): "aarch64-unknown-linux-gnu",

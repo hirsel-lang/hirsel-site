@@ -4,15 +4,13 @@ One toolchain bundles Cranelift, LLVM, the standard library, the simulation runt
 
 ## Start locally
 
-Choose a build, your platform and an install method to get the exact command. Every enabled command was checked against the signed release catalog or its GitHub release when this page was built. These commands select exact versions. See [Releases](/releases/) for the current signed channels.
+Pick your build, platform and install method below; see [Releases](/releases/) for signed channels.
 
 @install-matrix
 
 ## Your first project
 
-The hosted `{{bootstrap_tag}}` installer supports this standalone project.
-
-`hirsel new` scaffolds a package with `hirsel.hcfg`, `main.hirsel` and `tests.hirsel`:
+Works with any installed release, including `{{bootstrap_tag}}` on macOS. `hirsel new` scaffolds a package with `hirsel.hcfg`, `main.hirsel` and `tests.hirsel`:
 
 ```sh
 hirsel new hello && cd hello
@@ -24,9 +22,7 @@ hirsel build --release --set build.root_limit=67108864 -o hello
 
 ## Your first Place
 
-Use `{{release_tag}}` for this Place example. In the selector, choose a Linux x86-64 or ARM64 Homebrew or tarball command for that version.
-
-Run `hirsel new app --place` to create a Place with a durable notes table, a live browser view, a local issuer for sign-in and tests. The `hirsel dev` command generates the browser SDK.
+Requires `{{release_tag}}` or later (the default Linux tarball and Homebrew installs). Run `hirsel new app --place` to scaffold a Place with a durable notes table, a live browser view, a local sign-in issuer and tests. `hirsel dev` generates the browser SDK on start:
 
 ```sh
 hirsel new app --place
@@ -51,7 +47,7 @@ curl -fsSL https://hirsel.ai/install.sh | env HIRSEL_VERSION={{bootstrap_tag}} H
 
 ## Uninstall
 
-Remove a Homebrew install with Homebrew. To remove a tarball install, delete its `$HOME/.local/opt/hirsel-<tag>` directory and remove it from your shell's `PATH`. Remove a hosted installer install with the same pinned installer:
+Uninstall Homebrew builds with `brew uninstall hirsel`. For a tarball setup, delete `$HOME/.local/opt/hirsel-<tag>` and drop that directory from your shell's `PATH`. For the hosted script, run the pinned command with `--uninstall`:
 
 ```sh
 brew uninstall hirsel
@@ -63,6 +59,6 @@ brew uninstall hirsel
 
 ## Read the installer
 
-The installer served at `https://hirsel.ai/install.sh` is shown in full below.
+The full POSIX shell script served at `https://hirsel.ai/install.sh` is shown below. Inspect it before piping to `sh`.
 
 @installer

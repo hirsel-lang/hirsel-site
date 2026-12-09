@@ -436,6 +436,13 @@ def load_content() -> tuple[Content, list[str], set[Path], set[str]]:
         post.words = len(re.findall(r"[A-Za-z0-9][A-Za-z0-9'’.-]*", " ".join(prose_lines)))
         content.posts.append(post)
 
+    for path in sorted((CONTENT / "docs").glob("*.md")):
+        where = f"content/docs/{path.name}"
+        raw = path.read_text(encoding="utf-8")
+        for line in strip_fences(raw):
+            if m := DIAGRAM_LINE_RE.match(line):
+                check_diagram(f"{where} @diagram", m.group(1))
+
     # Check gallery page invariants (zero committed wasm/ or duplicated src/!)
     for page in PAGES:
         base = GALLERY / page.slug
@@ -776,19 +783,31 @@ def build_home_hero(parser, query) -> dict:
     for ln in audit["lines"]:
         if ln["spans"] and "\u22ee" in ln["spans"][0]["text"]:
             ln["spans"] = [{"cls": "c", "text": ln["spans"][0]["text"]}]
+    refusal = card(
+        "parse.hirsel",
+        [
+            "// A pure package has no Net or Secret parameter.",
+            "pub fn parse_amount(raw: String) -> Result[u64, String] {",
+            "    let _ = std.net.connect(net, host) // refused: CAP-1 no Net in scope",
+            "    parse_digits(raw)",
+            "}",
+        ],
+        "hirsel",
+    )
     size = measured["cli_release_bytes"]
     return {
         "tabs": [
-            {"id": "cli", "label": "Standalone CLI", "cards": [
-                card("hirsel.hcfg", hero_hcfg_line("cli/hirsel.hcfg", "program"), "hcfg"),
-                hirsel_card("cli/main.hirsel"),
-            ]},
             {"id": "place", "label": "Durable Place", "cards": [
                 hirsel_card("place/main.hirsel"),
                 hirsel_card("place/tests.hirsel"),
             ]},
+            {"id": "cli", "label": "Standalone CLI", "cards": [
+                card("hirsel.hcfg", hero_hcfg_line("cli/hirsel.hcfg", "program"), "hcfg"),
+                hirsel_card("cli/main.hirsel"),
+            ]},
         ],
         "audit": audit,
+        "refusal": refusal,
         "timings": {
             "cli_check": seconds(runs["cli_check"]["seconds"]),
             "place_check": seconds(runs["place_check"]["seconds"]),
@@ -854,8 +873,8 @@ def site_href(href: str) -> str:
 def slugify_github(text: str) -> str:
     plain = re.sub(r"`([^`]+)`", r"\1", text)
     plain = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", plain)
-    plain = re.sub(r"[*_]", "", plain).lower()
-    plain = re.sub(r"[^a-z0-9 -]+", "", plain).strip()
+    plain = re.sub(r"[*]", "", plain).lower()
+    plain = re.sub(r"[^a-z0-9 _-]+", "", plain).strip()
     plain = re.sub(r" ", "-", plain)
     return plain or "section"
 
@@ -1576,7 +1595,7 @@ def build_docs(man: site_routes.Manifest, ref: str, install_sh: str, matrix: dic
     for r in man.of_kind("guide"):
         text = man.texts[r.route]
         if r.origin == "site":
-            text = site_routes.expand_site_source(text, install_sh)
+            text = site_routes.expand_site_source(text, install_sh, ref)
         lead, blocks, toc, banner, s = parse(r, text, set(CHROME_IDS))
         for k, blk in enumerate(blocks):
             marker = inlines_plain(blk["inlines"]).strip() if blk["kind"] == "para" else ""
@@ -2021,6 +2040,7 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
                                       enter_href=enter_href, enter_aria=enter_label or m["title"],
                                       enter_badge=f"{enter_label} →" if enter_href else "")
             elif vkind == "code":
+                fig_n += 1
                 code_obj = make_code_card(vis["code"].strip("\n").splitlines(), vis.get("lang", "hirsel"), ts_parser, ts_query, f"gallery/{e.slug}", tolerant=True)
                 if vis.get("caption"):
                     code_cap = parse_inlines(vis["caption"], ref)
@@ -2041,6 +2061,7 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
                 "figure": fig_obj,
                 "diagram": dg_obj,
                 "code": code_obj,
+                "code_number": fig_n if vkind == "code" else 0,
                 "code_caption": code_cap,
                 "proof": build_proof_strip(m.get("proof"), ref),
                 "links": links_out,

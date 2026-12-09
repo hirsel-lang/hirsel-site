@@ -275,7 +275,7 @@ fn render_mat(
     mut h: html.Writer,
     enter_href: String,
     enter_aria: String,
-    enter_badge: String,
+    _enter_badge: String,
     inner: scoped fn(mut html.Writer),
 ) {
     if string.byte_len(enter_href) == 0 {
@@ -294,17 +294,7 @@ fn render_mat(
                 set_href_safe(mut a, enter_href)
                 html.aria(mut a, ARIA_LABEL, enter_aria)
             },
-            fn(mut c) {
-                inner(mut c)
-                html.span_text(
-                    mut c,
-                    fn(mut a) {
-                        html.class(mut a, "mat-badge")
-                        html.toggle(mut a, AriaHidden, true)
-                    },
-                    enter_badge,
-                )
-            },
+            inner,
         )
     }
 }
@@ -1186,6 +1176,8 @@ const DATA_VALID_UNTIL: html.Name = option.unwrap(html.name("valid-until"))
 
 const ROLE_NOTE: html.Name = option.unwrap(html.name("note"))
 
+const ARIA_DESCRIBEDBY: html.Name = option.unwrap(html.name("describedby"))
+
 fn im_legend(dim: String) -> String {
     if dim == "build" {
         "Build"
@@ -1223,6 +1215,7 @@ fn render_im_row(mut h: html.Writer, m: model.InstallMatrix, dim: String) {
         mut h,
         fn(mut a) {
             html.class(mut a, "im-row")
+            html.aria(mut a, ARIA_DESCRIBEDBY, "imLegend")
         },
         fn(mut f) {
             html.legend(
@@ -1348,6 +1341,23 @@ fn render_im_cell(mut h: html.Writer, m: model.InstallMatrix, cell: model.Instal
                             "Not available"
                         },
                     )
+                    if cell.available && string.byte_len(cell.tag) > 0 {
+                        let mut badge = string.from(cell.tag)
+                        if cell.build == "canary" {
+                            string.push(mut badge, " · latest main")
+                        } else if cell.tag == "v0.4.2-pre" {
+                            string.push(mut badge, " · CLI only")
+                        } else {
+                            string.push(mut badge, " · CLI + Places")
+                        }
+                        html.span_text(
+                            mut t,
+                            fn(mut a) {
+                                html.class(mut a, "im-ver")
+                            },
+                            badge,
+                        )
+                    }
                     html.span_text(
                         mut t,
                         fn(mut a) {
@@ -1481,6 +1491,14 @@ pub fn render_install_matrix(mut h: html.Writer, m: model.InstallMatrix) {
             render_im_row(mut im, m, "os")
             render_im_row(mut im, m, "arch")
             render_im_row(mut im, m, "method")
+            html.p_text(
+                mut im,
+                fn(mut a) {
+                    html.class(mut a, "im-legend-note")
+                    set_id_safe(mut a, "imLegend")
+                },
+                "Dashed options are not yet published for this combination; select one to see why.",
+            )
             html.p(
                 mut im,
                 fn(mut a) {
@@ -1522,40 +1540,6 @@ pub fn render_install_matrix(mut h: html.Writer, m: model.InstallMatrix) {
                         },
                     )
                     html.text(mut p, ".")
-                },
-            )
-            html.h3_text(
-                mut im,
-                fn(mut a) {
-                    html.class(mut a, "im-sub")
-                },
-                "Not available yet",
-            )
-            html.ul(
-                mut im,
-                fn(mut a) {
-                    html.class(mut a, "im-gaps")
-                },
-                fn(mut ul) {
-                    for g in m.gaps {
-                        html.li(
-                            mut ul,
-                            html.plain,
-                            fn(mut li) {
-                                html.strong(
-                                    mut li,
-                                    html.plain,
-                                    fn(mut st) {
-                                        html.text(mut st, g.build)
-                                        html.text(mut st, ", ")
-                                        html.text(mut st, g.target)
-                                    },
-                                )
-                                html.text(mut li, ". ")
-                                html.text(mut li, g.reason)
-                            },
-                        )
-                    }
                 },
             )
             html.h3_text(

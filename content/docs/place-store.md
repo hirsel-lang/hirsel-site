@@ -1,8 +1,8 @@
 # Place Store
 
-Store (`store@1`) is Hirsel's pure-Hirsel embedded database: a copy-on-write B+tree of packed 4 KiB pages with a checksummed write-ahead journal, typed collections and indexes, MVCC snapshots, Tiered/Cold paging, incremental projectors, and direct local-disk or S3-compatible storage (disk format **22**).
+Store (`store@1`) is Hirsel's pure-Hirsel embedded database on disk format **22**. It combines packed 4 KiB copy-on-write B+tree pages, a checksummed write-ahead journal, typed collections and indexes, MVCC snapshots, Tiered cold paging, incremental projectors, and direct local-disk or S3-compatible storage.
 
-Every allocation and step inside Store counts toward the Place's `bound bytes` and `bound steps` budgets, and every storage or timer effect enters through capabilities so `std.sim` drives deterministic crash tests and replay. For the systems narrative behind Runner and Store, read [Runner and Store](/blog/runner-and-store/).
+New to Places? Start with [Places](/docs/places/) to build a notes app in ten minutes, or read [Runner and Store](/blog/runner-and-store/) for the architecture overview. Every allocation and step inside Store counts toward your Place's `bound bytes` and `bound steps` budgets, and every storage or timer effect enters through capabilities so `std.sim` drives deterministic crash tests and replay.
 
 ## Storage backends and opening
 
@@ -41,7 +41,7 @@ If an operation refuses a request and must still persist state (such as recordin
 
 ## Durability, commit tickets and S3 CAS
 
-Durability comes from the checksummed journal and commit tickets — **not** from S3 archival.
+Durability comes from the checksummed journal and commit tickets, not from S3 archival.
 
 | Operation | Contract |
 | --- | --- |
@@ -57,7 +57,7 @@ Durability comes from the checksummed journal and commit tickets — **not** fro
 | --- | --- | --- |
 | Writer fence | OS OFD file lock on `LOCK` (`Held` on contention) | Epoch-fenced `(epoch, holder)` in `head`; deposed writer gets `Fenced(epoch)` or `Undecided` |
 | Atomic publication | Checksummed WAL frame + `fsync` + `END` marker; atomic `MANIFEST` rename on cuts | Linearizable conditional PUT on `head` (`If-None-Match: *` at genesis, `If-Match: <ETag>` on claims/advances) |
-| Clock dependence for safety | None | **None** — epochs, positions and ETag CAS decide fencing, freshness and reclaim; monotonic clocks trigger liveness polls only |
+| Clock dependence for safety | None | **None.** Epochs, positions, and ETag CAS decide fencing, freshness, and reclaim; monotonic clocks trigger liveness polls only |
 | Endpoint verification | Directory writeability + format check | HTTPS required (except proven loopback `s3.sim` / `local_bucket`); genesis probes `If-None-Match` and `If-Match`, refusing non-compliant endpoints with `Endpoint(IgnoresIfNoneMatch \| IgnoresIfMatch)` |
 
 ## Collections, indexes and hard limits
@@ -73,10 +73,10 @@ Declare every collection and index inside one `schema(mut d: store.Declare) -> R
 
 ### Indexes and expiry
 
-- **Secondary and unique indexes:** `store.index` (multi-key extractor `fn(K, V) -> Result[List[J], Capacity]`) and `store.index_one` (single-key) with kind `Many` or `Unique`. A `Unique` collision returns `Conflict(name)` and marks the `Tx` **abort-only** (returning `Ok` afterwards faults with `Failed(Conflict(name))`).
-- **Covering indexes:** `store.covering` (projected payload `P`) and `store.covering_row` (full row payload) let `store.entries` answer `(J, K, P)` scans without joining the primary table.
-- **Aggregates and TTLs:** `store.aggregate` maintains incremental per-group counts and sums; `store.expire_rows` registers a per-row expiry timestamp (keyed-time ms) swept in bounded chunks by `store.sweep_expired`.
-- **Full-text, vector and spatial search:** Application-defined spatial keys work directly with `std.codec.key_of`. Full-text BM25 and vector indexes are layered on Store tables and projectors by the separate [`hirsel-lang/search`](https://github.com/hirsel-lang/search) and [`hirsel-lang/vector`](https://github.com/hirsel-lang/vector) packages.
+- Secondary and unique indexes use `store.index` (multi-key extractor `fn(K, V) -> Result[List[J], Capacity]`) or `store.index_one` (single-key) with kind `Many` or `Unique`. A `Unique` collision returns `Conflict(name)` and marks the `Tx` abort-only (returning `Ok` afterwards faults with `Failed(Conflict(name))`).
+- Covering indexes (`store.covering` for a projected payload `P`, or `store.covering_row` for the full row) let `store.entries` answer `(J, K, P)` scans without joining the primary table.
+- Incremental aggregates (`store.aggregate`) maintain per-group counts and sums, and `store.expire_rows` registers per-row expiry timestamps (keyed-time ms) swept in bounded chunks by `store.sweep_expired`.
+- Application-defined spatial keys work directly with `std.codec.key_of`. Full-text BM25 and vector indexes are layered on Store tables and projectors by the separate [`hirsel-lang/search`](https://github.com/hirsel-lang/search) and [`hirsel-lang/vector`](https://github.com/hirsel-lang/vector) packages.
 
 ### Hard limits and thresholds
 
@@ -112,6 +112,8 @@ fn declare_orders(mut d: store.Declare) -> Result[(store.SeqTable[Order], store.
 
 ## Tiered and Cold storage
 
+@diagram(store-engine "Inside Store: 4 KiB copy-on-write B+tree pages with 1,022 B inline spill, checksummed WAL and durable gate, Tiered S3-FIFO cold packs, and incremental projectors, outboxes and forks.")
+
 A disk-backed (`Directory` or `Bucket`) table, log or index can exceed RAM by switching its residency on `main`:
 
 ```hirsel
@@ -129,7 +131,7 @@ fn promote_to_tiered(mut db: store.Db, collection_id: u32) -> Result[(), store.E
 
 ### Incremental projectors (`store.projector`)
 
-A projector keeps derived tables current with a source `Table[K, V]` — either `Local` inside the same Store or across Places via `Follower(f)`:
+A projector keeps derived tables current with a source `Table[K, V]`, either `Local` inside the same Store or across Places via `Follower(f)`:
 
 1. Declare the reserved cursor table with `store.projection(mut d, "search_index")?` and register the projector with `store.projector(mut d, decl, source, Local, fold, store.cadence(), steps)?`.
 2. Each `Fold` supplies three capture-free `StaticFn` callbacks (`apply`, `merge`, `drop`) over an `inert + send` environment.
@@ -190,6 +192,10 @@ Store resolves schema changes by comparing each table's append-only stored schem
 | `hirsel store rehearse DIR --release EXE` | Preview schema evolution plan, refusals (`SE101`–`SE304`) and rollback verdict |
 | `hirsel store snapshot DIR --release EXE -o FILE` | Export a row-free `CatalogSnapshot` for offline rehearsal |
 
+---
+
+*The two sections below extend the `notes` starter from [Places](/docs/places/).*
+
 ## Add a recovered transaction
 
 From a Place created with `hirsel new notes --place`, inspect the toolchain packages by their aliases in `hirsel.hcfg`:
@@ -240,20 +246,23 @@ fn save_note(
 }
 ```
 
-Inside `register`, add this statement alongside the existing registrations (the last two arguments set the entry's byte and step budgets):
+Inside `register`, add this call alongside the existing registrations (the last two arguments set the entry's byte and step budgets):
 
-```text
-runner.transact_recovered(
-    mut entries,
-    code.describe(save_note),
-    65536u64,
-    runner.DEFAULT_STEPS,
-)?
+```hirsel
+pub fn register(mut entries: runner.Registry[(), Tables]) -> Result[(), runner.RegisterError] {
+    runner.transact_recovered(
+        mut entries,
+        code.describe(save_note),
+        65536u64,
+        runner.DEFAULT_STEPS,
+    )?
+    Ok(())
+}
 ```
 
 In `web/dist/app.js`, change `session.api.call.modules.main.entries.write_note` to `session.api.call.modules.main.entries.save_note` (on `v0.4.4-pre` starters, change the trailing `.write_note` call to `.save_note`). Stop `hirsel dev` if running, run `hirsel check`, and start `hirsel dev` to regenerate the browser SDK. Open the loopback sign-in link in two tabs and save a note in one; the other tab's `notes` subscription updates once the commit is durable.
 
-Note that the starter caps `Edit.text` at 16,384 bytes — above `store.INLINE_VALUE_MAX` (1,022 bytes), so longer notes spill transparently to out-of-line `BLOB` frames without any schema change.
+Note that the starter caps `Edit.text` at 16,384 bytes, above `store.INLINE_VALUE_MAX` (1,022 bytes), so longer notes spill transparently to out-of-line `BLOB` frames without any schema change.
 
 ## Serve a static file from the Place
 
@@ -263,11 +272,14 @@ Create `web/dist/version.txt`:
 printf '%s\n' 'notes v1' > web/dist/version.txt
 ```
 
-In `main.hirsel`, add this branch at the start of `fn asset(path: Bytes) -> Option[assets.SiteAsset]`, the route selector for the starter's `web/dist` directory:
+In `main.hirsel`, add this branch at the start of `asset`, the route selector for the starter's `web/dist` directory:
 
-```text
-if path == b"/version" {
-    return Some(assets.SiteAsset(name: "version.txt", content_type: "text/plain; charset=utf-8"))
+```hirsel
+fn asset(path: Bytes) -> Option[assets.SiteAsset] {
+    if path == b"/version" {
+        return Some(assets.SiteAsset(name: "version.txt", content_type: "text/plain; charset=utf-8"))
+    }
+    None
 }
 ```
 

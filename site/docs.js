@@ -8,13 +8,20 @@
   /* ---- Drawer (narrow screens) ---------------------------------------------------------- */
   var backdrop = doc.getElementById("backdrop");
   var closeBtn = doc.getElementById("drawerClose");
-  var openers = [doc.getElementById("menuBtn"), doc.getElementById("locStrip")].filter(Boolean);
+  var openers = [doc.getElementById("menuBtn")].filter(Boolean);
   var opener = null;
   var narrow = window.matchMedia("(max-width: 960px)");
 
   function outside() {
-    return [doc.querySelector("header.top"), doc.getElementById("locStrip"), doc.getElementById("content")]
-      .filter(Boolean);
+    return [
+      doc.querySelector("header.top"),
+      doc.getElementById("content"),
+      doc.getElementById("heroStage"),
+      doc.getElementById("hero"),
+      doc.getElementById("proofs"),
+      doc.getElementById("about"),
+      doc.getElementById("homeFooter"),
+    ].filter(Boolean);
   }
   function isOpen() {
     return !!sidebar && sidebar.classList.contains("open");
@@ -210,13 +217,17 @@
           (ok ? "installs " + cur.getAttribute("data-tag") : "not available");
       }
     };
-    /* Start on the visitor's own OS: the server renders Linux, which sent every Mac visitor to
-       a Linux command. Phones and tablets keep the default; they install nothing. */
+    /* Start on the visitor's own OS: the server defaults to Linux tarball (v0.4.4-pre with Places),
+       while macOS visitors switch to the 1-line shell installer. Phones and tablets keep the default. */
     var nav = window.navigator;
     var plat = (nav.userAgentData && nav.userAgentData.platform) || nav.platform || "";
     var own = /^mac/i.test(plat) && !(nav.maxTouchPoints > 1) ? "macos" : /^win/i.test(plat) ? "wsl" : "";
     var ownRadio = own && doc.getElementById("im-os-" + own);
     if (ownRadio) ownRadio.checked = true;
+    if (own === "macos") {
+      var shRadio = doc.getElementById("im-method-shell");
+      if (shRadio) shRadio.checked = true;
+    }
     cells.forEach(expire);
     im.addEventListener("change", function () { update(true); });
     window.addEventListener("pageshow", function () { update(false); });

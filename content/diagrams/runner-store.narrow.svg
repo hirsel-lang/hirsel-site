@@ -1,33 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -26 340 494" width="340" height="494">
-<title>Runner and Store in one binary, with clients and S3-compatible storage</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 470" width="340" height="470">
+<title>Runner and Store in one binary, with browser and SDK clients and local disk or direct S3 storage</title>
 <defs><marker id="runner-store-narrow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
 <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="none" stroke="currentColor" stroke-width="1.25">
-<rect x="10" y="10" width="154" height="64" rx="6"/>
-<rect x="174" y="10" width="156" height="64" rx="6"/>
-<rect class="accent" x="10" y="96" width="320" height="254" rx="10"/>
-<rect class="on-accent" x="26" y="112" width="288" height="88" rx="6"/>
-<rect class="on-accent" x="26" y="216" width="288" height="88" rx="6"/>
-<rect x="185" y="394" width="130" height="64" rx="6"/>
-<path d="M87 74V110" marker-end="url(#runner-store-narrow-arrow)"/>
-<path d="M252 74V110" marker-end="url(#runner-store-narrow-arrow)"/>
-<path class="on-accent" d="M170 200V216"/>
-<path d="M250 306V392" marker-start="url(#runner-store-narrow-arrow)" marker-end="url(#runner-store-narrow-arrow)"/>
+<rect x="10" y="12" width="154" height="60" rx="6"/>
+<rect x="176" y="12" width="154" height="60" rx="6"/>
+<rect x="10" y="96" width="320" height="232" rx="10" stroke-width="1.5"/>
+<rect x="24" y="126" width="292" height="74" rx="6"/>
+<rect x="24" y="216" width="292" height="98" rx="6"/>
+<rect class="accent" x="38" y="276" width="204" height="26" rx="13"/>
+<rect x="10" y="374" width="154" height="84" rx="6"/>
+<rect x="176" y="374" width="154" height="84" rx="6"/>
+<path d="M46 72V124" marker-end="url(#runner-store-narrow-arrow)"/>
+<path d="M294 72V124" marker-end="url(#runner-store-narrow-arrow)"/>
+<path d="M170 202V214" marker-start="url(#runner-store-narrow-arrow)" marker-end="url(#runner-store-narrow-arrow)"/>
+<path d="M87 316V372" marker-start="url(#runner-store-narrow-arrow)" marker-end="url(#runner-store-narrow-arrow)"/>
+<path d="M253 316V372" marker-start="url(#runner-store-narrow-arrow)" marker-end="url(#runner-store-narrow-arrow)"/>
 </g>
 <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="currentColor">
-<text x="22" y="37" font-weight="700">Browser</text>
-<text class="mute" x="22" y="57">HTTP · WebSockets</text>
-<text x="184" y="37" font-weight="700">TS / Swift SDK</text>
-<text class="mute" x="184" y="57">hirsel sdk ts|swift</text>
-<text class="on-accent" x="40" y="138" font-weight="700">Runner</text>
-<text class="on-accent" x="40" y="160">HTTP/1.1 · WebSockets</text>
-<text class="on-accent" x="40" y="180">subscriptions · Rooms · jobs</text>
-<text class="on-accent" x="40" y="242" font-weight="700">Store</text>
-<text class="on-accent" x="40" y="264">B+tree · journal · indexes</text>
-<text class="on-accent" x="40" y="284">one fenced writer</text>
-<text class="on-accent" x="26" y="332" font-weight="700">one binary · one Place</text>
-<text class="mute" x="242" y="376" text-anchor="end">archive</text>
-<text class="mute" x="258" y="376">restore</text>
-<text x="197" y="421" font-weight="700">S3-compatible</text>
-<text class="mute" x="197" y="441">object storage</text>
+<text x="20" y="37" font-weight="700">Browser</text>
+<text class="mute" x="20" y="57">HTTP · WebSockets</text>
+<text x="186" y="37" font-weight="700">TS / Swift SDK</text>
+<text class="mute" x="186" y="57">hirsel sdk ts|swift</text>
+<text x="170" y="116" text-anchor="middle" font-weight="700">one binary · one Place</text>
+<text x="38" y="150" font-weight="700">Runner</text>
+<text class="mute" x="38" y="170">HTTP/1.1 · WebSockets</text>
+<text class="mute" x="38" y="188">live diffs · Rooms · jobs</text>
+<text x="38" y="240" font-weight="700">Store</text>
+<text class="mute" x="38" y="260">B+tree · WAL · MVCC · Tiered</text>
+<text class="on-accent" x="140" y="293" text-anchor="middle" font-weight="700">one fenced writer</text>
+<text class="mute" x="79" y="356" text-anchor="end">fsync</text>
+<text class="mute" x="261" y="356">CAS head</text>
+<text x="20" y="398" font-weight="700">Local disk</text>
+<text class="mute" x="20" y="418">Directory · log@1</text>
+<text class="mute" x="20" y="438">WAL · MANIFEST</text>
+<text x="186" y="398" font-weight="700">Direct S3</text>
+<text class="mute" x="186" y="418">Bucket · objects@1</text>
+<text class="mute" x="186" y="438">ETag CAS · no clocks</text>
 </g>
 </svg>

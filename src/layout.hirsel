@@ -231,33 +231,31 @@ pub fn site_nav_links(mut nv: html.Writer, active_key: String) {
     nav_link(mut nv, "blog", active_key, "/blog/", "Blog")
 }
 
-fn render_top_header(mut h: html.Writer, chrome: PageChrome) {
+pub fn render_top_header(mut h: html.Writer, active_key: String) {
     html.header(
         mut h,
         fn(mut a) {
             html.class(mut a, "top")
         },
         fn(mut hd) {
-            if chrome.shell_mode != "reading" {
-                html.button(
-                    mut hd,
-                    fn(mut a) {
-                        html.class(mut a, "menu-btn")
-                        html.set_id(mut a, option.unwrap(html.id(string.from("menuBtn"))))
-                        html.button_type(mut a, Button)
-                        html.aria(mut a, ARIA_LABEL, "Open navigation")
-                        html.idref(
-                            mut a,
-                            AriaControls,
-                            option.unwrap(html.id(string.from("sidebar"))),
-                        )
-                        html.toggle(mut a, AriaExpanded, false)
-                    },
-                    fn(mut b) {
-                        icons.menu(mut b)
-                    },
-                )
-            }
+            html.button(
+                mut hd,
+                fn(mut a) {
+                    html.class(mut a, "menu-btn")
+                    html.set_id(mut a, option.unwrap(html.id(string.from("menuBtn"))))
+                    html.button_type(mut a, Button)
+                    html.aria(mut a, ARIA_LABEL, "Open navigation")
+                    html.idref(
+                        mut a,
+                        AriaControls,
+                        option.unwrap(html.id(string.from("sidebar"))),
+                    )
+                    html.toggle(mut a, AriaExpanded, false)
+                },
+                fn(mut b) {
+                    icons.menu(mut b)
+                },
+            )
             html.a(
                 mut hd,
                 fn(mut a) {
@@ -283,7 +281,7 @@ fn render_top_header(mut h: html.Writer, chrome: PageChrome) {
                     html.aria(mut a, ARIA_LABEL, "Site")
                 },
                 fn(mut nv) {
-                    site_nav_links(mut nv, chrome.nav_key)
+                    site_nav_links(mut nv, active_key)
                 },
             )
             html.div(
@@ -293,14 +291,101 @@ fn render_top_header(mut h: html.Writer, chrome: PageChrome) {
                 },
                 fn(mut rt) {
                     rocket.render_search_trigger(mut rt)
-                    rocket.render_copy_button(
+                    html.a(
                         mut rt,
-                        AGENT_TXT,
-                        "Copy for agents",
-                        "Copied",
-                        false,
-                        "pill",
+                        fn(mut a) {
+                            html.class(mut a, "gh x")
+                            blocks.set_href_safe(mut a, X_URL)
+                            html.aria(mut a, ARIA_LABEL, "Hirsel on X")
+                            html.attr(mut a, Title, "Hirsel on X")
+                        },
+                        fn(mut c) {
+                            icons.x_logo(mut c)
+                        },
                     )
+                    html.a(
+                        mut rt,
+                        fn(mut a) {
+                            html.class(mut a, "gh")
+                            blocks.set_href_safe(mut a, GITHUB_REPO)
+                            html.aria(mut a, ARIA_LABEL, "Source on GitHub")
+                            html.attr(mut a, Title, "Source on GitHub")
+                        },
+                        fn(mut c) {
+                            icons.github_logo(mut c)
+                        },
+                    )
+                    rocket.render_theme_toggle(mut rt)
+                },
+            )
+        },
+    )
+}
+
+/// The unified 58px SiteHeader mounted on the homepage, with walk-mode controls nested inside
+/// so the interactive hill tour swaps cleanly without a second header component.
+pub fn render_home_header(mut h: html.Writer, walk_controls: scoped fn(mut html.Writer)) {
+    html.header(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "top home-top")
+        },
+        fn(mut hd) {
+            html.button(
+                mut hd,
+                fn(mut a) {
+                    html.class(mut a, "menu-btn")
+                    html.set_id(mut a, option.unwrap(html.id(string.from("menuBtn"))))
+                    html.button_type(mut a, Button)
+                    html.aria(mut a, ARIA_LABEL, "Open navigation")
+                    html.idref(
+                        mut a,
+                        AriaControls,
+                        option.unwrap(html.id(string.from("sidebar"))),
+                    )
+                    html.toggle(mut a, AriaExpanded, false)
+                },
+                fn(mut b) {
+                    icons.menu(mut b)
+                },
+            )
+            html.a(
+                mut hd,
+                fn(mut a) {
+                    html.class(mut a, "brand")
+                    blocks.set_href_safe(mut a, "/")
+                    html.aria(mut a, ARIA_LABEL, "Hirsel home")
+                },
+                fn(mut br) {
+                    icons.ram_mark(mut br)
+                    html.span_text(
+                        mut br,
+                        fn(mut a) {
+                            html.class(mut a, "wm wmfont")
+                        },
+                        "hirsel",
+                    )
+                },
+            )
+            walk_controls(mut hd)
+            html.nav(
+                mut hd,
+                fn(mut a) {
+                    html.class(mut a, "nav")
+                    blocks.set_id_safe(mut a, "ovNav")
+                    html.aria(mut a, ARIA_LABEL, "Site")
+                },
+                fn(mut nv) {
+                    site_nav_links(mut nv, "")
+                },
+            )
+            html.div(
+                mut hd,
+                fn(mut a) {
+                    html.class(mut a, "right")
+                },
+                fn(mut rt) {
+                    rocket.render_search_trigger(mut rt)
                     html.a(
                         mut rt,
                         fn(mut a) {
@@ -408,7 +493,7 @@ fn render_pager(mut h: html.Writer, prev: Option[PagerLink], next: Option[PagerL
     )
 }
 
-fn render_footer(mut h: html.Writer, ref_name: String) {
+pub fn render_footer(mut h: html.Writer, ref_name: String) {
     html.footer(
         mut h,
         fn(mut a) {
@@ -433,72 +518,144 @@ fn render_footer(mut h: html.Writer, ref_name: String) {
             )
             html.span(
                 mut ft,
-                html.plain,
+                fn(mut a) {
+                    html.class(mut a, "footer-actions")
+                },
                 fn(mut s) {
-                    html.a_text(
+                    rocket.render_copy_button(
+                        mut s,
+                        AGENT_TXT,
+                        "Copy for agents",
+                        "Copied",
+                        false,
+                        "pill",
+                    )
+                    html.span(
                         mut s,
                         fn(mut a) {
-                            blocks.set_href_safe(mut a, "/docs/")
+                            html.class(mut a, "footer-links")
                         },
-                        "Docs",
-                    )
-                    html.text(mut s, " · ")
-                    html.a_text(
-                        mut s,
-                        fn(mut a) {
-                            blocks.set_href_safe(mut a, "https://pkg.hirsel.ai")
+                        fn(mut ln) {
+                            html.a_text(
+                                mut ln,
+                                fn(mut a) {
+                                    blocks.set_href_safe(mut a, "/docs/")
+                                },
+                                "Docs",
+                            )
+                            html.text(mut ln, " · ")
+                            html.a_text(
+                                mut ln,
+                                fn(mut a) {
+                                    blocks.set_href_safe(mut a, "https://pkg.hirsel.ai")
+                                },
+                                "Packages",
+                            )
+                            html.text(mut ln, " · ")
+                            html.a_text(
+                                mut ln,
+                                fn(mut a) {
+                                    blocks.set_href_safe(mut a, "/gallery/")
+                                },
+                                "Gallery",
+                            )
+                            html.text(mut ln, " · ")
+                            html.a_text(
+                                mut ln,
+                                fn(mut a) {
+                                    blocks.set_href_safe(mut a, "/blog/")
+                                },
+                                "Blog",
+                            )
+                            html.text(mut ln, " · ")
+                            html.a_text(
+                                mut ln,
+                                fn(mut a) {
+                                    blocks.set_href_safe(mut a, "/docs/spec/")
+                                },
+                                "Spec",
+                            )
+                            html.text(mut ln, " · ")
+                            html.a_text(
+                                mut ln,
+                                fn(mut a) {
+                                    blocks.set_href_safe(mut a, "/releases/")
+                                },
+                                "Releases",
+                            )
+                            html.text(mut ln, " · ")
+                            html.a_text(
+                                mut ln,
+                                fn(mut a) {
+                                    blocks.set_href_safe(mut a, GITHUB_REPO)
+                                },
+                                "GitHub",
+                            )
+                            html.text(mut ln, " · ")
+                            html.a_text(
+                                mut ln,
+                                fn(mut a) {
+                                    blocks.set_href_safe(mut a, X_URL)
+                                    html.aria(mut a, ARIA_LABEL, "Hirsel on X")
+                                },
+                                "X",
+                            )
                         },
-                        "Packages",
                     )
-                    html.text(mut s, " · ")
-                    html.a_text(
-                        mut s,
-                        fn(mut a) {
-                            blocks.set_href_safe(mut a, "/gallery/")
-                        },
-                        "Gallery",
-                    )
-                    html.text(mut s, " · ")
-                    html.a_text(
-                        mut s,
-                        fn(mut a) {
-                            blocks.set_href_safe(mut a, "/blog/")
-                        },
-                        "Blog",
-                    )
-                    html.text(mut s, " · ")
-                    html.a_text(
-                        mut s,
-                        fn(mut a) {
-                            blocks.set_href_safe(mut a, "/docs/spec/")
-                        },
-                        "Spec",
-                    )
-                    html.text(mut s, " · ")
-                    html.a_text(
-                        mut s,
-                        fn(mut a) {
-                            blocks.set_href_safe(mut a, "/releases/")
-                        },
-                        "Releases",
-                    )
-                    html.text(mut s, " · ")
-                    html.a_text(
-                        mut s,
-                        fn(mut a) {
-                            blocks.set_href_safe(mut a, GITHUB_REPO)
-                        },
-                        "GitHub",
-                    )
-                    html.text(mut s, " · ")
-                    html.a_text(
-                        mut s,
-                        fn(mut a) {
-                            blocks.set_href_safe(mut a, X_URL)
-                            html.aria(mut a, ARIA_LABEL, "Hirsel on X")
-                        },
-                        "X",
-                    )
+                },
+            )
+        },
+    )
+}
+
+fn mobile_site_link(mut h: html.Writer, key: String, active_key: String, href: String, label: String) {
+    html.li(
+        mut h,
+        html.plain,
+        fn(mut li) {
+            html.a_text(
+                mut li,
+                fn(mut a) {
+                    html.class(mut a, "side-page")
+                    blocks.set_href_safe(mut a, href)
+                    if string.byte_len(key) > 0 && key == active_key {
+                        html.aria(mut a, ARIA_CURRENT, "page")
+                    }
+                },
+                label,
+            )
+        },
+    )
+}
+
+fn render_mobile_site_group(mut s: html.Writer, active_key: String) {
+    html.div(
+        mut s,
+        fn(mut a) {
+            html.class(mut a, "side-group side-site-nav")
+        },
+        fn(mut d) {
+            html.p_text(
+                mut d,
+                fn(mut a) {
+                    html.class(mut a, "side-label")
+                },
+                "Site",
+            )
+            html.ul(
+                mut d,
+                fn(mut a) {
+                    html.class(mut a, "side-list")
+                },
+                fn(mut ul) {
+                    mobile_site_link(mut ul, "home", active_key, "/", "Home")
+                    mobile_site_link(mut ul, "docs", active_key, "/docs/", "Docs")
+                    mobile_site_link(mut ul, "std", active_key, "/docs/std/", "Std")
+                    mobile_site_link(mut ul, "spec", active_key, "/docs/spec/", "Spec")
+                    mobile_site_link(mut ul, "packages", active_key, "https://pkg.hirsel.ai", "Packages")
+                    mobile_site_link(mut ul, "gallery", active_key, "/gallery/", "Gallery")
+                    mobile_site_link(mut ul, "releases", active_key, "/releases/", "Releases")
+                    mobile_site_link(mut ul, "blog", active_key, "/blog/", "Blog")
                 },
             )
         },
@@ -509,22 +666,19 @@ fn side_foot(mut h: html.Writer) {
     html.div(
         mut h,
         fn(mut a) {
-            html.class(mut a, "side-foot side-more")
+            html.class(mut a, "side-foot side-utility")
         },
         fn(mut fm) {
-            side_more_link(mut fm, "/gallery/", "Gallery", "")
-            side_more_link(mut fm, "/releases/", "Releases", "")
-            side_more_link(mut fm, "/blog/", "Blog", "")
-            side_more_link(mut fm, "https://pkg.hirsel.ai", "Packages", "pkg")
-        },
-    )
-    html.div(
-        mut h,
-        fn(mut a) {
-            html.class(mut a, "side-foot")
-        },
-        fn(mut ft) {
-            side_more_link(mut ft, "/", "← Home", "hirsel.ai")
+            rocket.render_copy_button(
+                mut fm,
+                AGENT_TXT,
+                "Copy for agents",
+                "Copied",
+                false,
+                "pill",
+            )
+            side_more_link(mut fm, GITHUB_REPO, "GitHub", "")
+            side_more_link(mut fm, X_URL, "X", "@hirselai")
         },
     )
 }
@@ -550,9 +704,16 @@ fn side_more_link(mut h: html.Writer, href: String, label: String, sub: String) 
     )
 }
 
-/// The drawer frame both sidebars share: a backdrop and the labelled aside with its close
-/// button. docs.js opens and closes it.
-fn drawer(mut h: html.Writer, heading: String, label: String, content: scoped fn(mut html.Writer)) {
+/// The unified drawer frame shared by every page (Docs, Gallery, Blog, Releases, Home):
+/// a backdrop and the labelled aside with its close button. docs.js opens and closes it.
+fn drawer(
+    mut h: html.Writer,
+    heading: String,
+    label: String,
+    active_key: String,
+    drawer_only: bool,
+    content: scoped fn(mut html.Writer),
+) {
     html.div(
         mut h,
         fn(mut a) {
@@ -564,7 +725,14 @@ fn drawer(mut h: html.Writer, heading: String, label: String, content: scoped fn
     html.aside(
         mut h,
         fn(mut a) {
-            html.class(mut a, "sidebar")
+            html.class(
+                mut a,
+                if drawer_only {
+                    "sidebar drawer-only"
+                } else {
+                    "sidebar"
+                },
+            )
             html.set_id(mut a, option.unwrap(html.id(string.from("sidebar"))))
             html.aria(mut a, ARIA_LABEL, label)
         },
@@ -596,8 +764,23 @@ fn drawer(mut h: html.Writer, heading: String, label: String, content: scoped fn
                     )
                 },
             )
+            render_mobile_site_group(mut s, active_key)
             content(mut s)
+            side_foot(mut s)
         },
+    )
+}
+
+/// Mobile-only navigation drawer for pages without a desktop sidebar (Home, Blog, Releases, 404,
+/// and interactive Gallery pages).
+pub fn render_site_drawer(mut h: html.Writer, active_key: String) {
+    drawer(
+        mut h,
+        "hirsel",
+        "Site navigation",
+        active_key,
+        true,
+        html.empty,
     )
 }
 
@@ -694,12 +877,15 @@ pub fn render_nav(
     mut h: html.Writer,
     nav: List[model.NavGroup],
     route: String,
+    active_key: String,
     toc: List[model.TocItem],
 ) {
     drawer(
         mut h,
         "hirsel docs",
         "Documentation navigation",
+        active_key,
+        false,
         fn(mut s) {
             for g in nav {
                 html.div(
@@ -719,7 +905,6 @@ pub fn render_nav(
                     },
                 )
             }
-            side_foot(mut s)
         },
     )
 }
@@ -762,6 +947,8 @@ pub fn render_gallery_sidebar(mut h: html.Writer, groups: List[model.GalleryGrou
         mut h,
         "hirsel gallery",
         "Gallery navigation",
+        "gallery",
+        false,
         fn(mut s) {
             for g in groups {
                 html.div(
@@ -770,22 +957,12 @@ pub fn render_gallery_sidebar(mut h: html.Writer, groups: List[model.GalleryGrou
                         html.class(mut a, "side-group")
                     },
                     fn(mut d) {
-                        html.p(
+                        html.p_text(
                             mut d,
                             fn(mut a) {
                                 html.class(mut a, "side-label")
                             },
-                            fn(mut p) {
-                                html.span_text(
-                                    mut p,
-                                    fn(mut a) {
-                                        html.class(mut a, "side-no")
-                                    },
-                                    g.number,
-                                )
-                                html.text(mut p, " ")
-                                html.text(mut p, g.label)
-                            },
+                            g.label,
                         )
                         html.ul(
                             mut d,
@@ -808,14 +985,13 @@ pub fn render_gallery_sidebar(mut h: html.Writer, groups: List[model.GalleryGrou
                                                 },
                                                 fn(mut a) {
                                                     html.span_text(mut a, html.plain, e.title)
-                                                    html.span(
-                                                        mut a,
-                                                        fn(mut ta) {
-                                                            html.class(mut ta, "side-tags")
-                                                        },
-                                                        fn(mut st) {
-                                                            if e.status == "live"
-                                                                || e.status == "local" {
+                                                    if e.status == "live" || e.status == "local" {
+                                                        html.span(
+                                                            mut a,
+                                                            fn(mut ta) {
+                                                                html.class(mut ta, "side-tags")
+                                                            },
+                                                            fn(mut st) {
                                                                 html.span_text(
                                                                     mut st,
                                                                     fn(mut ta) {
@@ -823,24 +999,9 @@ pub fn render_gallery_sidebar(mut h: html.Writer, groups: List[model.GalleryGrou
                                                                     },
                                                                     e.status,
                                                                 )
-                                                            }
-                                                            if e.has_post {
-                                                                html.span_text(
-                                                                    mut st,
-                                                                    fn(mut ta) {
-                                                                        html.class(mut ta, "wu")
-                                                                        html.role(mut ta, ROLE_IMG)
-                                                                        html.aria(
-                                                                            mut ta,
-                                                                            ARIA_LABEL,
-                                                                            "has a write-up",
-                                                                        )
-                                                                    },
-                                                                    "✎",
-                                                                )
-                                                            }
-                                                        },
-                                                    )
+                                                            },
+                                                        )
+                                                    }
                                                 },
                                             )
                                         },
@@ -851,50 +1012,31 @@ pub fn render_gallery_sidebar(mut h: html.Writer, groups: List[model.GalleryGrou
                     },
                 )
             }
-            side_foot(mut s)
         },
     )
 }
 
-fn render_loc_strip(mut h: html.Writer, chrome: PageChrome) {
-    let mut label = string.from("Open navigation, current page: ")
-    string.push(mut label, chrome.crumb)
-    html.button(
+fn render_doc_crumb(mut h: html.Writer, chrome: PageChrome) {
+    if string.byte_len(chrome.group) == 0 {
+        return
+    }
+    html.p(
         mut h,
         fn(mut a) {
-            html.class(mut a, "loc-strip")
-            html.set_id(mut a, option.unwrap(html.id(string.from("locStrip"))))
-            html.button_type(mut a, Button)
-            html.idref(mut a, AriaControls, option.unwrap(html.id(string.from("sidebar"))))
-            html.toggle(mut a, AriaExpanded, false)
-            html.aria(mut a, ARIA_LABEL, label)
+            html.class(mut a, "doc-crumb")
         },
-        fn(mut b) {
-            icons.menu(mut b)
-            html.span(
-                mut b,
-                fn(mut a) {
-                    html.class(mut a, "path")
-                },
-                fn(mut p) {
-                    let mut grp = string.from(chrome.group)
-                    string.push(mut grp, " › ")
-                    html.span_text(
-                        mut p,
-                        fn(mut a) {
-                            html.class(mut a, "grp")
-                        },
-                        grp,
-                    )
-                    html.span_text(
-                        mut p,
-                        fn(mut a) {
-                            html.class(mut a, "cur")
-                        },
-                        chrome.crumb,
-                    )
-                },
-            )
+        fn(mut p) {
+            html.text(mut p, chrome.group)
+            if string.byte_len(chrome.crumb) > 0 {
+                html.text(mut p, " › ")
+                html.span_text(
+                    mut p,
+                    fn(mut a) {
+                        html.class(mut a, "cur")
+                    },
+                    chrome.crumb,
+                )
+            }
         },
     )
 }
@@ -940,7 +1082,7 @@ pub fn render_shell(
                 chrome.description,
                 chrome.extra_css,
                 chrome.extra_js,
-                !reading,
+                true,
             )
         },
         fn(mut bd) {
@@ -951,9 +1093,6 @@ pub fn render_shell(
                     let mut cls = string.from("page-shell")
                     if reading {
                         string.push(mut cls, " reading")
-                    }
-                    if string.byte_len(chrome.group) > 0 {
-                        string.push(mut cls, " has-strip")
                     }
                     html.class(mut a, cls)
                     datastar.ds_key(
@@ -968,11 +1107,9 @@ pub fn render_shell(
                 },
                 fn(mut root) {
                     rocket.declare_all(mut root)
-                    render_top_header(mut root, chrome)
-                    if string.byte_len(chrome.group) > 0 {
-                        render_loc_strip(mut root, chrome)
-                    }
+                    render_top_header(mut root, chrome.nav_key)
                     if reading {
+                        render_site_drawer(mut root, chrome.nav_key)
                         let mut mcls = string.from("doc read")
                         if string.byte_len(chrome.main_class) > 0 {
                             string.push(mut mcls, " ")
@@ -1018,6 +1155,7 @@ pub fn render_shell(
                                             },
                                             fn(mut hero) {
                                                 icons.topo_accent(mut hero)
+                                                render_doc_crumb(mut hero, chrome)
                                                 html.h1_text(
                                                     mut hero,
                                                     fn(mut a) {

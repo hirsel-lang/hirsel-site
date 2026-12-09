@@ -235,6 +235,18 @@ def published_doc(ref: str, route: str, text: str) -> str:
         )
     if route == "/docs/std/runner/":
         return _replace_if_present(text, r"`hirsel decide`", "`hirsel op decide`")
+    if route == "/docs/spec/cli/":
+        return _replace_if_present(
+            text,
+            r"release-statements\.md#promote-v044-pre-and-later-releases",
+            "release-statements.md#promote-tagged-releases",
+        )
+    if route == "/docs/spec/launch/":
+        return _replace_if_present(
+            text,
+            r"(?m)^\*\*Group directories\.\*\*",
+            '<a id="group-directories"></a>\n\n**Group directories.**',
+        )
     return text
 
 
@@ -393,7 +405,7 @@ def manifest(ref: str) -> Manifest:
         r = Route(f"/docs/spec/{stem}/", src, f"/docs/spec/{stem}.md", "Reference", 41, True, "spec",
                   first_heading(text, stem.replace("-", " ").title()))
         m.routes.append(r)
-        m.texts[r.route] = text
+        m.texts[r.route] = published_doc(ref, r.route, text)
         m.spec_titles[r.route] = r.label
     m.index()
     return m

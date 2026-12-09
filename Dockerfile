@@ -4,9 +4,10 @@
 # Hirsel executable. Gallery Wasm playgrounds are built from pinned upstream repos at image build
 # time instead of committing prebuilt .wasm binaries.
 
-# The GitHub toolchain and docs pin can advance independently of the hosted bootstrap.
+# The GitHub toolchain pin can advance independently of both the hosted bootstrap and the docs ref.
 ARG HIRSEL_VERSION=0.4.4-pre
-ARG HIRSEL_REF=v${HIRSEL_VERSION}
+ARG HIRSEL_DOCS_REF=main
+ARG HIRSEL_DOCS_SHA=""
 
 # ---- The installer, independently pinned to its published release -----------------------
 FROM python:3.12-slim-bookworm AS installer
@@ -36,16 +37,19 @@ RUN set -eu; \
 FROM scratch AS hirsel-toolchain
 COPY --from=toolchain-download /opt/hirsel/ /
 
-# ---- The site data & gallery Wasm playgrounds, from HIRSEL_REF & pinned repos -----------
+# ---- The site data & gallery Wasm playgrounds, from HIRSEL_DOCS_REF & pinned repos ------
 FROM debian:bookworm-slim AS site
-ARG HIRSEL_REF
+ARG HIRSEL_DOCS_REF
+ARG HIRSEL_DOCS_SHA
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates git gcc libc6-dev python3 python3-cryptography python3-pip \
     && rm -rf /var/lib/apt/lists/* \
     && pip3 install --break-system-packages --no-cache-dir 'tree-sitter==0.25.2'
 COPY --from=hirsel-toolchain / /opt/hirsel/
 ENV PATH=/opt/hirsel:$PATH
-RUN git clone --quiet --depth 1 --branch "${HIRSEL_REF}" https://github.com/hirsel-lang/hirsel /src/hirsel
+RUN test -n "${HIRSEL_DOCS_REF}" \
+    && printf 'docs-ref=%s docs-sha=%s\n' "${HIRSEL_DOCS_REF}" "${HIRSEL_DOCS_SHA}" \
+    && git clone --quiet --depth 1 --branch "${HIRSEL_DOCS_REF}" https://github.com/hirsel-lang/hirsel /src/hirsel
 WORKDIR /work
 COPY tools/ tools/
 COPY releases/ releases/
@@ -58,8 +62,8 @@ COPY tests/test_site_search.py tests/test_site_cli.py tests/test_install_matrix.
 COPY tests/release-catalog/ tests/release-catalog/
 COPY --from=installer /installer/install.sh /installer/install.sh
 ENV HIRSEL_REPO=/src/hirsel HIRSEL=/opt/hirsel/hirsel
-RUN python3 tools/build_site.py --release-tag "${HIRSEL_REF}" --installer /installer/install.sh --out /out/_site \
-    && SITE_DIR=/out/_site RELEASE_TAG="${HIRSEL_REF}" python3 -m unittest tests/test_site_search.py tests/test_site_cli.py tests/test_install_matrix.py tests/test_live_catalog.py
+RUN python3 tools/build_site.py --release-tag "${HIRSEL_DOCS_REF}" --installer /installer/install.sh --out /out/_site \
+    && SITE_DIR=/out/_site RELEASE_TAG="${HIRSEL_DOCS_REF}" python3 -m unittest tests/test_site_search.py tests/test_site_cli.py tests/test_install_matrix.py tests/test_live_catalog.py
 
 # ---- The server: laws, then a release build ---------------------------------------------
 FROM debian:bookworm-slim AS server

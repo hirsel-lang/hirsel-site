@@ -290,6 +290,7 @@ pub type GalleryEntry: codec + shareable + send {
     figure: Option[FigureData],
     diagram: Option[DiagramData],
     code: Option[CodeCard],
+    code_number: u32,
     code_caption: List[InlineNode],
     proof: Option[ProofStrip],
     links: List[GalleryLink],
@@ -416,6 +417,7 @@ pub type HeroTimings: codec + shareable + send {
 pub type HomeHero: codec + shareable + send {
     tabs: List[HeroTab],
     audit: CodeCard,
+    refusal: CodeCard,
     timings: HeroTimings,
 }
 

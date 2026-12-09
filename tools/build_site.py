@@ -64,7 +64,7 @@ def main() -> None:
     parser.add_argument("--hirsel-repo", type=Path, default=os.environ.get("HIRSEL_REPO"))
     parser.add_argument("--installer", type=Path, required=True, metavar="INSTALL_SH")
     parser.add_argument("--out", type=Path, default=Path("_site"))
-    parser.add_argument("--release-tag", metavar="TAG")
+    parser.add_argument("--release-tag", metavar="TAG", help="docs git ref (default: main)")
     parser.add_argument("--hirsel", default=os.environ.get("HIRSEL", shutil.which("hirsel") or "hirsel"))
     parser.add_argument("--catalog-fixture", type=Path, metavar="DIR",
                         help="read the release catalog from DIR/catalog/ instead of hirsel.ai")
@@ -75,7 +75,7 @@ def main() -> None:
         parser.error("pass --hirsel-repo or set HIRSEL_REPO")
     repo = args.hirsel_repo.resolve()
     os.environ["HIRSEL_REPO"] = str(repo)
-    ref = args.release_tag or latest_release_tag(repo)
+    ref = args.release_tag or "main"
 
     subprocess.run([sys.executable, str(TOOLS / "site_checks.py"), "--check"], check=True)
     subprocess.run([sys.executable, str(TOOLS / "site_data.py"), "--check"], check=True)

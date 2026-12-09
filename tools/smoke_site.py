@@ -58,10 +58,10 @@ def smoke(base):
     digest = hashlib.sha256(script + raw).hexdigest()[:12].encode()
     assert digest == search_path[2] == index_path[2], "served search assets disagree with the docs hub"
     index = json.loads(raw)
-    assert index["v"] == 2 and index["ref"] == tag
+    assert index["v"] == 2 and index["ref"] in ("main", tag), f"unexpected search index ref {index.get('ref')!r}"
     json_page = next(i for i, page in enumerate(index["p"]) if page[0] == "/docs/std/json/")
     assert any(entry[:2] == [json_page, "op-parse"] for entry in index["e"])
-    print(f"Docs hub serves CSP, navigation and search index v2 for {tag}")
+    print(f"Docs hub serves CSP, navigation and search index v2 for {index['ref']}")
 
     headers, guide = get("/docs/install/")
     assert 'rel="alternate"; type="text/markdown"' in headers.get("Link", "")

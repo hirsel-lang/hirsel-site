@@ -42,10 +42,10 @@ fn push_two_digits(mut out: String, n: u32) {
 const HOME_TITLE: String = "Hirsel | Good fences make fast systems"
 
 const HOME_DESCRIPTION: String =
-    "A compiled programming system with built-in durability, explicit capabilities, and deterministic testing — from a single binary to a distributed Fleet, with no GC and no cloud lock-in."
+    "A vertically integrated programming system with one compiled language, explicit capabilities, and an embedded ACID store. It runs with no GC and deterministic testing, from a single binary to a distributed Fleet."
 
 const PLACE_INTRO: String =
-    "A Place is a durable service written in ordinary Hirsel: typed tables, transactions and live queries, kept in a local directory by one native process. You build and test it on your own machine, then run it on any server you control or across a Fleet, with no separate database and no cloud service behind it."
+    "Write a standalone native CLI, a Wasm module, or a durable Place in the same language. A Place pairs typed tables, transactions, live queries, and scheduled jobs inside one compiled executable. Test it locally under simulated power cuts, then run it on your own servers or across a multi-node cluster without a separate database."
 
 const HERO_SOURCES: String = "https://github.com/hirsel-lang/hirsel-site/tree/main/examples/hero"
 
@@ -121,9 +121,10 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
         LANG_EN,
         HOME_TITLE,
         fn(mut hd) {
-            layout.write_head(mut hd, data, HOME_DESCRIPTION, data.home_css, data.home_js, false)
+            layout.write_head(mut hd, data, HOME_DESCRIPTION, data.home_css, data.home_js, true)
         },
         fn(mut bd) {
+            layout.render_skip(mut bd)
             html.div(
                 mut bd,
                 fn(mut a) {
@@ -144,9 +145,8 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                     // upgrades and places its children before the button renders.
                     rocket.declare_code_tabs(mut root)
                     rocket.declare_copy_button(mut root)
-                    html.header(
+                    layout.render_home_header(
                         mut root,
-                        html.plain,
                         fn(mut hd) {
                             html.button_text(
                                 mut hd,
@@ -215,36 +215,9 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                     )
                                 },
                             )
-                            html.nav(
-                                mut hd,
-                                fn(mut a) {
-                                    html.class(mut a, "ov-nav")
-                                    blocks.set_id_safe(mut a, "ovNav")
-                                    html.aria(mut a, ARIA_LABEL, "Site")
-                                },
-                                fn(mut nv) {
-                                    layout.site_nav_links(mut nv, "")
-                                    html.a_text(
-                                        mut nv,
-                                        fn(mut a) {
-                                            blocks.set_href_safe(mut a, GITHUB_REPO)
-                                        },
-                                        "GitHub",
-                                    )
-                                    html.a_text(
-                                        mut nv,
-                                        fn(mut a) {
-                                            blocks.set_href_safe(mut a, "https://x.com/hirselai")
-                                            html.aria(mut a, ARIA_LABEL, "Hirsel on X")
-                                        },
-                                        "X",
-                                    )
-                                },
-                            )
-                            rocket.render_search_trigger(mut hd)
-                            rocket.render_theme_toggle(mut hd)
                         },
                     )
+                    layout.render_site_drawer(mut root, "home")
                     // Morph-safe canvas stage for the interactive hill scene.
                     html.div(
                         mut root,
@@ -343,7 +316,7 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                             html.a(
                                                 mut ac,
                                                 fn(mut a) {
-                                                    html.class(mut a, "in")
+                                                    html.class(mut a, "go-link")
                                                     blocks.set_href_safe(mut a, "/docs/install/")
                                                 },
                                                 fn(mut b) {
@@ -360,7 +333,7 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                             html.button(
                                                 mut ac,
                                                 fn(mut a) {
-                                                    html.class(mut a, "in alt")
+                                                    html.class(mut a, "in-sec")
                                                     blocks.set_id_safe(mut a, "walkIn")
                                                     html.button_type(mut a, Button)
                                                     html.data(
@@ -370,30 +343,7 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                                     )
                                                 },
                                                 fn(mut b) {
-                                                    html.text(mut b, "Walk the stack ")
-                                                    html.span_text(
-                                                        mut b,
-                                                        fn(mut a) {
-                                                            html.toggle(mut a, AriaHidden, true)
-                                                        },
-                                                        "→",
-                                                    )
-                                                },
-                                            )
-                                            html.button(
-                                                mut ac,
-                                                fn(mut a) {
-                                                    html.class(mut a, "in alt")
-                                                    blocks.set_id_safe(mut a, "walkLang")
-                                                    html.button_type(mut a, Button)
-                                                    html.data(
-                                                        mut a,
-                                                        option.unwrap(html.name("t")),
-                                                        "language",
-                                                    )
-                                                },
-                                                fn(mut b) {
-                                                    html.text(mut b, "Walk the language ")
+                                                    html.text(mut b, "Interactive tour ")
                                                     html.span_text(
                                                         mut b,
                                                         fn(mut a) {
@@ -421,7 +371,7 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                             blocks.set_href_safe(mut a, "#hero")
                                         },
                                         fn(mut b) {
-                                            html.text(mut b, "See it in code ")
+                                            html.text(mut b, "See checked code ")
                                             html.span_text(
                                                 mut b,
                                                 fn(mut a) {
@@ -959,102 +909,16 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                         },
                     )
                     render_hero(mut root, data.home)
-                    html.section(
+                    render_home_proofs(mut root)
+                    render_home_about(mut root)
+                    html.div(
                         mut root,
                         fn(mut a) {
-                            html.class(mut a, "about")
-                            blocks.set_id_safe(mut a, "about")
-                            html.idref(
-                                mut a,
-                                Labelledby,
-                                option.unwrap(html.id(string.from("aboutTitle"))),
-                            )
+                            html.class(mut a, "home-footer")
+                            blocks.set_id_safe(mut a, "homeFooter")
                         },
-                        fn(mut ab) {
-                            html.h2_text(
-                                mut ab,
-                                fn(mut a) {
-                                    blocks.set_id_safe(mut a, "aboutTitle")
-                                },
-                                "About Hirsel",
-                            )
-                            html.ul(
-                                mut ab,
-                                html.plain,
-                                fn(mut ul) {
-                                    html.li_text(
-                                        mut ul,
-                                        html.plain,
-                                        "Rust-class runtime speed, fast compiles and low memory use. Development builds compile with Cranelift, and hirsel check reuses every body check whose inputs did not change. Release builds use LLVM, and compute entries also target Wasm32. Values are freed at a known point with no garbage collector or lifetime annotations. Checked Hirsel has no undefined behavior and no data races, provided native foreign code honors its contract.",
-                                    )
-                                    html.li_text(
-                                        mut ul,
-                                        html.plain,
-                                        "Capabilities enter through parameters and grants. Byte and step budgets bound execution. Run hirsel audit to see which authority your dependencies can reach.",
-                                    )
-                                    html.li_text(
-                                        mut ul,
-                                        html.plain,
-                                        "A Place pairs an actor with an embedded B+tree database. Store keeps typed tables with secondary indexes, including spatial keys the application defines, and supports S3-backed archival and point-in-time restore. Search and Vector add BM25 and vector indexes. Runner serves live query diffs, Rooms and scheduled jobs.",
-                                    )
-                                    html.li_text(
-                                        mut ul,
-                                        html.plain,
-                                        "Test under deterministic simulation and replay recorded runs. Lean 4 proves properties of the CoreIR ownership model. TLA+ models check Store, Runner and Fleet protocol invariants.",
-                                    )
-                                    html.li(
-                                        mut ul,
-                                        html.plain,
-                                        fn(mut li) {
-                                            html.text(
-                                                mut li,
-                                                "Deploy Places across hosts and cut over to new builds with Fleet. Generate self-contained TypeScript and Swift SDKs for clients. Find versioned packages at ",
-                                            )
-                                            html.a_text(
-                                                mut li,
-                                                fn(mut a) {
-                                                    blocks.set_href_safe(
-                                                        mut a,
-                                                        "https://pkg.hirsel.ai",
-                                                    )
-                                                },
-                                                "pkg.hirsel.ai",
-                                            )
-                                            html.text(mut li, ".")
-                                        },
-                                    )
-                                    html.li_text(
-                                        mut ul,
-                                        html.plain,
-                                        "Hirsel is for humans and coding agents. Complete signatures let both read a function on its own. Run hirsel explain primer for the rules your installed compiler uses.",
-                                    )
-                                },
-                            )
-                            html.p(
-                                mut ab,
-                                fn(mut a) {
-                                    html.class(mut a, "about-go")
-                                },
-                                fn(mut go) {
-                                    html.a(
-                                        mut go,
-                                        fn(mut a) {
-                                            html.class(mut a, "in")
-                                            blocks.set_href_safe(mut a, "/docs/install/")
-                                        },
-                                        fn(mut b) {
-                                            html.text(mut b, "Get started ")
-                                            html.span_text(
-                                                mut b,
-                                                fn(mut a) {
-                                                    html.toggle(mut a, AriaHidden, true)
-                                                },
-                                                "→",
-                                            )
-                                        },
-                                    )
-                                },
-                            )
+                        fn(mut hf) {
+                            layout.render_footer(mut hf, data.ref_name)
                         },
                     )
                     rocket.render_search_palette(mut root, data.quick_jumps, layout.index_url(data))
@@ -1196,9 +1060,13 @@ fn render_hero(mut h: html.Writer, hero: model.HomeHero) {
                         mut au,
                         html.plain,
                         fn(mut p) {
-                            html.text(mut p, "Use the report to review dependency authority.")
+                            html.text(
+                                mut p,
+                                "If a pure package tries to touch a capability it was never passed, the compiler refuses it before a binary is built.",
+                            )
                         },
                     )
+                    blocks.render_code_card(mut au, hero.refusal)
                 },
             )
             html.div(
@@ -1356,6 +1224,347 @@ fn timing(mut h: html.Writer, value: String, what: String) {
     )
 }
 
+fn proof_card(
+    mut h: html.Writer,
+    badge: String,
+    title: String,
+    summary: String,
+    href: String,
+) {
+    html.a(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "proof-card")
+            blocks.set_href_safe(mut a, href)
+        },
+        fn(mut c) {
+            html.span_text(
+                mut c,
+                fn(mut a) {
+                    html.class(mut a, "pc-badge")
+                },
+                badge,
+            )
+            html.h3_text(mut c, html.plain, title)
+            html.p_text(mut c, html.plain, summary)
+        },
+    )
+}
+
+fn render_home_proofs(mut h: html.Writer) {
+    html.section(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "home-proofs")
+            blocks.set_id_safe(mut a, "proofs")
+            html.idref(mut a, Labelledby, option.unwrap(html.id(string.from("proofsTitle"))))
+        },
+        fn(mut sec) {
+            html.div(
+                mut sec,
+                fn(mut a) {
+                    html.class(mut a, "home-proofs-head")
+                },
+                fn(mut hd) {
+                    html.h2_text(
+                        mut hd,
+                        fn(mut a) {
+                            blocks.set_id_safe(mut a, "proofsTitle")
+                        },
+                        "Running systems you can inspect",
+                    )
+                    html.p_text(
+                        mut hd,
+                        fn(mut a) {
+                            html.class(mut a, "home-proofs-sub")
+                        },
+                        "Two full Places compiled to WebAssembly in your browser, one fault study under simulated packet loss, and one live native board measured against Rust.",
+                    )
+                },
+            )
+            html.div(
+                mut sec,
+                fn(mut a) {
+                    html.class(mut a, "proof-grid")
+                },
+                fn(mut gr) {
+                    proof_card(
+                        mut gr,
+                        "Interactive Wasm",
+                        "Double-entry payment ledger",
+                        "One Place per merchant with two-phase marketplace splits and host failover. Drop replies, kill hosts, and verify conservation live.",
+                        "/gallery/payment-ledger/",
+                    )
+                    proof_card(
+                        mut gr,
+                        "Interactive Wasm",
+                        "Durable workflow and job engine",
+                        "Keyed durable steps, a provider concurrency quota, dead-letter fanout, and a versioned outbox compiled to a browser Wasm module.",
+                        "/gallery/workflow-engine/",
+                    )
+                    proof_card(
+                        mut gr,
+                        "Live fault study",
+                        "Running through a brownout",
+                        "Simulated packet loss, slow disks, and host kills against a live cluster, with every committed write preserved across recovery.",
+                        "/blog/brownout/",
+                    )
+                    proof_card(
+                        mut gr,
+                        "Live · 5.39× less RSS",
+                        "One million checkboxes",
+                        "A shared million-box board served by one native binary at checkboxes.hirsel.ai, using 39.6 KB per subscribed session versus 213.6 KB in Rust.",
+                        "/gallery/checkboxes/",
+                    )
+                },
+            )
+            html.p(
+                mut sec,
+                fn(mut a) {
+                    html.class(mut a, "proofs-more")
+                },
+                fn(mut p) {
+                    html.a_text(
+                        mut p,
+                        fn(mut a) {
+                            blocks.set_href_safe(mut a, "/gallery/")
+                        },
+                        "See all systems in the gallery →",
+                    )
+                },
+            )
+        },
+    )
+}
+
+fn about_stat(mut h: html.Writer, value: String, label: String, href: String) {
+    html.div(
+        mut h,
+        html.plain,
+        fn(mut d) {
+            html.dt(
+                mut d,
+                html.plain,
+                fn(mut dt) {
+                    html.a_text(
+                        mut dt,
+                        fn(mut a) {
+                            blocks.set_href_safe(mut a, href)
+                        },
+                        label,
+                    )
+                },
+            )
+            html.dd_text(mut d, html.plain, value)
+        },
+    )
+}
+
+fn about_card(
+    mut h: html.Writer,
+    title: String,
+    body: scoped fn(mut html.Writer),
+    link_label: String,
+    href: String,
+) {
+    html.li(
+        mut h,
+        html.plain,
+        fn(mut li) {
+            html.h3_text(mut li, html.plain, title)
+            html.p(mut li, html.plain, body)
+            html.p(
+                mut li,
+                fn(mut a) {
+                    html.class(mut a, "about-link-row")
+                },
+                fn(mut p) {
+                    html.a_text(
+                        mut p,
+                        fn(mut a) {
+                            blocks.set_href_safe(mut a, href)
+                        },
+                        link_label,
+                    )
+                },
+            )
+        },
+    )
+}
+
+fn render_home_about(mut h: html.Writer) {
+    html.section(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "about")
+            blocks.set_id_safe(mut a, "about")
+            html.idref(mut a, Labelledby, option.unwrap(html.id(string.from("aboutTitle"))))
+        },
+        fn(mut ab) {
+            html.h2_text(
+                mut ab,
+                fn(mut a) {
+                    blocks.set_id_safe(mut a, "aboutTitle")
+                },
+                "Measured and verified",
+            )
+            html.dl(
+                mut ab,
+                fn(mut a) {
+                    html.class(mut a, "proof n4 home-stats")
+                },
+                fn(mut dl) {
+                    about_stat(
+                        mut dl,
+                        "0.94×",
+                        "op time vs matched safe Rust across 30 Structures benchmarks on Zen 5",
+                        "https://github.com/hirsel-lang/hirsel#readme",
+                    )
+                    about_stat(
+                        mut dl,
+                        "5.39×",
+                        "less added RSS per subscribed session than Rust/Tokio on live boards",
+                        "/gallery/checkboxes/",
+                    )
+                    about_stat(
+                        mut dl,
+                        "0 sorry",
+                        "Lean 4 ownership soundness proof plus 11 TLA+ specs (68/68 Store mutants caught)",
+                        "https://github.com/hirsel-lang/hirsel/tree/main/proofs",
+                    )
+                    about_stat(
+                        mut dl,
+                        "0.14 s",
+                        "incremental type, ownership, and capability check (0.06 s power-cut test)",
+                        "#hero",
+                    )
+                },
+            )
+            html.ul(
+                mut ab,
+                html.plain,
+                fn(mut ul) {
+                    about_card(
+                        mut ul,
+                        "Compiled speed with no GC",
+                        fn(mut p) {
+                            html.text(
+                                mut p,
+                                "Development builds compile through Cranelift and reuse unchanged body checks; release builds compile through LLVM or target Wasm32. Values drop at a deterministic point with no garbage collector or lifetime annotations.",
+                            )
+                        },
+                        "Read the language primer →",
+                        "/docs/language/",
+                    )
+                    about_card(
+                        mut ul,
+                        "Explicit capabilities and budgets",
+                        fn(mut p) {
+                            html.text(
+                                mut p,
+                                "File handles, sockets, clocks, and secrets enter only as explicit parameters and grants. Byte and step budgets bound work, and ",
+                            )
+                            html.code_text(mut p, html.plain, "hirsel audit")
+                            html.text(
+                                mut p,
+                                " lists which authority every dependency can reach.",
+                            )
+                        },
+                        "Capability specification →",
+                        "/docs/spec/capabilities/",
+                    )
+                    about_card(
+                        mut ul,
+                        "Places and embedded ACID store",
+                        fn(mut p) {
+                            html.text(
+                                mut p,
+                                "Each Place pairs one fenced writer with a 4 KiB CoW B+tree Store on local disk or direct S3-compatible buckets. Typed tables, secondary indexes, Tiered cold packs, live queries, Rooms, projectors, and exact-version forks live inside one process.",
+                            )
+                        },
+                        "Place Store architecture →",
+                        "/docs/place-store/",
+                    )
+                    about_card(
+                        mut ul,
+                        "Deterministic simulation and proofs",
+                        fn(mut p) {
+                            html.text(
+                                mut p,
+                                "Run seeded power cuts, virtual clocks, and network faults in milliseconds, then replay recorded tapes offline. Lean 4 proves CoreIR ownership soundness while Veil and TLA+ check Store, Runner, and cluster protocol invariants.",
+                            )
+                        },
+                        "Recording and replay →",
+                        "/docs/recording/",
+                    )
+                    about_card(
+                        mut ul,
+                        "Fleet deployment and client SDKs",
+                        fn(mut p) {
+                            html.text(
+                                mut p,
+                                "Move Places across hosts and roll out new builds with Fleet on hardware you control. Generate typed TypeScript and Swift SDKs directly from Place schemas, and pull signed libraries from ",
+                            )
+                            html.a_text(
+                                mut p,
+                                fn(mut a) {
+                                    blocks.set_href_safe(mut a, "https://pkg.hirsel.ai")
+                                },
+                                "pkg.hirsel.ai",
+                            )
+                            html.text(mut p, ".")
+                        },
+                        "Deploy a Place →",
+                        "/docs/deploy/",
+                    )
+                    about_card(
+                        mut ul,
+                        "Clear to humans and coding agents",
+                        fn(mut p) {
+                            html.text(
+                                mut p,
+                                "Complete function signatures let a reader verify ownership and authority without chasing transitive call graphs. Run ",
+                            )
+                            html.code_text(mut p, html.plain, "hirsel explain primer")
+                            html.text(
+                                mut p,
+                                " for the exact rules enforced by your installed compiler.",
+                            )
+                        },
+                        "First day quickstart →",
+                        "/docs/quickstart/",
+                    )
+                },
+            )
+            html.p(
+                mut ab,
+                fn(mut a) {
+                    html.class(mut a, "about-go")
+                },
+                fn(mut go) {
+                    html.a(
+                        mut go,
+                        fn(mut a) {
+                            html.class(mut a, "go-link")
+                            blocks.set_href_safe(mut a, "/docs/install/")
+                        },
+                        fn(mut b) {
+                            html.text(mut b, "Install Hirsel ")
+                            html.span_text(
+                                mut b,
+                                fn(mut a) {
+                                    html.toggle(mut a, AriaHidden, true)
+                                },
+                                "→",
+                            )
+                        },
+                    )
+                },
+            )
+        },
+    )
+}
+
 // ---- 2. Docs routes: guides, std, spec (one manifest; see tools/site_routes.py) ------------
 fn section_heading(mut h: html.Writer, id: String, text: String) {
     let mut frag = string.from("#")
@@ -1424,7 +1633,6 @@ fn render_doc_meta(mut h: html.Writer, data: model.SiteData, page: model.DocPage
                     mut p,
                     html.plain,
                     fn(mut sp) {
-                        html.text(mut sp, "Source ")
                         html.a_text(
                             mut sp,
                             fn(mut a) {
@@ -1432,27 +1640,40 @@ fn render_doc_meta(mut h: html.Writer, data: model.SiteData, page: model.DocPage
                             },
                             page.source_path,
                         )
-                        html.text(mut sp, " at ")
+                        html.text(mut sp, " (")
                         html.text(mut sp, data.ref_name)
+                        html.text(mut sp, ")")
                     },
                 )
             }
             if string.byte_len(page.alt_url) > 0 {
-                html.a_text(
+                html.span(
                     mut p,
-                    fn(mut a) {
-                        blocks.set_href_safe(mut a, page.alt_url)
+                    html.plain,
+                    fn(mut sp) {
+                        html.a_text(
+                            mut sp,
+                            fn(mut a) {
+                                blocks.set_href_safe(mut a, page.alt_url)
+                            },
+                            "Markdown",
+                        )
                     },
-                    "Markdown",
                 )
             }
             if string.byte_len(page.edit_url) > 0 {
-                html.a_text(
+                html.span(
                     mut p,
-                    fn(mut a) {
-                        blocks.set_href_safe(mut a, page.edit_url)
+                    html.plain,
+                    fn(mut sp) {
+                        html.a_text(
+                            mut sp,
+                            fn(mut a) {
+                                blocks.set_href_safe(mut a, page.edit_url)
+                            },
+                            "Edit",
+                        )
                     },
-                    "Edit on GitHub",
                 )
             }
             if list.len(page.meta_links) > 0 {
@@ -1805,7 +2026,7 @@ pub fn render_doc_page(mut out: Bytes, data: model.SiteData, pos: u64) -> Result
         data,
         chrome,
         fn(mut sh) {
-            layout.render_nav(mut sh, data.nav, page.route, page.toc)
+            layout.render_nav(mut sh, data.nav, page.route, page.section, page.toc)
         },
         page.title,
         "",
@@ -1815,17 +2036,6 @@ pub fn render_doc_page(mut out: Bytes, data: model.SiteData, pos: u64) -> Result
         fn(mut m) {
             render_doc_meta(mut m, data, page)
             let write_body: scoped fn(mut html.Writer) = fn(mut b) {
-                if list.len(page.banner) > 0 {
-                    html.div(
-                        mut b,
-                        fn(mut a) {
-                            html.class(mut a, "release-note")
-                        },
-                        fn(mut rn) {
-                            blocks.render_inlines(mut rn, page.banner)
-                        },
-                    )
-                }
                 if list.len(page.ops) > 0 {
                     render_std_ops(mut b, page.ops)
                 }
@@ -2004,13 +2214,6 @@ pub fn render_gallery_index(mut out: Bytes, data: model.SiteData) -> Result[(), 
                         blocks.set_id_safe(mut a, g.key)
                     },
                     fn(mut sec) {
-                        html.p_text(
-                            mut sec,
-                            fn(mut a) {
-                                html.class(mut a, "part-no")
-                            },
-                            g.number,
-                        )
                         html.h2_text(
                             mut sec,
                             fn(mut a) {
@@ -2095,6 +2298,21 @@ pub fn render_gallery_index(mut out: Bytes, data: model.SiteData) -> Result[(), 
                                                         mut f,
                                                         html.plain,
                                                         fn(mut fc) {
+                                                            if e.code_number > 0u32 {
+                                                                html.span(
+                                                                    mut fc,
+                                                                    fn(mut a) {
+                                                                        html.class(mut a, "fig-no")
+                                                                    },
+                                                                    fn(mut fnm) {
+                                                                        html.text(mut fnm, "FIG ")
+                                                                        html.text_u64(
+                                                                            mut fnm,
+                                                                            int.widen(e.code_number),
+                                                                        )
+                                                                    },
+                                                                )
+                                                            }
                                                             blocks.render_inlines(
                                                                 mut fc,
                                                                 e.code_caption,
@@ -2411,6 +2629,17 @@ pub fn render_blog_post(mut out: Bytes, data: model.SiteData, pos: u64) -> Resul
                                         },
                                         post.published,
                                     )
+                                    if string.byte_len(post.updated) > 0
+                                        && post.updated != post.published {
+                                        html.text(mut pm, " · updated ")
+                                        html.time_text(
+                                            mut pm,
+                                            fn(mut a) {
+                                                html.attr(mut a, Datetime, post.updated)
+                                            },
+                                            post.updated,
+                                        )
+                                    }
                                     html.text(mut pm, " · ")
                                     html.text(mut pm, post.kind)
                                     html.text(mut pm, " · ")
@@ -2484,6 +2713,59 @@ pub fn render_blog_post(mut out: Bytes, data: model.SiteData, pos: u64) -> Resul
                             },
                         )
                     }
+                    html.aside(
+                        mut art,
+                        fn(mut a) {
+                            html.class(mut a, "post-cta")
+                            html.aria(mut a, ARIA_LABEL, "Try Hirsel locally")
+                        },
+                        fn(mut cta) {
+                            html.div(
+                                mut cta,
+                                html.plain,
+                                fn(mut tx) {
+                                    html.p_text(
+                                        mut tx,
+                                        fn(mut a) {
+                                            html.class(mut a, "post-cta-title")
+                                        },
+                                        "Try this locally",
+                                    )
+                                    html.p_text(
+                                        mut tx,
+                                        fn(mut a) {
+                                            html.class(mut a, "post-cta-body")
+                                        },
+                                        "Install the toolchain and run a local Place in a few minutes.",
+                                    )
+                                },
+                            )
+                            html.div(
+                                mut cta,
+                                fn(mut a) {
+                                    html.class(mut a, "post-cta-actions")
+                                },
+                                fn(mut ac) {
+                                    html.a_text(
+                                        mut ac,
+                                        fn(mut a) {
+                                            html.class(mut a, "go-link")
+                                            blocks.set_href_safe(mut a, "/docs/install/")
+                                        },
+                                        "Install Hirsel →",
+                                    )
+                                    html.a_text(
+                                        mut ac,
+                                        fn(mut a) {
+                                            html.class(mut a, "post-cta-sec")
+                                            blocks.set_href_safe(mut a, "/docs/places/")
+                                        },
+                                        "Places in ten minutes →",
+                                    )
+                                },
+                            )
+                        },
+                    )
                 },
             )
         },

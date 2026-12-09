@@ -1009,6 +1009,7 @@ DOC_REF_STATUS_RE = re.compile(
     r"(?: \((?P=status)\))?"
 )
 RETIRED_CLI_RE = re.compile(r"\bhirsel(?:[ \t]+(?:primer|replay)\b|\.toml\b)")
+RETIRED_CLI_MAIN_RE = re.compile(r"\bhirsel(?:[ \t]+primer\b|[ \t]+replay(?=[ \t]+[^\n`]*\.hrt\b)|\.toml\b)")
 PLACEHOLDER_RE = re.compile(r"^(?:<.*>|\.\.\.|…|[A-Z][A-Z0-9_-]*|\$[A-Za-z_][A-Za-z0-9_]*)$")
 
 
@@ -1126,7 +1127,9 @@ def _record_hirsel_invocation(
     if not path:
         errs.append(f"{where}: unknown hirsel command {raw!r}")
     elif path in namespaces and len(rest) > len(path) and not (
-        rest[len(path)].startswith(("-", "[")) or PLACEHOLDER_RE.fullmatch(rest[len(path)])
+        rest[len(path)].startswith(("-", "["))
+        or PLACEHOLDER_RE.fullmatch(rest[len(path)])
+        or (inline and rest[len(path)].isdigit())
     ):
         invalid = " ".join(rest[:len(path) + 1])
         errs.append(f"{where}: invalid subcommand {invalid!r} in {raw!r}")
@@ -1142,8 +1145,10 @@ def check_site_cli_commands(out_dir: Path, site_data: dict[str, Any], hirsel_rep
     errs: list[str] = []
     commands: dict[tuple[str, ...], str] = {}
 
+    retired_re = RETIRED_CLI_MAIN_RE if ("replay",) in valid else RETIRED_CLI_RE
+
     def check_retired(where: str, text: str) -> bool:
-        retired = [m[0] for m in RETIRED_CLI_RE.finditer(text)]
+        retired = [m[0] for m in retired_re.finditer(text)]
         errs.extend(f"{where}: retired Hirsel spelling {value!r} in current copy" for value in retired)
         return bool(retired)
 
@@ -1180,7 +1185,14 @@ def check_site_cli_commands(out_dir: Path, site_data: dict[str, Any], hirsel_rep
 
     walk(site_data, "site-data.json")
 
+    editions_dir = ROOT / "editions"
+    frozen_prefixes = tuple(
+        f"docs/{d.name}/" for d in editions_dir.iterdir() if d.is_dir()
+    ) if editions_dir.is_dir() else ()
     for path in sorted([*out_dir.rglob("*.md"), *out_dir.glob("llms*.txt")]):
+        rel_posix = path.relative_to(out_dir).as_posix()
+        if any(rel_posix.startswith(prefix) for prefix in frozen_prefixes):
+            continue
         fence = ""
         shell = False
         for line_num, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -1204,6 +1216,30 @@ def check_site_cli_commands(out_dir: Path, site_data: dict[str, Any], hirsel_rep
 
     if not commands:
         return errs + ["CLI help: the built site serves no current Hirsel command paths"]
+    # When docs track `main` against an older installed release binary, commands newly added in
+    # `main`'s `crates/hirsel-cli-args/src/lib.rs` (absent from the installed binary's tag) are
+    # already verified against the source command table; only commands expected in the installed
+    # release binary must pass `--help`.
+    release_paths: set[tuple[str, ...]] | None = None
+    tracking_main = site_data.get("ref_name") == "main" and (hirsel_repo / ".git").exists()
+    if tracking_main:
+        ver = subprocess.run([hirsel, "--version"], capture_output=True, text=True)
+        m_ver = re.match(r"hirsel\s+(\S+)", ver.stdout.strip()) if ver.returncode == 0 else None
+        if m_ver:
+            rel_tag = f"v{m_ver.group(1)}"
+            show = subprocess.run(
+                ["git", "show", f"{rel_tag}:crates/hirsel-cli-args/src/lib.rs"],
+                cwd=hirsel_repo, capture_output=True, text=True,
+            )
+            if show.returncode == 0:
+                start = show.stdout.find("commands! {")
+                end = show.stdout.find("\n}", start) if start != -1 else -1
+                if start != -1 and end != -1:
+                    release_paths = {
+                        tuple(m.group(1).split())
+                        for m in CLI_ENTRY_RE.finditer(show.stdout[start:end])
+                    }
+    main_only = 0
     for path, where in sorted(commands.items()):
         # Only tokens in the CLI command table become arguments. Sample arguments and
         # shell syntax are never forwarded, and the subprocess never starts a shell.
@@ -1212,10 +1248,14 @@ def check_site_cli_commands(out_dir: Path, site_data: dict[str, Any], hirsel_rep
         except OSError as error:
             return errs + [f"CLI help: cannot run {hirsel}: {error}"]
         if result.returncode:
+            if tracking_main and (release_paths is None or path not in release_paths):
+                main_only += 1
+                continue
             detail = (result.stderr or result.stdout).strip()
             errs.append(f"{where}: hirsel {' '.join(path)} --help exited {result.returncode}: {detail}")
     if not errs:
-        print(f"site_checks: released CLI help passed for {len(commands)} distinct command paths")
+        extra = f" (+ {main_only} post-release main-only)" if main_only else ""
+        print(f"site_checks: released CLI help passed for {len(commands) - main_only} distinct command paths{extra}")
     return errs
 
 

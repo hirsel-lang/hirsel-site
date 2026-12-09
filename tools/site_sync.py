@@ -94,6 +94,12 @@ def alternate_text(man: Manifest, route: Route, install_sh: str, matrix: dict) -
         text = expand_site_source(text, install_sh, man.ref)
         text = text.replace("\n@installer\n", f"\nRead it at {ORIGIN}/install.sh.\n")
         text = text.replace("\n@install-matrix\n", "\n" + install_matrix.markdown(matrix))
+        text = re.sub(
+            r'^@diagram\(([a-z0-9-]+)(?:\s+"([^"]*)")?\)\s*$',
+            lambda m: f"![{m.group(2) or m.group(1)}]({ORIGIN}/diagrams/{m.group(1)}.svg)",
+            text,
+            flags=re.M,
+        )
         return rewrite_links(text, lambda h: resolve_doc_link(man, route.source, h, absolute=True, origin="site"))
     text = rewrite_links(text, lambda h: resolve_doc_link(man, route.source, h, absolute=True))
     if man.ref != "main":
@@ -137,7 +143,7 @@ def llms_header(man: Manifest, content: site_data.Content) -> str:
 
 Hirsel unifies the language, database, actor runtime, deterministic simulator and deployment fleet under one compiler and one capability model. It compiles fast, runs at Rust-class speed and frees memory without a garbage collector. A Place keeps durable tables, typed endpoints, live queries, scheduled jobs and authority checks in one program.
 
-Store supports S3-backed archival and point-in-time restore. Deterministic replay applies to the same build with the same inputs and limits. Native Foreign code and runs ended by a run stop fall outside that guarantee.
+Store runs locally on a directory or directly against an S3-compatible bucket with Tiered hot/cold packs, point-in-time restore, projectors and exact-version forks. Deterministic replay applies to the same build with the same inputs and limits. Native Foreign code and runs ended by a run stop fall outside that guarantee.
 
 **Authority rule:** Always run `hirsel explain primer` from your installed binary as the exact authority for your installed version. Use `hirsel explain RULE` for any diagnostic rule ID and `hirsel inspect --core --interface` / `hirsel inspect --std --interface` for exact function signatures. {tag_note}
 
