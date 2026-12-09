@@ -50,6 +50,7 @@ WORKDIR /work
 COPY tools/ tools/
 COPY releases/ releases/
 COPY site/ site/
+COPY src/ src/
 COPY content/ content/
 COPY editions/ editions/
 COPY examples/hero/ examples/hero/
