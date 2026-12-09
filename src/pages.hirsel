@@ -1066,7 +1066,7 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
         mut out,
         doc,
         fn(mut head) {
-            layout.write_social_meta(mut head, HOME_TITLE, HOME_DESCRIPTION)
+            layout.write_social_meta(mut head, HOME_TITLE, HOME_DESCRIPTION, "/")
             list.append(mut head, b"<script type=\"application/ld+json\">")
             write_home_json_ld(mut head, data.releases.latest_tag)
             list.append(mut head, b"</script>")
@@ -1212,7 +1212,7 @@ fn render_hero(mut h: html.Writer, hero: model.HomeHero) {
                         fn(mut a) {
                             blocks.set_id_safe(mut a, "heroLoop")
                         },
-                        "The Verification Loop",
+                        "The verification loop",
                     )
                     html.ol(
                         mut lp,
@@ -1787,6 +1787,7 @@ pub fn render_doc_page(mut out: Bytes, data: model.SiteData, pos: u64) -> Result
     string.push(mut title, " | Hirsel docs")
     let chrome = layout.PageChrome(
         title: take title,
+        path: string.from(page.route),
         description: blocks.plain_text(page.lead),
         nav_key: string.from(page.section),
         shell_mode: "sidebar",
@@ -1861,6 +1862,7 @@ pub fn render_doc_page(mut out: Bytes, data: model.SiteData, pos: u64) -> Result
 pub fn render_not_found(mut out: Bytes, data: model.SiteData) -> Result[(), html.Error] {
     let chrome = layout.PageChrome(
         title: "Page not found | Hirsel",
+        path: "",
         description: "This page does not exist on hirsel.ai.",
         nav_key: "",
         shell_mode: "reading",
@@ -1957,6 +1959,7 @@ pub fn render_not_found(mut out: Bytes, data: model.SiteData) -> Result[(), html
 pub fn render_gallery_index(mut out: Bytes, data: model.SiteData) -> Result[(), html.Error] {
     let chrome = layout.PageChrome(
         title: "Gallery — Hirsel",
+        path: "/gallery/",
         description: "Systems, libraries, and live browser playgrounds built in Hirsel.",
         nav_key: "gallery",
         shell_mode: "sidebar",
@@ -2173,8 +2176,12 @@ pub fn render_gallery_page(
 ) -> Result[(), html.Error] {
     let mut title = string.from(gp.title)
     string.push(mut title, " — Hirsel gallery")
+    let mut page_path = string.from("/gallery/")
+    string.push(mut page_path, gp.slug)
+    string.push(mut page_path, "/")
     let chrome = layout.PageChrome(
         title: take title,
+        path: take page_path,
         description: string.from(gp.description),
         nav_key: "gallery",
         shell_mode: "reading",
@@ -2205,6 +2212,7 @@ pub fn render_gallery_page(
 pub fn render_blog_index(mut out: Bytes, data: model.SiteData) -> Result[(), html.Error] {
     let chrome = layout.PageChrome(
         title: "Blog — Hirsel",
+        path: "/blog/",
         description: "Notes on Hirsel's language, compiler, runtime, and the systems built with it.",
         nav_key: "blog",
         shell_mode: "reading",
@@ -2351,8 +2359,12 @@ pub fn render_blog_post(mut out: Bytes, data: model.SiteData, pos: u64) -> Resul
     }
     let mut title = string.from(post.title)
     string.push(mut title, " — Hirsel")
+    let mut page_path = string.from("/blog/")
+    string.push(mut page_path, post.slug)
+    string.push(mut page_path, "/")
     let chrome = layout.PageChrome(
         title: take title,
+        path: take page_path,
         description: string.from(post.lede),
         nav_key: "blog",
         shell_mode: "reading",
@@ -2701,6 +2713,7 @@ pub fn render_releases_page(
 ) -> Result[(), html.Error] {
     let chrome = layout.PageChrome(
         title: "Releases — Hirsel",
+        path: "/releases/",
         description: "Download Hirsel toolchain archives from GitHub or verify a release through the signed catalog.",
         nav_key: "releases",
         shell_mode: "reading",

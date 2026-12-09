@@ -1778,7 +1778,7 @@ QUICK_JUMPS = (
     ("Specification", "/docs/spec/", "The normative chapters and every rule ID"),
     ("Standard library", "/docs/std/", "Every std module and its operations"),
     ("Packages", "https://pkg.hirsel.ai", "The package registry: signed, capability-audited libraries"),
-    ("Install", "/docs/install/", "Homebrew and GitHub archives for Linux, the signed installer for macOS"),
+    ("Install", "/docs/install/", "One-line shell install, Homebrew or signed archives for each supported platform"),
     ("Gallery", "/gallery/", "Systems and live Wasm playgrounds built in Hirsel"),
     ("Releases", "/releases/", "Toolchain channels, signing keys and tagged releases"),
     ("Blog", "/blog/", "Notes on Hirsel's language, compiler and runtime"),

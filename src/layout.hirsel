@@ -36,6 +36,8 @@ pub type PagerLink {
 
 pub type PageChrome {
     title: String,
+    // the page's site path ("/docs/places/"), named by og:url and rel=canonical; empty for none
+    path: String,
     description: String,
     nav_key: String,
     shell_mode: String,
@@ -66,6 +68,9 @@ pub fn index_url(data: model.SiteData) -> String {
     string.push(mut url, data.search_digest)
     take url
 }
+
+/// The origin og:url and rel=canonical name every page under.
+const SITE_ORIGIN: String = "https://hirsel.ai"
 
 /// The link-preview card every page names: 1200×630, version-free (site/social-card.png).
 pub const SOCIAL_CARD_URL: String = "https://hirsel.ai/social-card.png"
@@ -99,8 +104,16 @@ fn social_tag(mut out: Bytes, key: FrozenBytes, name: FrozenBytes, content: Stri
 }
 
 /// The Open Graph (`property=`) and X card (`name=`) tags link unfurlers read for the title,
-/// summary and preview image.
-pub fn write_social_meta(mut out: Bytes, title: String, description: String) {
+/// summary and preview image, and, for a page with a path, its canonical URL.
+pub fn write_social_meta(mut out: Bytes, title: String, description: String, path: String) {
+    if string.byte_len(path) > 0 {
+        let mut url = string.from(SITE_ORIGIN)
+        string.push(mut url, path)
+        list.append(mut out, b"<link rel=\"canonical\" href=\"")
+        push_attr_text(mut out, url)
+        list.append(mut out, b"\">")
+        social_tag(mut out, b"property", b"og:url", url)
+    }
     social_tag(mut out, b"property", b"og:type", "website")
     social_tag(mut out, b"property", b"og:site_name", "Hirsel")
     social_tag(mut out, b"property", b"og:title", title)
@@ -1040,7 +1053,7 @@ pub fn render_shell(
         mut out,
         doc,
         fn(mut head) {
-            write_social_meta(mut head, chrome.title, chrome.description)
+            write_social_meta(mut head, chrome.title, chrome.description, chrome.path)
         },
     )
     Ok(())

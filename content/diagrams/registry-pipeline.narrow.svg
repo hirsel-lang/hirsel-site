@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 552" width="340" height="552">
+<title>pkg.hirsel.ai: admission, two signed logs and one discovery projection</title>
+<defs><marker id="registry-pipeline-narrow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="none" stroke="currentColor" stroke-width="1.25">
+<rect x="44" y="16" width="252" height="56" rx="6"/>
+<rect class="accent" x="44" y="100" width="252" height="96" rx="8"/>
+<rect x="30" y="228" width="280" height="140" rx="8" stroke-dasharray="4 4"/>
+<rect x="44" y="258" width="252" height="46" rx="6"/>
+<rect x="44" y="312" width="252" height="46" rx="6"/>
+<rect x="44" y="396" width="252" height="56" rx="6"/>
+<rect x="44" y="480" width="252" height="56" rx="6"/>
+<path d="M170 72V98" marker-end="url(#registry-pipeline-narrow-arrow)"/>
+<path d="M170 196V226" marker-end="url(#registry-pipeline-narrow-arrow)"/>
+<path d="M170 368V394" marker-end="url(#registry-pipeline-narrow-arrow)"/>
+<path d="M170 452V478" marker-end="url(#registry-pipeline-narrow-arrow)"/>
+</g>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="currentColor">
+<text x="58" y="40" font-weight="700">submit</text>
+<text class="mute" x="58" y="60">a release</text>
+<text class="on-accent" x="58" y="124" font-weight="700">admit</text>
+<text class="on-accent" x="58" y="146">check content roots</text>
+<text class="on-accent" x="58" y="166">compile public API</text>
+<text class="on-accent" x="58" y="186">list capabilities</text>
+<text class="mute" x="44" y="248">two signed append-only logs</text>
+<text x="58" y="277" font-weight="700">release log</text>
+<text class="mute" x="58" y="295">every admitted release</text>
+<text x="58" y="331" font-weight="700">status log</text>
+<text class="mute" x="58" y="349">retirements · takedowns · OSV</text>
+<text x="58" y="420" font-weight="700">discovery projection</text>
+<text class="mute" x="58" y="440">one Store-backed view</text>
+<text x="58" y="504" font-weight="700">serves</text>
+<text class="mute" x="58" y="524">BM25 search · MCP · JSON · HTML</text>
+</g>
+</svg>

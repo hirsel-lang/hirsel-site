@@ -29,7 +29,7 @@
 .ck-bar{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;
   padding:0 0 12px;border-bottom:1px solid var(--rule);font:500 var(--fs-meta)/1.35 var(--mono);color:var(--mute)}
 .ck-id b{color:var(--ink);font-weight:600}
-.ck-id .sep{margin:0 7px;color:var(--faint)}
+.ck-id .sep{margin:0 7px;color:var(--mute)}
 .ck-status{display:inline-flex;align-items:center;gap:8px;color:var(--body)}
 .ck-status i{width:6px;height:6px;border-radius:50%;background:var(--pl-replay)}
 .ck[data-ready="true"] .ck-status i{background:var(--pl-ok)}
