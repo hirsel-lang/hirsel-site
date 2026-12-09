@@ -36,17 +36,17 @@ source = "live HUD, brownout.hirsel.ai, 2026-11-29"
 label = "Brownout on GitHub"
 href  = "https://github.com/hirsel-lang/brownout"
 +++
-## One box
+## One process
 
-Brownout runs its server, 60 Hz physics, and 30 Hz bot controllers in one Hirsel process, with no containers or Wasm.[^box] Standing on the center high-voltage pad scores points, at the cost of half your bot's step allowance per tick.
+Brownout runs its server, 60 Hz physics, and 30 Hz bot controllers inside a single Hirsel process, with no containers and no Wasm.[^box] Holding the center high-voltage pad scores for your team, at a steep price: the pad halves your bot's step budget on every tick.
 
 [^box]: [hirsel-lang/brownout](https://github.com/hirsel-lang/brownout): the live HUD prints `0 containers · 0 Wasm · 1 Hirsel box`.
 
 ## Spend 100 points
 
-Each chassis fits one core and up to 23 parts on a 7 × 5 × 2 grid out of a 100-point budget. Your ECU chip comes from the same pool, so smarter code costs armour or weapons:
+Each chassis fits one core and up to 23 parts on a 7 × 5 × 2 grid out of a 100-point budget. Because your ECU chip comes from the same pool, heavier logic trades directly against armour and weapons:
 
-| Chip tier | Points | Steps per tick | Bytes per tick |
+| Chip tier | Cost | Steps per tick | Bytes per tick |
 | --- | ---: | ---: | ---: |
 | T0 | 0 | 500 | 4,096 |
 | T1 | 8 | 2,000 | 16,384 |
@@ -54,13 +54,13 @@ Each chassis fits one core and up to 23 parts on a 7 × 5 × 2 grid out of a 100
 
 ![Six robot drop cards: Wedge 67 of 100, Flipper 72, Drum 84, Bar 70 and Axe 73, each on chip T1 with 2,000 steps, and Plow 100 of 100 on chip T0 with 500 steps.](img/brownout/drop-cards.webp "The six built-in bots on the live drop cards, arranged in a grid: points spent out of 100, chip tier, and steps per tick. | brownout.hirsel.ai, captured 2026-11-29") {wide}
 
-Five of the six built-in bots take T1. Plow drops to T0 to afford six wheels, steel armour, and an EMP that halves a rival's step limit.[^roster]
+Five of the six built-in bots pick T1. Plow drops to T0 so it can afford six wheels, steel armour, and an EMP that halves a rival's step allowance.[^roster]
 
-[^roster]: Chip tiers from `bots/*/blueprint.json`; point totals from the live drop cards on 2026-11-29.
+[^roster]: Chip tiers from `bots/*/blueprint.json`; build totals from the live drop cards on 2026-11-29.
 
 ## Inside a brain tick
 
-A bot implements `boot()` for starting state and a pure `tick(pilot, sense, memory)` returning its next command and state:
+Each bot implements `boot()` for initial state and a pure `tick(pilot, sense, memory)` returning its next command and updated memory. The arena runs every brain inside a tight resource fence:
 
 ```hirsel
 pub fn run(mut mem: Mem, p: botapi.abi.Pilot, s: botapi.abi.Sense, steps: u64, cap: u64) -> Outcome {
@@ -73,11 +73,11 @@ pub fn run(mut mem: Mem, p: botapi.abi.Pilot, s: botapi.abi.Sense, steps: u64, c
 }
 ```
 
-`bound bytes` and `bound steps` cap allocation and work per call, while `isolate` turns any fault into an `Error` value instead of crashing the server.[^spec] On a fault, the bot keeps its previous memory and loses actuators for 90 physics ticks (1.5 s).
+`bound bytes` caps memory allocation and `bound steps` caps CPU work for that call; `isolate` catches any fault as an ordinary `Error` value so a bad bot never takes down the server.[^spec] When a bot faults, it keeps its previous state and loses its actuators for 90 physics ticks (1.5 s). The same fence pattern applies to running untrusted plugins and AI-generated code. See [Why Hirsel fits AI-written and untrusted code](/blog/hirsel-for-agents/).
 
 [^spec]: See the [Budgets](/docs/spec/budgets/), [Memory](/docs/spec/memory/), and [Capabilities](/docs/spec/capabilities/) chapters of the spec.
 
-The repo ships three hostile test bots: an infinite loop, an 8 GiB allocation, and a divide-by-zero:
+To prove the fence holds under hostility, the repository ships three gremlin bots: an infinite loop, an 8 GiB allocation, and a divide-by-zero.
 
 ```hirsel
 pub fn tick(pilot: botapi.abi.Pilot, s: botapi.abi.Sense, m: Memory) -> (botapi.abi.Cmd, Memory) {
@@ -87,7 +87,7 @@ pub fn tick(pilot: botapi.abi.Pilot, s: botapi.abi.Sense, m: Memory) -> (botapi.
 }
 ```
 
-Those trip `OutOfTime`, `Capacity`, and division failure inside `isolate`.[^gremlins] Player-submitted code also passes a static check before compiling: 32 KiB max, no call cycles or function values, and no host capabilities.[^checker]
+Those trip `OutOfTime`, `Capacity`, and a division fault inside `isolate`.[^gremlins] Player-submitted code also clears a static gate before compiling: at most 32 KiB of source, no call cycles or function values, and zero host capabilities.[^checker]
 
 [^gremlins]: `bots/gremlin_loop`, `bots/gremlin_oom`, and `bots/gremlin_div`. Static checks would reject `gremlin_oom` for touching `list`; it is linked directly to prove the runtime fence holds on its own.
 [^checker]: Checked locally with `./brownout check`, which prints the chassis plan, part costs, and any refusal.

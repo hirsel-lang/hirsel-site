@@ -46,32 +46,27 @@ href  = "/docs/spec/http/"
 label = "Budgets spec"
 href  = "/docs/spec/budgets/"
 +++
-## What it is, and what it is not
+## What it is
 
-[`hirsel.ai/datastar`](https://github.com/hirsel-lang/datastar) is Hirsel's [Datastar](https://data-star.dev) SDK. It plays the role `datastar-go` and `datastar-rust` play in those languages: server code that writes Datastar's SSE events for the stock `datastar.js` client. It is not a framework, and the browser runs nothing Hirsel-specific.
+[`hirsel.ai/datastar`](https://github.com/hirsel-lang/datastar) is Hirsel's [Datastar](https://data-star.dev) SDK, filling the same role `datastar-go` and `datastar-rust` play in those ecosystems: server code that writes Datastar SSE events for the stock `datastar.js` client. The browser loads nothing Hirsel-specific.
 
-The work splits across two layers:
+Two layers share the work cleanly. Runner knows nothing about Datastar: any managed HTTP route can install a `runner.HttpRenderer` that turns an `HttpRenderBatch` into SSE bytes, whether you emit Datastar, HTMX, Turbo Streams, or plain JSON. Runner owns everything reactive behind that hook, including Place query diffing, `Caller` scoping, credential-expiry withdrawal, `bound bytes` / `bound steps` / `isolate` fences around every render call, and durable `Idempotency-Key` command streams so retried writes execute once.
 
-- **Runner knows nothing about Datastar.** A managed HTTP route can carry a `runner.HttpRenderer`: a function from `HttpRenderBatch` to SSE bytes. That hook could just as well emit HTMX, Turbo Streams or plain JSON events. Runner supplies everything reactive behind it: Place query diffing, `Caller` scoping, withdrawal when a credential expires, `bound bytes`, `bound steps` and `isolate` around each render call, and durable `Idempotency-Key` command streams that run a retried command once.
-- **`hirsel.ai/datastar` is a thin adapter.** It is pure Hirsel (`authority: []`, depending only on `std`, `store` and `runner`). It maps `HttpRenderBatch` to `datastar-patch-elements` and `datastar-patch-signals` events, keeps the sorted key list a delta needs, and builds escaped HTML with no raw-HTML entry point.[^pkg]
+`hirsel.ai/datastar` sits above that hook as a pure-Hirsel adapter (`authority: []`, depending only on `std`, `store`, and `runner`). It translates `HttpRenderBatch` into `datastar-patch-elements` and `datastar-patch-signals` events, maintains the sorted key list a delta needs, and writes escaped HTML with no raw-HTML entry point.[^pkg]
 
-We built it to show that Runner does not tie an app to Hirsel's TypeScript WebSocket client kernel. An off-the-shelf hypermedia client can read Place queries over plain HTTP and SSE.
+We built it to show that Runner does not tie an application to Hirsel's TypeScript WebSocket client: an off-the-shelf hypermedia client can subscribe to live Place queries over plain HTTP and SSE.
 
 [^pkg]: Runner's managed HTTP render hook first shipped in Hirsel `v0.4.2-pre`. See `core/programs/runner/runner-http-render.hirsel` and the [datastar README](https://github.com/hirsel-lang/datastar#readme).
 
 ## How a batch becomes SSE
 
-A managed subscription route installs a `runner.HttpRenderer` built by `datastar.renderer(id, render_batch, allowance, steps)`. For every query update, Runner calls `render(batch: runner.HttpRenderBatch, previous: Bytes) -> runner.HttpRendered`.[^batch]
+A managed subscription route installs a `runner.HttpRenderer` built by `datastar.renderer(id, render_batch, allowance, steps)`. On each query update, Runner calls `render(batch: runner.HttpRenderBatch, previous: Bytes) -> runner.HttpRendered`.[^batch]
 
 [^batch]: `HttpRenderBatch` holds `{ version: u64, complete: bool, value: Option[View[Bytes]], rows: View[Bytes], events: Option[View[Bytes]] }`. `runner.ctx.rows(batch, visit)` yields each `HttpRenderRow { slot, table, key, value: Option[View[Bytes]] }`.
 
-- **Complete batches (initial load and every repair).** When `batch.complete` is `true`, Runner clears `previous` and `datastar.render` emits **one** `event: datastar-patch-elements` frame containing `<div id="{region}">`, `{region}-value`, and one `{region}-{slot}` container per declared slot with rows in `(slot, key)` order. Datastar morphs by `id`, so absent rows leave the DOM without replay history.
-- **Delta batches (later commits).** When `batch.complete` is `false`, `datastar.render` folds changed rows into `previous` and emits one keyed patch per changed row.
+On initial load and after any reset (`batch.complete == true`), Runner clears `previous` and `datastar.render` emits one `event: datastar-patch-elements` frame containing `<div id="{region}">`, `{region}-value`, and one `{region}-{slot}` container per declared slot in `(slot, key)` order. Datastar morphs by `id`, so absent rows leave the DOM with no replay history. On subsequent commits (`batch.complete == false`), `datastar.render` folds changed rows into `previous` and emits one keyed patch per changed row.
 
-Two choices keep deltas small and per-connection memory flat:
-
-1. **Elided query values.** `HttpRenderBatch.value` is an `Option[View[Bytes]]`. When a commit changes rows without changing the query's scalar return value, Runner passes `None` and `datastar.render` skips `{region}-value`.
-2. **Key-only connection image.** Between deltas, `image: Bytes` stores only `(slot: u16 LE, key_len: u32 LE, key)` in sorted `(slot, key)` order.
+Two layout choices keep deltas small and per-connection memory flat. First, `HttpRenderBatch.value` is an `Option[View[Bytes]]`: when a commit touches rows without changing the query's scalar return value, Runner passes `None` and the SDK skips `{region}-value`. Second, between deltas the retained `image: Bytes` stores only `(slot: u16 LE, key_len: u32 LE, key)` in sorted `(slot, key)` order, never row payloads.
 
 Each row gets a stable ID from `datastar.row_id`: `{region}-{slot}-{lowercase hex of key}`. The ID is fixed for the row's lifetime, so focus, selection and in-progress input survive patches to sibling rows. Each `HttpRenderRow` in a delta maps to one patch:
 
@@ -103,14 +98,11 @@ data: elements <div id="t-0-64" title="D2"><span>D2</span></div>
 
 ## Safe HTML by construction
 
-`datastar.Html` is an opaque builder with four operations: `open`, `attr`, `text`, and `close`. There is no raw-HTML entry point.
+`datastar.Html` is an opaque builder exposing only `open`, `attr`, `text`, and `close`, with no raw-HTML escape hatch. `open` and `attr` validate every tag and attribute name byte-by-byte (an ASCII letter followed by `[A-Za-z0-9_.:-]`). Rather than regex-sanitizing strings after the fact, `open` refuses `script`, `style`, `template`, `plaintext`, `xmp`, `iframe`, `noscript`, `noembed`, and `noframes` case-insensitively, faulting the render inside Runner's isolate. `attr` also blocks `id` on `Value` and `Row` roots so application code cannot collide with key-derived row IDs.
 
-- **Checked names.** `open` and `attr` check every name byte-by-byte: an ASCII letter first, then only `[A-Za-z0-9_.:-]`.
-- **Refused raw-text elements.** Instead of regex-sanitizing HTML strings, `open` structurally refuses `script`, `style`, `template`, `plaintext`, `xmp`, `iframe`, `noscript`, `noembed`, and `noframes` (case-insensitively), faulting the render cleanly inside Runner's isolate.
-- **Protected root IDs.** `attr` refuses `id` on a `Value` or `Row` root element, so callers cannot collide with key-derived row IDs.
-- **Line-safe escaping.** `datastar.escape` escapes `&`, `<`, `>`, `"`, `'`, replaces NUL with U+FFFD, and encodes CR and LF as `&#13;` and `&#10;`, so untrusted text cannot break out of an SSE `data:` line. Any tag left open by `draw` closes automatically when the part ends.
+For text and attribute values, `datastar.escape` encodes `&`, `<`, `>`, `"`, and `'`, replaces `NUL` with `U+FFFD`, and writes CR and LF as `&#13;` and `&#10;` so untrusted text cannot break out of an SSE `data:` line. Any tag left open by `draw` closes automatically when its part finishes.
 
-Commands follow the same rule for signals. `datastar.reply(status, signals)` sends one `datastar-patch-signals` SSE response whose strings escape control bytes, quotes, backslashes, `<`, `>` and `&` as `\u00XX`. Signals travel only in the HTTP reply to the command that ran. A write from another user leaves your local `_`-prefixed draft intact.[^signals]
+Commands follow the same rule for signals. `datastar.reply(status, signals)` sends one `datastar-patch-signals` SSE response escaping control bytes, quotes, backslashes, `<`, `>`, and `&` as `\u00XX`. Because signals travel only in the HTTP reply to the command that ran, another user's write leaves your local `_`-prefixed draft untouched.[^signals]
 
 [^signals]: In `examples/dispatch`, the selected ticket (`$_sel`) and draft note (`$_note`) stay in client signals; only `post_note`'s own `datastar.reply` clears `$_note` after commit.
 
@@ -205,10 +197,7 @@ fn http_render_batch(
 }
 ```
 
-Both the previous and replacement images, the event buffer, and temporary allocations inside `draw` must fit in `available`, while `steps` caps CPU work. If a bad row, runaway loop, refused tag, or oversized payload faults inside `isolate`:
-
-- **Before headers (initial image):** Runner answers `503 {"refused":"reset"}` without sending `text/event-stream` headers or partial HTML.
-- **After headers (later delta):** Runner invalidates the image, sends `withdraw`, and closes the stream without affecting the Place. A browser with `retry: 'always'` reconnects and repairs from a fresh complete batch.
+Both the previous and replacement images, the event buffer, and temporary allocations inside `draw` must fit in `available`, while `steps` caps CPU work. If a bad row, runaway loop, refused tag, or oversized payload faults inside `isolate` before headers go out, Runner answers `503 {"refused":"reset"}` without sending `text/event-stream` headers or partial HTML. If a later delta faults after headers have started, Runner drops the connection image, sends `withdraw`, and closes the stream without affecting the Place; a browser configured with `retry: 'always'` reconnects and repairs from a fresh complete batch.
 
 ## Code walkthrough
 
@@ -282,11 +271,7 @@ The page itself needs three lines:
 
 ## Verified from wire to browser
 
-Three test layers verify the package:[^laws]
-
-- **Wire-only DOM laws (`laws/render.hirsel`, `laws/dom.hirsel`).** A reference DOM reads only SSE wire bytes and checks HTML and signal escaping against hand-written HTML-standard bytes, plus folding: a complete batch followed by out-of-order inserts, updates, and deletes produces the exact document and next-delta placement of a fresh complete batch.
-- **Served loopback laws (`examples/dispatch/laws/served.hirsel`).** Proves an over-allowance board fails with `503 {"refused":"reset"}` before headers, and a client reconnecting after missed inserts and deletes lands on the exact expected DOM.
-- **Two-browser Playwright checks (`examples/dispatch/evidence/browser.mjs`).** Drives two Chromium instances through TCP relays to verify collaboration, restricted visibility in DOM and raw stream bytes, link-cut repair, draft preservation, slow delivery, and expiry withdrawal.
+Three test layers verify the package from raw SSE frames up to live browsers.[^laws] First, wire-only DOM invariant tests (`laws/render.hirsel`, `laws/dom.hirsel`) feed SSE bytes into a reference DOM, check HTML and signal escaping against hand-written HTML-standard bytes, and prove that a complete batch folded with out-of-order inserts, updates, and deletes matches a fresh complete batch byte for byte. Next, served loopback invariant tests (`examples/dispatch/laws/served.hirsel`) verify that an over-allowance board fails with `503 {"refused":"reset"}` before headers and that a reconnecting client repairs missed inserts and deletes cleanly. Finally, two-browser Playwright checks (`examples/dispatch/evidence/browser.mjs`) drive two Chromium instances through TCP relays to test collaboration, restricted visibility in both DOM and raw stream bytes, link-cut repair, draft preservation, slow delivery, and credential-expiry withdrawal.
 
 [^laws]: `hirsel test . --locked --test-timeout 300` runs the package laws; `tools/check-packed` runs the served laws and verifies `hirsel audit --json` reports zero reached host authority.
 
