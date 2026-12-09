@@ -24,7 +24,7 @@ hirsel build --release --set build.root_limit=67108864 -o hello
 
 ## Your first Place
 
-Use `v0.4.4-pre` for this Place example. In the selector, choose a Linux x86-64 or ARM64 Homebrew or tarball command for that version.
+Use `{{release_tag}}` for this Place example. In the selector, choose a Linux x86-64 or ARM64 Homebrew or tarball command for that version.
 
 Run `hirsel new app --place` to create a Place with a durable notes table, a live browser view, a local issuer for sign-in and tests. The `hirsel dev` command generates the browser SDK.
 

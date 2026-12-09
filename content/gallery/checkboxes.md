@@ -21,7 +21,7 @@ source = "[Dockerfile at e3b3f1b](https://github.com/hirsel-lang/checkboxes/blob
 
 [[proof]]
 value  = "78"
-label  = "lines of Hirsel for the Place"
+label  = "code lines of Hirsel for the Place"
 source = "[main.hirsel at e3b3f1b](https://github.com/hirsel-lang/checkboxes/blob/e3b3f1bfbcfe9d79002ea8b7a71deab0d88ee430/main.hirsel#L1-L94)"
 
 [[proof]]

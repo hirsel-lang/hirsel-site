@@ -1298,7 +1298,7 @@ fn render_hero(mut h: html.Writer, hero: model.HomeHero) {
                                     html.a_text(
                                         mut w,
                                         fn(mut a) {
-                                            blocks.set_href_safe(mut a, "/docs/v0.4.4-pre/deploy/")
+                                            blocks.set_href_safe(mut a, "/docs/deploy/")
                                         },
                                         "Deploy a Place",
                                     )

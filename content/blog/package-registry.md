@@ -13,7 +13,7 @@ caption = "A release is admitted, recorded in the signed release log, and served
 [[proof]]
 value  = "2"
 label  = "signed append-only logs"
-source = "[core/programs/registry](https://github.com/hirsel-lang/hirsel/tree/main/core/programs/registry)"
+source = "[hirsel-lang/registry](https://github.com/hirsel-lang/registry)"
 
 [[proof]]
 value  = "0"
@@ -43,9 +43,9 @@ The rest of this post is about what the registry already does with every release
 
 ## What admission checks
 
-The registry is a Hirsel program in `core/programs/registry`. When a release arrives, admission checks its content roots, compiles its public interfaces, and lists exactly which capabilities each release reaches.[^admission] That list goes on the package page, and a consumer's dependency row has to name the same kinds.
+The registry is the Hirsel program in [`hirsel-lang/registry`](https://github.com/hirsel-lang/registry) (`core/programs/registry_policy` in the Hirsel repository holds the shared policy kernel). When a release arrives, admission checks its content roots, compiles its public interfaces, and lists exactly which capabilities each release reaches.[^admission] That list goes on the package page, and a consumer's dependency row has to name the same kinds.
 
-[^admission]: [core/programs/registry](https://github.com/hirsel-lang/hirsel/tree/main/core/programs/registry) in the Hirsel repository.
+[^admission]: [hirsel-lang/registry](https://github.com/hirsel-lang/registry) and [`core/programs/registry_policy`](https://github.com/hirsel-lang/hirsel/tree/main/core/programs/registry_policy) in the Hirsel repository.
 
 ![The Authority section of the hirsel.ai/math@1 package page: the word Pure, the explanation that the package reaches nothing outside its own code, and the note that its dependency row needs authority: [].](img/package-registry/math-authority.webp "A package page states the authority a release needs. hirsel.ai/math reaches nothing, so it binds with authority: []. | pkg.hirsel.ai/p/hirsel.ai/math@1, captured 2026-11-29")
 
@@ -73,7 +73,7 @@ Neither log rewrites an entry. Retiring a release or attaching an advisory adds 
 
 A Store-backed discovery daemon builds one projection from the logs. From it, the registry serves BM25 search, an MCP endpoint, JSON discovery tools and server-rendered HTML pages.[^discovery] A person browsing, a script calling the JSON tools and an agent using MCP all read the same rows.
 
-[^discovery]: The registry's discovery service, in [core/programs/registry](https://github.com/hirsel-lang/hirsel/tree/main/core/programs/registry). Search uses the transactional BM25 index in `core/programs/search`.
+[^discovery]: The registry's discovery service, in [hirsel-lang/registry](https://github.com/hirsel-lang/registry). Search uses the transactional BM25 index in [hirsel-lang/search](https://github.com/hirsel-lang/search).
 
 ## What "preview" leaves out
 

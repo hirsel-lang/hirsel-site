@@ -29,7 +29,7 @@ import site_data
 import site_routes
 from docs_edition import EDITIONS, tag_key
 from site_checks import render_cli_status
-from site_routes import ORIGIN, Manifest, Route, bootstrap_tag, expand_site_source, release_banner, resolve_doc_link
+from site_routes import ORIGIN, Manifest, Route, bootstrap_tag, expand_site_source, qualified_tag, release_banner, resolve_doc_link
 
 GITHUB = "https://github.com/hirsel-lang/hirsel/"
 
@@ -46,6 +46,7 @@ GUIDE_NOTES = {
     "/docs/editors/": "editor support: VS Code, Cursor, Zed and Neovim",
     "/docs/faq/": "common questions, including platform support",
     "/docs/places/": "build a stateful backend as a Place",
+    "/docs/place-store/": "Store architecture, durability, S3-compatible Bucket Places, indexes, Tiered collections, projectors, forks and operator commands",
     "/docs/deploy/": "package a Place and run a test deployment on a Hirsel host",
     "/docs/packages/": "browse, audit and publish registry packages",
     "/docs/examples/": "worked examples of the language",
@@ -90,7 +91,7 @@ def stamp_release_banner(doc: str, banner: str) -> str:
 def alternate_text(man: Manifest, route: Route, install_sh: str, matrix: dict) -> str:
     text = man.texts[route.route]
     if route.origin == "site":
-        text = expand_site_source(text, install_sh)
+        text = expand_site_source(text, install_sh, man.ref)
         text = text.replace("\n@installer\n", f"\nRead it at {ORIGIN}/install.sh.\n")
         text = text.replace("\n@install-matrix\n", "\n" + install_matrix.markdown(matrix))
         return rewrite_links(text, lambda h: resolve_doc_link(man, route.source, h, absolute=True, origin="site"))
@@ -106,6 +107,7 @@ def alt_file(alt: str) -> str:
 
 def llms_header(man: Manifest, content: site_data.Content) -> str:
     ref = man.ref
+    place_tag = ref if ref != "main" else qualified_tag()
     tag_note = (
         f"Published web docs align with release `{ref}`."
         if ref != "main"
@@ -141,7 +143,7 @@ Store supports S3-backed archival and point-in-time restore. Deterministic repla
 
 ## Quick start
 
-Use `v0.4.4-pre` for this Place example. In the [install selector]({ORIGIN}/docs/install/), choose a Linux x86-64 or ARM64 Homebrew or tarball command for that version.
+Use `{place_tag}` for this Place example. In the [install selector]({ORIGIN}/docs/install/), choose a Linux x86-64 or ARM64 Homebrew or tarball command for that version.
 
 ```sh
 hirsel new app --place

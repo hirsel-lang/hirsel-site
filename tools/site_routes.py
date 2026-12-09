@@ -12,6 +12,7 @@ A route whose source is missing at `ref` is dropped when `required=False` (it is
 
 from __future__ import annotations
 
+import json
 import posixpath
 import re
 import subprocess
@@ -72,9 +73,10 @@ GUIDES: tuple[Route, ...] = (
     Route("/docs/language/", "docs/PRIMER.md", "/primer.md", "Build", 10, True, "guide", "Language"),
     Route("/docs/cookbook/", "docs/COOKBOOK.md", "/cookbook.md", "Build", 11, True, "guide", "Cookbook"),
     Route("/docs/places/", "docs/PLACES.md", "/docs/places.md", "Build", 12, False, "guide", "Places"),
-    Route("/docs/deploy/", "docs/DEPLOY.md", "/docs/deploy.md", "Build", 13, False, "guide", "Deploy"),
-    Route("/docs/packages/", "content/docs/packages.md", "/docs/packages.md", "Build", 14, True, "guide", "Packages", "site"),
-    Route("/docs/examples/", "docs/examples.md", "/docs/examples.md", "Build", 15, True, "guide", "Examples"),
+    Route("/docs/place-store/", "content/docs/place-store.md", "/docs/place-store.md", "Build", 13, True, "guide", "Place Store", "site"),
+    Route("/docs/deploy/", "docs/DEPLOY.md", "/docs/deploy.md", "Build", 14, False, "guide", "Deploy"),
+    Route("/docs/packages/", "content/docs/packages.md", "/docs/packages.md", "Build", 15, True, "guide", "Packages", "site"),
+    Route("/docs/examples/", "docs/examples.md", "/docs/examples.md", "Build", 16, True, "guide", "Examples"),
     Route("/docs/building/", "docs/building.md", "/docs/building.md", "Tools", 20, True, "guide", "Building and running"),
     Route("/docs/recording/", "docs/recording.md", "/docs/recording.md", "Tools", 21, True, "guide", "Recording and replay"),
     Route("/docs/std/", STD_INDEX, "/api-index.md", "Reference", 30, True, "std", "Standard library"),
@@ -131,6 +133,11 @@ def bootstrap_tag() -> str:
     return (SITE_REPO / "releases" / "bootstrap-tag").read_text(encoding="utf-8").strip()
 
 
+def qualified_tag() -> str:
+    record = json.loads((SITE_REPO / "releases" / "qualified.json").read_text(encoding="utf-8"))
+    return str(record["tag"]).strip()
+
+
 def bootstrap_install_command(tag: str | None = None) -> str:
     return f"curl -fsSL {ORIGIN}/install.sh | env HIRSEL_VERSION={tag or bootstrap_tag()} sh"
 
@@ -142,10 +149,12 @@ def release_banner(ref: str) -> str:
     )
 
 
-def expand_site_source(text: str, install_sh: str) -> str:
+def expand_site_source(text: str, install_sh: str, ref: str | None = None) -> str:
     """Fill the release-dependent values of a site-authored guide (content/docs/*.md)."""
     quiesced = " --quiesced" if "\n# bootstrap_tag=" in install_sh else ""
+    release_tag = ref if ref and ref != "main" else qualified_tag()
     return (text.replace("{{bootstrap_tag}}", bootstrap_tag())
+            .replace("{{release_tag}}", release_tag)
             .replace("{{bootstrap_install}}", bootstrap_install_command())
             .replace("{{uninstall_flags}}", quiesced))
 
@@ -158,68 +167,74 @@ def _replace_once(text: str, pattern: str, repl: str | Callable[[re.Match[str]],
     return out
 
 
+def _replace_if_present(text: str, pattern: str, repl: str | Callable[[re.Match[str]], str],
+                        flags: int = 0) -> str:
+    out, _ = re.subn(pattern, repl, text, count=1, flags=flags)
+    return out
+
+
 def published_doc(ref: str, route: str, text: str) -> str:
-    """Direct readers of the GitHub-only tag to the site's verified install steps, and point the
-    tag's quickstart at a library the preview registry publishes (hirsel.ai/json@1 is not
-    published). A full SemVer bypasses the registry's automatic-selection wait."""
-    if ref != "v0.4.4-pre":
-        return text
+    """Direct readers of a release tag to the site's verified install steps and guides, point
+    older quickstarts at a published registry package (hirsel.ai/json@1 is not published), and
+    annotate planned or renamed CLI references when present."""
     if route == "/docs/quickstart/":
-        text = _replace_once(
+        apply = (lambda t, p, r, f=0: _replace_once(t, p, r, route, f)) if ref == "v0.4.4-pre" else _replace_if_present
+        text = apply(
             text,
             r"(?<=## Install\n\n)Run the \[installer\].*?(?=\n\n)",
             "Follow the [install guide](/docs/install/) for your platform. Confirm that the CLI is on your PATH.",
-            route,
         )
-        text = _replace_once(
+        text = apply(
             text,
             r"From `hello`, add the JSON library and review the resulting authority\.",
             "From `hello`, add the decimal library and review the resulting authority.",
-            route,
         )
-        text = _replace_once(text, r"hirsel add hirsel\.ai/json@1\n", "hirsel add hirsel.ai/decimal@1.0.0\n", route)
-        text = _replace_once(
+        text = apply(text, r"hirsel add hirsel\.ai/json@1\n", "hirsel add hirsel.ai/decimal@1.0.0\n")
+        text = _replace_if_present(
             text,
             r"(?=## Publish a library\n)",
             "To share an archive or prepare a closure for guest compilation, follow "
             "[Pack a library offline](/docs/packages/#pack-a-library-offline).\n\n",
-            route,
         )
-        text = _replace_once(
+        text = apply(
             text,
             r"Press Ctrl-C in the dev terminal to stop it\.",
             "Press Ctrl-C in the dev terminal to stop it. Follow the "
-            "[Store query and transaction example](/docs/places/#add-a-recovered-transaction) "
+            "[Place Store guide](/docs/place-store/#add-a-recovered-transaction) "
             "to extend the starter.",
-            route,
         )
-        return _replace_once(
+        return _replace_if_present(
             text,
             r"The built-in route resolves this package through the preview registry\.",
             "The built-in route resolves this package through the preview registry. An exact version "
             "takes a release before the registry's automatic-selection wait has passed.",
-            route,
         )
     if route == "/docs/places/":
-        example = (SITE_REPO / "content/docs/place-store.md").read_text(encoding="utf-8").rstrip()
-        return _replace_once(text, r"(?=## Add a Room or a scheduled job\n)", lambda _: f"{example}\n\n", route)
+        return _replace_if_present(
+            text,
+            r"(?=## Add a Room or a scheduled job\n)",
+            "## Extend the Place and its Store\n\n"
+            "To add a recovered transaction, serve static files, or read the full Store reference "
+            "(durability tickets, direct S3-compatible Bucket Places, indexes, Tiered collections, "
+            "projectors, exact-version forks, schema evolution and operator commands), continue to "
+            "[Place Store](/docs/place-store/).\n\n",
+        )
     if route == "/docs/building/":
-        return _replace_once(
+        apply = (lambda t, p, r, f=0: _replace_once(t, p, r, route, f)) if ref == "v0.4.4-pre" else _replace_if_present
+        return apply(
             text,
             r"(?<=## The installation\n\n)Install the toolchain.*?(?=An installation is a relocatable prefix)",
             "See the [install guide](/docs/install/) for Homebrew and the Linux GitHub archives, and the hosted macOS installer.\n\n",
-            route,
-            flags=re.S,
+            re.S,
         )
     if route == "/docs/recording/":
-        return _replace_once(
+        return _replace_if_present(
             text,
-            r"`hirsel debug anchors`",
+            r"`hirsel debug anchors`(?!<!-- doc-ref:)",
             "`hirsel debug anchors`<!-- doc-ref: planned -->",
-            route,
         )
     if route == "/docs/std/runner/":
-        return _replace_once(text, r"`hirsel decide`", "`hirsel op decide`", route)
+        return _replace_if_present(text, r"`hirsel decide`", "`hirsel op decide`")
     return text
 
 
