@@ -357,32 +357,6 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                     )
                                 },
                             )
-                            html.div(
-                                mut st,
-                                fn(mut a) {
-                                    html.class(mut a, "foot-strip")
-                                    blocks.set_id_safe(mut a, "footStrip")
-                                },
-                                fn(mut fs) {
-                                    html.a(
-                                        mut fs,
-                                        fn(mut a) {
-                                            html.class(mut a, "about-link")
-                                            blocks.set_href_safe(mut a, "#hero")
-                                        },
-                                        fn(mut b) {
-                                            html.text(mut b, "See checked code ")
-                                            html.span_text(
-                                                mut b,
-                                                fn(mut a) {
-                                                    html.toggle(mut a, AriaHidden, true)
-                                                },
-                                                "↓",
-                                            )
-                                        },
-                                    )
-                                },
-                            )
                         },
                     )
                     html.section(

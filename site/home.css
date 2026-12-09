@@ -53,7 +53,7 @@ header.top.home-top .strip button:hover::after,header.top.home-top .strip button
 header.top.home-top .strip button.on{color:var(--ink)}
 header.top.home-top .strip button.on::after{transform:scaleX(1);opacity:1}
 
-.land{position:absolute;left:max(48px,var(--sal));bottom:calc(74px + var(--sab));z-index:2;pointer-events:none;max-width:min(560px,calc(100% - 96px))}
+.land{position:absolute;left:max(48px,var(--sal));bottom:calc(48px + var(--sab));z-index:2;pointer-events:none;max-width:min(560px,calc(100% - 96px))}
 .land>*{pointer-events:auto}
 .land h1{margin:0;font-size:clamp(72px,10.5vw,148px);line-height:.82}
 .land .head{margin:18px 0 0 4px;font-size:var(--fs-head);line-height:1.2;font-weight:600;letter-spacing:-.02em;color:var(--ink);text-wrap:balance}
@@ -70,13 +70,6 @@ header.top.home-top .strip button.on::after{transform:scaleX(1);opacity:1}
 .land .in-sec:hover,.land .in-sec:focus-visible{border-color:var(--ink);background:var(--paper)}
 .land .in-sec span{display:inline-block;transition:transform var(--t-state) var(--ease)}
 .land .in-sec:hover span,.land .in-sec:focus-visible span{transform:translateX(4px)}
-
-/* bottom-left, under the actions: the way down to the About section */
-.foot-strip{position:absolute;left:max(48px,var(--sal));bottom:calc(20px + var(--sab));z-index:2;max-width:calc(100% - 96px);display:flex;align-items:center;gap:14px}
-.about-link{display:inline-flex;gap:8px;align-items:center;font-size:var(--fs-small);font-weight:500;color:var(--mute);text-decoration:none;padding:6px 0;transition:color var(--t-state) var(--ease)}
-.about-link span{transition:transform var(--t-state) var(--ease)}
-.about-link:hover,.about-link:focus-visible{color:var(--ink)}
-.about-link:hover span,.about-link:focus-visible span{transform:translateY(3px)}
 
 /* About Hirsel: the six claims, read below the fold on a quiet sheet */
 /* the hero: the first section below the stage, so it carries the stage's 100dvh offset */
@@ -273,7 +266,7 @@ header .strip button.done::before{content:"";position:absolute;right:-9px;top:50
 }
 @media (max-width:920px) and (min-width:701px){
   header.top.home-top .strip{gap:13px;font-size:var(--fs-small)}
-  .land,.panel,.foot-strip{left:max(32px,var(--sal))}
+  .land,.panel{left:max(32px,var(--sal))}
   .about,.hero,.home-proofs,.home-footer{padding-left:max(32px,var(--sal));padding-right:max(32px,var(--sar))}
 }
 /* tablets: the scene takes the full width above, the text sits below on a readable measure */
@@ -286,13 +279,11 @@ header .strip button.done::before{content:"";position:absolute;right:-9px;top:50
 @media (max-width:700px){
   header.top.home-top{padding-left:max(16px,var(--sal));padding-right:max(16px,var(--sar))}
   header.top.home-top .idx{display:none}
-  .land{left:max(18px,var(--sal));right:max(18px,var(--sar));bottom:calc(68px + var(--sab));max-width:none}
+  .land{left:max(18px,var(--sal));right:max(18px,var(--sar));bottom:calc(32px + var(--sab));max-width:none}
   .land h1{font-size:64px}
   .land .head{font-size:var(--fs-subhead);margin-top:12px;margin-left:2px}
   .land .tag{font-size:var(--fs-ui);margin-top:8px;margin-left:2px}
   .land .actions{margin-top:14px;margin-left:2px;gap:10px 12px}
-  .foot-strip{left:max(18px,var(--sal));bottom:calc(14px + var(--sab));max-width:calc(100% - 36px)}
-  .about-link{font-size:var(--fs-ui);min-height:44px}
   .home-proofs{padding:56px max(16px,var(--sar)) 56px max(16px,var(--sal))}
   .proof-grid{grid-template-columns:minmax(0,1fr)}
   .about{padding:56px max(16px,var(--sar)) 48px max(16px,var(--sal))}
@@ -407,7 +398,7 @@ header .menu:active{background:rgb(var(--ink-rgb) / .06)}
 @media (prefers-reduced-motion:reduce){
   /* no travel: state still changes colour and weight, nothing slides or turns */
   header .strip button::after{transition:opacity var(--t-state) var(--ease)}
-  .land .in span,.about-link span,.about-go .in span,.walk .ar,header .gh svg,.det button svg,.bar .ar{transform:none!important}
+  .land .in span,.about-go .in span,.walk .ar,header .gh svg,.det button svg,.bar .ar{transform:none!important}
   .panel .body,.panel .code,.panel .quiz,.panel[data-r] :is(.body,.code,.quiz){transition:none}
   .list,.list:not([open]){transform:none;transition:opacity var(--t-state) var(--ease),overlay var(--t-state) allow-discrete,display var(--t-state) allow-discrete}
   .list:not([open]){opacity:0}

@@ -949,7 +949,7 @@ function skyNow() {
    the page is put in walk mode, measured and put back inside one task, so nothing paints between */
 function warmSky() {
   if (view !== 'hill' || (SKY !== null && skyKey === skyAt() && skyAns === ansSig())) return;
-  const de = document.documentElement, show = [$('wm'), $('idx')], hide = [$('land'), $('footStrip')];
+  const de = document.documentElement, show = [$('wm'), $('idx')], hide = [$('land')];
   de.classList.add('walk-mode'); document.body.classList.add('in-walk'); show.forEach(e => e.hidden = false); hide.forEach(e => e.hidden = true);
   if (!laid) layTrail('stack');
   if (skyAns !== ansSig()) SKY = null;
@@ -1009,8 +1009,7 @@ const SC = {};
 SC.hill = (g) => {
   const st = document.getElementById('heroStage').getBoundingClientRect();
   const lr = document.getElementById('land').getBoundingClientRect();
-  const fs = document.getElementById('footStrip').getBoundingClientRect();
-  const land = { left: lr.left - st.left, right: Math.max(lr.right, fs.height > 0 ? fs.right : 0) - st.left, top: lr.top - st.top };
+  const land = { left: lr.left - st.left, right: lr.right - st.left, top: lr.top - st.top };
   const ex = { l: land.left - 30, r: land.right + 72, t: land.top - (MOB ? 30 : 34) };
   /* hefting: no two sheep get edge-neighbouring diamonds, so every patch has open hill round it.
      A big screen sizes the patches so the whole flock grazes the near slope. A phone keeps them
@@ -2617,7 +2616,7 @@ function setView(v, first, again) {
   /* first arrival: the words come up with the flock, the name first, the way in last */
   if (first) {
     const nav = $('ovNav'), wk = $('panel').querySelector('.walk');
-    if (v === 'hill') textIn([...$('land').children, nav, $('footStrip')], [8, 36, 42, 54, 48, 62], 0, 38);
+    if (v === 'hill') textIn([...$('land').children, nav], [8, 36, 42, 54, 48], 0, 38);
     else textIn([$('wm'), $('idx'), nav, $('pTitle'), $('slot'), $('det'), $('deep'), wk, $('handoff'), $('bar')], [8, 12, 16, 30, 35, 40, 42, 45, 48, 45], 0, 38);
   }
   if (instant) { pan = panB; rb = rbB; strips = null; }
@@ -2632,7 +2631,7 @@ function setView(v, first, again) {
 let leaving = [];
 function leave(wasHill, nowHill) {
   for (const c of leaving) c.remove(); leaving = [];
-  const from = wasHill ? [$('land'), $('footStrip')] : [$('panel'), ...(nowHill ? [$('bar')] : [])];
+  const from = wasHill ? [$('land')] : [$('panel'), ...(nowHill ? [$('bar')] : [])];
   for (const el of txtEls) if (el.getAnimations().some(an => an.id === 'txt' && an.playState === 'running')) el.dataset.xo = getComputedStyle(el).opacity;
   for (const el of from) {
     if (el.hidden || !el.offsetParent && getComputedStyle(el).position !== 'fixed') continue;
@@ -2928,7 +2927,7 @@ function renderDom(v, quiet) {
   const hill = v === 'hill', t = trailOf(v), c = COPY[v], wasHill = $('panel').hidden;
   document.documentElement.classList.toggle('walk-mode', !hill);
   document.body.classList.toggle('in-walk', !hill);
-  $('wm').hidden = hill; $('idx').hidden = hill; $('land').hidden = !hill; $('footStrip').hidden = !hill; $('hero').hidden = !hill; $('about').hidden = !hill;
+  $('wm').hidden = hill; $('idx').hidden = hill; $('land').hidden = !hill; $('hero').hidden = !hill; $('about').hidden = !hill;
   if ($('proofs')) $('proofs').hidden = !hill;
   if ($('homeFooter')) $('homeFooter').hidden = !hill;
   $('panel').hidden = hill; $('bar').hidden = hill;
@@ -2946,7 +2945,7 @@ function renderDom(v, quiet) {
   $('det').hidden = !REPLAYS[v] || reduced;
   paintMarks();
   if (quiet) return;
-  if (hill) textIn([...$('land').children, $('footStrip')], 12, 4);
+  if (hill) textIn([...$('land').children], 12, 4);
   else textIn([...(wasHill ? [$('wm'), $('idx')] : []), $('pTitle'), $('slot'), $('det'), $('deep'), $('panel').querySelector('.walk'), $('handoff'), ...(wasHill ? [$('bar')] : [])], 12, 4);
 }
 const SHORT = { local: 'Content-addressed', authority: 'Authority' };
