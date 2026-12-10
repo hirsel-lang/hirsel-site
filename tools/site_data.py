@@ -500,14 +500,19 @@ def checkout_pinned(repo: str, commit: str, cache_dir: Path) -> Path:
     return dest
 
 
-def prepare_wasm_checkout(checkout: Path, wasm_pkg: str) -> None:
-    """Compat shim for pinned gallery checkouts against current Hirsel 0.4.4+ toolchains."""
+def prepare_wasm_checkout(checkout: Path, wasm_pkg: str, frozen: bool) -> None:
+    """Prepare pinned gallery checkouts for the site's release toolchain."""
     # Narrow workspace to only the pure Wasm package so unrelated host/place members don't fail resolution.
     ws_hcfg = checkout / "hirsel.hcfg"
     if wasm_pkg != "." and ws_hcfg.is_file():
         ws_txt = ws_hcfg.read_text(encoding="utf-8")
         if "pkg_v1.Workspace(" in ws_txt:
             ws_hcfg.write_text(f'pkg_v1.Workspace(members: ["{wasm_pkg}"])\n', encoding="utf-8")
+            lock = checkout / "hirsel.lock"
+            if not frozen and lock.is_file() and lock.read_text(encoding="utf-8").startswith(
+                "# hirsel.lock: written by hirsel; do not edit.\n"
+            ):
+                lock.unlink()
     needs_044_compat = False
     for hcfg in checkout.rglob("hirsel.hcfg"):
         txt = hcfg.read_text(encoding="utf-8")
@@ -534,10 +539,10 @@ def prepare_wasm_checkout(checkout: Path, wasm_pkg: str) -> None:
             new_txt,
             flags=re.S,
         )
-        # 0.4.4: fleet_kernel.roster.enroll(mut r, members, node, pin, listen, egress, ingress)
+        # 0.5.0 also takes the member's optional failure domain.
         new_txt = new_txt.replace(
             "fleet_kernel.roster.enroll(mut members, node, pin, listen)",
-            "fleet_kernel.roster.enroll(mut members, 3u64, node, pin, listen, None, None)",
+            "fleet_kernel.roster.enroll(mut members, 3u64, node, pin, listen, None, None, None)",
         )
         if new_txt != txt:
             src.write_text(new_txt, encoding="utf-8")
@@ -548,7 +553,7 @@ def build_gallery_wasm(page: GalleryPage, checkout: Path, cache_dir: Path, hirse
     sdk_cache = cache_dir / "wasm" / f"{page.slug}-{page.commit[:12]}"
     if (sdk_cache / "compute.wasm").is_file() and (sdk_cache / "index.js").is_file():
         return sdk_cache
-    prepare_wasm_checkout(checkout, page.wasm_pkg)
+    prepare_wasm_checkout(checkout, page.wasm_pkg, page.wasm_frozen)
     tmp_out = sdk_cache.with_suffix(".tmp")
     if tmp_out.exists():
         shutil.rmtree(tmp_out)

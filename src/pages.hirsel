@@ -1023,7 +1023,7 @@ fn render_hero(mut h: html.Writer, hero: model.HomeHero) {
                                 mut p,
                                 " lists the kinds of authority each non-toolchain dependency can reach. All reported kinds for ",
                             )
-                            html.code_text(mut p, html.plain, "hirsel.ai/decimal@1.0.0")
+                            html.code_text(mut p, html.plain, "hirsel.ai/decimal@1.0.2")
                             html.text(mut p, " are empty, so this audit reports ")
                             html.code_text(mut p, html.plain, "pure")
                             html.text(mut p, ".")

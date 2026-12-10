@@ -1623,13 +1623,19 @@ def registry_versions(name: str) -> list[str] | None:
 
 
 def check_registry_adds(out_dir: Path) -> list[str]:
-    """Every `hirsel add <scope>/<name>@<version>` the built site serves (HTML data, Markdown
-    alternates, llms files, search index) resolves against the built-in registry: it names a full
-    SemVer, since automatic selection of a major waits out host.registry.min_age_s, and the
-    registry's /versions/<name> lists that version."""
+    """Current docs and examples name exact versions listed in the live registry.
+
+    Archived editions preserve the instructions published alongside their release, including
+    packages that the preview registry has since retired.
+    """
+    edition_index = out_dir / "docs" / "editions.json"
+    editions = json.loads(edition_index.read_text(encoding="utf-8"))["editions"] if edition_index.is_file() else []
+    edition_dirs = {out_dir / "docs" / edition["tag"] for edition in editions}
     seen: dict[tuple[str, str], str] = {}
     for path in sorted(out_dir.rglob("*")):
         if not path.is_file() or path.suffix not in {".md", ".txt", ".json"}:
+            continue
+        if edition_dirs.intersection(path.parents):
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
         for m in REGISTRY_ADD_RE.finditer(text):

@@ -49,12 +49,14 @@ jobs:
               except (OSError, ValueError) as error:
                   return {"unreadable": str(error)}
 
-          listed, ran = load(list_path), load(run_path)
-          for doc, what in ((listed, "the test list"), (ran, "the law run")):
-              if "tests" not in doc:
+          list_envelope, run_envelope = load(list_path), load(run_path)
+          for envelope, what in ((list_envelope, "the test list"), (run_envelope, "the law run")):
+              result = envelope.get("result")
+              if not isinstance(result, dict) or not isinstance(result.get("tests"), list):
                   print(f"::error::{what} was refused")
-                  print(json.dumps(doc.get("result", doc), indent=2))
+                  print(json.dumps(envelope, indent=2))
                   sys.exit(1)
+          listed, ran = list_envelope["result"], run_envelope["result"]
 
           def key(test):
               return (test["definition"], test.get("seed"))

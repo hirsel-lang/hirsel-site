@@ -1,46 +1,46 @@
 {
-  "measured_on": "hirsel 0.4.4-pre on an AMD Ryzen 9 5950X",
-  "machine": "turbo2-sam: AMD Ryzen 9 5950X (16 cores, 32 threads), Linux 7.0, load average about 7, warm shared Hirsel cache",
-  "toolchain": "hirsel 0.4.4-pre (published release v0.4.4-pre)",
-  "date": "2026-12-04",
+  "measured_on": "hirsel 0.5.0-pre on an AMD Ryzen 9 5950X",
+  "machine": "turbo2-sam: AMD Ryzen 9 5950X (16 cores, 32 threads), Linux, warm Hirsel cache",
+  "toolchain": "hirsel 0.5.0-pre (published release v0.5.0-pre)",
+  "date": "2026-12-10",
   "method": "wall time of the command in its example directory, median of 7 runs after one warm-up run; before every check, test and build run a comment line in main.hirsel is changed, so no run reuses the previous one's result (audit reads the lock and runs unchanged)",
   "runs": {
     "cli_check": {
       "dir": "cli",
       "command": "hirsel check --locked",
-      "seconds": 0.143
+      "seconds": 0.113
     },
     "place_check": {
       "dir": "place",
       "command": "hirsel check --locked",
-      "seconds": 0.599
+      "seconds": 0.091
     },
     "audit": {
       "dir": "audit",
       "command": "hirsel audit --locked",
-      "seconds": 0.249
+      "seconds": 0.187
     },
     "cli_test": {
       "dir": "cli",
       "command": "hirsel test --locked --rerun",
-      "seconds": 0.26
+      "seconds": 0.264
     },
     "place_test": {
       "dir": "place",
       "command": "hirsel test --locked --rerun",
-      "seconds": 4.672
+      "seconds": 1.509
     },
     "place_test_run": {
       "dir": "place",
       "command": "hirsel test --locked --rerun (the test's own run time, as hirsel test reports it)",
-      "seconds": 0.058
+      "seconds": 0.074
     },
     "cli_build": {
       "dir": "cli",
       "command": "hirsel build --release -o tally",
-      "seconds": 0.343
+      "seconds": 0.283
     }
   },
-  "cli_release_bytes": 1897488,
+  "cli_release_bytes": 1986800,
   "cli_release_file": "ELF 64-bit LSB pie executable, x86-64, static-pie linked, stripped"
 }

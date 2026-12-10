@@ -3,7 +3,7 @@
 pkg_v1.Package(
     name: "local/hirsel_site",
     version: "1.0.0",
-    min_hirsel: "0.4.4",
+    min_hirsel: "0.5.0",
     charge: ChargeV1,
     sources: [
         ("src/main.hirsel", "main"),
@@ -22,10 +22,10 @@ pkg_v1.Package(
             Published(
                 package: "hirsel.ai/html",
                 major: 2,
-                root: "sha256:95786d5dc0c0a20f7821127cabf312f4f09f8fd45d8e9357df3005daf3f193ef",
+                root: "sha256:2de0790f1fe7a564effaf9a2bc7427bf8efec762f87a3991d7844cdbc9d811e5",
                 locator: Git(
                     url: "https://github.com/hirsel-lang/html",
-                    rev: "24b79460b51c41749e8c92c9486e292a40bb70c3",
+                    rev: "37e2cf726072631d92f876929cf91c77dd2e081a",
                     reference: None,
                     dir: None,
                 ),
@@ -37,10 +37,10 @@ pkg_v1.Package(
             Published(
                 package: "hirsel.ai/datastar",
                 major: 3,
-                root: "sha256:8c4942095a05fc0a64d13bad19fd342cea702e6af1507ff5ceca5f9c0dd1cde8",
+                root: "sha256:5b0350e902cc506d2459445a81d5e10a38f5921fef219240714e99d06971b9c6",
                 locator: Git(
                     url: "https://github.com/hirsel-lang/datastar",
-                    rev: "aaecf830453f182a222a6f575d9d42e2c08926a6",
+                    rev: "1a69466c5005992fcde5188c444ef312e4b828c8",
                     reference: None,
                     dir: None,
                 ),
