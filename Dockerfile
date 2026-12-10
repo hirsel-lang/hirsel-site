@@ -5,7 +5,7 @@
 # time instead of committing prebuilt .wasm binaries.
 
 # The GitHub toolchain pin can advance independently of both the hosted bootstrap and the docs ref.
-ARG HIRSEL_VERSION=0.4.4-pre
+ARG HIRSEL_VERSION=0.5.0-pre
 ARG HIRSEL_DOCS_REF=main
 ARG HIRSEL_DOCS_SHA=""
 
