@@ -6,6 +6,8 @@ import hashlib
 import json
 import re
 import secrets
+import subprocess
+from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -136,7 +138,15 @@ def negotiate(base, page, alternate):
     assert len(policies) == 1 and len(next(iter(policies))) == 1, f"{page}: Cache-Control {policies}"
 
 
+def smoke_galleries(base):
+    """Run both live gallery workers against the deployed Wasm and check the facts each page prints."""
+    check = Path(__file__).with_name("gallery_worker_check.mjs")
+    subprocess.run(["node", str(check), "--base", base], check=True, timeout=300)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default=LIVE)
-    smoke(parser.parse_args().base.rstrip("/"))
+    base = parser.parse_args().base.rstrip("/")
+    smoke(base)
+    smoke_galleries(base)

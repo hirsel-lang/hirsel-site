@@ -28,7 +28,7 @@ import install_matrix
 import site_data
 import site_routes
 from site_checks import render_cli_status
-from site_routes import ORIGIN, Manifest, Route, expand_site_source, release_banner, resolve_doc_link
+from site_routes import ORIGIN, Manifest, Route, expand_site_source, guide_release_tag, release_banner, resolve_doc_link
 
 FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
 LINK_RE = re.compile(r"(\]\()([^)\s]+)(\))")
@@ -72,7 +72,7 @@ def stamp_release_banner(doc: str, banner: str) -> str:
 def alternate_text(man: Manifest, route: Route, install_sh: str, matrix: dict) -> str:
     text = man.texts[route.route]
     if route.origin == "site":
-        text = expand_site_source(text, install_sh, man.ref)
+        text = expand_site_source(text, install_sh, man.ref, install_matrix.prose(matrix, guide_release_tag(man.ref)))
         text = text.replace("\n@installer\n", f"\nRead it at {ORIGIN}/install.sh.\n")
         text = text.replace("\n@install-matrix\n", "\n" + install_matrix.markdown(matrix))
         text = re.sub(

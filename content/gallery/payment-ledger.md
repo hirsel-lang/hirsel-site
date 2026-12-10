@@ -4,7 +4,7 @@ group   = "live"
 order   = 15
 status  = "live"
 kicker  = "live · runs in your browser · hirsel-lang/systems"
-summary = "The textbook thirteen-box payment system, rebuilt as one Hirsel Place per merchant: the receipt check, the double-entry posting and the journal append commit in one transaction. Marketplace splits cross merchants with reservation@1 holds and a coordination@1 checkout, and fleet_kernel@1 runs failover and fencing. It runs in your tab as a 1,674,818-byte Wasm module with no imports, so you can lose a settlement reply, kill the checkout's host and send stale writes while the page checks that money is conserved."
+summary = "The textbook thirteen-box payment system, rebuilt as one Hirsel Place per merchant: the receipt check, the double-entry posting and the journal append commit in one transaction. Marketplace splits cross merchants with reservation@1 holds and a coordination@1 checkout, and fleet_kernel@1 runs failover and fencing. It runs in your tab as a {{wasm_bytes}}-byte Wasm module with no imports, so you can lose a settlement reply, kill the checkout's host and send stale writes while the page checks that money is conserved."
 
 [visual]
 kind    = "diagram"
@@ -12,7 +12,7 @@ name    = "payment-ledger"
 caption = "Each merchant shard has one owner host. M3 moved to host-b at epoch 2, so a write from host-a at epoch 1 is fenced. host-c was killed and its shards moved at epoch 2. Segments spill from memory to local NVMe to remote object storage."
 
 [[proof]]
-value  = "1,674,818 B"
+value  = "{{wasm_bytes}} B"
 label  = "compute.wasm"
 source = "[hirsel-lang/systems@a200ad77](https://github.com/hirsel-lang/systems/tree/a200ad771bd113935a887fd4e7313864b7272e1e)"
 
@@ -22,8 +22,8 @@ label  = "Wasm imports"
 source = "[hirsel-lang/systems@a200ad77](https://github.com/hirsel-lang/systems/tree/a200ad771bd113935a887fd4e7313864b7272e1e)"
 
 [[proof]]
-value  = "19"
-label  = "exported Hirsel functions"
+value  = "{{wasm_entries}}"
+label  = "SDK entries"
 source = "[hirsel-lang/systems@a200ad77](https://github.com/hirsel-lang/systems/tree/a200ad771bd113935a887fd4e7313864b7272e1e)"
 
 [[proof]]

@@ -720,6 +720,45 @@ def build_matrix(hosted_installer: str, now: int | None = None, fixture: Path | 
     }
 
 
+def tag_number(tag: str) -> tuple[int, int, int]:
+    m = re.match(r"v(\d+)\.(\d+)\.(\d+)", tag)
+    return (int(m[1]), int(m[2]), int(m[3])) if m else (0, 0, 0)
+
+
+def routes_phrase(cells: list[dict]) -> str:
+    """'the Linux x86-64 and Linux ARM64 tarballs': the hosts and methods of these cells, in words."""
+    words = {"tarball": ("tarball", "tarballs"), "brew": ("Homebrew install", "Homebrew installs"),
+             "shell": ("hosted installer", "hosted installers")}
+    parts = []
+    for method, _ in METHODS:
+        hosts = [HOST_LABELS[HOSTS[(c["os"], c["arch"])]] for c in cells if c["method"] == method]
+        hosts = list(dict.fromkeys(hosts))
+        if hosts:
+            one, many = words[method]
+            parts.append(f"{' and '.join(hosts)} {many if len(hosts) > 1 else one}")
+    return "the " + "; and the ".join(parts) if parts else ""
+
+
+def prose(matrix: dict, release_tag: str) -> dict[str, str]:
+    """The install guide's sentences that depend on which selector cells are enabled right now."""
+    live = [c for c in matrix["cells"] if c["build"] == "pre" and c["available"] and c["os"] != "wsl"]
+    tags = sorted({c["tag"] for c in live}, key=tag_number, reverse=True)
+    if tags:
+        today = "; ".join(f"`{tag}` from {routes_phrase([c for c in live if c['tag'] == tag])}" for tag in tags)
+        project = f"Works with any release the selector above installs. Today that is {today}."
+    else:
+        project = "Works with any installed release. The selector above has no enabled pre-release route right now."
+    place_cells = [c for c in live if tag_number(c["tag"]) >= tag_number(release_tag)]
+    place = (f" ({routes_phrase(place_cells)} today)" if place_cells
+             else ", which no route in the selector above installs yet")
+    shell = [c for c in matrix["cells"] if c["build"] == "pre" and c["method"] == "shell" and c["os"] != "wsl"]
+    shell_note = ""
+    if shell and not any(c["available"] for c in shell):
+        default = next((c for c in shell if (c["os"], c["arch"]) == (DEFAULTS["os"], DEFAULTS["arch"])), shell[0])
+        shell_note = f" The selector above disables this route right now. {default['reason']}"
+    return {"project_routes": project, "place_routes": place, "shell_note": shell_note}
+
+
 def markdown(matrix: dict) -> str:
     """The selector as Markdown, for the guide's alternate: every enabled command, then the gaps."""
     labels = {(c["dim"], c["key"]): c["label"] for c in matrix["choices"]}

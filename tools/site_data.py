@@ -548,26 +548,59 @@ def prepare_wasm_checkout(checkout: Path, wasm_pkg: str, frozen: bool) -> None:
             src.write_text(new_txt, encoding="utf-8")
 
 
-def build_gallery_wasm(page: GalleryPage, checkout: Path, cache_dir: Path, hirsel_bin: str) -> Path:
+def toolchain_identity(hirsel_bin: str) -> str:
+    """The full `hirsel --version` report: release, compiler and every runtime digest."""
+    out = subprocess.run([hirsel_bin, "--version"], capture_output=True, text=True, check=True).stdout
+    return out.strip()
+
+
+def tree_digest(root: Path) -> str:
+    """SHA-256 over every file under root (relative path and bytes), in sorted order."""
+    h = hashlib.sha256()
+    for f in sorted(p for p in root.rglob("*") if p.is_file() and ".git" not in p.relative_to(root).parts):
+        h.update(f.relative_to(root).as_posix().encode() + b"\0")
+        h.update(hashlib.sha256(f.read_bytes()).digest())
+    return h.hexdigest()
+
+
+def build_gallery_wasm(page: GalleryPage, checkout: Path, cache_dir: Path, hirsel_bin: str, toolchain: str) -> Path:
+    """Build the page's Wasm SDK from a prepared copy of the pinned checkout.
+
+    The cache key covers the pinned revision, the toolchain's full version report, the package,
+    its entry list, the frozen flag and a digest of the prepared inputs, so a toolchain change or
+    an edit to prepare_wasm_checkout rebuilds. The checkout itself is never rewritten: the source
+    tabs read it as pinned.
+    """
     assert page.wasm_pkg is not None
-    sdk_cache = cache_dir / "wasm" / f"{page.slug}-{page.commit[:12]}"
-    if (sdk_cache / "compute.wasm").is_file() and (sdk_cache / "index.js").is_file():
-        return sdk_cache
-    prepare_wasm_checkout(checkout, page.wasm_pkg, page.wasm_frozen)
-    tmp_out = sdk_cache.with_suffix(".tmp")
-    if tmp_out.exists():
-        shutil.rmtree(tmp_out)
-    sdk_cache.parent.mkdir(parents=True, exist_ok=True)
-    cmd = [hirsel_bin, "sdk", "ts", page.wasm_pkg, "--target", "wasm32-unknown-unknown"]
-    for entry in page.wasm_entries:
-        cmd.extend(["--entry", entry])
-    if page.wasm_frozen:
-        cmd.append("--frozen")
-    cmd.extend(["-o", str(tmp_out)])
-    env = os.environ.copy()
-    env.setdefault("XDG_CACHE_HOME", str(cache_dir / "hirsel-cache"))
-    print(f"site_data: building Wasm SDK for /gallery/{page.slug}/ from {page.repo}@{page.commit[:8]}...", file=sys.stderr)
-    subprocess.run(cmd, cwd=checkout, env=env, check=True)
+    with tempfile.TemporaryDirectory(prefix=f"gallery-{page.slug}-") as temp:
+        prepared = Path(temp) / "src"
+        shutil.copytree(checkout, prepared, ignore=shutil.ignore_patterns(".git"))
+        prepare_wasm_checkout(prepared, page.wasm_pkg, page.wasm_frozen)
+        key = hashlib.sha256(json.dumps({
+            "commit": page.commit,
+            "toolchain": toolchain,
+            "pkg": page.wasm_pkg,
+            "entries": list(page.wasm_entries),
+            "frozen": page.wasm_frozen,
+            "inputs": tree_digest(prepared),
+        }, sort_keys=True).encode()).hexdigest()[:16]
+        sdk_cache = cache_dir / "wasm" / f"{page.slug}-{key}"
+        if (sdk_cache / "compute.wasm").is_file() and (sdk_cache / "index.js").is_file():
+            return sdk_cache
+        tmp_out = sdk_cache.with_suffix(".tmp")
+        if tmp_out.exists():
+            shutil.rmtree(tmp_out)
+        sdk_cache.parent.mkdir(parents=True, exist_ok=True)
+        cmd = [hirsel_bin, "sdk", "ts", page.wasm_pkg, "--target", "wasm32-unknown-unknown"]
+        for entry in page.wasm_entries:
+            cmd.extend(["--entry", entry])
+        if page.wasm_frozen:
+            cmd.append("--frozen")
+        cmd.extend(["-o", str(tmp_out)])
+        env = os.environ.copy()
+        env.setdefault("XDG_CACHE_HOME", str(cache_dir / "hirsel-cache"))
+        print(f"site_data: building Wasm SDK for /gallery/{page.slug}/ from {page.repo}@{page.commit[:8]} (key {key})...", file=sys.stderr)
+        subprocess.run(cmd, cwd=prepared, env=env, check=True)
     # Verify artifactHash matches compute.wasm SHA-256
     loader = (tmp_out / "index.js").read_text(encoding="utf-8")
     wasm_bytes = (tmp_out / "compute.wasm").read_bytes()
@@ -579,6 +612,64 @@ def build_gallery_wasm(page: GalleryPage, checkout: Path, cache_dir: Path, hirse
         shutil.rmtree(sdk_cache)
     tmp_out.rename(sdk_cache)
     return sdk_cache
+
+
+def _leb128(data: bytes, i: int) -> tuple[int, int]:
+    value = shift = 0
+    while True:
+        byte = data[i]
+        i += 1
+        value |= (byte & 0x7F) << shift
+        shift += 7
+        if byte < 0x80:
+            return value, i
+
+
+def compute_entry_count(wasm: bytes) -> int:
+    """Count the entries in the module's hirsel.compute.v2 descriptor, as the SDK loader does."""
+    if wasm[:4] != b"\0asm":
+        sys.exit("site_data: compute.wasm is not a Wasm module")
+    found: list[int] = []
+    i = 8
+    while i < len(wasm):
+        section, i = wasm[i], i + 1
+        size, i = _leb128(wasm, i)
+        end = i + size
+        if section == 0:
+            name_len, j = _leb128(wasm, i)
+            if wasm[j : j + name_len] == b"hirsel.compute.v2":
+                found.append(len(json.loads(wasm[j + name_len : end])["descriptor"]["entries"]))
+        i = end
+    if len(found) != 1:
+        sys.exit("site_data: compute.wasm needs exactly one hirsel.compute.v2 descriptor")
+    return found[0]
+
+
+def wasm_facts(wasm: bytes, toolchain: str) -> dict[str, str]:
+    """The placeholders a gallery page and its index card print about the served module."""
+    sha = hashlib.sha256(wasm).hexdigest()
+    version = toolchain.splitlines()[0].removeprefix("hirsel ").strip()
+    compiler = next((ln.split()[1] for ln in toolchain.splitlines() if ln.startswith("compiler ")), "")
+    return {
+        "wasm_bytes": f"{len(wasm):,}",
+        "wasm_mb": f"{len(wasm) / 1_000_000:.2f} MB",
+        "wasm_digest": sha,
+        "wasm_digest_short": sha[:12],
+        "wasm_entries": str(compute_entry_count(wasm)),
+        "hirsel_version": version,
+        "compiler_short": compiler[:12],
+    }
+
+
+def fill_wasm_facts(value, facts: dict[str, str]):
+    """Fill {{wasm_*}} placeholders in a front-matter value (string, list or table)."""
+    if isinstance(value, str):
+        return PLACEHOLDER_RE.sub(lambda m: facts.get(m.group(1), m.group(0)) if m.group(2) is None else m.group(0), value)
+    if isinstance(value, list):
+        return [fill_wasm_facts(v, facts) for v in value]
+    if isinstance(value, dict):
+        return {k: fill_wasm_facts(v, facts) for k, v in value.items()}
+    return value
 
 
 # ---- Structured AST builders matching src/model.hirsel --------------------------------------
@@ -766,6 +857,50 @@ def seconds(v: float) -> str:
     return f"{v:.2f} s" if v < 1 else f"{v:.1f} s"
 
 
+def verification_counts() -> tuple[int, int, int]:
+    """(caught, seeded, TLA+ modules) from the docs' verification table, summing only N / N cells."""
+    text = (CONTENT / "docs" / "verification.md").read_text(encoding="utf-8")
+    rows = [ln for ln in text.splitlines() if ln.startswith("|")]
+    head = next((i for i, ln in enumerate(rows) if "Seeded mutants caught" in ln), None)
+    if head is None:
+        sys.exit("site_data: verification.md has no 'Seeded mutants caught' table")
+    cols = [c.strip() for c in rows[head].strip("|").split("|")]
+    mut_col, mod_col = cols.index("Seeded mutants caught"), cols.index("TLA+ modules")
+    caught = seeded = modules = 0
+    for ln in rows[head + 2:]:
+        cells = [c.strip() for c in ln.strip("|").split("|")]
+        if len(cells) != len(cols):
+            break
+        modules += int(cells[mod_col])
+        if m := re.match(r"(\d+) / (\d+)\b", cells[mut_col]):
+            caught, seeded = caught + int(m[1]), seeded + int(m[2])
+    if not seeded or caught != seeded:
+        sys.exit(f"site_data: verification.md reports {caught} of {seeded} seeded mutants caught")
+    if "rejects any `sorry`" not in text:
+        sys.exit("site_data: verification.md no longer states the Lean build rejects `sorry`")
+    return caught, seeded, modules
+
+
+def build_home_stats(runs: dict) -> list[dict]:
+    """The homepage's four measured figures, each read from the page it links to."""
+    bench = (CONTENT / "docs" / "benchmarks.md").read_text(encoding="utf-8")
+    m = re.search(r"across all (\d+) cases.*?\*\*([\d.]+×)\*\* \(`[\d.]+×`\) for wall time", bench, re.S)
+    if m is None:
+        sys.exit("site_data: benchmarks.md lost its median wall-time ratio")
+    caught, seeded, modules = verification_counts()
+    return [
+        {"value": m[2], "label": f"median op time vs matched safe Rust across {m[1]} Structures benchmarks on Zen 5",
+         "href": "/docs/benchmarks/"},
+        {"value": "5.39×", "label": "less added RSS per subscribed session than Rust/Tokio, in one matched run on 2026-11-25",
+         "href": "/gallery/checkboxes/#bench-title"},
+        {"value": f"{caught}/{seeded}", "label": f"seeded protocol bugs caught by {modules} TLA+ models · ownership soundness proved in Lean 4",
+         "href": "/docs/verification/"},
+        {"value": seconds(runs["cli_check"]["seconds"]),
+         "label": f"incremental type, ownership and capability check ({seconds(runs['place_test_run']['seconds'])} power-cut test)",
+         "href": "#hero"},
+    ]
+
+
 def build_home_hero(parser, query) -> dict:
     measured = json.loads((HERO / "measured.json").read_text(encoding="utf-8"))
     runs = measured["runs"]
@@ -813,6 +948,7 @@ def build_home_hero(parser, query) -> dict:
         ],
         "audit": audit,
         "refusal": refusal,
+        "stats": build_home_stats(runs),
         "timings": {
             "cli_check": seconds(runs["cli_check"]["seconds"]),
             "place_check": seconds(runs["place_check"]["seconds"]),
@@ -1618,7 +1754,8 @@ def build_docs(man: site_routes.Manifest, ref: str, install_sh: str, matrix: dic
     for r in man.of_kind("guide"):
         text = man.texts[r.route]
         if r.origin == "site":
-            text = site_routes.expand_site_source(text, install_sh, ref)
+            text = site_routes.expand_site_source(
+                text, install_sh, ref, install_matrix.prose(matrix, site_routes.guide_release_tag(ref)))
         lead, blocks, toc, banner, s = parse(r, text, set(CHROME_IDS))
         for k, blk in enumerate(blocks):
             marker = inlines_plain(blk["inlines"]).strip() if blk["kind"] == "para" else ""
@@ -1915,6 +2052,31 @@ def asset_digest(*parts: bytes) -> str:
     return h.hexdigest()[:12]
 
 
+def version_worker_chain(page: GalleryPage, dest: Path) -> str:
+    """Copy the page's worker and key every hop of its module chain by content.
+
+    `/*.js` is cached for a day, and the chain page.js -> worker -> wasm/index.js -> wasm/codec.js
+    is linked by bare paths, so a returning visitor could pair a new page with an old worker or
+    loader. One digest over the worker, the loader, the codec and the module versions each link.
+    Returns the worker's versioned URL for page.js.
+    """
+    assert page.worker is not None
+    wasm = dest / "wasm"
+    worker_src = (GALLERY / page.slug / page.worker).read_text(encoding="utf-8")
+    loader = (wasm / "index.js").read_text(encoding="utf-8")
+    digest = asset_digest(b"\0".join([
+        worker_src.encode(), loader.encode(), (wasm / "codec.js").read_bytes(), (wasm / "compute.wasm").read_bytes(),
+    ]))
+    for path, text, bare in (
+        (wasm / "index.js", loader, "from './codec.js'"),
+        (dest / page.worker, worker_src, "from './wasm/index.js'"),
+    ):
+        if text.count(bare) != 1:
+            sys.exit(f"site_data: {path.name} must import {bare!r} once")
+        path.write_text(text.replace(bare, f"{bare[:-1]}?v={digest}'"), encoding="utf-8")
+    return f"/gallery/{page.slug}/{page.worker}?v={digest}"
+
+
 def versioned_href(href: str, source: Path) -> str:
     """The asset's URL keyed by its content, so the edge's day-long cache never serves a stale copy."""
     return f"{href}?v={asset_digest(source.read_bytes())}"
@@ -1945,20 +2107,23 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
         # ---- 4. Gallery pages (E7: checkout pinned repos + build Wasm SDKs!) ----------------
         gallery_pages_data: list[dict] = []
         wasm_sizes: dict[str, int] = {}
+        gallery_facts: dict[str, dict[str, str]] = {}
+        toolchain = toolchain_identity(hirsel_bin)
         for gp in PAGES:
             checkout = checkout_pinned(gp.repo, gp.commit, gallery_cache)
-            wasm_bytes_str = ""
+            facts: dict[str, str] = {}
             if gp.worker and gp.wasm_pkg is not None:
-                sdk_dir = build_gallery_wasm(gp, checkout, gallery_cache, hirsel_bin)
+                sdk_dir = build_gallery_wasm(gp, checkout, gallery_cache, hirsel_bin, toolchain)
                 dest_wasm = out_dir / "gallery" / gp.slug / "wasm"
                 dest_wasm.mkdir(parents=True, exist_ok=True)
                 for f in sorted(sdk_dir.iterdir()):
                     if f.is_file():
                         shutil.copyfile(f, dest_wasm / f.name)
-                sz = (dest_wasm / "compute.wasm").stat().st_size
-                wasm_sizes[gp.slug] = sz
-                wasm_bytes_str = f"{sz:,}"
-                shutil.copyfile(GALLERY / gp.slug / gp.worker, out_dir / "gallery" / gp.slug / gp.worker)
+                served = (dest_wasm / "compute.wasm").read_bytes()
+                wasm_sizes[gp.slug] = len(served)
+                facts = wasm_facts(served, toolchain)
+                gallery_facts[gp.slug] = facts
+                worker_url = version_worker_chain(gp, dest_wasm.parent)
 
             # Copy page.css and optional page.js into _site/gallery/<slug>/
             dest_gp = out_dir / "gallery" / gp.slug
@@ -1966,8 +2131,14 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
             shutil.copyfile(GALLERY / gp.slug / "page.css", dest_gp / "page.css")
             js_href = ""
             if (GALLERY / gp.slug / "page.js").is_file():
-                shutil.copyfile(GALLERY / gp.slug / "page.js", dest_gp / "page.js")
-                js_href = versioned_href(f"/gallery/{gp.slug}/page.js", GALLERY / gp.slug / "page.js")
+                page_js = (GALLERY / gp.slug / "page.js").read_text(encoding="utf-8")
+                if gp.worker:
+                    bare = f"'/gallery/{gp.slug}/{gp.worker}'"
+                    if page_js.count(bare) != 1:
+                        sys.exit(f"site_data: /gallery/{gp.slug}/page.js must name {bare} once")
+                    page_js = page_js.replace(bare, f"'{worker_url}'")
+                (dest_gp / "page.js").write_text(page_js, encoding="utf-8")
+                js_href = versioned_href(f"/gallery/{gp.slug}/page.js", dest_gp / "page.js")
 
             # Read pinned upstream .hirsel files directly from checkout (zero duplicate copies in hirsel-site!)
             src_lines: dict[str, list[str]] = {}
@@ -1984,14 +2155,18 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
                     return str(len(src_lines[arg]))
                 if k == "code":
                     return ""
-                if k == "wasm_bytes":
-                    return wasm_bytes_str
+                if k in facts and arg is None:
+                    return facts[k]
+                if k.startswith("wasm_") or k in ("hirsel_version", "compiler_short"):
+                    sys.exit(f"site_data: /gallery/{gp.slug}/ uses {{{{{k}}}}} without a built module")
                 if k == "commit":
                     return gp.commit
                 if k == "commit_short":
                     return gp.commit[:7]
                 return m.group(0)
             filled_html = PLACEHOLDER_RE.sub(sub_placeholder, raw_html)
+            if left := re.findall(r"\{\{[^}]*\}\}", filled_html):
+                sys.exit(f"site_data: /gallery/{gp.slug}/page.html has unfilled placeholder(s) {sorted(set(left))}")
             dom_parser = GalleryDomParser()
             dom_parser.feed(filled_html)
             dom_parser.close()
@@ -2027,7 +2202,9 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
         gallery_groups_map: dict[str, list[dict]] = {k: [] for k in GROUPS}
         fig_n = 0
         for e in content.entries:
-            m = e.meta
+            m = fill_wasm_facts(e.meta, gallery_facts.get(e.slug, {}))
+            if "{{" in json.dumps(m, default=str):
+                sys.exit(f"site_data: content/gallery/{e.slug}.md has an unfilled placeholder")
             links_out: list[dict] = []
             enter_href = ""
             enter_label = ""

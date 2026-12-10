@@ -420,10 +420,18 @@ pub type HeroTimings: codec + shareable + send {
     measured_on: String,
 }
 
+/// One measured figure under "Measured and verified", read at build time from the page it links.
+pub type HomeStat: codec + shareable + send {
+    value: String,
+    label: String,
+    href: String,
+}
+
 pub type HomeHero: codec + shareable + send {
     tabs: List[HeroTab],
     audit: CodeCard,
     refusal: CodeCard,
+    stats: List[HomeStat],
     timings: HeroTimings,
 }
 

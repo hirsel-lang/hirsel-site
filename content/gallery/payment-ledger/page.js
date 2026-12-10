@@ -51,6 +51,7 @@
     auto: $('#bAuto'), burst: $('#bBurst'), step: $('#bStep'), transfer: $('#bTransfer'), drop: $('#bDrop'),
     move: $('#bMove'), stale: $('#bStale'), kill: $('#bKill'), spill: $('#bSpill'), reset: $('#bReset'),
     sSplit: $('#bSplit'), sKill: $('#bSplitKill'), sOver: $('#bSplitOver'), sExpire: $('#bSplitExpire'),
+    conflict: $('#bConflict'), drill: $('#bDrill'), replay: $('#bReplay'), proof: $('#ckProof'),
   };
 
   // Host cards and merchant rows are built once; rows move between cards when a shard moves.
@@ -72,7 +73,7 @@
     li.className = 'm';
     li.innerHTML = `<button type="button" aria-label="Target merchant M${m}"><span class="m-id">M${m}</span><span class="m-ep">e=1</span><span class="m-leg" hidden></span><span class="m-posted">0 posted</span>
       <span class="m-bar" aria-hidden="true"><i class="c0"></i><i class="c1"></i><i class="c2"></i></span>
-      <span class="m-nums"><span class="c0">10,000</span><span class="c1">5,000</span><span class="c2">0</span></span></button>`;
+      <span class="m-nums"><span class="c0">…</span><span class="c1">…</span><span class="c2">…</span></span></button>`;
     li.querySelector('button').addEventListener('click', () => setTarget(m));
     rowEls.push({li, ep: li.querySelector('.m-ep'), leg: li.querySelector('.m-leg'), posted: li.querySelector('.m-posted'),
       bars: $$('.m-bar i', li), nums: $$('.m-nums span', li), host: -1, epoch: -1n});
@@ -119,17 +120,33 @@
   let checked = 0;        // mutations the page has checked with its own BigInt sum
   let lost = new Set();   // split legs whose phase reply was lost and not yet acknowledged
   let resent = new Set(); // legs acknowledged after a lost reply was resent
+  let artifact = '';      // the served compute.wasm's SHA-256, as the worker read it
+  let tape = [];          // every op the module ran since the last init_world: the replay link
+  let tapeBroken = false; // a refused op may have run partway, so the tape no longer reproduces the cut
+  let lastReq = null;     // the last request this page sent by hand, for the same-ID conflict
 
   worker.onmessage = ({data}) => {
     if (data.kind === 'ready') {
       ready = true;
       cockpit.dataset.ready = 'true';
+      artifact = data.sha256;
       el.size.textContent = `${fmt(data.size)} B`;
       el.imports.textContent = `${data.imports} imports`;
-      el.exports.textContent = `${data.exports} exports`;
+      el.exports.textContent = `${data.entries} SDK entries`;
       el.status.textContent = `SHA-256 verified · loaded in ${Math.round(data.loadMs)} ms`;
+      const link = readReplay();
+      if (link && link.ok) {
+        nextRequest = link.next;
+        setTarget(link.target);
+        setAuto(false);
+        act('replay', link.tape, r => {
+          say(`<b>Replayed ${fmt(link.tape.length)} operations from the link.</b> The world was rebuilt from <code>init_world(0)</code> by the same calls into compute.wasm <code>${artifact.slice(0, 12)}</code>, so this is the cut the sender saw. Play is paused · ${inv(r)}.`);
+        });
+        return;
+      }
       act('reset', [['init_world', 0]]).then(() => {
-        say('<b>Live.</b> The client submits transfers to each merchant\'s owner host. Every tick flushes each pending batch into a memory segment. Every number on this stage comes back from <code>compute.wasm</code>. Try a split below to move money between merchants.');
+        if (link) say(link.why, true);
+        else say('<b>Live.</b> The client submits transfers to each merchant\'s owner host. Every tick flushes each pending batch into a memory segment. Every number on this stage comes back from <code>compute.wasm</code>. Try <b>Drop the reply &amp; retry</b> below.');
         startAuto();
       });
       return;
@@ -138,7 +155,8 @@
       fatal = true;
       cockpit.dataset.ready = 'fatal';
       el.status.textContent = 'compute.wasm failed to load';
-      say(`<b>The module did not load.</b> ${escapeHtml(data.message)}`, true);
+      unavailable();
+      say(`<b>The module did not load.</b> ${escapeHtml(data.message)} No number on this stage is shown until it does.`, true);
       syncButtons();
       return;
     }
@@ -151,7 +169,8 @@
     fatal = true;
     cockpit.dataset.ready = 'fatal';
     el.status.textContent = 'worker failed';
-    say(`<b>The compute worker stopped.</b> ${escapeHtml(e.message || 'unknown error')}`, true);
+    unavailable();
+    say(`<b>The compute worker stopped.</b> ${escapeHtml(e.message || 'unknown error')} No number on this stage is shown until it loads again.`, true);
     syncButtons();
   };
 
@@ -183,7 +202,15 @@
       const fresh = ops.length && ops[0][0] === 'init_world';
       const recycle = !fresh && posted >= MANUAL_CAP && !splitOpen(before);
       if (recycle) ops = [['init_world', 0], ...ops];
-      const result = await send(ops);
+      let result;
+      try {
+        result = await send(ops);
+      } catch (error) {
+        tapeBroken = true;
+        throw error;
+      }
+      if (ops[0][0] === 'init_world') { tape = ops.slice(); tapeBroken = false; }
+      else tape.push(...ops);
       if (recycle) {
         apply(result, null, {});
         say(`<b>Fresh world.</b> The world passed ${MANUAL_CAP} postings, so it was re-initialised before your action ran: every read decodes the whole state. ${inv(result)}.`);
@@ -214,7 +241,7 @@
       if (was && (was.host !== now.host || was.epoch !== now.epoch)) previous.set(m, {host: was.host, epoch: was.epoch});
     }
     const fresh = result.steps.some(s => s.name === 'init_world');
-    if (fresh) { previous.clear(); lost = new Set(); resent = new Set(); }
+    if (fresh) { previous.clear(); lost = new Set(); resent = new Set(); lastReq = null; }
     trackLost(result, fresh ? null : before);
     snap = result;
     checked += result.checks;
@@ -745,9 +772,11 @@
     const free = live && !scripted;
     const online = snap ? onlineHosts(snap) : [true, true, true];
     const up = online.filter(Boolean).length;
-    for (const b of [el.auto, el.burst, el.step, el.transfer, el.drop, el.stale, el.spill,
+    for (const b of [el.auto, el.burst, el.step, el.transfer, el.drop, el.conflict, el.drill, el.stale, el.spill,
       el.sSplit, el.sKill, el.sOver, el.sExpire]) b.disabled = !free;
     el.reset.disabled = !live;
+    el.replay.disabled = !live || !tape.length || tapeBroken;
+    el.replay.title = tapeBroken ? 'An action was refused partway. Reset the world to record a new replay.' : '';
     el.move.disabled = !free || up < 2;
     el.kill.disabled = !free || up < 2;
     el.kill.title = up < 2 ? 'One host is left. Reset the world to bring the others back.' : '';
@@ -802,6 +831,7 @@
       const reply = r.reply.tag === 'Reply' ? r.reply.value : null;
       const was = b.merchants[m], now = r.merchants[m];
       const outcome = reply && reply.outcome.tag === 'Posted' ? `booked as posting #${reply.outcome.value}` : `declined (${reply ? reply.outcome.value.tag : 'no receipt'})`;
+      if (reply && reply.outcome.tag === 'Posted') lastReq = {id, m, debit: 0, credit: 1, amount: 100n, posting: reply.outcome.value};
       say(`<b>Request #${id} to M${m}, 100 from cash to clearing, was ${outcome}.</b> M${m} cash ${fmt(was.cash)} → ${fmt(now.cash)}, clearing ${fmt(was.clearing)} → ${fmt(now.clearing)} · ${inv(r)}.`);
     });
   });
@@ -811,21 +841,104 @@
     const woke = st.fresh.filter(p => p.event.tag === 'Woke').map(p => `M${p.shard}`);
     say(`<b>Burst of 20.</b> <code>burst_transfers</code> sent 20 one-unit transfers across all six merchants. ${booked} were booked${woke.length ? `, and ${woke.join(', ')} woke from packed` : ''}. Σ posted ${fmt(totalPosted(b))} → ${fmt(totalPosted(r))} · ${inv(r)}.`);
   }));
-  el.drop.addEventListener('click', () => {
-    const m = target;
+  // ---- Prove it: the lost reply, the conflicting payload and the drill ------------------------
+  function proof(rows) {
+    el.proof.hidden = false;
+    el.proof.innerHTML = rows.map(([k, v, cls]) => `<div${cls ? ` class="${cls}"` : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+  }
+  function lastStep(result, name) { return result.steps.filter(s => s.name === name).at(-1); }
+  function dropAndRetry(m) {
     const id = nextRequest++;
-    act('drop', [['drop_reply_and_retry', id, m, 0, 2, 250n]], (r, b) => {
+    return act('drop', [['drop_reply_and_retry', id, m, 0, 2, 250n]], (r, b) => {
       const st = stepFor(r, 'drop_reply_and_retry');
       const reply = r.reply.tag === 'Reply' ? r.reply.value : null;
-      const was = b.merchants[m].posted, now = r.merchants[m].posted;
+      const was = b.merchants[m], now = r.merchants[m];
       if (!has(st, 'ReplyLost')) {
         say(`<b>No reply to drop.</b> Request #${id} to M${m} was not answered (${st.fresh.map(p => p.event.tag).join(', ')}).`);
         return;
       }
-      const outcome = reply && reply.outcome.tag === 'Posted' ? `booked as posting #${reply.outcome.value}` : `declined (${reply ? reply.outcome.value.tag : 'no receipt'})`;
-      say(`<b>Request #${id} to M${m}, 250 from cash to reserve, was ${outcome}.</b> Its reply was lost in flight, and the client retried the same <code>request_id</code>. The retry came back <b>${has(st, 'Replayed') ? 'Replayed' : 'not replayed'}</b> from the stored receipt. M${m} posted ${was} → ${now} (+${now - was}, not +2) · ${inv(r)}.`);
+      const posted = reply && reply.outcome.tag === 'Posted';
+      if (posted) lastReq = {id, m, debit: 0, credit: 2, amount: 250n, posting: reply.outcome.value};
+      proof([
+        ['Request ID', `#${id} to M${m}`],
+        ['Original posting', posted ? `#${reply.outcome.value}` : `declined (${reply ? reply.outcome.value.tag : 'no receipt'})`],
+        ['Retry answer', has(st, 'Replayed') ? 'Replayed from the stored receipt' : 'not replayed'],
+        [`M${m} posting count`, `${fmt(was.posted)} → ${fmt(now.posted)} (+${now.posted - was.posted}, not +2)`],
+        ['Money moved', `250 once: cash ${fmt(was.cash)} → ${fmt(now.cash)}, reserve ${fmt(was.reserve)} → ${fmt(now.reserve)}`],
+      ]);
+      say(`<b>Request #${id} to M${m}, 250 from cash to reserve, was ${posted ? `booked as posting #${reply.outcome.value}` : 'declined'}.</b> Its reply was lost in flight, and the client retried the same <code>request_id</code>. The retry came back <b>${has(st, 'Replayed') ? 'Replayed' : 'not replayed'}</b> from the stored receipt, so the money moved once · ${inv(r)}.`);
     });
+  }
+  async function conflictingRetry() {
+    if (!lastReq) await dropAndRetry(target);
+    const q = lastReq;
+    if (!q) return null;
+    const amount = q.amount + 50n;
+    return act('conflict', [['submit_transfer', q.id, q.m, q.debit, q.credit, amount]], (r, b) => {
+      const st = lastStep(r, 'submit_transfer');
+      const refusal = st.fresh.map(p => p.event).find(e => e.tag === 'BusinessRefusal');
+      const why = refusal ? refusal.value.tag : null;
+      const was = b.merchants[q.m], now = r.merchants[q.m];
+      const same = was.posted === now.posted && was.cash === now.cash && was.reserve === now.reserve;
+      proof([
+        ['Request ID', `#${q.id} to M${q.m}, already receipted as posting #${q.posting}`],
+        ['Amount', `${fmt(q.amount)} on the receipt, ${fmt(amount)} on this retry`],
+        ['Answer', why ? `<code>${why}</code>` : st.fresh.map(p => p.event.tag).join(', '), why === 'ConflictingPayload' ? 'refused' : ''],
+        [`M${q.m} balances`, `${same ? 'unchanged' : 'changed'}: posted ${fmt(now.posted)}, cash ${fmt(now.cash)}, reserve ${fmt(now.reserve)}`],
+      ]);
+      say(why === 'ConflictingPayload'
+        ? `<b>Request #${q.id} came back with a different amount and was refused: <code>ConflictingPayload</code>.</b> A request ID names one payload. The stored receipt still says ${fmt(q.amount)}, and M${q.m}'s balances did not move · ${inv(r)}.`
+        : `<b>Request #${q.id} was not refused as a conflict.</b> The module answered ${st.fresh.map(p => p.event.tag).join(', ')} · ${inv(r)}.`, why !== 'ConflictingPayload');
+    });
+  }
+  el.drop.addEventListener('click', () => dropAndRetry(target));
+  el.conflict.addEventListener('click', () => conflictingRetry());
+
+  // The drill: eight scripted moves from a fresh world, about 20 seconds end to end. Every one is
+  // a call into compute.wasm, and the page re-checks conservation after each.
+  el.drill.addEventListener('click', async () => {
+    const mine = ++token;
+    const live = () => token === mine;
+    const finish = () => { if (live()) { scripted = false; cockpit.dataset.busy = 'false'; syncButtons(); } };
+    const pause = async () => { await sleep(reduced ? 300 : 2850); return live(); };
+    setAuto(false);
+    scripted = true;
+    syncButtons();
+    nextRequest = 10001n;
+    el.log.textContent = '';
+    const started = performance.now(), checks0 = checked;
+    let r = await act('drill', [['init_world', 0], ['burst_transfers', 20], ['step_tick']], x =>
+      say(`<b>Drill 1/8 · traffic.</b> A fresh world takes 20 transfers across all six merchants · ${inv(x)}.`));
+    if (!r || !await pause()) return finish();
+    r = await dropAndRetry(1);
+    if (!r || !await pause()) return finish();
+    r = await conflictingRetry();
+    if (!r || !await pause()) return finish();
+    const from = owner(2), to = nextOnline(from), ep = snap.merchants[2].epoch;
+    r = await act('drill', [['move_shard', 2, to]], (x, b) => say(`<b>Drill 4/8 · move.</b> M2 moved ${HOSTS[from]} → ${HOSTS[x.merchants[2].host]}, epoch ${b.merchants[2].epoch} → ${x.merchants[2].epoch} · ${inv(x)}.`));
+    if (!r || !await pause()) return finish();
+    r = await act('drill', [['send_stale_write', 2, from, ep, 500n]], x => {
+      const fenced = has(stepFor(x, 'send_stale_write'), 'Fenced');
+      say(`<b>Drill 5/8 · stale write.</b> ${HOSTS[from]} wrote 500 to M2 claiming epoch ${ep}: ${fenced ? '<b>Fenced</b>' : 'not fenced'}. M2 posted ${fmt(x.merchants[2].posted)} · ${inv(x)}.`, !fenced);
+    });
+    if (!r || !await pause()) return finish();
+    const h = owner(3);
+    r = await act('drill', [['kill_host', h]], (x, b) => {
+      const moved = x.merchants.map((m, i) => [i, m]).filter(([i]) => b.merchants[i].host === h);
+      say(`<b>Drill 6/8 · host kill.</b> ${HOSTS[h]} went down and its shards moved: ${moved.map(([i, m]) => `M${i} → ${HOSTS[m.host]}`).join(', ')}. Σ posted ${fmt(totalPosted(b))} before, ${fmt(totalPosted(x))} after · ${inv(x)}.`);
+    });
+    if (!r || !await pause()) return finish();
+    const cold = snap.merchants.map((m, i) => [i, m.memory + m.pending]).sort((a, b) => Number(b[1] - a[1]))[0][0];
+    r = await act('drill', [['step_tick'], ['step_tick'], ['spill_cold_tier', cold]], (x, b) =>
+      say(`<b>Drill 7/8 · cold tier.</b> Two ticks flushed the batches, then M${cold} spilled a segment: NVMe ${b.merchants[cold].nvme} → ${x.merchants[cold].nvme}, remote ${b.merchants[cold].remote} → ${x.merchants[cold].remote} · ${inv(x)}.`));
+    if (!r || !await pause()) return finish();
+    r = await act('drill', [['burst_transfers', 20], ['step_tick']], x => {
+      const ok = x.conservation && x.check.ok && !x.failed;
+      say(`<b>Drill 8/8 · done in ${((performance.now() - started) / 1000).toFixed(1)} s.</b> A lost reply, a conflicting payload, a shard move, a stale write, a host kill and a spill: ${ok ? 'the page\'s BigInt sum agreed with <code>money_totals</code>' : 'conservation <b>failed</b>'} after all ${fmt(checked - checks0)} checks. Copy the replay link to send this exact run · ${inv(x)}.`, !ok);
+    });
+    finish();
   });
+
   el.move.addEventListener('click', () => {
     const m = target, from = owner(m), to = nextOnline(from);
     act('move', [['move_shard', m, to]], (r, b) => {
@@ -930,9 +1043,54 @@
     scenario = null;
     nextRequest = 10001n;
     el.log.textContent = '';
+    el.proof.hidden = true;
     act('reset', [['init_world', 0]], r =>
       say(`<b>World reset.</b> <code>init_world(0)</code>: three hosts online and six merchants at epoch 1, each holding 10,000 cash and 5,000 clearing · ${inv(r)}.`));
   });
+
+  // ---- Replay links -------------------------------------------------------------------------
+  // #replay=1.<sha256 prefix>.<base64url JSON>: the op tape since init_world, the next request ID
+  // and the target. BigInts travel as "123n". A link made against another compute.wasm is named,
+  // not replayed.
+  const b64 = s => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const unb64 = s => atob(s.replace(/-/g, '+').replace(/_/g, '/'));
+  function replayUrl() {
+    const body = JSON.stringify({t: tape, n: nextRequest, m: target}, (_, v) => typeof v === 'bigint' ? `${v}n` : v);
+    return `${location.origin}${location.pathname}#replay=1.${artifact.slice(0, 16)}.${b64(body)}`;
+  }
+  function readReplay() {
+    const m = /^#replay=1\.([0-9a-f]{16})\.([A-Za-z0-9_-]+)$/.exec(location.hash);
+    if (!location.hash.startsWith('#replay=')) return null;
+    if (!m) return {ok: false, why: '<b>This replay link is damaged, so nothing was replayed.</b> The stage started a fresh world instead.'};
+    if (m[1] !== artifact.slice(0, 16)) return {ok: false, why: `<b>This replay link was recorded against compute.wasm <code>${m[1]}</code>; this page serves <code>${artifact.slice(0, 16)}</code>.</b> A different module could reach a different cut, so nothing was replayed.`};
+    try {
+      const body = JSON.parse(unb64(m[2]), (_, v) => typeof v === 'string' && /^-?\d+n$/.test(v) ? BigInt(v.slice(0, -1)) : v);
+      if (!Array.isArray(body.t) || !body.t.length || body.t[0][0] !== 'init_world' || typeof body.n !== 'bigint') throw new Error('shape');
+      return {ok: true, tape: body.t, next: body.n, target: Math.max(0, Math.min(5, body.m | 0))};
+    } catch {
+      return {ok: false, why: '<b>This replay link is damaged, so nothing was replayed.</b> The stage started a fresh world instead.'};
+    }
+  }
+  el.replay.addEventListener('click', async () => {
+    const url = replayUrl();
+    history.replaceState(null, '', url);
+    const n = `${fmt(tape.length)} operation${tape.length === 1 ? '' : 's'}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      say(`<b>Replay link copied.</b> It carries the ${n} since <code>init_world(0)</code> and compute.wasm's SHA-256 prefix. Opening it rebuilds this cut with Play paused.`);
+    } catch {
+      say(`<b>The replay link is in the address bar.</b> It carries the ${n} since <code>init_world(0)</code>; copy it from there.`);
+    }
+  });
+
+  // No module, no numbers: every counter reads n/a rather than a value the module never returned.
+  function unavailable() {
+    for (const n of [el.invSum, el.spend, el.flight, el.tick, el.posted, el.rate, el.hosts, el.packets, el.bytes]) n.textContent = 'n/a';
+    el.invBool.textContent = 'n/a';
+    el.inv.dataset.ok = 'wait';
+    el.js.textContent = 'BigInt check: no module to check';
+    for (const r of rowEls) for (const n of r.nums) n.textContent = 'n/a';
+  }
 
   function say(html, error) {
     el.narr.innerHTML = html;

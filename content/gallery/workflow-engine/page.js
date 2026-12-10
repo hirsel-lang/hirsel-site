@@ -15,6 +15,7 @@
     tick: $('#sTick'), now: $('#sNow'), due: $('#sDue'), script: $('#sScript'),
     slots: $('#slots'), quota: $('#quotaTxt'), checks: $('#checks'), firstFail: $('#firstFail'),
     jobs: $('#jobs'), job: $('#job'), narr: $('#narr'), log: $('#log'), logCount: $('#logCount'), cost: $('#cCost'),
+    replay: $('#bReplay'),
   };
   const faultBtns = $$('#faults button[data-fault]');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -48,6 +49,8 @@
   let ready = false, fatal = false, nextId = 0;
   const waiting = new Map();
   let view = null, audit = null, bytes = 0, chain = Promise.resolve();
+  let artifact = '';      // the served compute.wasm's SHA-256, as the worker read it
+  let tape = [];          // every action since init_world: the replay link (a refused call rolls back)
 
   worker.onmessage = ({data}) => {
     if (data.kind === 'ready') {
@@ -55,9 +58,16 @@
       stage.dataset.ready = 'true';
       el.size.textContent = `${fmt(data.size)} B`;
       el.imports.textContent = `${data.imports} imports`;
-      el.exports.textContent = `${data.exports} exports`;
+      el.exports.textContent = `${data.entries} SDK entries`;
       el.status.textContent = `SHA-256 verified · loaded in ${Math.round(data.loadMs)} ms`;
+      artifact = data.sha256;
       apply(data, 'reset');
+      const link = readReplay();
+      if (link && link.ok) {
+        act('replay', null, link.tape).then(r => {
+          if (r) say(`<b>Replayed ${plural(link.tape.length, 'action', 'actions')} from the link</b> on compute.wasm <code>${artifact.slice(0, 12)}</code>, from <code>init_world</code>: this is the cut the sender saw. ${caption(focusJob(view), view, {})}`);
+        });
+      } else if (link) say(link.why, true);
       return;
     }
     if (data.kind === 'fatal') { die('compute.wasm failed to load', data.message); return; }
@@ -74,17 +84,25 @@
     setPlay(false);
     stage.dataset.ready = 'fatal';
     el.status.textContent = status;
+    for (const n of [el.tick, el.now, el.due, el.script]) n.textContent = 'n/a';
+    el.quota.textContent = 'n/a';
+    for (const n of el.checks.querySelectorAll('.c-w')) n.textContent = 'n/a';
     say(`<b>The live stage is unavailable.</b> ${esc(message)}. The article below and the source tabs still describe exactly what the module does.`, true);
     sync();
   }
 
   // Actions run one at a time, in the order they were asked for.
-  function act(action, name) {
+  function act(action, name, replay) {
     const run = chain.then(() => new Promise((resolve, reject) => {
       const id = ++nextId;
       waiting.set(id, {resolve, reject});
-      worker.postMessage({kind: 'act', id, action, name});
-    })).then(data => apply(data, action, name), error => {
+      worker.postMessage({kind: 'act', id, action, name, tape: replay || []});
+    })).then(data => {
+      if (action === 'reset') tape = [];
+      else if (action === 'replay') tape = replay.slice();
+      else if (action !== 'read') tape.push([action, name ?? null]);
+      return apply(data, action, name);
+    }, error => {
       setPlay(false);
       say(`<b>The module refused that call.</b> ${esc(error.message)}`, true);
       return null;
@@ -118,7 +136,7 @@
   function apply(data, action, name) {
     const prev = view;
     view = data.view; audit = data.audit; bytes = data.bytes;
-    const fresh = !prev || view.script.tag !== prev.script.tag || view.tick < prev.tick || action === 'reset';
+    const fresh = !prev || view.script.tag !== prev.script.tag || view.tick < prev.tick || action === 'reset' || action === 'replay';
     if (fresh) { seen = new Set(); selected = null; }
     const stalled = action === 'step' && prev && view.tick === prev.tick;
     // Checkpoints reached outside Play (a manual step) count as seen.
@@ -321,6 +339,7 @@
     el.step.disabled = !live;
     el.play.disabled = !live;
     el.reset.disabled = !live;
+    el.replay.disabled = !live;
     const ctl = new Map(live ? view.controls.map(c => [c.id, c]) : []);
     const current = live ? SCRIPT_FAULT[view.script.tag] : null;
     for (const b of faultBtns) {
@@ -358,6 +377,38 @@
       if (done) setPlay(true);
     });
   }
+  // ---- Replay links -------------------------------------------------------------------------
+  // #replay=1.<sha256 prefix>.<base64url JSON>: the actions since init_world. A link made against
+  // another compute.wasm is named, not replayed.
+  const KINDS = new Set(['step', 'fault', 'redrive']);
+  const b64 = s => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const unb64 = s => atob(s.replace(/-/g, '+').replace(/_/g, '/'));
+  function readReplay() {
+    if (!location.hash.startsWith('#replay=')) return null;
+    const damaged = {ok: false, why: '<b>This replay link is damaged, so nothing was replayed.</b> The stage loaded order 41 fresh instead.'};
+    const m = /^#replay=1\.([0-9a-f]{16})\.([A-Za-z0-9_-]*)$/.exec(location.hash);
+    if (!m) return damaged;
+    if (m[1] !== artifact.slice(0, 16)) return {ok: false, why: `<b>This replay link was recorded against compute.wasm <code>${m[1]}</code>; this page serves <code>${artifact.slice(0, 16)}</code>.</b> A different module could reach a different cut, so nothing was replayed.`};
+    try {
+      const body = JSON.parse(unb64(m[2]));
+      if (!Array.isArray(body.t) || !body.t.every(a => Array.isArray(a) && KINDS.has(a[0]))) throw new Error('shape');
+      return {ok: true, tape: body.t};
+    } catch {
+      return damaged;
+    }
+  }
+  el.replay.addEventListener('click', async () => {
+    const url = `${location.origin}${location.pathname}#replay=1.${artifact.slice(0, 16)}.${b64(JSON.stringify({t: tape}))}`;
+    history.replaceState(null, '', url);
+    const n = plural(tape.length, 'action', 'actions');
+    try {
+      await navigator.clipboard.writeText(url);
+      say(`<b>Replay link copied.</b> It carries the ${n} since <code>init_world</code> and compute.wasm's SHA-256 prefix. Opening it rebuilds this cut, paused.`);
+    } catch {
+      say(`<b>The replay link is in the address bar.</b> It carries the ${n} since <code>init_world</code>; copy it from there.`);
+    }
+  });
+
   el.jobs.addEventListener('click', e => {
     const b = e.target.closest('button[data-job]');
     if (!b || !view) return;

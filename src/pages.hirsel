@@ -854,7 +854,7 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                     )
                     render_hero(mut root, data.home)
                     render_home_proofs(mut root)
-                    render_home_about(mut root)
+                    render_home_about(mut root, data.home.stats)
                     html.div(
                         mut root,
                         fn(mut a) {
@@ -1205,7 +1205,7 @@ fn render_home_proofs(mut h: html.Writer) {
                         fn(mut a) {
                             html.class(mut a, "home-proofs-sub")
                         },
-                        "Two full Places compiled to WebAssembly in your browser, one fault study under simulated packet loss, and one live native board measured against Rust.",
+                        "Two full Places compiled to WebAssembly in your browser, a robot arena that proves one runaway bot cannot spoil another, and one live board shared by every browser that opens it.",
                     )
                 },
             )
@@ -1231,16 +1231,16 @@ fn render_home_proofs(mut h: html.Writer) {
                     )
                     proof_card(
                         mut gr,
-                        "Live fault study",
-                        "Running through a brownout",
-                        "Simulated packet loss, slow disks, and host kills against a live cluster, with every committed write preserved across recovery.",
+                        "Deterministic containment",
+                        "Can a runaway bot spoil another bot's tick?",
+                        "Brownout runs every bot's code in the server on a step and byte budget. A 10-second drill runs four bots beside three hostile ones, then again with the hostile code idled, and passes only if the four stay bit-for-bit identical.",
                         "/blog/brownout/",
                     )
                     proof_card(
                         mut gr,
-                        "Live · 5.39× less RSS",
+                        "Live shared state",
                         "One million checkboxes",
-                        "A shared million-box board served by one native binary at checkboxes.hirsel.ai, using 39.6 KB per subscribed session versus 213.6 KB in Rust.",
+                        "Open checkboxes.hirsel.ai in two browsers and tick a box: one native Hirsel binary commits it to its Store and pushes it to every open tab.",
                         "/gallery/checkboxes/",
                     )
                 },
@@ -1319,7 +1319,7 @@ fn about_card(
     )
 }
 
-fn render_home_about(mut h: html.Writer) {
+fn render_home_about(mut h: html.Writer, stats: List[model.HomeStat]) {
     html.section(
         mut h,
         fn(mut a) {
@@ -1341,30 +1341,9 @@ fn render_home_about(mut h: html.Writer) {
                     html.class(mut a, "proof n4 home-stats")
                 },
                 fn(mut dl) {
-                    about_stat(
-                        mut dl,
-                        "0.94×",
-                        "op time vs matched safe Rust across 30 Structures benchmarks on Zen 5",
-                        "/docs/benchmarks/",
-                    )
-                    about_stat(
-                        mut dl,
-                        "5.39×",
-                        "less added RSS per subscribed session than Rust/Tokio on live boards",
-                        "/gallery/checkboxes/",
-                    )
-                    about_stat(
-                        mut dl,
-                        "0 sorry",
-                        "Lean 4 ownership soundness proof plus 19 TLA+ models (68/68 Store mutants caught)",
-                        "/docs/verification/",
-                    )
-                    about_stat(
-                        mut dl,
-                        "0.14 s",
-                        "incremental type, ownership, and capability check (0.06 s power-cut test)",
-                        "#hero",
-                    )
+                    for s in stats {
+                        about_stat(mut dl, s.value, s.label, s.href)
+                    }
                 },
             )
             html.ul(

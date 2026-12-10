@@ -10,7 +10,7 @@
 <section class="ck pl-wide" id="cockpit" aria-label="Live payment ledger" data-ready="false">
   <div class="ck-in">
     <div class="ck-bar">
-      <span class="ck-id"><b>payment-ledger</b><span class="sep">/</span>compute.wasm <span id="wSize">{{wasm_bytes}} B</span><span class="sep">·</span><span id="wImports">imports —</span><span class="sep sep-x">·</span><span id="wExports">19 exports</span></span>
+      <span class="ck-id"><b>payment-ledger</b><span class="sep">/</span>compute.wasm <span id="wSize">{{wasm_bytes}} B</span><span class="sep">·</span><span id="wImports">imports —</span><span class="sep sep-x">·</span><span id="wExports">{{wasm_entries}} SDK entries</span></span>
       <span class="ck-status" id="ckStatus" role="status"><i aria-hidden="true"></i><span>loading compute.wasm…</span></span>
     </div>
 
@@ -32,19 +32,19 @@
           <span class="inv-dot" aria-hidden="true"></span>
           <div class="inv-txt">
             <span class="inv-k">Conservation</span>
-            <span class="inv-v"><b id="invSum">90,000</b> minor units</span>
-            <span class="inv-s">spendable <b id="invSpend">90,000</b><span class="sep">·</span>in flight <b id="invFlight">0</b></span>
+            <span class="inv-v"><b id="invSum">…</b> minor units</span>
+            <span class="inv-s">spendable <b id="invSpend">…</b><span class="sep">·</span>in flight <b id="invFlight">…</b></span>
             <code class="inv-c">conservation(state) === <b id="invBool">…</b></code>
             <span class="inv-j" id="invJs">BigInt check: waiting</span>
           </div>
         </div>
         <dl class="ctr">
-          <div><dt>Tick</dt><dd id="cTick">0</dd></div>
-          <div><dt>Posted</dt><dd id="cPosted">0</dd></div>
-          <div><dt>Posts/s</dt><dd id="cRate">0.0</dd></div>
-          <div><dt>Hosts up</dt><dd id="cHosts">3/3</dd></div>
-          <div><dt>Packets</dt><dd id="cPackets">0</dd></div>
-          <div><dt>World state</dt><dd id="cBytes">0 B</dd></div>
+          <div><dt>Tick</dt><dd id="cTick">…</dd></div>
+          <div><dt>Posted</dt><dd id="cPosted">…</dd></div>
+          <div><dt>Posts/s</dt><dd id="cRate">…</dd></div>
+          <div><dt>Hosts up</dt><dd id="cHosts">…</dd></div>
+          <div><dt>Packets</dt><dd id="cPackets">…</dd></div>
+          <div><dt>World state</dt><dd id="cBytes">…</dd></div>
         </dl>
         <p class="ck-cost" id="cCost">Wasm calls: —</p>
       </div>
@@ -93,30 +93,36 @@
           <button type="button" class="b b-reset" id="bReset" disabled>Reset world</button>
         </div>
       </div>
-      <details class="source-drawer ck-faults">
-        <summary>Inject faults &amp; marketplace splits <span class="hint">9 controls</span></summary>
-        <div class="ck-faults-body">
-          <div class="ctl-row">
-            <div class="ctl-g ctl-chaos" role="group" aria-label="Faults">
-              <span class="ctl-k">Faults</span>
-              <button type="button" class="b b-chaos" id="bDrop" disabled>Drop reply &amp; retry</button>
-              <button type="button" class="b b-chaos" id="bMove" disabled>Move shard</button>
-              <button type="button" class="b b-chaos" id="bStale" disabled>Stale-epoch write</button>
-              <button type="button" class="b b-chaos b-kill" id="bKill" disabled>Kill host</button>
-              <button type="button" class="b b-chaos" id="bSpill" disabled>Spill cold tier</button>
-            </div>
-          </div>
-          <div class="ctl-row ctl-split-row">
-            <div class="ctl-g ctl-split" role="group" aria-label="Cross-merchant split" aria-describedby="splitNote">
-              <span class="ctl-k">Split<span class="ctl-note" id="splitNote">M0 cash → M2 clearing 970 + M5 reserve 30</span></span>
-              <button type="button" class="b" id="bSplit" disabled>Split 1,000</button>
-              <button type="button" class="b b-kill" id="bSplitKill" disabled>Kill checkout + drop M2 reply</button>
-              <button type="button" class="b" id="bSplitOver" disabled>Overdraw split</button>
-              <button type="button" class="b" id="bSplitExpire" disabled>Expire split deadline</button>
-            </div>
-          </div>
+      <div class="ctl-row ctl-proof-row">
+        <div class="ctl-g ctl-proof" role="group" aria-label="Prove it">
+          <span class="ctl-k">Prove it</span>
+          <button type="button" class="b b-proof" id="bDrop" disabled>Drop the reply &amp; retry</button>
+          <button type="button" class="b b-proof" id="bConflict" disabled>Change amount with same ID</button>
+          <button type="button" class="b b-proof" id="bDrill" disabled>Run 20-second chaos drill</button>
         </div>
-      </details>
+        <div class="ctl-g ctl-replay">
+          <button type="button" class="b" id="bReplay" disabled>Copy replay link</button>
+        </div>
+      </div>
+      <dl class="ck-proof" id="ckProof" hidden></dl>
+      <div class="ctl-row">
+        <div class="ctl-g ctl-chaos" role="group" aria-label="Faults">
+          <span class="ctl-k">Faults</span>
+          <button type="button" class="b b-chaos" id="bMove" disabled>Move shard</button>
+          <button type="button" class="b b-chaos" id="bStale" disabled>Stale-epoch write</button>
+          <button type="button" class="b b-chaos b-kill" id="bKill" disabled>Kill host</button>
+          <button type="button" class="b b-chaos" id="bSpill" disabled>Spill cold tier</button>
+        </div>
+      </div>
+      <div class="ctl-row ctl-split-row">
+        <div class="ctl-g ctl-split" role="group" aria-label="Cross-merchant split" aria-describedby="splitNote">
+          <span class="ctl-k">Split<span class="ctl-note" id="splitNote">M0 cash → M2 clearing 970 + M5 reserve 30</span></span>
+          <button type="button" class="b" id="bSplit" disabled>Split 1,000</button>
+          <button type="button" class="b b-kill" id="bSplitKill" disabled>Kill checkout + drop M2 reply</button>
+          <button type="button" class="b" id="bSplitOver" disabled>Overdraw split</button>
+          <button type="button" class="b" id="bSplitExpire" disabled>Expire split deadline</button>
+        </div>
+      </div>
     </div>
     <p class="narr" id="narr" aria-live="polite"><b>Loading.</b> Fetching compute.wasm and checking its SHA-256 before the first call.</p>
   </div>
@@ -249,7 +255,7 @@
     <div class="where">
       <div class="where-col">
         <h3>What runs in this tab</h3>
-        <p>The browser loads <code>compute.wasm</code> ({{wasm_bytes}} bytes, about 1.67 MB, no imports, 19 exports). It is built from <code>payment-ledger-core</code> with Hirsel <code>289a47a9</code>, and the loader refuses it unless its SHA-256 matches the generated SDK (<code title="82b8a6e4af3c716d310dc115d15ee307c5f1e3ba287095d7ca603a395d773459">82b8a6e4…59</code>). A worker calls the module for every action and every read. That covers the double-entry ledger, idempotent receipts, and the production <code>reservation@1</code> transition, order admission and decision functions. Failover, roster membership, explicit-time health and advisory routing run Hirsel's production <code>fleet_kernel@1</code>, compiled into the same module. The head register, packet delivery and the memory, NVMe and remote tiers are simulated in <code>world.hirsel</code>.</p>
+        <p>The browser loads <code>compute.wasm</code> ({{wasm_bytes}} bytes, {{wasm_mb}}, no imports, {{wasm_entries}} SDK entries). It is built from <code>payment-ledger-core</code> with Hirsel <code>{{hirsel_version}}</code> (compiler <code>{{compiler_short}}</code>), and the loader refuses it unless its SHA-256 matches the generated SDK: <code class="sha-full">{{wasm_digest}}</code>. A worker calls the module for every action and every read. That covers the double-entry ledger, idempotent receipts, and the production <code>reservation@1</code> transition, order admission and decision functions. Failover, roster membership, explicit-time health and advisory routing run Hirsel's production <code>fleet_kernel@1</code>, compiled into the same module. The head register, packet delivery and the memory, NVMe and remote tiers are simulated in <code>world.hirsel</code>.</p>
       </div>
       <div class="where-col">
         <h3>What runs natively</h3>

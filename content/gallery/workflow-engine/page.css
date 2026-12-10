@@ -330,3 +330,5 @@ main.doc .sub-h{margin:36px 0 8px!important}
   .log li.new,.checks li.flip .c-dot{animation:none}
   .b,.f,.slots i{transition:none}
 }
+.rail-replay{margin:12px 0 0!important}
+.sha-full{white-space:normal;overflow-wrap:anywhere;word-break:break-all}

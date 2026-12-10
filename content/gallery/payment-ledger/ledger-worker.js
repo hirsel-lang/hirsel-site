@@ -139,13 +139,16 @@ self.onmessage = ({data}) => {
     if (!response.ok) throw new Error(`compute.wasm: HTTP ${response.status}`);
     const bytes = new Uint8Array(await response.arrayBuffer());
     // load() checks the SDK's pinned SHA-256, the export set and that the module imports nothing.
-    browser = (await load(bytes)).call.browser;
+    // The generated SDK names each entry by its module path: browser.hirsel's functions.
+    browser = (await load(bytes)).call.modules.browser.entries;
     const module = await WebAssembly.compile(bytes);
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
     self.postMessage({
       kind: 'ready',
       size: bytes.byteLength,
+      sha256: Array.from(digest, b => b.toString(16).padStart(2, '0')).join(''),
       imports: WebAssembly.Module.imports(module).length,
-      exports: Object.keys(browser).length,
+      entries: Object.keys(browser).length,
       loadMs: performance.now() - started,
     });
   } catch (error) {

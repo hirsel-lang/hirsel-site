@@ -25,21 +25,30 @@ function read() {
   return {view: call('stage_view', state), audit: call('audit', state), bytes: state.byteLength};
 }
 
-// One action, then one read. A failed call keeps the last state the module returned.
-function act(kind, name) {
+function apply1(kind, name) {
+  if (kind === 'reset') state = call('init_world');
+  else if (kind === 'step') state = call('step_tick', state);
+  else if (kind === 'fault' && FAULTS.has(name)) state = call(name, state);
+  else if (kind === 'redrive') {
+    // The expected generation comes from the analytics row the module reports now.
+    const job = call('stage_view', state).jobs.find(j => j.job.targets.some(t => t.name === 'analytics'));
+    const row = job && job.job.targets.find(t => t.name === 'analytics');
+    if (!row) throw new Error('redrive_analytics: no analytics row in the current view');
+    state = call('redrive_analytics', state, row.generation);
+  } else if (kind !== 'read') throw new Error(`unknown action ${kind}`);
+}
+
+// One action (or one replay tape), then one read. A failed call keeps the last state the module
+// returned.
+function act(kind, name, tape) {
   stats = {ms: 0, calls: 0};
   const before = state;
   try {
-    if (kind === 'reset') state = call('init_world');
-    else if (kind === 'step') state = call('step_tick', state);
-    else if (kind === 'fault' && FAULTS.has(name)) state = call(name, state);
-    else if (kind === 'redrive') {
-      // The expected generation comes from the analytics row the module reports now.
-      const job = call('stage_view', state).jobs.find(j => j.job.targets.some(t => t.name === 'analytics'));
-      const row = job && job.job.targets.find(t => t.name === 'analytics');
-      if (!row) throw new Error('redrive_analytics: no analytics row in the current view');
-      state = call('redrive_analytics', state, row.generation);
-    } else if (kind !== 'read') throw new Error(`unknown action ${kind}`);
+    if (kind === 'replay') {
+      // A replay link's tape: a fresh world, then each recorded action in order.
+      state = call('init_world');
+      for (const [k, n] of tape) apply1(k, n);
+    } else apply1(kind, name);
     return {...read(), wasm: stats};
   } catch (error) {
     state = before;
@@ -50,7 +59,7 @@ function act(kind, name) {
 self.onmessage = ({data}) => {
   if (data.kind !== 'act') return;
   try {
-    self.postMessage({kind: 'state', id: data.id, ...act(data.action, data.name)});
+    self.postMessage({kind: 'state', id: data.id, ...act(data.action, data.name, data.tape || [])});
   } catch (error) {
     self.postMessage({kind: 'error', id: data.id, message: String(error && error.message || error)});
   }
@@ -63,14 +72,17 @@ self.onmessage = ({data}) => {
     if (!response.ok) throw new Error(`compute.wasm: HTTP ${response.status}`);
     const bytes = new Uint8Array(await response.arrayBuffer());
     // load() checks the SDK's pinned SHA-256, the export set and that the module imports nothing.
-    browser = (await load(bytes)).call.browser;
+    // The generated SDK names each entry by its module path: browser.hirsel's functions.
+    browser = (await load(bytes)).call.modules.browser.entries;
     const module = await WebAssembly.compile(bytes);
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
     state = call('init_world');
     self.postMessage({
       kind: 'ready',
       size: bytes.byteLength,
+      sha256: Array.from(digest, b => b.toString(16).padStart(2, '0')).join(''),
       imports: WebAssembly.Module.imports(module).length,
-      exports: Object.keys(browser).length,
+      entries: Object.keys(browser).length,
       loadMs: performance.now() - started,
       ...read(),
     });

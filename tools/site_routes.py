@@ -155,14 +155,27 @@ def release_banner(ref: str) -> str:
     )
 
 
-def expand_site_source(text: str, install_sh: str, ref: str | None = None) -> str:
-    """Fill the release-dependent values of a site-authored guide (content/docs/*.md)."""
+def guide_release_tag(ref: str | None) -> str:
+    """The release a site guide's "requires" lines name: the ref's own tag, or the qualified tag on main."""
+    return ref if ref and ref != "main" else qualified_tag()
+
+
+def expand_site_source(text: str, install_sh: str, ref: str | None, prose: dict[str, str]) -> str:
+    """Fill the release-dependent values of a site-authored guide (content/docs/*.md).
+
+    `prose` holds the install selector's sentences (install_matrix.prose), so the guide never says
+    a route works while the selector disables it.
+    """
     quiesced = " --quiesced" if "\n# bootstrap_tag=" in install_sh else ""
-    release_tag = ref if ref and ref != "main" else qualified_tag()
-    return (text.replace("{{bootstrap_tag}}", bootstrap_tag())
-            .replace("{{release_tag}}", release_tag)
-            .replace("{{bootstrap_install}}", bootstrap_install_command())
-            .replace("{{uninstall_flags}}", quiesced))
+    out = (text.replace("{{bootstrap_tag}}", bootstrap_tag())
+           .replace("{{release_tag}}", guide_release_tag(ref))
+           .replace("{{bootstrap_install}}", bootstrap_install_command())
+           .replace("{{uninstall_flags}}", quiesced))
+    for key, value in prose.items():
+        out = out.replace("{{" + key + "}}", value)
+    if left := re.findall(r"\{\{[a-z_]+\}\}", out):
+        raise SystemExit(f"site_routes: unfilled guide placeholder(s) {sorted(set(left))}")
+    return out
 
 
 # ---- Std and spec rows ------------------------------------------------------------------------

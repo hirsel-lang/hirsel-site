@@ -238,6 +238,7 @@ fn sample_site_data() -> model.SiteData {
                 has_refusal: true,
                 lines: list.new(),
             ),
+            stats: list.new(),
             timings: model.HeroTimings(
                 cli_check: "",
                 place_check: "",

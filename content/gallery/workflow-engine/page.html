@@ -6,10 +6,10 @@
     <dl class="wf-facts">
       <div><dt>compute.wasm</dt><dd>{{wasm_bytes}} B</dd></div>
       <div><dt>Wasm imports</dt><dd>0</dd></div>
-      <div><dt>Exported Hirsel functions</dt><dd>10</dd></div>
+      <div><dt>SDK entries</dt><dd>{{wasm_entries}}</dd></div>
       <div><dt>Systems</dt><dd><a href="https://github.com/hirsel-lang/systems/tree/{{commit}}">hirsel-lang/systems@dfb2e883</a></dd></div>
-      <div><dt>Hirsel</dt><dd><code>289a47a9</code></dd></div>
-      <div><dt>SHA-256</dt><dd><code title="b8801e936385fa1caf91391a0f38bc8292a60129bbdf7574705a9cdc5f7ca27f">b8801e93…a27f</code></dd></div>
+      <div><dt>Hirsel</dt><dd><code>{{hirsel_version}}</code></dd></div>
+      <div><dt>SHA-256</dt><dd><code title="{{wasm_digest}}">{{wasm_digest_short}}</code></dd></div>
     </dl>
     <nav class="pl-toc" aria-label="On this page"><a href="#req-title"><span>01</span>Requirements</a><a href="#cmp-title"><span>02</span>The usual stack</a><a href="#bound-title"><span>03</span>Native and simulated</a><a href="#src-title"><span>04</span>Source</a></nav>
   </header>
@@ -18,7 +18,7 @@
 <section class="ck pl-wide" id="stage" aria-label="Live workflow engine" data-ready="false">
   <div class="ck-in">
     <div class="ck-bar">
-      <span class="ck-id"><b>workflow-engine</b><span class="sep">/</span>compute.wasm <span id="wSize">{{wasm_bytes}} B</span><span class="sep">·</span><span id="wImports">imports —</span><span class="sep sep-x">·</span><span id="wExports">10 exports</span></span>
+      <span class="ck-id"><b>workflow-engine</b><span class="sep">/</span>compute.wasm <span id="wSize">{{wasm_bytes}} B</span><span class="sep">·</span><span id="wImports">imports —</span><span class="sep sep-x">·</span><span id="wExports">{{wasm_entries}} SDK entries</span></span>
       <span class="ck-status" id="ckStatus" role="status"><i aria-hidden="true"></i><span>loading compute.wasm…</span></span>
     </div>
 
@@ -44,6 +44,7 @@
           </ol>
         </div>
         <p class="rail-note">Each fault runs ordinary admission, charge and delivery steps inside the module until it reaches its cut, then pauses so you can read the evidence.</p>
+        <p class="rail-replay"><button type="button" class="b" id="bReplay" disabled>Copy replay link</button></p>
       </div>
 
       <div class="wf-main">
@@ -146,7 +147,7 @@
     <div class="where">
       <div class="where-col">
         <h3>What runs in this tab</h3>
-        <p>The browser loads <code>compute.wasm</code> ({{wasm_bytes}} bytes, about 1.66 MB, no imports, 10 exported Hirsel functions), built from <code>workflow_engine_core</code> with Hirsel <code>289a47a9</code>. The loader refuses it unless its SHA-256 matches the generated SDK (<code title="b8801e936385fa1caf91391a0f38bc8292a60129bbdf7574705a9cdc5f7ca27f">b8801e93…a27f</code>). The order terms and decisions and <code>reservation@1</code>'s pure quota transition are production code. Runner's journal and holds, the coordination fanout and outbox, the clock, the HTTP calls and the receivers are modelled in <code>world.hirsel</code>. <code>audit.hirsel</code> checks each cut from evidence copies and never calls the workflow reducer. A worker thread calls the module for every action and every read; this page's script only chooses inputs and draws the result.</p>
+        <p>The browser loads <code>compute.wasm</code> ({{wasm_bytes}} bytes, {{wasm_mb}}, no imports, {{wasm_entries}} SDK entries), built from <code>workflow_engine_core</code> with Hirsel <code>{{hirsel_version}}</code> (compiler <code>{{compiler_short}}</code>). The loader refuses it unless its SHA-256 matches the generated SDK: <code class="sha-full">{{wasm_digest}}</code>. The order terms and decisions and <code>reservation@1</code>'s pure quota transition are production code. Runner's journal and holds, the coordination fanout and outbox, the clock, the HTTP calls and the receivers are modelled in <code>world.hirsel</code>. <code>audit.hirsel</code> checks each cut from evidence copies and never calls the workflow reducer. A worker thread calls the module for every action and every read; this page's script only chooses inputs and draws the result.</p>
       </div>
       <div class="where-col">
         <h3>What ran natively</h3>
@@ -180,7 +181,7 @@
   <section class="src" aria-labelledby="src-title">
     <p class="part-no">04</p>
     <h2 id="src-title" class="pl-h2">The Hirsel source, verbatim</h2>
-    <p class="pl-lead">These files are copied from <a href="https://github.com/hirsel-lang/systems/tree/{{commit}}">hirsel-lang/systems@{{commit_short}}</a>, built with Hirsel <code>289a47a9</code>. The core package is 1,158 lines of production code, including <code>browser.hirsel</code>, the Wasm entry points. The Place package is 1,096 lines, and the laws add 548. <code>worker.hirsel</code> holds the keyed charge with its <a href="https://github.com/hirsel-lang/systems/blob/{{commit}}/packages/workflow-engine-place/worker.hirsel#L102-L127">typed doubt and lookup branch</a>, the <a href="https://github.com/hirsel-lang/systems/blob/{{commit}}/packages/workflow-engine-place/worker.hirsel#L243-L288">charge fold</a> that releases the slot and stages fanout, and the <a href="https://github.com/hirsel-lang/systems/blob/{{commit}}/packages/workflow-engine-place/worker.hirsel#L363-L383">generation-fenced redrive</a>. <code>place.hirsel</code> admits orders and <a href="https://github.com/hirsel-lang/systems/blob/{{commit}}/packages/workflow-engine-place/place.hirsel#L128-L167">dispatches them through the quota</a>.</p>
+    <p class="pl-lead">These files are copied from <a href="https://github.com/hirsel-lang/systems/tree/{{commit}}">hirsel-lang/systems@{{commit_short}}</a>, pinned upstream to Hirsel <code>289a47a9</code>. The core package is 1,158 lines of production code, including <code>browser.hirsel</code>, the Wasm entry points. The Place package is 1,096 lines, and the laws add 548. <code>worker.hirsel</code> holds the keyed charge with its <a href="https://github.com/hirsel-lang/systems/blob/{{commit}}/packages/workflow-engine-place/worker.hirsel#L102-L127">typed doubt and lookup branch</a>, the <a href="https://github.com/hirsel-lang/systems/blob/{{commit}}/packages/workflow-engine-place/worker.hirsel#L243-L288">charge fold</a> that releases the slot and stages fanout, and the <a href="https://github.com/hirsel-lang/systems/blob/{{commit}}/packages/workflow-engine-place/worker.hirsel#L363-L383">generation-fenced redrive</a>. <code>place.hirsel</code> admits orders and <a href="https://github.com/hirsel-lang/systems/blob/{{commit}}/packages/workflow-engine-place/place.hirsel#L128-L167">dispatches them through the quota</a>.</p>
     <div class="code-tabs">
       <div class="ct-bar" role="tablist" aria-label="Source files">
         <button type="button" role="tab" id="tab-worker" aria-controls="panel-worker" aria-selected="true">place/worker.hirsel <span>{{lines:worker}}</span></button>

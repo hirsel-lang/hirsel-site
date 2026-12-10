@@ -10,7 +10,7 @@ Pick your build, platform and install method below; see [Releases](/releases/) f
 
 ## Your first project
 
-Works with any installed release, including `{{bootstrap_tag}}` on macOS. `hirsel new` scaffolds a package with `hirsel.hcfg`, `main.hirsel` and `tests.hirsel`:
+{{project_routes}} `hirsel new` scaffolds a package with `hirsel.hcfg`, `main.hirsel` and `tests.hirsel`:
 
 ```sh
 hirsel new hello && cd hello
@@ -22,7 +22,7 @@ hirsel build --release --set build.root_limit=67108864 -o hello
 
 ## Your first Place
 
-Requires `{{release_tag}}` or later (the default Linux tarball and Homebrew installs). Run `hirsel new app --place` to scaffold a Place with a durable notes table, a live browser view, a local sign-in issuer and tests. `hirsel dev` generates the browser SDK on start:
+Requires `{{release_tag}}` or later{{place_routes}}. Run `hirsel new app --place` to scaffold a Place with a durable notes table, a live browser view, a local sign-in issuer and tests. `hirsel dev` generates the browser SDK on start:
 
 ```sh
 hirsel new app --place
@@ -35,7 +35,7 @@ Open the loopback sign-in link printed by `hirsel dev` and save a note.
 
 ## Hosted installer options
 
-Use these options when installing `{{bootstrap_tag}}` for standalone projects.
+Use these options when installing `{{bootstrap_tag}}` for standalone projects.{{shell_note}}
 
 ```sh
 # Custom install directory (default: $HOME/.hirsel)
