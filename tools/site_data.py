@@ -1953,6 +1953,7 @@ def build_docs(man: site_routes.Manifest, ref: str, install_sh: str, matrix: dic
 
 
 QUICK_JUMPS = (
+    ("Why Hirsel", "/why/", "Where software fails, the four fences, honest comparisons and when not to use Hirsel"),
     ("Language", "/docs/language/", "The whole language on one page: syntax, ownership, capabilities and budgets"),
     ("Cookbook", "/docs/cookbook/", "Tested, task-shaped recipes"),
     ("Specification", "/docs/spec/", "The normative chapters and every rule ID"),

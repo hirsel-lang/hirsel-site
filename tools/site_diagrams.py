@@ -7,6 +7,8 @@ A diagram is drawn once, in ink, with roles instead of colours:
     class="accent"      the one vermilion region (fill Red Fill, no stroke)
     class="on-accent"   type or lines on the accent (On Red: fill on text, stroke on shapes)
     class="knockout"    a shape filled with the plate's own paper, to mask a hatch or a line
+    class="moss"        a data mark that favours Hirsel (a ratio under 1.00x); shapes only
+    class="umber"       a data mark that favours the comparison (a ratio over 1.00x); shapes only
 
 Stroke opacity may dim a mark (a dead host, a hatch, a refused path); text never carries
 opacity, so every word reads at Mute or darker (DESIGN.md, The Faint Rule).
@@ -31,13 +33,15 @@ SVG_NS = "http://www.w3.org/2000/svg"
 ET.register_namespace("", SVG_NS)
 
 THEMES = ("light", "dark")
-ROLES = ("mute", "accent", "on-accent", "knockout")
+ROLES = ("mute", "accent", "on-accent", "knockout", "moss", "umber")
+# Data-mark roles: shape fills that must read at 3:1 against the plate (WCAG 1.4.11), never text.
+MARK_ROLES = ("moss", "umber")
 TEXT_TAGS = {"text", "tspan"}
 COLOR_ATTRS = ("fill", "stroke", "color", "stop-color", "flood-color", "lighting-color")
 # Colour values a source may spell: everything else is a role.
 NEUTRAL_PAINT = re.compile(r"none|currentColor|url\(#[A-Za-z0-9_-]+\)")
 # The tokens the roles draw on, and the surface diagram type sits on (the plate's mat).
-TOKENS = ("ink", "mute", "paper", "red-fill", "on-red")
+TOKENS = ("ink", "mute", "paper", "red-fill", "on-red", "moss", "umber")
 
 
 def site_tokens(css: str | None = None) -> dict[str, dict[str, str]]:
@@ -90,6 +94,8 @@ def source_problems(name: str, text: str) -> list[str]:
             errs.append(f"{name}: <{tag}> has more than one role")
         if "mute" in roles and tag not in TEXT_TAGS | {"g"}:
             errs.append(f"{name}: <{tag} class=mute>: mute is for text")
+        if set(roles) & set(MARK_ROLES) and (tag in TEXT_TAGS or tag == "g"):
+            errs.append(f"{name}: <{tag} class={roles[0]}>: data-mark roles are for shapes, never text")
         if tag in TEXT_TAGS and (el.get("opacity") or el.get("fill-opacity")):
             errs.append(f"{name}: <{tag}> fades its text with opacity; use class=mute")
         if tag == "g" and (el.get("opacity") or el.get("fill-opacity")) and any(local(c.tag) in TEXT_TAGS for c in el.iter()):
@@ -116,6 +122,9 @@ def compile_svg(text: str, tokens: dict[str, str]) -> str:
             el.set("fill" if is_text else "stroke", tokens["on-red"])
         elif role == "knockout":
             el.set("fill", tokens["paper"])
+        elif role in MARK_ROLES:
+            el.set("fill", tokens[role])
+            el.set("stroke", "none")
     return ET.tostring(root, encoding="unicode") + "\n"
 
 
@@ -197,4 +206,98 @@ def built_problems(name: str, text: str, tokens: dict[str, str], theme: str) -> 
         ratio = contrast(fill, surface)
         if ratio < 4.5:
             errs.append(f"{where}: {fill} on {surface} is {ratio:.2f}:1, under 4.5:1")
+    marks = {tokens[r] for r in MARK_ROLES}
+    for el in ET.fromstring(text).iter():
+        fill = (el.get("fill") or "").upper()
+        if local(el.tag) not in TEXT_TAGS and fill in marks and contrast(fill, tokens["paper"]) < 3:
+            errs.append(f"{name} ({theme}) <{local(el.tag)}> mark {fill} on {tokens['paper']} is under 3:1")
     return errs
+
+
+# --- generated drawings: the benchmark ratio bars ------------------------------------------
+
+BENCHMARKS_MD = ROOT / "content" / "docs" / "benchmarks.md"
+RATIO_BARS = "benchmark-ratios"
+_RANGE = re.compile(r"([0-9.]+)× \(([0-9.]+)–([0-9.]+)×\)")
+_AWFY = re.compile(r"\|\s*Are We Fast Yet\s*\|\s*(Retired user instructions|Wall time)\s*\|\s*([0-9.]+)×\s*\|[^|]*\(([0-9.]+)×\)\s*\|[^|]*\(([0-9.]+)×\)\s*\|")
+
+
+def ratio_rows(md: str) -> list[tuple[str, tuple[float, float, float], tuple[float, float, float]]]:
+    """(label, instructions (median, low, high), wall time (median, low, high)) for each
+    Structures row and the AWFY suite, read from the Hirsel ÷ Rust tables in benchmarks.md."""
+    rows = []
+    for line in md.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) == 5 and (m1 := _RANGE.fullmatch(cells[3])) and (m2 := _RANGE.fullmatch(cells[4])):
+            label = cells[0].strip("`") if cells[0].startswith("`") else cells[0].lower()
+            rows.append((label, tuple(map(float, m1.groups())), tuple(map(float, m2.groups()))))
+    awfy = {m[1]: (float(m[2]), float(m[3]), float(m[4])) for m in _AWFY.finditer(md)}
+    if len(awfy) == 2:
+        rows.append(("awfy, 14 kernels", awfy["Retired user instructions"], awfy["Wall time"]))
+    if len(rows) != 7:
+        raise ValueError(f"benchmarks.md: expected 6 Structures rows and the AWFY pair, found {len(rows)} rows")
+    return rows
+
+
+def _f(x: float) -> str:
+    return f"{x:.1f}".rstrip("0").rstrip(".")
+
+
+def ratio_bars_svg(md: str, narrow: bool) -> str:
+    """Horizontal bars centred on 1.00x, one pair (instructions, wall time) per row, each
+    with a whisker over its range. Bars under 1.00x are moss (Hirsel ahead), over are umber."""
+    rows = ratio_rows(md)
+    lo, hi = 0.4, 1.6
+    if narrow:
+        W, x0, x1, vx, top, gh = 360, 52, 296, 356, 44, 58
+    else:
+        W, x0, x1, vx, top, gh = 760, 214, 662, 756, 44, 44
+    sx = lambda v: x0 + (min(max(v, lo), hi) - lo) / (hi - lo) * (x1 - x0)
+    c = sx(1.0)
+    H = top + gh * len(rows) + 34
+    out = [f'<svg xmlns="{SVG_NS}" viewBox="0 0 {W} {H}" width="{W}" height="{H}" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12" fill="currentColor">',
+           "<title>Median Hirsel to safe Rust ratios for retired instructions and wall time, per Structures row and for the AWFY kernels. "
+           "Bars left of 1.00x favour Hirsel; bars right of it favour Rust. Whiskers span each row's lowest and highest case.</title>",
+           f'<text x="{_f(c - 8)}" y="16" text-anchor="end">← Hirsel ahead</text>',
+           f'<text x="{_f(c + 8)}" y="16">Rust ahead →</text>']
+    for t in (0.5, 0.75, 1.0, 1.25, 1.5):
+        x = _f(sx(t))
+        out.append(f'<line x1="{x}" y1="{top - 14}" x2="{x}" y2="{H - 26}" stroke="currentColor" stroke-opacity="{0.6 if t == 1.0 else 0.15}" stroke-width="1"/>')
+        out.append(f'<text x="{x}" y="{H - 8}" text-anchor="middle" class="mute">{t:.2f}×</text>')
+    for i, (label, ins, wall) in enumerate(rows):
+        y = top + i * gh
+        if narrow:
+            out.append(f'<text x="0" y="{y + 2}">{label}</text>')
+            y += 14
+        else:
+            out.append(f'<text x="0" y="{y + 13}">{label}</text>')
+        for k, (name, (med, rlo, rhi)) in enumerate((("instr", ins), ("wall", wall))):
+            yy = y + 4 + k * 18
+            out.append(f'<text x="{x0 - 10}" y="{yy + 9}" text-anchor="end" class="mute">{name}</text>')
+            a, b = sorted((sx(med), c))
+            role = "moss" if med < 1 else "umber"
+            if b - a >= 0.5:
+                out.append(f'<rect x="{_f(a)}" y="{yy}" width="{_f(b - a)}" height="11" class="{role}"/>')
+            wl, wh, wy = _f(sx(rlo)), _f(sx(rhi)), _f(yy + 5.5)
+            out.append(f'<line x1="{wl}" y1="{wy}" x2="{wh}" y2="{wy}" stroke="currentColor" stroke-opacity="0.55" stroke-width="1"/>')
+            for wx in (wl, wh):
+                out.append(f'<line x1="{wx}" y1="{yy + 2}" x2="{wx}" y2="{yy + 9}" stroke="currentColor" stroke-opacity="0.55" stroke-width="1"/>')
+            out.append(f'<text x="{vx}" y="{yy + 9}" text-anchor="end">{med:.2f}×</text>')
+    out.append("</svg>")
+    return "\n".join(out) + "\n"
+
+
+def ratio_bars_sources(md: str | None = None) -> dict[str, str]:
+    """The ratio bars' committed sources, keyed by file name in content/diagrams/."""
+    md = BENCHMARKS_MD.read_text(encoding="utf-8") if md is None else md
+    return {f"{RATIO_BARS}.svg": ratio_bars_svg(md, False), f"{RATIO_BARS}.narrow.svg": ratio_bars_svg(md, True)}
+
+
+if __name__ == "__main__":
+    import sys
+
+    if sys.argv[1:] != ["--write-ratio-bars"]:
+        sys.exit("usage: site_diagrams.py --write-ratio-bars")
+    for fname, text in ratio_bars_sources().items():
+        (DIAGRAMS / fname).write_text(text, encoding="utf-8")
+        print(f"wrote content/diagrams/{fname}")

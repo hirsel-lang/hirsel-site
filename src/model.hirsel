@@ -479,7 +479,7 @@ pub type Xray: codec + shareable + send {
     // authority kinds no grant reaches, by rule over the grants
     refused: List[String],
     // Net Connect rules that reach past loopback
-    outbound: u64,
+    outbound: u32,
     deps: List[XrayDep],
     // the hirsel-site commit this build came from ("" when unknown)
     build: String,

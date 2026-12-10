@@ -1598,6 +1598,14 @@ def check_diagram_sources() -> list[str]:
         errs.extend(site_diagrams.source_problems(f"content/diagrams/{path.name}", path.read_text(encoding="utf-8")))
         if path.name.endswith(".narrow.svg") and not path.with_name(path.name.replace(".narrow.svg", ".svg")).is_file():
             errs.append(f"content/diagrams/{path.name}: no wide drawing beside it")
+    # The ratio bars are drawn from benchmarks.md's tables; a table edit must redraw them.
+    try:
+        for name, text in site_diagrams.ratio_bars_sources().items():
+            path = site_diagrams.DIAGRAMS / name
+            if not path.is_file() or path.read_text(encoding="utf-8") != text:
+                errs.append(f"content/diagrams/{name}: stale against content/docs/benchmarks.md; run tools/site_diagrams.py --write-ratio-bars")
+    except ValueError as e:
+        errs.append(str(e))
     return errs
 
 

@@ -8,6 +8,8 @@ The [Structures suite](https://github.com/hirsel-lang/hirsel/tree/main/bench/str
 
 Measured on Zen 5 (`boat-zen5-4300`, LLVM release backend) at commit [`0716aa78`](https://github.com/hirsel-lang/hirsel/commit/0716aa7830d1347404a96375eb90e6c91d9e8b55) on 2026-12-03, across all 30 cases, the median Hirsel/Rust ratio was **0.95×** (`0.954×`) for retired user instructions (`instructions:u` on gated 100,000-element operation loops) and **0.94×** (`0.943×`) for wall time at full workload size. Ratios below `1.00×` favour Hirsel; ratios above `1.00×` favour Rust.
 
+@diagram(benchmark-ratios "Median Hirsel ÷ safe Rust ratios from the Structures and AWFY tables on this page, centred on 1.00×. Moss bars favour Hirsel, umber bars favour Rust, and each whisker spans that row's lowest and highest case.")
+
 | Structure | Cases | Full size | Instructions median (range) | Wall time median (range) |
 | --- | ---: | ---: | ---: | ---: |
 | `hashmap` | 5 | 2,000,000 | 1.03× (0.87–1.18×) | 0.89× (0.78–1.11×) |

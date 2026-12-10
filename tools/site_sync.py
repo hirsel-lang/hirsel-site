@@ -94,7 +94,7 @@ def alt_file(alt: str) -> str:
 
 def llms_header(man: Manifest) -> str:
     guide_paths = {
-        "/docs/install/", "/docs/quickstart/", "/docs/language/", "/docs/cookbook/",
+        "/why/", "/docs/install/", "/docs/quickstart/", "/docs/with-agents/", "/docs/language/", "/docs/cookbook/",
         "/docs/places/", "/docs/place-store/", "/docs/fleet-and-scaling/", "/docs/deploy/",
         "/docs/testing-and-simulation/", "/docs/packages/", "/docs/foreign/", "/docs/std/", "/docs/spec/",
     }

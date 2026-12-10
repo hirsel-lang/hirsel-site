@@ -212,7 +212,7 @@ main.doc{
   flex:1 1 auto;min-width:0;max-width:1080px;
   margin:0 auto;padding:38px 44px 92px;
 }
-main.doc>:where(.hero-doc,.release-note,.code-block,.spec-grid,.hub-cards,.std-ops,.im,.source-drawer,.doc-footnote,.doc-pager,.doc-footer,h2,h3,h4,hr){
+main.doc>:where(.hero-doc,.release-note,.code-block,.spec-grid,.hub-cards,.std-ops,.im,.source-drawer,.doc-footnote,.doc-pager,.doc-footer,.fit-picker,.build-toggle,h2,h3,h4,hr){
   max-width:732px;
 }
 .hero-doc{
@@ -531,7 +531,7 @@ dialog.xray{width:min(680px,calc(100% - 32px));max-height:min(760px,calc(100% - 
 dialog.xray::backdrop{background:rgb(var(--shade-rgb) / .4)}
 .xray-top{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;
   background:var(--paper);border-bottom:1px solid var(--rule)}
-.xray-top h2{margin:0;font:400 var(--fs-lead)/1.2 var(--display);letter-spacing:-.02em;color:var(--ink)}
+.xray-top h2{margin:0;padding:0;border:0;font:400 var(--fs-lead)/1.2 var(--display);letter-spacing:-.02em;color:var(--ink)}
 .xray-x{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;border-radius:8px;color:var(--mute)}
 .xray-x:hover,.xray-x:focus-visible{color:var(--ink);background:rgb(var(--ink-rgb) / .06)}
 .xray-x svg{width:16px;height:16px}
@@ -540,7 +540,7 @@ dialog.xray section{padding:14px 18px;border-top:1px solid var(--rule)}
 dialog.xray .xray-card{border-top:0}
 dialog.xray h3{margin:0 0 8px;font:500 var(--fs-micro)/1.2 var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
 dialog.xray h3:not(:first-child){margin-top:14px}
-dialog.xray ul{list-style:none;margin:0;padding:0}
+dialog.xray ul{list-style:none;margin:0;padding:0;max-width:none}
 .xray-grants li,.xray-deps li{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:5px 0;border-bottom:1px solid var(--rule)}
 .xray-grants li:last-child,.xray-deps li:last-child{border-bottom:0}
 .xray-grants code,.xray-deps code{font:500 var(--fs-small)/1.4 var(--mono);color:var(--ink);min-width:9.5em}
@@ -1051,6 +1051,24 @@ main.doc .hist a.rec:hover{color:var(--red)}
 /* Datastar Rocket custom element hosts */
 hirsel-theme-toggle,hirsel-copy-button,hirsel-sidenote{display:contents}
 hirsel-code-tabs,hirsel-reading-check{display:block}
+/* the /why/ fit picker and the install page's build toggle: a pill tablist over one ruled verdict */
+.fit-picker{margin-top:48px;padding-top:4px}
+.fit-picker h2{margin-top:0}
+.fit-picker .fit-sub{margin:0 0 14px;color:var(--body-soft)}
+.build-toggle{margin:0 0 32px}
+:where(.fit-picker,.build-toggle) .ct-bar{display:flex;flex-wrap:wrap;gap:8px}
+:where(.fit-picker,.build-toggle) .ct-bar button{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--rule-strong);
+  font:500 var(--fs-ui)/1.2 var(--sans);color:var(--mute);text-align:left;transition:color var(--t-state) var(--ease),background-color var(--t-state) var(--ease),border-color var(--t-state) var(--ease)}
+:where(.fit-picker,.build-toggle) .ct-bar button:hover{color:var(--ink);border-color:var(--ink)}
+:where(.fit-picker,.build-toggle) .ct-bar button[aria-selected="true"]{background:var(--ink);border-color:var(--ink);color:var(--cream)}
+:where(.fit-picker,.build-toggle) .ct-panel{margin-top:14px;padding:16px 0 4px;border-top:1px solid var(--rule)}
+:where(.fit-picker,.build-toggle) .ct-panel:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+:where(.fit-picker,.build-toggle) .ct-panel p{margin:0 0 10px;max-width:var(--measure)}
+.fit-verdict{font:600 var(--fs-body)/1.4 var(--sans);color:var(--ink)}
+.fit-verdict.no{color:var(--red)}
+main.doc .fit-link a{font-weight:500;color:var(--ink);text-decoration:none;border-bottom:1.5px solid var(--rule-strong);padding-bottom:2px}
+main.doc .fit-link a:hover,main.doc .fit-link a:focus-visible{border-bottom-color:var(--ink)}
+@media (max-width:700px){:where(.fit-picker,.build-toggle) .ct-bar button{min-height:44px}}
 .ck-opt-btn{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;padding:8px 10px;border-radius:8px;border:1px solid var(--rule);background:var(--cream);color:var(--body);font:400 var(--fs-small)/1.45 var(--sans);transition:border-color var(--t-state) var(--ease),background-color var(--t-state) var(--ease)}
 .ck-opt-btn:hover,.ck-opt-btn:focus-visible{border-color:var(--ink);color:var(--ink)}
 .ck-opt-btn.picked{border-color:var(--ink);background:var(--paper);color:var(--ink)}

@@ -233,7 +233,9 @@ def publish(site: Path, tag: str, hirsel_repo: Path, server: Path | None, hirsel
     built_ref = json.loads((site / "search-index.json").read_text(encoding="utf-8"))["ref"]
     if built_ref != tag:
         sys.exit(f"docs_edition: {site} was built for {built_ref}, not {tag}")
-    routes = [page["route"] for page in data["doc_pages"] if page["route"] not in LIVE_GUIDES]
+    # Only the docs space is versioned; /why/ is a site page and stays live.
+    routes = [page["route"] for page in data["doc_pages"]
+              if page["route"].startswith("/docs/") and page["route"] not in LIVE_GUIDES]
     alternates = alternates_of((site / "_headers").read_text(encoding="utf-8"))
     m = url_map(tag, routes, alternates)
 

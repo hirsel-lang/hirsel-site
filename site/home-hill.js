@@ -3,6 +3,8 @@ const TRAILS = {
   stack: ['handler', 'places', 'store', 'reactive', 'durable', 'packing', 'fleet', 'simulation', 'packages'],
   language: ['safe', 'parallel', 'memory', 'bounded', 'deterministic', 'authority', 'local', 'fast'],
 };
+/* where each way in opens: the stack walk starts at the power cut, not the identity handler */
+const ENTRY = { stack: 'durable', language: TRAILS.language[0] };
 const TNAME = { stack: 'Stack', language: 'Language' };
 const VIEWS = ['hill', ...TRAILS.stack, ...TRAILS.language];
 const trailOf = v => TRAILS.stack.includes(v) ? 'stack' : TRAILS.language.includes(v) ? 'language' : null;
@@ -2615,7 +2617,7 @@ function setView(v, first, again) {
   arr = first && !reduced ? 0 : -1;
   /* first arrival on the hill: the bottom-left words come up with the flock, the name first, the way in last;
      the top bar is there from the first paint */
-  if (first && v === 'hill') textIn([...$('land').children], [8, 36, 42, 54], 0, 38);
+  if (first && v === 'hill') textIn([...$('land').children], [8, 36, 42, 54, 60], 0, 38);
   if (instant) { pan = panB; rb = rbB; strips = null; }
   else { plan(); if (panA !== panB || rbA !== rbB) makeStrips(); else strips = null; }
   if (reduced) still();
@@ -2925,7 +2927,7 @@ function renderDom(v, quiet) {
   document.documentElement.classList.toggle('walk-mode', !hill);
   document.body.classList.toggle('in-walk', !hill);
   $('wm').hidden = hill; $('idx').hidden = hill; $('land').hidden = !hill; $('hero').hidden = !hill; $('about').hidden = !hill;
-  if ($('proofs')) $('proofs').hidden = !hill;
+  for (const id of ['fences', 'agents', 'proofs']) if ($(id)) $(id).hidden = !hill;
   if ($('homeFooter')) $('homeFooter').hidden = !hill;
   $('panel').hidden = hill; $('bar').hidden = hill;
   if (!hill) layTrail(t);
@@ -2949,12 +2951,12 @@ function renderDom(v, quiet) {
 }
 const SHORT = { local: 'Content-addressed', authority: 'Authority' };
 /* walking: on along the trail, back to the hill from its first stop, and over to the other trail past its last */
-function nextOf(v) { const t = trailOf(v); if (!t) return TRAILS.stack[0]; const L = TRAILS[t], i = L.indexOf(v); return i < L.length - 1 ? L[i + 1] : TRAILS[otherTrail(t)][0]; }
+function nextOf(v) { const t = trailOf(v); if (!t) return ENTRY.stack; const L = TRAILS[t], i = L.indexOf(v); return i < L.length - 1 ? L[i + 1] : TRAILS[otherTrail(t)][0]; }
 function prevOf(v) { const t = trailOf(v); if (!t) return null; const L = TRAILS[t], i = L.indexOf(v); return i > 0 ? L[i - 1] : 'hill'; }
 function go(d) { const n = d > 0 ? nextOf(view) : prevOf(view); if (n) setView(n); }
 /* each trail remembers where you stood on it; switching trails goes back there */
 const lastStop = { stack: null, language: null };
-function walkTrail(t) { if (list.open) list.close(); setView(lastStop[t] || TRAILS[t][0]); }
+function walkTrail(t) { if (list.open) list.close(); setView(lastStop[t] || ENTRY[t]); }
 /* the header strip, the drawer and the ticks carry the trail you are on */
 let laid = '';
 function layTrail(t) {
@@ -2987,12 +2989,12 @@ addEventListener('resize', rebuild);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fontGen++; if (tr >= 1) rebuild(); else refit = true; });
 
 $('wm').addEventListener('click', () => setView('hill'));
-/* the cover's two ways in: each opens its trail at the first stop, and inks its trail on the hill while pointed at */
+/* the cover's two ways in: each opens its trail at its entry stop, and inks its trail on the hill while pointed at */
 for (const id of ['walkIn', 'walkLang']) {
   const b = $(id);
   if (!b) continue;
   const t = b.dataset.t, hi = on => { trailWant[t] = on ? 1 : 0; if (reduced) { trailHi[t] = trailWant[t]; if (view === 'hill') draw(); } };
-  b.addEventListener('click', () => { hi(false); setView(TRAILS[t][0]); });
+  b.addEventListener('click', () => { hi(false); setView(ENTRY[t]); });
   b.addEventListener('pointerenter', () => hi(true)); b.addEventListener('pointerleave', () => hi(false));
   b.addEventListener('focus', () => hi(true)); b.addEventListener('blur', () => hi(false));
 }

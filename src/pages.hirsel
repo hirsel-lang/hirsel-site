@@ -42,7 +42,7 @@ fn push_two_digits(mut out: String, n: u32) {
 const HOME_TITLE: String = "Hirsel | Good fences make fast systems"
 
 const HOME_DESCRIPTION: String =
-    "A vertically integrated programming system with one compiled language, explicit capabilities, and an embedded ACID store. It runs with no GC and deterministic testing, from a single binary to a distributed Fleet."
+    "Software rarely fails inside the boxes. It fails in the seams between them. Hirsel puts explicit capabilities, hard resource budgets, an ACID store, and deterministic crash testing into one GC-free compiled language."
 
 const PLACE_INTRO: String =
     "Write a standalone native CLI, a Wasm module, or a durable Place in the same language. A Place pairs typed tables, transactions, live queries, and scheduled jobs inside one compiled executable. Test it locally under simulated power cuts, then run it on your own servers or across a multi-node cluster without a separate database."
@@ -283,27 +283,26 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                             html.class(mut a, "actions")
                                         },
                                         fn(mut ac) {
-                                            html.a(
-                                                mut ac,
+                                            land_link(mut ac, "go-link", "/gallery/payment-ledger/", "Drop the reply ")
+                                            land_link(mut ac, "in-sec", "/docs/install/", "Run your first Place ")
+                                        },
+                                    )
+                                    html.p(
+                                        mut ln,
+                                        fn(mut a) {
+                                            html.class(mut a, "quiet")
+                                        },
+                                        fn(mut q) {
+                                            html.a_text(
+                                                mut q,
                                                 fn(mut a) {
-                                                    html.class(mut a, "go-link")
-                                                    blocks.set_href_safe(mut a, "/docs/install/")
+                                                    blocks.set_href_safe(mut a, "/why/")
                                                 },
-                                                fn(mut b) {
-                                                    html.text(mut b, "Get started ")
-                                                    html.span_text(
-                                                        mut b,
-                                                        fn(mut a) {
-                                                            html.toggle(mut a, AriaHidden, true)
-                                                        },
-                                                        "→",
-                                                    )
-                                                },
+                                                "Why Hirsel",
                                             )
-                                            html.button(
-                                                mut ac,
+                                            html.button_text(
+                                                mut q,
                                                 fn(mut a) {
-                                                    html.class(mut a, "in-sec")
                                                     blocks.set_id_safe(mut a, "walkIn")
                                                     html.button_type(mut a, Button)
                                                     html.data(
@@ -312,16 +311,7 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                                         "stack",
                                                     )
                                                 },
-                                                fn(mut b) {
-                                                    html.text(mut b, "Interactive tour ")
-                                                    html.span_text(
-                                                        mut b,
-                                                        fn(mut a) {
-                                                            html.toggle(mut a, AriaHidden, true)
-                                                        },
-                                                        "→",
-                                                    )
-                                                },
+                                                "Walk the hill",
                                             )
                                         },
                                     )
@@ -853,6 +843,8 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                         },
                     )
                     render_hero(mut root, data.home)
+                    render_home_fences(mut root)
+                    render_home_agents(mut root)
                     render_home_proofs(mut root)
                     render_home_about(mut root, data.home.stats)
                     html.div(
@@ -867,6 +859,26 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                     )
                     rocket.render_search_palette(mut root, data.quick_jumps, layout.index_url(data))
                 },
+            )
+        },
+    )
+}
+
+fn land_link(mut h: html.Writer, cls: String, href: String, label: String) {
+    html.a(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, cls)
+            blocks.set_href_safe(mut a, href)
+        },
+        fn(mut b) {
+            html.text(mut b, label)
+            html.span_text(
+                mut b,
+                fn(mut a) {
+                    html.toggle(mut a, AriaHidden, true)
+                },
+                "→",
             )
         },
     )
@@ -1174,6 +1186,223 @@ fn proof_card(mut h: html.Writer, badge: String, title: String, summary: String,
             )
             html.h3_text(mut c, html.plain, title)
             html.p_text(mut c, html.plain, summary)
+        },
+    )
+}
+
+// ---- The bridge: four compiler rules and the services they stand in for ---------------------
+fn fence_row(
+    mut h: html.Writer,
+    title: String,
+    rule: scoped fn(mut html.Writer),
+    replaces: String,
+) {
+    html.li(
+        mut h,
+        html.plain,
+        fn(mut li) {
+            html.h3_text(mut li, html.plain, title)
+            html.p(mut li, html.plain, rule)
+            html.p(
+                mut li,
+                fn(mut a) {
+                    html.class(mut a, "fence-in-place")
+                },
+                fn(mut p) {
+                    html.span_text(mut p, html.plain, "In place of ")
+                    html.text(mut p, replaces)
+                },
+            )
+        },
+    )
+}
+
+fn section_link(mut h: html.Writer, href: String, label: String) {
+    html.a(
+        mut h,
+        fn(mut a) {
+            blocks.set_href_safe(mut a, href)
+        },
+        fn(mut b) {
+            html.text(mut b, label)
+            html.span_text(
+                mut b,
+                fn(mut a) {
+                    html.toggle(mut a, AriaHidden, true)
+                },
+                " →",
+            )
+        },
+    )
+}
+
+fn render_home_fences(mut h: html.Writer) {
+    html.section(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "home-fences")
+            blocks.set_id_safe(mut a, "fences")
+            html.idref(mut a, Labelledby, option.unwrap(html.id(string.from("fencesTitle"))))
+        },
+        fn(mut sec) {
+            html.h2_text(
+                mut sec,
+                fn(mut a) {
+                    blocks.set_id_safe(mut a, "fencesTitle")
+                },
+                "Four compiler rules. Nine fewer services.",
+            )
+            html.p_text(
+                mut sec,
+                fn(mut a) {
+                    html.class(mut a, "home-fences-sub")
+                },
+                "Each rule is checked across the whole program, so the promise a service used to keep is kept by the build. Count the ones your application can drop; backups and host operations stay in the plan.",
+            )
+            html.ol(
+                mut sec,
+                fn(mut a) {
+                    html.class(mut a, "fence-rows")
+                },
+                fn(mut ol) {
+                    fence_row(
+                        mut ol,
+                        "Capabilities",
+                        fn(mut p) {
+                            html.text(
+                                mut p,
+                                "Code starts with zero ambient authority. A socket, file, secret or clock arrives as a parameter, and ",
+                            )
+                            html.code_text(mut p, html.plain, "hirsel audit --since")
+                            html.text(mut p, " shows any new authority an export reaches, with the call path.")
+                        },
+                        "an egress allowlist proxy",
+                    )
+                    fence_row(
+                        mut ol,
+                        "Budgets and no GC",
+                        fn(mut p) {
+                            html.code_text(mut p, html.plain, "bound steps")
+                            html.text(mut p, " and ")
+                            html.code_text(mut p, html.plain, "bound bytes")
+                            html.text(
+                                mut p,
+                                " cap work in process, and a runaway caller gets the fault back as a value. Ownership frees memory at a known point, with no collector.",
+                            )
+                        },
+                        "a plugin sandbox process and a watchdog that restarts runaway workers",
+                    )
+                    fence_row(
+                        mut ol,
+                        "Embedded ACID Store and live queries",
+                        fn(mut p) {
+                            html.text(
+                                mut p,
+                                "A handler commits a row and its request receipt in one transaction, and subscribers see the committed change. The tables live in the program.",
+                            )
+                        },
+                        "a database, a cache, an outbox relay, a message broker and a realtime fan-out server",
+                    )
+                    fence_row(
+                        mut ol,
+                        "Deterministic simulation",
+                        fn(mut p) {
+                            html.code_text(mut p, html.plain, "std.sim")
+                            html.text(
+                                mut p,
+                                " runs the production handler and Store on a simulated disk, cuts power at a seeded point, reopens and checks what the retry sees. The same seed replays the same failure.",
+                            )
+                        },
+                        "a fault-injection staging cluster",
+                    )
+                },
+            )
+            html.p(
+                mut sec,
+                fn(mut a) {
+                    html.class(mut a, "home-more")
+                },
+                fn(mut p) {
+                    section_link(mut p, "/why/", "Why Hirsel")
+                    section_link(mut p, "/why/#when-not-to-use-hirsel", "When not to use Hirsel")
+                },
+            )
+        },
+    )
+}
+
+// ---- Built for coding agents: discovery, references and the authority audit ------------------
+fn agent_row(mut h: html.Writer, cmd: String, body: String) {
+    html.li(
+        mut h,
+        html.plain,
+        fn(mut li) {
+            html.code_text(mut li, html.plain, cmd)
+            html.p_text(mut li, html.plain, body)
+        },
+    )
+}
+
+fn render_home_agents(mut h: html.Writer) {
+    html.section(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "home-agents")
+            blocks.set_id_safe(mut a, "agents")
+            html.idref(mut a, Labelledby, option.unwrap(html.id(string.from("agentsTitle"))))
+        },
+        fn(mut sec) {
+            html.h2_text(
+                mut sec,
+                fn(mut a) {
+                    blocks.set_id_safe(mut a, "agentsTitle")
+                },
+                "Code your agent can write, and your compiler can police.",
+            )
+            html.p_text(
+                mut sec,
+                fn(mut a) {
+                    html.class(mut a, "home-agents-sub")
+                },
+                "Signatures carry ownership, capabilities and waiting, so an agent reads one function to know what it may do. The checks it runs are the checks your review relies on.",
+            )
+            html.ul(
+                mut sec,
+                fn(mut a) {
+                    html.class(mut a, "agent-rows")
+                },
+                fn(mut ul) {
+                    agent_row(
+                        mut ul,
+                        "hirsel docs",
+                        "The signed offline reference for the installed compiler. The agent reads the rules it will be checked against, not a stale web copy.",
+                    )
+                    agent_row(
+                        mut ul,
+                        "hirsel search",
+                        "Find a library by what it does and the authority it needs, and read its exports before adding it. Ships on compiler main after v0.5.0-pre.",
+                    )
+                    agent_row(
+                        mut ul,
+                        "pkg.hirsel.ai/mcp",
+                        "The registry as an MCP server for Claude Code, Codex or Cursor: package cards, exports and authority ceilings.",
+                    )
+                    agent_row(
+                        mut ul,
+                        "hirsel audit --since",
+                        "Reports every new capability kind a change lets an export reach, with the call path, before a human reviews the diff.",
+                    )
+                },
+            )
+            html.p(
+                mut sec,
+                fn(mut a) {
+                    html.class(mut a, "home-more")
+                },
+                fn(mut p) {
+                    section_link(mut p, "/docs/with-agents/", "Build with your coding agent")
+                },
+            )
         },
     )
 }
@@ -1897,6 +2126,193 @@ fn crumb_trail(trail: List[model.CrumbLink]) -> List[model.CrumbLink] {
     take out
 }
 
+// ---- Doc-page widgets: the /why/ fit picker and the install page's build toggle -------------
+type FitCase {
+    id: String,
+    label: String,
+    verdict: String,
+    fits: bool,
+    body: String,
+    link: String,
+    href: String,
+}
+
+fn fit_cases() -> List[FitCase] {
+    [
+        FitCase(
+            id: "realtime",
+            label: "Stateful realtime SaaS",
+            verdict: "Strong fit",
+            fits: true,
+            body: "A Place keeps each tenant's or room's tables, live queries and request receipts in one compiled process. Subscribers see a committed write without a cache or broker in between.",
+            link: "Your first Place",
+            href: "/docs/places/",
+        ),
+        FitCase(
+            id: "ledger",
+            label: "Payments, ledgers, workflows",
+            verdict: "Strong fit",
+            fits: true,
+            body: "A posting and its request receipt commit in one transaction, so a retried request gets the original answer instead of a second charge. Calls to an outside processor still need a retry and reconciliation protocol with that processor.",
+            link: "Drop the reply in the payment ledger",
+            href: "/gallery/payment-ledger/",
+        ),
+        FitCase(
+            id: "sandbox",
+            label: "Plugin or AI-code sandbox",
+            verdict: "Strong fit",
+            fits: true,
+            body: "Guest code gets only the capabilities you pass it, and bound steps and bound bytes stop a runaway inside the host process. Brownout runs hostile bots beside honest ones and checks that the honest ones stay bit-for-bit identical.",
+            link: "Read the Brownout drill",
+            href: "/blog/brownout/",
+        ),
+        FitCase(
+            id: "density",
+            label: "High-density multi-tenant Places",
+            verdict: "Fit, on hosts you run",
+            fits: true,
+            body: "Several Places can share one process, and Fleet moves them between hosts when load shifts. You operate the Linux hosts with systemd and cgroup v2 yourself; there is no managed service yet.",
+            link: "Fleet and scaling",
+            href: "/docs/fleet-and-scaling/",
+        ),
+        FitCase(
+            id: "analytics",
+            label: "Ad-hoc SQL and BI analytics",
+            verdict: "Not a fit",
+            fits: false,
+            body: "Each Place has typed tables and secondary indexes, not arbitrary cross-tenant SQL, ad-hoc joins or BI connectors. Keep a relational or analytical database for that work and feed it from your Places.",
+            link: "What the Place Store does",
+            href: "/docs/place-store/",
+        ),
+        FitCase(
+            id: "ml",
+            label: "Python ML or Windows desktop",
+            verdict: "Not a fit",
+            fits: false,
+            body: "Hirsel does not wrap deep Python, JVM or C ecosystems such as ML training libraries, and it does not build native Windows binaries. Keep that stack where the cost of wrapping it outweighs a Place boundary.",
+            link: "Platforms and pre-1.0 status",
+            href: "/docs/status/",
+        ),
+    ]
+}
+
+fn render_fit_picker(mut h: html.Writer) {
+    let cases = fit_cases()
+    let mut tabs: List[rocket.CodeTab] = list.new()
+    for c in cases {
+        list.push(mut tabs, rocket.CodeTab(id: string.from(c.id), label: string.from(c.label), count: 0u32))
+    }
+    html.section(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "fit-picker")
+            html.idref(mut a, Labelledby, option.unwrap(html.id(string.from("should-you-use-hirsel"))))
+        },
+        fn(mut sec) {
+            html.h2_text(
+                mut sec,
+                fn(mut a) {
+                    blocks.set_id_safe(mut a, "should-you-use-hirsel")
+                },
+                "Should you use Hirsel?",
+            )
+            html.p_text(
+                mut sec,
+                fn(mut a) {
+                    html.class(mut a, "fit-sub")
+                },
+                "Pick the system closest to yours.",
+            )
+            rocket.render_tabs(
+                mut sec,
+                "System you are building",
+                "fit-",
+                tabs,
+                fn(mut pn, i) {
+                    let c = cases[i]
+                    html.p_text(
+                        mut pn,
+                        fn(mut a) {
+                            if c.fits {
+                                html.class(mut a, "fit-verdict")
+                            } else {
+                                html.class(mut a, "fit-verdict no")
+                            }
+                        },
+                        c.verdict,
+                    )
+                    html.p_text(mut pn, html.plain, c.body)
+                    html.p(
+                        mut pn,
+                        fn(mut a) {
+                            html.class(mut a, "fit-link")
+                        },
+                        fn(mut p) {
+                            section_link(mut p, c.href, c.link)
+                        },
+                    )
+                },
+                fn(mut f) {},
+            )
+        },
+    )
+}
+
+fn render_build_toggle(mut h: html.Writer) {
+    let tabs: List[rocket.CodeTab] = [
+        rocket.CodeTab(id: "hand", label: "Build by hand", count: 0u32),
+        rocket.CodeTab(id: "agent", label: "Build with your coding agent", count: 0u32),
+    ]
+    html.div(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "build-toggle")
+        },
+        fn(mut d) {
+            rocket.render_tabs(
+                mut d,
+                "How you will build",
+                "build-",
+                tabs,
+                fn(mut pn, i) {
+                    if i == 0u64 {
+                        html.p_text(
+                            mut pn,
+                            html.plain,
+                            "Install a toolchain with one of the methods below, then work through the Quickstart: a first program, a Place and its tests.",
+                        )
+                        html.p(
+                            mut pn,
+                            fn(mut a) {
+                                html.class(mut a, "fit-link")
+                            },
+                            fn(mut p) {
+                                section_link(mut p, "/docs/quickstart/", "Quickstart")
+                            },
+                        )
+                    } else {
+                        html.p_text(
+                            mut pn,
+                            html.plain,
+                            "Install a toolchain below, scaffold a Place, and give your agent an invariant it can test. The guide connects the registry MCP server and the agent index, then walks three starter specs.",
+                        )
+                        html.p(
+                            mut pn,
+                            fn(mut a) {
+                                html.class(mut a, "fit-link")
+                            },
+                            fn(mut p) {
+                                section_link(mut p, "/docs/with-agents/", "Build with your coding agent")
+                            },
+                        )
+                    }
+                },
+                fn(mut f) {},
+            )
+        },
+    )
+}
+
 /// One docs route from the manifest.
 pub fn render_doc_page(mut out: Bytes, data: model.SiteData, pos: u64) -> Result[(), html.Error] {
     let page = data.doc_pages[pos]
@@ -1906,7 +2322,7 @@ pub fn render_doc_page(mut out: Bytes, data: model.SiteData, pos: u64) -> Result
         title: take title,
         path: string.from(page.route),
         description: blocks.plain_text(page.lead),
-        nav_key: string.from(page.section),
+        nav_key: if page.route == "/why/" { string.from("why") } else { string.from("docs") },
         shell_mode: "sidebar",
         main_class: "",
         ref_name: string.from(data.ref_name),
@@ -1937,7 +2353,13 @@ pub fn render_doc_page(mut out: Bytes, data: model.SiteData, pos: u64) -> Result
                 if page.kind == "std" && page.route == "/docs/std/" {
                     render_std_index(mut b, data.std_page)
                 }
+                if page.route == "/docs/install/" {
+                    render_build_toggle(mut b)
+                }
                 blocks.render_blocks(mut b, page.blocks)
+                if page.route == "/why/" {
+                    render_fit_picker(mut b)
+                }
             }
             if let Some(ck) = page.check {
                 html.div(
@@ -3599,7 +4021,13 @@ fn receipt_row(mut h: html.Writer, label: String, value: String) {
 }
 
 /// The drawer's live receipts, patched into `#xray-live` by `GET /_xray/state`.
-pub fn render_xray_state(mut h: html.Writer, data: model.SiteData, uptime_ns: u64, files: u64) {
+pub fn render_xray_state(
+    mut h: html.Writer,
+    data: model.SiteData,
+    uptime_ns: u64,
+    files: u64,
+    release: String,
+) {
     html.dl(
         mut h,
         fn(mut a) {
@@ -3612,7 +4040,9 @@ pub fn render_xray_state(mut h: html.Writer, data: model.SiteData, uptime_ns: u6
             push_grouped(mut held, files)
             string.push(mut held, " files held in memory")
             receipt_row(mut dl, "Pre-rendered", held)
-            receipt_row(mut dl, "Release", data.releases.latest_tag)
+            if string.byte_len(release) > 0 {
+                receipt_row(mut dl, "Pre channel", release)
+            }
             let mut build = string.from("docs track ")
             string.push(mut build, data.ref_name)
             if string.byte_len(data.xray.build) > 0 {

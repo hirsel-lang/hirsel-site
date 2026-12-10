@@ -169,9 +169,9 @@ class SearchIndexLaws(unittest.TestCase):
         why_terms = " ".join(
             f"{title} {excerpt} {terms}".lower()
             for url, _anchor, title, excerpt, terms, *_ in self.entries
-            if url == "/docs/why/"
+            if url == "/why/"
         )
-        for name in ("spacetimedb", "unison", "foundationdb"):
+        for name in ("spacetimedb", "temporal", "convex"):
             with self.subTest(name=name):
                 self.assertIn(name, why_terms)
 

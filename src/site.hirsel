@@ -1007,7 +1007,7 @@ fn xray_state(
     scratch: Region,
     mut out: std.http.Responder,
     s: Site,
-) -> Result[std.http.Outcome, std.http.HandlerError] {
+) -> Result[std.http.Outcome, std.http.HandlerError] waits {
     let uptime_ns = match s.clock {
         Some(c) => host.mono_ns(c) - s.started_ns,
         None => 0u64,
@@ -1015,11 +1015,14 @@ fn xray_state(
     let files = map.len(s.files)
     match s.data {
         Some(d) => {
+            // The pre channel's verified tag from the live catalog, as on /releases/; empty
+            // when the catalog is unreachable, and the row is left out.
+            let selection = channel_selection(s.catalog, "/pre")
             let mut reply = datastar.elements_reply(
                 200u16,
                 datastar.patch_options(),
                 fn(mut h) {
-                    pages.render_xray_state(mut h, d, uptime_ns, files)
+                    pages.render_xray_state(mut h, d, uptime_ns, files, selection.latest_tag)
                 },
             )
                 ?=> map_patch_err

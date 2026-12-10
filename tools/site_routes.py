@@ -64,12 +64,13 @@ class Route:
 # release may not carry yet; flip them in the change that bumps the pin.
 GUIDES: tuple[Route, ...] = (
     Route("/docs/", "", "", "Start", 0, True, "site", "Overview", "site"),
-    Route("/docs/why/", "docs/WHY.md", "/docs/why.md", "Start", 1, False, "guide", "Why Hirsel"),
+    Route("/why/", "docs/WHY.md", "/docs/why.md", "Start", 1, False, "guide", "Why Hirsel"),
     Route("/docs/status/", "docs/STATUS.md", "/docs/status.md", "Start", 2, False, "guide", "Status"),
     Route("/docs/install/", "content/docs/install.md", "/docs/install.md", "Start", 3, True, "guide", "Install", "site"),
     Route("/docs/quickstart/", "docs/FIRST-DAY.md", "/docs/quickstart.md", "Start", 4, False, "guide", "Quickstart"),
-    Route("/docs/editors/", "docs/EDITORS.md", "/docs/editors.md", "Start", 5, False, "guide", "Editors"),
-    Route("/docs/faq/", "docs/FAQ.md", "/docs/faq.md", "Start", 6, False, "guide", "FAQ"),
+    Route("/docs/with-agents/", "docs/WITH-AGENTS.md", "/docs/with-agents.md", "Start", 5, False, "guide", "With your agent"),
+    Route("/docs/editors/", "docs/EDITORS.md", "/docs/editors.md", "Start", 6, False, "guide", "Editors"),
+    Route("/docs/faq/", "docs/FAQ.md", "/docs/faq.md", "Start", 7, False, "guide", "FAQ"),
     Route("/docs/language/", "docs/PRIMER.md", "/primer.md", "Build", 10, True, "guide", "Language"),
     Route("/docs/cookbook/", "docs/COOKBOOK.md", "/cookbook.md", "Build", 11, True, "guide", "Cookbook"),
     Route("/docs/places/", "docs/PLACES.md", "/docs/places.md", "Build", 12, False, "guide", "Places"),

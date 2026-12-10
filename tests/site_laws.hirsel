@@ -259,7 +259,7 @@ fn sample_site_data() -> model.SiteData {
                 model.XrayGrant(kind: "Clock", detail: "monotonic and wall time"),
             ],
             refused: ["Outbound Internet", "Subprocess Exec"],
-            outbound: 0u64,
+            outbound: 0u32,
             deps: [
                 model.XrayDep(
                     name: "hirsel.ai/html@2",
@@ -932,7 +932,7 @@ fn law_xray(files: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> Result[(
         || !has(state, "cache-control: no-store")
         || !string.contains(state_text, "id=\"xray-live\"")
         || !string.contains(state_text, held_text)
-        || !string.contains(state_text, "v0.4.2-pre") {
+        || string.contains(state_text, "v0.4.2-pre") {
         fail("GET /_xray/state")
     }
     let _ = task.cancel_join(take server)

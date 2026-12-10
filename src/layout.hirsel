@@ -162,13 +162,12 @@ fn nav_link(mut h: html.Writer, key: String, active_key: String, href: String, l
 // The one primary link set every hirsel.ai page renders; the registry's site_header
 // mirrors it.
 pub fn site_nav_links(mut nv: html.Writer, active_key: String) {
+    nav_link(mut nv, "why", active_key, "/why/", "Why")
     nav_link(mut nv, "docs", active_key, "/docs/", "Docs")
-    nav_link(mut nv, "std", active_key, "/docs/std/", "Std")
-    nav_link(mut nv, "spec", active_key, "/docs/spec/", "Spec")
     nav_link(mut nv, "packages", active_key, "https://pkg.hirsel.ai", "Packages")
     nav_link(mut nv, "gallery", active_key, "/gallery/", "Gallery")
-    nav_link(mut nv, "releases", active_key, "/releases/", "Releases")
     nav_link(mut nv, "blog", active_key, "/blog/", "Blog")
+    nav_link(mut nv, "releases", active_key, "/releases/", "Releases")
 }
 
 pub fn render_top_header(mut h: html.Writer, active_key: String) {
@@ -579,7 +578,7 @@ fn render_xray(mut h: html.Writer, x: model.Xray) {
             let mut line = string.from(" served by hirsel · ")
             string.push_u64(mut line, list.len(x.grants))
             string.push(mut line, " grants · ")
-            string.push_u64(mut line, x.outbound)
+            string.push_u64(mut line, int.widen(x.outbound))
             string.push(mut line, " outbound net · inspect ↗")
             html.text(mut b, line)
         },
@@ -828,9 +827,8 @@ fn render_mobile_site_group(mut s: html.Writer, active_key: String) {
                 },
                 fn(mut ul) {
                     mobile_site_link(mut ul, "home", active_key, "/", "Home")
+                    mobile_site_link(mut ul, "why", active_key, "/why/", "Why")
                     mobile_site_link(mut ul, "docs", active_key, "/docs/", "Docs")
-                    mobile_site_link(mut ul, "std", active_key, "/docs/std/", "Std")
-                    mobile_site_link(mut ul, "spec", active_key, "/docs/spec/", "Spec")
                     mobile_site_link(
                         mut ul,
                         "packages",
@@ -839,8 +837,8 @@ fn render_mobile_site_group(mut s: html.Writer, active_key: String) {
                         "Packages",
                     )
                     mobile_site_link(mut ul, "gallery", active_key, "/gallery/", "Gallery")
-                    mobile_site_link(mut ul, "releases", active_key, "/releases/", "Releases")
                     mobile_site_link(mut ul, "blog", active_key, "/blog/", "Blog")
+                    mobile_site_link(mut ul, "releases", active_key, "/releases/", "Releases")
                 },
             )
         },
