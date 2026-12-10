@@ -74,34 +74,36 @@ pub type Site: shareable + send {
 /// Where a request path leads.
 pub type Resolved = Serve(String) | Redirect(String) | Missing | Refused
 
-/// The media type of a file, by its extension (deduplicated via `std.path.extension`).
+/// The media type of a file, with the site's charset and extension policy.
 pub fn media_type(path: String) -> String {
     let Some(ext) = std.path.extension(path) else {
         return string.from("application/octet-stream")
     }
-    let types = [
-        ("html", "text/html; charset=utf-8"),
-        ("css", "text/css; charset=utf-8"),
-        ("js", "text/javascript; charset=utf-8"),
-        ("json", "application/json"),
-        ("wasm", "application/wasm"),
-        ("svg", "image/svg+xml"),
-        ("png", "image/png"),
-        ("webp", "image/webp"),
-        ("ico", "image/x-icon"),
-        ("woff2", "font/woff2"),
-        ("txt", "text/plain; charset=utf-8"),
-        ("md", "text/markdown; charset=utf-8"),
-        ("xml", "application/xml; charset=utf-8"),
-        ("sh", "application/x-sh"),
-        ("ts", "text/plain; charset=utf-8"),
-    ]
-    for (extension, media) in types {
-        if ext == extension {
-            return string.from(media)
-        }
+    let media = match ext {
+        "html"
+            | "css"
+            | "js"
+            | "json"
+            | "wasm"
+            | "svg"
+            | "png"
+            | "webp"
+            | "ico"
+            | "woff2"
+            | "txt"
+            | "md"
+            | "xml"
+            | "sh" => mime.for_extension(ext),
+        "ts" => mime.for_extension("txt"),
+        _ => None,
     }
-    string.from("application/octet-stream")
+    let Some(take media) = take media else {
+        return string.from("application/octet-stream")
+    }
+    if string.starts_with(media, "text/") || media == "application/xml" {
+        return "\(media); charset=utf-8"
+    }
+    take media
 }
 
 /// Whether text matches pattern, where each `*` matches any run of bytes, `/` included.
