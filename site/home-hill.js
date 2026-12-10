@@ -2613,6 +2613,9 @@ function setView(v, first, again) {
   panA = pan; rbA = rb; panB = scene.g.pTo; rbB = scene.g.rTo;
   sT = first ? (scene.start || 0) : 0; tr = trR = instant ? 1 : 0; TRn = walkLen(from, v);
   arr = first && !reduced ? 0 : -1;
+  /* first arrival on the hill: the bottom-left words come up with the flock, the name first, the way in last;
+     the top bar is there from the first paint */
+  if (first && v === 'hill') textIn([...$('land').children], [8, 36, 42, 54], 0, 38);
   if (instant) { pan = panB; rb = rbB; strips = null; }
   else { plan(); if (panA !== panB || rbA !== rbB) makeStrips(); else strips = null; }
   if (reduced) still();
@@ -2939,9 +2942,9 @@ function renderDom(v, quiet) {
   $('det').hidden = !REPLAYS[v] || reduced;
   paintMarks();
   if (quiet) return;
-  /* the headline, the header and every way onward show at once, so nobody waits to move on;
-     only a stop's own title and reading rise in behind the walk */
-  if (hill) textIn([], 0, 0);
+  /* the top bar and every way onward in it show at once; the hill's bottom-left words and
+     a stop's own title and reading rise in */
+  if (hill) textIn([...$('land').children], 12, 4);
   else textIn([$('pTitle'), $('slot')], 12, 4);
 }
 const SHORT = { local: 'Content-addressed', authority: 'Authority' };
