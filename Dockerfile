@@ -8,6 +8,8 @@
 ARG HIRSEL_VERSION=0.5.0-pre
 ARG HIRSEL_DOCS_REF=main
 ARG HIRSEL_DOCS_SHA=""
+# The hirsel-site commit, shown on the footer's "Inspect this server" card.
+ARG SITE_SHA=""
 
 # ---- The installer, independently pinned to its published release -----------------------
 FROM python:3.12-slim-bookworm AS installer
@@ -41,6 +43,7 @@ COPY --from=toolchain-download /opt/hirsel/ /
 FROM debian:bookworm-slim AS site
 ARG HIRSEL_DOCS_REF
 ARG HIRSEL_DOCS_SHA
+ARG SITE_SHA
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates git gcc libc6-dev python3 python3-cryptography python3-pip \
     && rm -rf /var/lib/apt/lists/* \
@@ -51,6 +54,7 @@ RUN test -n "${HIRSEL_DOCS_REF}" \
     && printf 'docs-ref=%s docs-sha=%s\n' "${HIRSEL_DOCS_REF}" "${HIRSEL_DOCS_SHA}" \
     && git clone --quiet --depth 1 --branch "${HIRSEL_DOCS_REF}" https://github.com/hirsel-lang/hirsel /src/hirsel
 WORKDIR /work
+COPY hirsel.hcfg hirsel.lock ./
 COPY tools/ tools/
 COPY releases/ releases/
 COPY site/ site/
@@ -61,7 +65,7 @@ COPY examples/hero/ examples/hero/
 COPY tests/test_site_search.py tests/test_site_cli.py tests/test_install_matrix.py tests/test_live_catalog.py tests/
 COPY tests/release-catalog/ tests/release-catalog/
 COPY --from=installer /installer/install.sh /installer/install.sh
-ENV HIRSEL_REPO=/src/hirsel HIRSEL=/opt/hirsel/hirsel
+ENV HIRSEL_REPO=/src/hirsel HIRSEL=/opt/hirsel/hirsel SITE_SHA=${SITE_SHA}
 RUN python3 tools/build_site.py --release-tag "${HIRSEL_DOCS_REF}" --installer /installer/install.sh --out /out/_site \
     && SITE_DIR=/out/_site RELEASE_TAG="${HIRSEL_DOCS_REF}" python3 -m unittest tests/test_site_search.py tests/test_site_cli.py tests/test_install_matrix.py tests/test_live_catalog.py
 

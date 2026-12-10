@@ -67,6 +67,9 @@ pub type Site: shareable + send {
     rules: List[Rule],
     data: Option[model.SiteData],
     catalog: Option[CatalogConnection],
+    // the clock the server started on and when, for the X-Ray drawer's uptime receipt
+    clock: Option[Clock],
+    started_ns: u64,
     // the styled 404 page, served for every Missing path
     not_found: Arc[Bytes]
 }
@@ -242,6 +245,10 @@ pub fn resolve(site: Site, segments: List[String], trailing: bool) -> Resolved {
     let mut key = string.new()
     string.join(mut key, parts, "/")
     let count = list.len(parts)
+    // Why Hirsel moved out of the docs to /why/; the old address keeps working.
+    if (key == "docs/why" || key == "docs/why/index.html") && map.contains(site.files, "why/index.html") {
+        return Redirect(string.from("/why/"))
+    }
     if option.is_some(site.data) {
         if key == "releases" {
             return if trailing {
@@ -414,6 +421,8 @@ pub fn load(root: Dir) -> Result[Site, String] waits {
         rules: take rules,
         data: take site_data,
         catalog: None,
+        clock: None,
+        started_ns: 0u64,
         not_found: arc.new(take not_found),
     ))
 }
@@ -960,6 +969,106 @@ fn ds_theme(
     Ok(Reply(take reply))
 }
 
+/// The step budget the X-Ray probe runs its runaway loop under.
+pub const PROBE_STEPS: u64 = 1000u64
+
+/// Counts toward a limit no request reaches: only the step bound around it can stop it.
+fn runaway(limit: u64) -> u64 {
+    let mut i: u64 = 0
+    while i < limit {
+        i += 1
+    }
+    i
+}
+
+/// Runs a runaway loop inside `isolate` under a `bound steps` fence. The bound that runs out
+/// catches its own `OutOfTime` (no `isolate` inside it can), so the request survives and the
+/// fault comes back as a value.
+pub fn trip_fence(budget: u64) -> Result[u64, OutOfTime] {
+    bound steps budget {
+        match isolate(fn() -> u64 {
+            runaway(18446744073709551615u64)
+        }) {
+            Ok(Ok(i)) => i,
+            _ => 0u64,
+        }
+    }
+}
+
+fn now_ns(s: Site) -> u64 {
+    match s.clock {
+        Some(c) => host.mono_ns(c),
+        None => 0u64,
+    }
+}
+
+fn xray_state(
+    req: std.http.Request,
+    scratch: Region,
+    mut out: std.http.Responder,
+    s: Site,
+) -> Result[std.http.Outcome, std.http.HandlerError] {
+    let uptime_ns = match s.clock {
+        Some(c) => host.mono_ns(c) - s.started_ns,
+        None => 0u64,
+    }
+    let files = map.len(s.files)
+    match s.data {
+        Some(d) => {
+            let mut reply = datastar.elements_reply(
+                200u16,
+                datastar.patch_options(),
+                fn(mut h) {
+                    pages.render_xray_state(mut h, d, uptime_ns, files)
+                },
+            )
+                ?=> map_patch_err
+            set_field(mut reply, "Cache-Control", "no-store")?
+            set_field(mut reply, "X-Content-Type-Options", "nosniff")?
+            set_field(mut reply, "Content-Security-Policy", API_CSP)?
+            Ok(Reply(take reply))
+        },
+        None => Ok(Reply(plain(404, "no site data\n")?)),
+    }
+}
+
+fn xray_probe(
+    req: std.http.Request,
+    scratch: Region,
+    mut out: std.http.Responder,
+    s: Site,
+) -> Result[std.http.Outcome, std.http.HandlerError] {
+    let started = now_ns(s)
+    let tripped = trip_fence(PROBE_STEPS)
+    let elapsed_ns = now_ns(s) - started
+    let receipt = match tripped {
+        Error(OutOfTime(steps: n, ..)) => pages.ProbeReceipt(
+            tripped: true,
+            steps: n,
+            budget: PROBE_STEPS,
+            elapsed_ns: elapsed_ns,
+        ),
+        Ok(n) => pages.ProbeReceipt(
+            tripped: false,
+            steps: n,
+            budget: PROBE_STEPS,
+            elapsed_ns: elapsed_ns,
+        ),
+    }
+    let mut reply = datastar.elements_reply(
+        200u16,
+        datastar.patch_options(),
+        fn(mut h) {
+            pages.render_xray_probe(mut h, receipt)
+        },
+    )
+        ?=> map_patch_err
+    set_field(mut reply, "Cache-Control", "no-store")?
+    set_field(mut reply, "X-Content-Type-Options", "nosniff")?
+    set_field(mut reply, "Content-Security-Policy", API_CSP)?
+    Ok(Reply(take reply))
+}
+
 /// The route table: `/healthz`, self-hosted Datastar Rocket v1.0.5 modules, one-shot Datastar
 /// SSE endpoints, and every page/asset of the site.
 pub fn routes() -> Option[std.router.Router[Site]] {
@@ -989,6 +1098,12 @@ pub fn routes() -> Option[std.router.Router[Site]] {
         return None
     }
     if let Error(_) = std.router.add(mut b, "GET", "/_ds/theme", std.router.raw(ds_theme)) {
+        return None
+    }
+    if let Error(_) = std.router.add(mut b, "GET", "/_xray/state", std.router.raw(xray_state)) {
+        return None
+    }
+    if let Error(_) = std.router.add(mut b, "GET", "/_xray/probe", std.router.raw(xray_probe)) {
         return None
     }
     if let Error(_) = std.router.add(mut b, "GET", "/", std.router.raw(page)) {

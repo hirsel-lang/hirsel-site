@@ -425,7 +425,7 @@ fn render_pager(mut h: html.Writer, prev: Option[PagerLink], next: Option[PagerL
     )
 }
 
-pub fn render_footer(mut h: html.Writer, ref_name: String) {
+pub fn render_footer(mut h: html.Writer, ref_name: String, xray: model.Xray) {
     html.footer(
         mut h,
         fn(mut a) {
@@ -533,6 +533,247 @@ pub fn render_footer(mut h: html.Writer, ref_name: String) {
                                 "X",
                             )
                         },
+                    )
+                },
+            )
+            render_xray(mut ft, xray)
+        },
+    )
+}
+
+const CLICK: html.Name = option.unwrap(html.name("click"))
+
+const ARIA_HASPOPUP: html.Name = option.unwrap(html.name("haspopup"))
+
+const ARIA_LIVE: html.Name = option.unwrap(html.name("live"))
+
+const ROLE_STATUS: html.Name = option.unwrap(html.name("status"))
+
+/// The X-Ray chip and drawer: the authority this server was granted, read from hirsel.hcfg at
+/// build time (tools/site_xray.py), with live receipts and a step-fence probe streamed over SSE.
+fn render_xray(mut h: html.Writer, x: model.Xray) {
+    html.button(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "xray-chip")
+            html.button_type(mut a, Button)
+            html.aria(mut a, ARIA_HASPOPUP, "dialog")
+            html.idref(mut a, AriaControls, option.unwrap(html.id(string.from("xray"))))
+            datastar.on(
+                mut a,
+                CLICK,
+                fn(mut e) {
+                    html.js(mut e, b"document.getElementById('xray').showModal(); @get('/_xray/state')")
+                },
+            )
+        },
+        fn(mut b) {
+            html.span_text(
+                mut b,
+                fn(mut a) {
+                    html.class(mut a, "xray-dot")
+                    html.toggle(mut a, AriaHidden, true)
+                },
+                "●",
+            )
+            let mut line = string.from(" served by hirsel · ")
+            string.push_u64(mut line, list.len(x.grants))
+            string.push(mut line, " grants · ")
+            string.push_u64(mut line, x.outbound)
+            string.push(mut line, " outbound net · inspect ↗")
+            html.text(mut b, line)
+        },
+    )
+    html.dialog(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "xray")
+            blocks.set_id_safe(mut a, "xray")
+            html.idref(mut a, Labelledby, option.unwrap(html.id(string.from("xrayT"))))
+        },
+        fn(mut d) {
+            html.div(
+                mut d,
+                fn(mut a) {
+                    html.class(mut a, "xray-top")
+                },
+                fn(mut tp) {
+                    html.h2_text(
+                        mut tp,
+                        fn(mut a) {
+                            blocks.set_id_safe(mut a, "xrayT")
+                        },
+                        "X-Ray: the program serving this page",
+                    )
+                    html.button(
+                        mut tp,
+                        fn(mut a) {
+                            html.class(mut a, "xray-x")
+                            html.button_type(mut a, Button)
+                            html.aria(mut a, ARIA_LABEL, "Close")
+                            datastar.on(
+                                mut a,
+                                CLICK,
+                                fn(mut e) {
+                                    html.js(mut e, b"document.getElementById('xray').close()")
+                                },
+                            )
+                        },
+                        fn(mut b) {
+                            icons.close_icon(mut b)
+                        },
+                    )
+                },
+            )
+            html.p_text(
+                mut d,
+                fn(mut a) {
+                    html.class(mut a, "xray-lede")
+                },
+                "hirsel.ai is a compiled Hirsel server. This card is its authority, read from hirsel.hcfg when the site was built. Anything not granted here does not compile into a call.",
+            )
+            html.section(
+                mut d,
+                fn(mut a) {
+                    html.class(mut a, "xray-card")
+                },
+                fn(mut c) {
+                    html.h3_text(mut c, html.plain, "Granted")
+                    html.ul(
+                        mut c,
+                        fn(mut a) {
+                            html.class(mut a, "xray-grants")
+                        },
+                        fn(mut ul) {
+                            for g in x.grants {
+                                html.li(
+                                    mut ul,
+                                    html.plain,
+                                    fn(mut li) {
+                                        html.code_text(mut li, html.plain, g.kind)
+                                        html.span_text(mut li, html.plain, g.detail)
+                                    },
+                                )
+                            }
+                        },
+                    )
+                    html.h3_text(mut c, html.plain, "Refused")
+                    html.ul(
+                        mut c,
+                        fn(mut a) {
+                            html.class(mut a, "xray-refused")
+                        },
+                        fn(mut ul) {
+                            for r in x.refused {
+                                html.li_text(mut ul, html.plain, r)
+                            }
+                        },
+                    )
+                    html.h3_text(mut c, html.plain, "Pure dependencies")
+                    html.ul(
+                        mut c,
+                        fn(mut a) {
+                            html.class(mut a, "xray-deps")
+                        },
+                        fn(mut ul) {
+                            for dep in x.deps {
+                                html.li(
+                                    mut ul,
+                                    html.plain,
+                                    fn(mut li) {
+                                        html.code_text(mut li, html.plain, dep.name)
+                                        html.span_text(mut li, html.plain, dep.version)
+                                        if list.len(dep.authority) == 0 {
+                                            html.span_text(mut li, html.plain, "no authority")
+                                        } else {
+                                            let mut auth = string.new()
+                                            for k in dep.authority {
+                                                if string.byte_len(auth) > 0 {
+                                                    string.push(mut auth, ", ")
+                                                }
+                                                string.push(mut auth, k)
+                                            }
+                                            html.span_text(mut li, html.plain, auth)
+                                        }
+                                        if string.byte_len(dep.root) > 19 {
+                                            html.code_text(
+                                                mut li,
+                                                fn(mut a) {
+                                                    html.class(mut a, "xray-root")
+                                                    html.attr(mut a, Title, dep.root)
+                                                },
+                                                string.from(string.slice(dep.root, 0u64, 19u64)),
+                                            )
+                                        }
+                                    },
+                                )
+                            }
+                        },
+                    )
+                },
+            )
+            html.section(
+                mut d,
+                fn(mut a) {
+                    html.class(mut a, "xray-live")
+                },
+                fn(mut c) {
+                    html.h3_text(mut c, html.plain, "Live receipts")
+                    html.dl(
+                        mut c,
+                        fn(mut a) {
+                            html.class(mut a, "xray-receipts")
+                            blocks.set_id_safe(mut a, "xray-live")
+                        },
+                        fn(mut dl) {
+                            html.div(
+                                mut dl,
+                                html.plain,
+                                fn(mut r) {
+                                    html.dt_text(mut r, html.plain, "Uptime")
+                                    html.dd_text(mut r, html.plain, "asking the server…")
+                                },
+                            )
+                        },
+                    )
+                },
+            )
+            html.section(
+                mut d,
+                fn(mut a) {
+                    html.class(mut a, "xray-probe-box")
+                },
+                fn(mut c) {
+                    html.h3_text(mut c, html.plain, "Probe")
+                    html.p_text(
+                        mut c,
+                        html.plain,
+                        "The server runs a loop that never ends inside bound steps 1000, catches the fault and sends back the receipt. Nothing restarts.",
+                    )
+                    html.button_text(
+                        mut c,
+                        fn(mut a) {
+                            html.class(mut a, "xray-trip")
+                            html.button_type(mut a, Button)
+                            datastar.on(
+                                mut a,
+                                CLICK,
+                                fn(mut e) {
+                                    html.js(mut e, b"@get('/_xray/probe')")
+                                },
+                            )
+                        },
+                        "Trip a 1,000-step fence on this server",
+                    )
+                    html.div(
+                        mut c,
+                        fn(mut a) {
+                            html.class(mut a, "xray-probe")
+                            blocks.set_id_safe(mut a, "xray-probe")
+                            html.role(mut a, ROLE_STATUS)
+                            html.aria(mut a, ARIA_LIVE, "polite")
+                        },
+                        html.empty,
                     )
                 },
             )
@@ -1080,7 +1321,7 @@ pub fn render_shell(
                                     },
                                     fn(mut re) {
                                         render_pager(mut re, chrome.prev, chrome.next)
-                                        render_footer(mut re, chrome.ref_name)
+                                        render_footer(mut re, chrome.ref_name, data.xray)
                                     },
                                 )
                             },
@@ -1127,7 +1368,7 @@ pub fn render_shell(
                                         )
                                         body(mut m)
                                         render_pager(mut m, chrome.prev, chrome.next)
-                                        render_footer(mut m, chrome.ref_name)
+                                        render_footer(mut m, chrome.ref_name, data.xray)
                                     },
                                 )
                             },

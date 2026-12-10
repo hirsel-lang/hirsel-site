@@ -862,7 +862,7 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                             blocks.set_id_safe(mut a, "homeFooter")
                         },
                         fn(mut hf) {
-                            layout.render_footer(mut hf, data.ref_name)
+                            layout.render_footer(mut hf, data.ref_name, data.xray)
                         },
                     )
                     rocket.render_search_palette(mut root, data.quick_jumps, layout.index_url(data))
@@ -3535,6 +3535,148 @@ pub fn render_check_feedback(mut h: html.Writer, data: model.SiteData, qid: Stri
                 },
             )
             blocks.render_inlines(mut d, opt.why)
+        },
+    )
+}
+
+// ---- "Inspect this server": the X-Ray drawer's live fragments (GET /_xray/*) -----------------
+/// What the X-Ray probe saw: whether the step fence tripped, and the step count the
+/// `OutOfTime` record carried.
+pub type ProbeReceipt {
+    tripped: bool,
+    steps: u64,
+    budget: u64,
+    elapsed_ns: u64,
+}
+
+/// `n` with a comma between each group of three digits.
+pub fn push_grouped(mut out: String, n: u64) {
+    let mut digits = string.new()
+    string.push_u64(mut digits, n)
+    let len = string.byte_len(digits)
+    for i in 0u64 .. len {
+        if i > 0 && (len - i) % 3 == 0 {
+            string.push(mut out, ",")
+        }
+        string.push(mut out, string.slice(digits, i, i + 1))
+    }
+}
+
+/// An uptime as days, hours, minutes and seconds, largest unit first, zero units left out.
+pub fn uptime_text(ns: u64) -> String {
+    let total = ns / 1000000000u64
+    let days = total / 86400u64
+    let hours = (total % 86400u64) / 3600u64
+    let minutes = (total % 3600u64) / 60u64
+    let seconds = total % 60u64
+    let mut out = string.new()
+    if days > 0 {
+        string.push_u64(mut out, days)
+        string.push(mut out, " d ")
+    }
+    if days > 0 || hours > 0 {
+        string.push_u64(mut out, hours)
+        string.push(mut out, " h ")
+    }
+    if days > 0 || hours > 0 || minutes > 0 {
+        string.push_u64(mut out, minutes)
+        string.push(mut out, " min ")
+    }
+    string.push_u64(mut out, seconds)
+    string.push(mut out, " s")
+    take out
+}
+
+fn receipt_row(mut h: html.Writer, label: String, value: String) {
+    html.div(
+        mut h,
+        html.plain,
+        fn(mut d) {
+            html.dt_text(mut d, html.plain, label)
+            html.dd_text(mut d, html.plain, value)
+        },
+    )
+}
+
+/// The drawer's live receipts, patched into `#xray-live` by `GET /_xray/state`.
+pub fn render_xray_state(mut h: html.Writer, data: model.SiteData, uptime_ns: u64, files: u64) {
+    html.dl(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "xray-receipts")
+            blocks.set_id_safe(mut a, "xray-live")
+        },
+        fn(mut dl) {
+            receipt_row(mut dl, "Uptime", uptime_text(uptime_ns))
+            let mut held = string.new()
+            push_grouped(mut held, files)
+            string.push(mut held, " files held in memory")
+            receipt_row(mut dl, "Pre-rendered", held)
+            receipt_row(mut dl, "Release", data.releases.latest_tag)
+            let mut build = string.from("docs track ")
+            string.push(mut build, data.ref_name)
+            if string.byte_len(data.xray.build) > 0 {
+                string.push(mut build, " · site ")
+                string.push(mut build, data.xray.build)
+            }
+            receipt_row(mut dl, "Build", build)
+        },
+    )
+}
+
+/// The probe's fault receipt, patched into `#xray-probe` by `GET /_xray/probe`.
+pub fn render_xray_probe(mut h: html.Writer, r: ProbeReceipt) {
+    html.div(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "xray-probe")
+            blocks.set_id_safe(mut a, "xray-probe")
+            html.role(mut a, ROLE_STATUS)
+            html.aria(mut a, ARIA_LIVE, "polite")
+            let mut steps = string.new()
+            string.push_u64(mut steps, r.steps)
+            html.data(mut a, option.unwrap(html.name("steps")), steps)
+        },
+        fn(mut d) {
+            let mut micros = string.new()
+            push_grouped(mut micros, r.elapsed_ns / 1000u64)
+            let mut steps = string.new()
+            push_grouped(mut steps, r.steps)
+            if r.tripped {
+                html.p(
+                    mut d,
+                    fn(mut a) {
+                        html.class(mut a, "xray-fault")
+                    },
+                    fn(mut p) {
+                        html.code_text(mut p, html.plain, "Error(OutOfTime)")
+                        html.text(mut p, " caught after ")
+                        html.text(mut p, steps)
+                        html.text(mut p, " steps, in ")
+                        html.text(mut p, micros)
+                        html.text(mut p, " µs.")
+                    },
+                )
+                html.p_text(
+                    mut d,
+                    fn(mut a) {
+                        html.class(mut a, "xray-note")
+                    },
+                    "The loop asked for 18,446,744,073,709,551,615 iterations inside isolate. The bound stopped it, returned the fault as a value, and this server kept serving.",
+                )
+            } else {
+                html.p(
+                    mut d,
+                    fn(mut a) {
+                        html.class(mut a, "xray-fault")
+                    },
+                    fn(mut p) {
+                        html.text(mut p, "The loop finished inside the fence after ")
+                        html.text(mut p, steps)
+                        html.text(mut p, " steps.")
+                    },
+                )
+            }
         },
     )
 }

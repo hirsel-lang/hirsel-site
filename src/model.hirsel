@@ -453,4 +453,34 @@ pub type SiteData: codec + shareable + send {
     blog_posts: List[BlogPost],
     releases: ReleasesData,
     home: HomeHero,
+    xray: Xray,
+}
+
+/// One grant in the server's own `hirsel.hcfg` program block: its kind and what it reaches.
+pub type XrayGrant: codec + shareable + send {
+    kind: String,
+    detail: String,
+}
+
+/// One dependency row of `hirsel.hcfg`, with the version and content root `hirsel.lock` pins.
+pub type XrayDep: codec + shareable + send {
+    name: String,
+    version: String,
+    // "sha256:…" for a published library; "" for the toolchain's std
+    root: String,
+    // the authority ceiling the row sets; empty is a pure library
+    authority: List[String],
+}
+
+/// The "Inspect this server" Authority Card, read at build time from `hirsel.hcfg` and
+/// `hirsel.lock` by tools/site_data.py, never written by hand.
+pub type Xray: codec + shareable + send {
+    grants: List[XrayGrant],
+    // authority kinds no grant reaches, by rule over the grants
+    refused: List[String],
+    // Net Connect rules that reach past loopback
+    outbound: u64,
+    deps: List[XrayDep],
+    // the hirsel-site commit this build came from ("" when unknown)
+    build: String,
 }

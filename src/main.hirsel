@@ -83,6 +83,8 @@ pub fn main(
         Ok(take loaded) => take loaded,
         Error(problem) => return quit(errors, problem),
     }
+    loaded.clock = Some(c)
+    loaded.started_ns = host.mono_ns(c)
     if cfg.catalog_port != 0 {
         loaded.catalog = Some(site.CatalogConnection(net: n, clock: c, port: cfg.catalog_port))
     }

@@ -15,6 +15,8 @@ fn fixture(root: Dir) -> Site waits {
     result.unwrap(std.dir.create_dir(root, "docs/guide"))
     result.unwrap(std.dir.create_dir(root, "fonts"))
     put(root, "index.html", "<h1>home</h1>\n")
+    result.unwrap(std.dir.create_dir(root, "why"))
+    put(root, "why/index.html", "<h1>why</h1>\n")
     put(root, "gallery/index.html", "<h1>gallery</h1>\n")
     put(root, "docs/index.html", "<h1>docs</h1>\n")
     put(root, "docs/guide/index.html", "<h1>guide</h1>\n")
@@ -251,6 +253,23 @@ fn sample_site_data() -> model.SiteData {
                 measured_on: "",
             ),
         ),
+        xray: model.Xray(
+            grants: [
+                model.XrayGrant(kind: "Net Listen", detail: "0.0.0.0/0, ports 1-65535"),
+                model.XrayGrant(kind: "Clock", detail: "monotonic and wall time"),
+            ],
+            refused: ["Outbound Internet", "Subprocess Exec"],
+            outbound: 0u64,
+            deps: [
+                model.XrayDep(
+                    name: "hirsel.ai/html@2",
+                    version: "2.2.1",
+                    root: "sha256:2de0790f1fe7a564effaf9a2bc7427bf8efec762f87a3991d7844cdbc9d811e5",
+                    authority: list.new(),
+                ),
+            ],
+            build: "0123456789ab",
+        ),
     )
 }
 
@@ -359,6 +378,10 @@ fn law_resolve(files: Dir) -> Result[(), ()] waits {
     expect(s, "docs|index.html", false, "Redirect /docs/")
     expect(s, "docs|guide", false, "Redirect /docs/guide/")
     expect(s, "docs|guide|", true, "Serve docs/guide/index.html")
+    expect(s, "docs|why|", true, "Redirect /why/")
+    expect(s, "docs|why", false, "Redirect /why/")
+    expect(s, "docs|why|index.html", false, "Redirect /why/")
+    expect(s, "why|", true, "Serve why/index.html")
     expect(s, "install.sh", false, "Serve install.sh")
     expect(s, "install.sh|", true, "Missing")
     expect(s, "fonts|a.woff2", false, "Serve fonts/a.woff2")
@@ -854,6 +877,90 @@ fn law_wire(files: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> Result[(
         fail("POST /")
     }
     let _ = task.cancel_join(take server)
+    Ok(())
+}
+
+// X-Ray law: a runaway loop inside `isolate` under `bound steps` comes back as the bound's own
+// `OutOfTime` (MEM-30: no isolate inside a bound catches it), and the live server answers the
+// probe and the state receipts as one-shot SSE patches, then keeps serving.
+@test
+fn law_xray(files: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> Result[(), ()] waits {
+    let fence_steps = match trip_fence(PROBE_STEPS) {
+        Error(OutOfTime(steps: s, ..)) => s,
+        Ok(_) => fail("trip_fence: the runaway loop finished inside the fence"),
+    }
+    if fence_steps != 1000u64 {
+        fail("trip_fence: OutOfTime did not carry the 1000-step budget")
+    }
+    let mut loaded = fixture(files)
+    loaded.data = Some(sample_site_data())
+    loaded.clock = Some(c)
+    loaded.started_ns = host.mono_ns(c)
+    let held = map.len(loaded.files)
+    let (take listener, addr) = result.unwrap(host.listen(n, std.net.localhost(0u16), 8))
+    let server = task.spawn(
+        tasks,
+        bytes 16777216,
+        ServerJob(listener: take listener, clock: c, tasks: tasks, err: err, site: take loaded),
+        serve_fixture,
+    )
+    let probe = ask(n, addr, c, "GET", "/_xray/probe")
+    let probe_text = result.unwrap(string.from_utf8(std.http.copy_bytes(probe.body)))
+    let mut steps_attr = string.from("data-steps=\"")
+    string.push_u64(mut steps_attr, fence_steps)
+    string.push(mut steps_attr, "\"")
+    if probe.status != 200
+        || !has(probe, "content-type: text/event-stream")
+        || !has(probe, "cache-control: no-store")
+        || !string.contains(probe_text, "datastar-patch-elements")
+        || !string.contains(probe_text, "id=\"xray-probe\"")
+        || !string.contains(probe_text, "Error(OutOfTime)")
+        || !string.contains(probe_text, steps_attr) {
+        fail("GET /_xray/probe")
+    }
+    let alive = ask(n, addr, c, "GET", "/healthz")
+    if alive.status != 200 || alive.body != b"ok\n" {
+        fail("GET /healthz after the probe")
+    }
+    let state = ask(n, addr, c, "GET", "/_xray/state")
+    let state_text = result.unwrap(string.from_utf8(std.http.copy_bytes(state.body)))
+    let mut held_text = string.new()
+    pages.push_grouped(mut held_text, held)
+    string.push(mut held_text, " files held in memory")
+    if state.status != 200
+        || !has(state, "content-type: text/event-stream")
+        || !has(state, "cache-control: no-store")
+        || !string.contains(state_text, "id=\"xray-live\"")
+        || !string.contains(state_text, held_text)
+        || !string.contains(state_text, "v0.4.2-pre") {
+        fail("GET /_xray/state")
+    }
+    let _ = task.cancel_join(take server)
+    Ok(())
+}
+
+// Grouping and uptime text, against hand-derived values.
+@test
+fn law_xray_text() -> Result[(), ()] {
+    let mut g = string.new()
+    pages.push_grouped(mut g, 1234567u64)
+    if g != "1,234,567" {
+        fail("push_grouped 1234567")
+    }
+    let mut z = string.new()
+    pages.push_grouped(mut z, 999u64)
+    if z != "999" {
+        fail("push_grouped 999")
+    }
+    if pages.uptime_text(90061000000000u64) != "1 d 1 h 1 min 1 s" {
+        fail("uptime_text 90061 s")
+    }
+    if pages.uptime_text(3600000000000u64) != "1 h 0 min 0 s" {
+        fail("uptime_text 3600 s")
+    }
+    if pages.uptime_text(5000000000u64) != "5 s" {
+        fail("uptime_text 5 s")
+    }
     Ok(())
 }
 

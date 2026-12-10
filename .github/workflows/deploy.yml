@@ -139,7 +139,8 @@ jobs:
           test -n "$DOCS_SHA"
           flyctl deploy --remote-only --strategy bluegreen \
             --build-arg HIRSEL_DOCS_REF="$HIRSEL_DOCS_REF" \
-            --build-arg HIRSEL_DOCS_SHA="$DOCS_SHA"
+            --build-arg HIRSEL_DOCS_SHA="$DOCS_SHA" \
+            --build-arg SITE_SHA="$GITHUB_SHA"
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends python3-cryptography
           /usr/bin/python3 tools/release_channels.py verify-live "$(cat releases/bootstrap-tag)"

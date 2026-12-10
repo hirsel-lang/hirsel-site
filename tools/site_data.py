@@ -45,6 +45,7 @@ from site_checks import qid as check_qid
 from site_checks import render_cli_status
 import install_matrix
 import site_diagrams
+import site_xray
 import site_routes
 from site_typography import smart_quotes, smart_quotes_html
 
@@ -2425,6 +2426,7 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
             "blog_posts": blog_posts_data,
             "releases": releases_data,
             "home": build_home_hero(ts_parser, ts_query),
+            "xray": site_xray.load(),
         }
         (out_dir / "data").mkdir(parents=True, exist_ok=True)
         (out_dir / "data" / "site-data.json").write_bytes(
