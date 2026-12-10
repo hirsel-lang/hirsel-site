@@ -2613,12 +2613,6 @@ function setView(v, first, again) {
   panA = pan; rbA = rb; panB = scene.g.pTo; rbB = scene.g.rTo;
   sT = first ? (scene.start || 0) : 0; tr = trR = instant ? 1 : 0; TRn = walkLen(from, v);
   arr = first && !reduced ? 0 : -1;
-  /* first arrival: the words come up with the flock, the name first, the way in last */
-  if (first) {
-    const nav = $('ovNav'), wk = $('panel').querySelector('.walk');
-    if (v === 'hill') textIn([...$('land').children, nav], [8, 36, 42, 54, 48], 0, 38);
-    else textIn([$('wm'), $('idx'), nav, $('pTitle'), $('slot'), $('det'), $('deep'), wk, $('handoff'), $('bar')], [8, 12, 16, 30, 35, 40, 42, 45, 48, 45], 0, 38);
-  }
   if (instant) { pan = panB; rb = rbB; strips = null; }
   else { plan(); if (panA !== panB || rbA !== rbB) makeStrips(); else strips = null; }
   if (reduced) still();
@@ -2924,7 +2918,7 @@ function fitCode(root) {
 }
 function fadeMore(el) { el.classList.toggle('more', el.scrollTop + el.clientHeight < el.scrollHeight - 1); }
 function renderDom(v, quiet) {
-  const hill = v === 'hill', t = trailOf(v), c = COPY[v], wasHill = $('panel').hidden;
+  const hill = v === 'hill', t = trailOf(v), c = COPY[v];
   document.documentElement.classList.toggle('walk-mode', !hill);
   document.body.classList.toggle('in-walk', !hill);
   $('wm').hidden = hill; $('idx').hidden = hill; $('land').hidden = !hill; $('hero').hidden = !hill; $('about').hidden = !hill;
@@ -2945,8 +2939,10 @@ function renderDom(v, quiet) {
   $('det').hidden = !REPLAYS[v] || reduced;
   paintMarks();
   if (quiet) return;
-  if (hill) textIn([...$('land').children], 12, 4);
-  else textIn([...(wasHill ? [$('wm'), $('idx')] : []), $('pTitle'), $('slot'), $('det'), $('deep'), $('panel').querySelector('.walk'), $('handoff'), ...(wasHill ? [$('bar')] : [])], 12, 4);
+  /* the headline, the header and every way onward show at once, so nobody waits to move on;
+     only a stop's own title and reading rise in behind the walk */
+  if (hill) textIn([], 0, 0);
+  else textIn([$('pTitle'), $('slot')], 12, 4);
 }
 const SHORT = { local: 'Content-addressed', authority: 'Authority' };
 /* walking: on along the trail, back to the hill from its first stop, and over to the other trail past its last */
