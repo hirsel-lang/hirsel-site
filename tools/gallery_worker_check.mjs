@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs the two gallery Wasm workers exactly as a browser would: the served worker script, the
+// Runs the two gallery Wasm workers and the homepage stage's worker exactly as a browser would: the served worker script, the
 // served SDK loader and the served compute.wasm, driven through the worker's own message protocol.
 // It checks what each stage exists to show, from values derived by hand, not from earlier runs:
 //
@@ -12,13 +12,20 @@
 //   workflow-engine  the worker reaches ready with order 41 admitted; one step advances the tick
 //                    and changes the view; the crash fault never applies a second charge.
 //
+//   home-stage       the homepage stage's worker (examples/home-stage): seed 42 cut at byte 78 of
+//                    the 106-byte frame at segment offset 150. The naive writer posts the payment
+//                    twice (receipt ordinal 0 then 1, invariant broken); Hirsel posts it once (0
+//                    then 0, held). Both cuts must equal receipts/seed-42.json, which the homepage
+//                    prints without script. The busy loop stops with OutOfTime at 1,000 steps and
+//                    a follow-up query still reads one posting. CAP-1 is the committed receipt.
+//
 // It also holds the page's displayed size, SHA-256 and SDK entry count to the served bytes.
 //
 // Usage: gallery_worker_check.mjs --site DIR      (a built _site directory)
 //        gallery_worker_check.mjs --base URL      (a deployed site; also checks the served pages)
 import {mkdtempSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {join, dirname} from 'node:path';
 import {pathToFileURL, fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 
@@ -221,9 +228,89 @@ for (const g of GALLERIES) {
   }
 }
 
+// ---- The homepage stage -------------------------------------------------------------------
+const HOME_STAGE = {slug: 'home-stage', worker: 'home-stage-worker.js', entries: 5};
+const STAGE_FILES = ['home-stage-worker.js', 'index.js', 'codec.js', 'compute.wasm', 'metadata.json',
+  'cap1-refusal.json', 'stack-collapse.json'];
+const RECEIPTS = join(dirname(fileURLToPath(import.meta.url)), '..', 'examples', 'home-stage', 'receipts');
+
+async function homeStage() {
+  const g = HOME_STAGE;
+  console.log(`-- / (home-stage) from ${base || where}`);
+  const dir = mkdtempSync(join(tmpdir(), 'home-stage-'));
+  writeFileSync(join(dir, 'package.json'), '{"type":"module"}\n');
+  try {
+    for (const name of STAGE_FILES) {
+      if (base) writeFileSync(join(dir, name), await fetchBytes(`${base}/home-stage/${name}`));
+      else copyFileSync(join(where, 'home-stage', name), join(dir, name));
+    }
+    const wasm = readFileSync(join(dir, 'compute.wasm'));
+    const digest = sha256(wasm);
+    check(readFileSync(join(dir, 'index.js'), 'utf8').includes(`artifactHash = "${digest}"`),
+      `${g.slug}: the SDK loader pins the served compute.wasm (${digest.slice(0, 12)})`);
+    const meta = JSON.parse(readFileSync(join(dir, 'metadata.json'), 'utf8'));
+    check(meta.sha256 === digest && meta.bytes === wasm.byteLength && meta.wasm_import_count === 0,
+      `${g.slug}: metadata.json names the served module (${meta.bytes} B, ${meta.wasm_import_count} imports)`);
+    const recorded = JSON.parse(readFileSync(join(RECEIPTS, 'seed-42.json'), 'utf8'));
+    const cap1 = JSON.parse(readFileSync(join(RECEIPTS, 'cap1-refusal.json'), 'utf8'));
+    const {ready, send} = await start(dir, g);
+    if (check(ready.kind === 'ready', `${g.slug}: worker ready (${ready.kind}${ready.message ? `: ${ready.message}` : ''})`)) {
+      check(ready.imports === 0, `${g.slug}: compute.wasm imports nothing (${ready.imports})`);
+      check(ready.entries === g.entries, `${g.slug}: SDK exposes ${g.entries} entries (${ready.entries})`);
+      check(ready.bytes === wasm.byteLength, `${g.slug}: worker read ${ready.bytes} bytes, served ${wasm.byteLength}`);
+      check(ready.sha256 === digest, `${g.slug}: worker reports the served SHA-256 (${ready.sha256 && ready.sha256.slice(0, 12)})`);
+      const fields = c => show({mode: c.mode, step_count: c.step_count, segment_offset: c.segment_offset,
+        frame_offset: c.frame_offset, frame_bytes: c.frame_bytes, original: c.original, retry: c.retry,
+        posting_count: c.posting_count, discrepancy: c.discrepancy, invariant_held: c.invariant_held});
+      const cuts = {};
+      for (const mode of ['naive', 'hirsel']) {
+        const c = (await send({kind: 'cut_power', seed: 42, mode})).result;
+        cuts[mode] = c;
+        const want = recorded.cuts.find(x => x.mode === mode);
+        check(fields(c) === fields(want), `${g.slug}: the live ${mode} cut equals receipts/seed-42.json (${fields(c)})`);
+        check(c.segment_offset === 150 && c.frame_offset === 78 && c.frame_bytes === 106,
+          `${g.slug}: ${mode} power cut at byte 78 of 106 at offset 150`);
+      }
+      check(Number(cuts.naive.posting_count) === 2 && cuts.naive.retry.ordinal === '1' && cuts.naive.invariant_held === false,
+        `${g.slug}: naive posts the retried payment twice (invariant broken)`);
+      check(Number(cuts.hirsel.posting_count) === 1 && cuts.hirsel.retry.ordinal === cuts.hirsel.original.ordinal && cuts.hirsel.invariant_held === true,
+        `${g.slug}: Hirsel posts it once and the retry reads the original receipt (invariant held)`);
+      const loop = (await send({kind: 'attack_fence', attack: 'infinite_loop'})).result;
+      check(loop.fault === 'OutOfTime' && loop.step_count === 1000, `${g.slug}: the busy loop stops with OutOfTime at 1,000 steps (${loop.fault}, ${loop.step_count})`);
+      check(Number(loop.query.posting_count) === 1 && loop.query.invariant_held === true,
+        `${g.slug}: a follow-up query after the loop still reads one posting`);
+      const q = (await send({kind: 'query'})).result;
+      check(fields(q) === fields(cuts.hirsel), `${g.slug}: the machine is unchanged by the fence`);
+      const net = (await send({kind: 'attack_fence', attack: 'cap1'})).result;
+      check(net.receipt.stderr === cap1.stderr && net.receipt.exit_code === 2, `${g.slug}: CAP-1 serves the committed refusal`);
+    }
+    // The page's receipt bar and the stage's worker link.
+    let page;
+    if (base) page = new TextDecoder().decode(await fetchBytes(`${base}/`));
+    else page = JSON.stringify(JSON.parse(readFileSync(join(where, 'data', 'site-data.json'), 'utf8')).home.stage);
+    const size = wasm.byteLength.toLocaleString('en-US');
+    check(page.includes(size), `${g.slug}: the page shows the served size ${size} B`);
+    check(page.includes(digest), `${g.slug}: the page names the served SHA-256 ${digest.slice(0, 12)}`);
+    if (base) {
+      const worker = /data-worker="([^"]+)"/.exec(page);
+      check(worker && worker[1].startsWith('/home-stage/home-stage-worker.js?v='), `${g.slug}: the page names its versioned worker`);
+      for (const cut of recorded.cuts) {
+        check(page.includes(`byte ${cut.frame_offset} of ${cut.frame_bytes} at offset ${cut.segment_offset}`),
+          `${g.slug}: the no-JS table prints the recorded ${cut.mode} cut`);
+      }
+      check(page.includes('INVARIANT BROKEN') && page.includes('INVARIANT HELD'), `${g.slug}: the no-JS table prints both verdicts`);
+    }
+  } catch (error) {
+    check(false, `${g.slug}: ${error && error.stack || error}`);
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
+}
+await homeStage();
+
 if (failures.length) {
   console.error(`gallery_worker_check: ${failures.length} failure(s)`);
   process.exit(1);
 }
-console.log('gallery_worker_check: both gallery workers load, act and replay');
+console.log('gallery_worker_check: both gallery workers and the homepage stage load, act and replay');
 process.exit(0);

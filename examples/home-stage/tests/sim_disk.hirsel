@@ -1,0 +1,43 @@
+// A simulated disk for tests: a Dir served from an in-memory filesystem that
+// a test can unmount and cut power to.
+type Mount: send {
+    image: std.sim.fs.Fs,
+    clock: Clock,
+    ready: Sender[Dir],
+}
+
+fn serve(take served: Mount) -> std.sim.fs.Fs waits {
+    let Mount(image: take saved, clock, ready: take ready) = take served
+    let (d, port) = provide.dir(bytes 131072u64)
+    let _ = channel.try_send(ready, d)
+    drop(take ready)
+    let mut image = take saved
+    let mut plan = std.sim.world.plan(1u64)
+    std.sim.fs.serve(mut image, mut plan, clock, take port)
+    take image
+}
+
+pub fn mount(
+    tasks: Tasks,
+    clock: Clock,
+    take image: std.sim.fs.Fs,
+) -> (Dir, Task[std.sim.fs.Fs]) waits {
+    let (ready, wait_ready): (Sender[Dir], Receiver[Dir]) = channel.new(1u64)
+    let server = task.spawn(
+        tasks,
+        bytes 16777216u64,
+        Mount(image: take image, clock: clock, ready: take ready),
+        serve,
+    )
+    (result.unwrap(channel.receive(wait_ready)), take server)
+}
+
+// Unmounts the disk and cuts its power: only synced writes, and a seeded
+// prefix of the rest, survive.
+pub fn power_cut(take d: Dir, take server: Task[std.sim.fs.Fs], seed: u64) -> std.sim.fs.Fs waits {
+    drop(take d)
+    let mut image = result.unwrap(task.join(take server))
+    let mut plan = std.sim.world.plan(seed)
+    std.sim.fs.crash(mut image, mut plan)
+    take image
+}

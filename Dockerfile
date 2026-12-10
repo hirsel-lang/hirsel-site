@@ -62,6 +62,7 @@ COPY src/ src/
 COPY content/ content/
 COPY editions/ editions/
 COPY examples/hero/ examples/hero/
+COPY examples/home-stage/ examples/home-stage/
 COPY tests/test_site_search.py tests/test_site_cli.py tests/test_install_matrix.py tests/test_live_catalog.py tests/
 COPY tests/release-catalog/ tests/release-catalog/
 COPY --from=installer /installer/install.sh /installer/install.sh
@@ -82,23 +83,22 @@ COPY tests/ tests/
 RUN hirsel test --locked --rerun -j 2 \
     && mkdir -p /out \
     && hirsel build --release -o /out/hirsel-site
-# The homepage hero's examples (tools/site_data.py cuts the displayed code from them): check and
-# test both, build the CLI and hold its size to the measured one at the page's 0.1 MB precision,
-# and re-run the Decimal audit against the saved output the page quotes (all but the registry's
-# log-status line, which tracks the registry rather than the package).
+# The examples the homepage quotes: the hero packages its Verification Loop timings were
+# measured on (check and test both, and re-run the Decimal audit against the saved output the page
+# quotes, all but the registry's log-status line), and the stage's home-stage package, whose
+# native laws replay the seed-42 cuts its Wasm build runs in the browser.
 COPY examples/hero/ examples/hero/
+COPY examples/home-stage/ examples/home-stage/
 RUN set -eu; \
     for ex in cli place; do \
         (cd "examples/hero/$ex" && hirsel check --locked && hirsel test --locked --rerun -j 2); \
     done; \
-    (cd examples/hero/cli && hirsel build --release -o /tmp/hero-cli); \
-    built=$(stat -c %s /tmp/hero-cli); \
-    measured=$(sed -n 's/.*"cli_release_bytes": *\([0-9]*\).*/\1/p' examples/hero/measured.json); \
-    awk -v a="$built" -v b="$measured" 'BEGIN { if (sprintf("%.1f", a / 1e6) != sprintf("%.1f", b / 1e6)) { printf "hero CLI is %d bytes; measured.json says %d\n", a, b; exit 1 } }'; \
     (cd examples/hero/audit && hirsel audit --locked > /tmp/audit.txt); \
     grep -v ': active;' examples/hero/audit-decimal.txt > /tmp/audit-saved.txt; \
     grep -v ': active;' /tmp/audit.txt | diff /tmp/audit-saved.txt -; \
-    rm -f /tmp/hero-cli /tmp/audit.txt /tmp/audit-saved.txt
+    rm -f /tmp/audit.txt /tmp/audit-saved.txt; \
+    (cd examples/home-stage && hirsel test --frozen --seed 42 --rerun -j 2 --store /tmp/home-stage-store); \
+    rm -rf /tmp/home-stage-store
 
 # ---- Runtime: the site and its local release catalog reader --------------------------------
 FROM debian:bookworm-slim

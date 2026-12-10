@@ -83,6 +83,7 @@ def alternate_text(man: Manifest, route: Route, install_sh: str, matrix: dict) -
         )
         return rewrite_links(text, lambda h: resolve_doc_link(man, route.source, h, absolute=True, origin="site"))
     text = rewrite_links(text, lambda h: resolve_doc_link(man, route.source, h, absolute=True))
+    text = site_data.insert_route_plate_markdown(route.route, text, ORIGIN)
     if man.ref != "main":
         text = stamp_release_banner(text, release_banner(man.ref))
     return text

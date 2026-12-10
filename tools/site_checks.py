@@ -1666,6 +1666,38 @@ def check_social_card() -> list[str]:
             errs.append(f"src/layout.hirsel: write_social_meta does not write {tag}")
     return errs
 
+def check_built_plates(out_dir: Path, site_data: dict[str, Any]) -> list[str]:
+    """Each Field Plate sits in the section site_data.PLATES anchors it to, and every plate block's
+    script ships. A renamed heading upstream would otherwise move a plate to the end of a guide."""
+    from site_data import PLATES
+
+    def inline_text(inlines: list[dict[str, Any]]) -> str:
+        return "".join(i.get("text", "") + inline_text(i.get("children") or []) for i in inlines)
+
+    errs: list[str] = []
+    pages = [(p["route"], p["blocks"]) for p in site_data.get("doc_pages", [])]
+    pages += [(f"/blog/{p['slug']}/", p["blocks"]) for p in site_data.get("blog_posts", [])]
+    placed: dict[tuple[str, str], str] = {}
+    for route, blocks in pages:
+        heading = ""
+        for blk in blocks:
+            if blk["kind"] == "heading":
+                heading = inline_text(blk["inlines"]).lower()
+            elif blk["kind"] == "plate":
+                pl = blk["plate"]
+                placed[(route, pl["name"])] = heading
+                script = out_dir / urlsplit(pl["script_href"]).path.lstrip("/")
+                if not script.is_file():
+                    errs.append(f"{route}: plate {pl['name']} names {pl['script_href']}, not in {out_dir.name}")
+    for name, spec in PLATES.items():
+        for route, anchor in spec.get("routes", {}).items():
+            if (route, name) not in placed:
+                errs.append(f"{route}: plate {name} is missing")
+            elif anchor not in placed[(route, name)]:
+                errs.append(f"{route}: plate {name} sits under {placed[(route, name)]!r}, not the heading containing {anchor!r}")
+    return errs
+
+
 REGISTRY = "https://pkg.hirsel.ai"
 REGISTRY_ADD_RE = re.compile(r"\bhirsel add ([a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)+/[a-z0-9_]+)@([0-9A-Za-z.+-]+)")
 SEMVER_RE = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?")
@@ -1740,6 +1772,7 @@ def check_built_site(out_dir: Path, hirsel_repo: Path, hirsel: str) -> list[str]
     errs.extend(check_headers_csp())
     errs.extend(check_agent_budgets(out_dir))
     errs.extend(check_built_diagrams(out_dir))
+    errs.extend(check_built_plates(out_dir, site_data))
     errs.extend(check_external_github_links(site_data))
     errs.extend(check_internal_hrefs(out_dir, site_data))
     errs.extend(check_sitemap(out_dir, site_data))

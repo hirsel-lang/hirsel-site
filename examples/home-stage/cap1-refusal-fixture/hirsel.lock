@@ -1,0 +1,19 @@
+// hirsel.lock: written by hirsel; do not edit.
+pkg_v1.Lock(
+    packages: [
+        ("local/cap1_consumer@1", LockRow(
+            kind: Member(
+                version: "1.0.0",
+                dir: "consumer",
+            ),
+            edges: ["local/pure@1"],
+        )),
+        ("local/pure@1", LockRow(
+            kind: Member(
+                version: "1.0.0",
+                dir: "pure",
+            ),
+            edges: [],
+        )),
+    ],
+)

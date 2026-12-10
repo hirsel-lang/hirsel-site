@@ -425,9 +425,64 @@ fn diagram_img(mut m: html.Writer, src: String, cls: String, width: u32, height:
     )
 }
 
-/// A numbered diagram plate. Each drawing ships once per theme and, when it has one, once more
-/// for narrow screens; site.css shows the one that fits (theme-light/theme-dark, dg-wide/dg-narrow),
-/// and the lazy hidden ones are never fetched.
+/// A diagram's drawings: one per theme and, when it has one, one more per theme for narrow
+/// screens; site.css shows the one that fits (theme-light/theme-dark, dg-wide/dg-narrow), and the
+/// lazy hidden ones are never fetched.
+fn diagram_imgs(mut m: html.Writer, dg: model.DiagramData) {
+    let has_narrow = dg.narrow_width > 0
+    let light_cls = if has_narrow {
+        "theme-light dg-wide"
+    } else {
+        "theme-light"
+    }
+    let dark_cls = if has_narrow {
+        "theme-dark dg-wide"
+    } else {
+        "theme-dark"
+    }
+    diagram_img(mut m, diagram_src(dg.name, false, false), light_cls, dg.width, dg.height, dg.title)
+    diagram_img(mut m, diagram_src(dg.name, false, true), dark_cls, dg.width, dg.height, dg.title)
+    if has_narrow {
+        diagram_img(
+            mut m,
+            diagram_src(dg.name, true, false),
+            "theme-light dg-narrow",
+            dg.narrow_width,
+            dg.narrow_height,
+            dg.title,
+        )
+        diagram_img(
+            mut m,
+            diagram_src(dg.name, true, true),
+            "theme-dark dg-narrow",
+            dg.narrow_width,
+            dg.narrow_height,
+            dg.title,
+        )
+    }
+}
+
+fn diagram_caption(mut c: html.Writer, dg: model.DiagramData) {
+    html.figcaption(
+        mut c,
+        html.plain,
+        fn(mut fc) {
+            html.span(
+                mut fc,
+                fn(mut a) {
+                    html.class(mut a, "fig-no")
+                },
+                fn(mut fnm) {
+                    html.text(mut fnm, "FIG ")
+                    html.text_u64(mut fnm, int.widen(dg.number))
+                },
+            )
+            render_inlines(mut fc, dg.caption)
+        },
+    )
+}
+
+/// A numbered diagram plate.
 pub fn render_diagram(mut h: html.Writer, dg: model.DiagramData) {
     let mut cls = string.from("plate diagram")
     if dg.wide {
@@ -436,7 +491,6 @@ pub fn render_diagram(mut h: html.Writer, dg: model.DiagramData) {
     if dg.hero {
         string.push(mut cls, " hero")
     }
-    let has_narrow = dg.narrow_width > 0
     html.figure(
         mut h,
         fn(mut a) {
@@ -449,59 +503,57 @@ pub fn render_diagram(mut h: html.Writer, dg: model.DiagramData) {
                 dg.enter_aria,
                 dg.enter_badge,
                 fn(mut m) {
-                    let light_cls = if has_narrow {
-                        "theme-light dg-wide"
-                    } else {
-                        "theme-light"
-                    }
-                    let dark_cls = if has_narrow {
-                        "theme-dark dg-wide"
-                    } else {
-                        "theme-dark"
-                    }
-                    diagram_img(mut m, diagram_src(dg.name, false, false), light_cls, dg.width,
-                        dg.height, dg.title)
-                    diagram_img(mut m, diagram_src(dg.name, false, true), dark_cls, dg.width,
-                        dg.height, dg.title)
-                    if has_narrow {
-                        diagram_img(
-                            mut m,
-                            diagram_src(dg.name, true, false),
-                            "theme-light dg-narrow",
-                            dg.narrow_width,
-                            dg.narrow_height,
-                            dg.title,
-                        )
-                        diagram_img(
-                            mut m,
-                            diagram_src(dg.name, true, true),
-                            "theme-dark dg-narrow",
-                            dg.narrow_width,
-                            dg.narrow_height,
-                            dg.title,
-                        )
-                    }
+                    diagram_imgs(mut m, dg)
                 },
             )
-            html.figcaption(
-                mut c,
-                html.plain,
-                fn(mut fc) {
-                    html.span(
-                        mut fc,
-                        fn(mut a) {
-                            html.class(mut a, "fig-no")
-                        },
-                        fn(mut fnm) {
-                            html.text(mut fnm, "FIG ")
-                            html.text_u64(mut fnm, int.widen(dg.number))
-                        },
-                    )
-                    render_inlines(mut fc, dg.caption)
-                },
-            )
+            diagram_caption(mut c, dg)
         },
     )
+}
+
+/// An explorable Field Plate: the same numbered mat as a diagram, whose static drawing stays
+/// until site/plates/<name>.js has built the live figure into `.plate-live` and marked the
+/// figure `.pl-on`. Without the script (no JS, print, a failed build) the drawing is the plate.
+pub fn render_plate(mut h: html.Writer, pl: model.PlateData) {
+    html.figure(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "plate diagram wide field-plate")
+            html.data(mut a, option.unwrap(html.name("plate")), pl.name)
+            datastar.ignore_morph(mut a)
+        },
+        fn(mut c) {
+            html.div(
+                mut c,
+                fn(mut a) {
+                    html.class(mut a, "mat")
+                },
+                fn(mut m) {
+                    html.div(
+                        mut m,
+                        fn(mut a) {
+                            html.class(mut a, "plate-static")
+                        },
+                        fn(mut st) {
+                            diagram_imgs(mut st, pl.fallback)
+                        },
+                    )
+                    html.div(
+                        mut m,
+                        fn(mut a) {
+                            html.class(mut a, "plate-live")
+                            html.flag(mut a, Hidden, true)
+                        },
+                        html.empty,
+                    )
+                },
+            )
+            diagram_caption(mut c, pl.fallback)
+        },
+    )
+    if let Some(take u) = html.asset(bytebuf.freeze(std.http.copy_bytes(string.as_bytes(pl.script_href)))) {
+        html.script_src(mut h, take u, Defer)
+    }
 }
 
 pub fn render_proof(mut h: html.Writer, proof: model.ProofStrip) {
@@ -775,6 +827,10 @@ pub fn render_blocks(mut h: html.Writer, list_blocks: List[model.Block]) {
         } else if blk.kind == "diagram" {
             if let Some(dg) = blk.diagram {
                 render_diagram(mut h, dg)
+            }
+        } else if blk.kind == "plate" {
+            if let Some(pl) = blk.plate {
+                render_plate(mut h, pl)
             }
         } else if blk.kind == "proof" {
             if let Some(pf) = blk.proof {

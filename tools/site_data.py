@@ -53,6 +53,8 @@ ROOT = Path(__file__).resolve().parents[1]
 CONTENT = ROOT / "content"
 GALLERY = CONTENT / "gallery"
 HERO = ROOT / "examples" / "hero"
+HOME_STAGE = ROOT / "examples" / "home-stage"
+HOME_STAGE_WORKER = CONTENT / "home-stage" / "home-stage-worker.js"
 HISTORY = ROOT / "releases" / "history.json"
 ORIGIN = "https://hirsel.ai"
 INDEX_NAME = "search-index.json"
@@ -78,6 +80,7 @@ VERMILION = "#CB271F"
 FENCE_LINE_RE = re.compile(r"^\s*(```|~~~)")
 FIGURE_LINE_RE = re.compile(r'^!\[([^\]]*)\]\((\S+?)(?:\s+"([^"]*)")?\)\s*(\{wide\})?\s*$')
 DIAGRAM_LINE_RE = re.compile(r'^@diagram\(([a-z0-9-]+)(?:\s+"([^"]*)")?\)\s*$')
+PLATE_LINE_RE = re.compile(r'^@plate\(([a-z0-9-]+)(?:\s+"([^"]*)")?\)\s*$')
 SIDENOTE_DEF_LINE_RE = re.compile(r"^\[\^([A-Za-z0-9-]+)\]:\s*(.*)$")
 SIDENOTE_REF_ANY_RE = re.compile(r"\[\^([A-Za-z0-9-]+)\](?!:)")
 CALLOUT_RE = re.compile(r"^:::\s*(note|ffi)\s*$")
@@ -340,6 +343,146 @@ def diagram_data(name: str, number: int, caption: list, *, wide: bool, hero: boo
     }
 
 
+# The explorable Field Plates (site/plates/<name>.js). Each draws its static fallback from
+# content/diagrams/plate-<name>.svg and says what it shows in `md`, which replaces its `@plate`
+# line in a post's Markdown alternate. Guides synced from hirsellang/docs carry no `@plate`
+# line: `routes` places the plate at the end of the section whose heading contains the anchor
+# (the HTML page only, so the synced Markdown, llms files and search index stay byte-for-byte
+# the source's), with `caption` as its caption there.
+PLATES: dict[str, dict[str, Any]] = {
+    "durability-gate": {
+        "routes": {"/docs/place-store/": "durability, commit tickets and s3 cas"},
+        "caption": "Drag the power cut along one journal. Runner releases a reply only after the `fsync` that covers its commit, so every reply a client saw survives, and recovery keeps an exact prefix of commit order.",
+        "md": "Interactive in the HTML page. One journal of six commits, two `fsync` batches and Runner's output gate on a timeline, with a power cut you can move. A commit whose `fsync` finished before the cut is durable and its reply was released. A commit written but not yet synced was never acknowledged, so losing it breaks no promise. A frame being written at the cut is torn: its checksum fails and recovery discards it. Recovery always keeps an exact prefix of commit order.",
+    },
+    "s3-fencing": {
+        "routes": {
+            "/docs/place-store/": "fence writers",
+            "/docs/fleet-and-scaling/": "bare-box fleet",
+        },
+        "caption": "Pause the writer, let a second host claim the Place, then wake the first. Under a clock lease the stale write lands. On a Bucket Place the conditional PUT answers `412` and the old holder latches `Fenced(epoch 2)`.",
+        "md": "Interactive in the HTML page. Host A holds the Place at epoch 1. Pause Host A; Host B claims the head with `If-Match: <ETag>` and becomes epoch 2; wake Host A. In a clock-lease system Host A's lease check passed before the pause, so its write lands beside Host B's: split brain. On a Hirsel Bucket Place, Host A's next head advance carries the old ETag, S3 answers `412 Precondition Failed`, and Host A latches `Fenced(epoch 2)`. No safety rule reads a clock.",
+    },
+    "cow-fork": {
+        "routes": {"/docs/place-store/": "cross-place exact-version forks"},
+        "caption": "Every put copies one root-to-leaf path of 4 KiB `Arc[Page]` nodes and shares the rest. Mark a version, fork a child Place at that cut, and spill sealed pages to a cold pack: no read changes.",
+        "md": "Interactive in the HTML page. A copy-on-write B+tree of 4 KiB `Arc[Page]` nodes. Put Key copies the root, one branch and one leaf, and the new version shares every other page with the old one. Mark Version commits a `store.Position` label with the rows. `ForkAt::Cut` provisions a child Place from that exact version as a resealed copy with its own Store identity, so later parent writes never reach it. Spill Cold Pack seals clean Tiered pages into an immutable `PAGE` pack and turns their edges into `Cold(PagePtr)`; a later read of a cold page fetches it and reruns, with the same result.",
+    },
+    "audit-witness": {
+        "routes": {"/docs/packages/": "auditing package authority"},
+        "caption": "Give `decimal`, declared with `authority: []`, one rogue call. The witness path shows how the new capability reaches your export, and `hirsel audit --since` exits `2`.",
+        "md": "Interactive in the HTML page. A workspace `app` depends on `billing`, which depends on `pricing` and `json`; `pricing` depends on `decimal`, whose row declares `authority: []`. Add a `host.connect` (kind `Net`) or `env.get` (kind `Env`) call inside `decimal`: its reach exceeds its row's empty ceiling, `app`'s export newly reaches the kind through the witness path `app -> billing -> pricing -> decimal`, and `hirsel audit --since origin/main` exits `2` instead of `0`. `hirsel check` refuses the same workspace.",
+    },
+    "reactive-diff": {
+        "routes": {"/docs/places/": "follow a write into the live view"},
+        "caption": "Edit one committed row and see what Runner sends this subscriber. A covered row is one keyed row and no query run, a read-set hit reruns the query, and any other write sends nothing.",
+        "md": "Interactive in the HTML page. One subscriber watches a `board` query over eight rows. Its answer covers four `tickets` rows, and its body also reads one `techs` row, which is in its read set but not covered. Editing a covered row is a Cover-only hit: Runner sends that one keyed row and runs no query. Editing the read row reruns the query once and sends its diff. Editing any other row sends this subscriber nothing.",
+    },
+}
+
+
+def plate_script(name: str) -> Path:
+    return ROOT / "site" / "plates" / f"{name}.js"
+
+
+def plate_block(name: str, number: int, caption: list) -> dict:
+    """A `plate` Block: the plate's script, and its fallback drawing as a numbered DiagramData."""
+    return empty_block("plate", plate={
+        "name": name,
+        "script_href": versioned_href(f"/plates/{name}.js", plate_script(name)),
+        "fallback": diagram_data(f"plate-{name}", number, caption, wide=True),
+    })
+
+
+def plate_markdown(body: str) -> str:
+    """A post body for its Markdown alternate: each `@plate` line becomes its fallback drawing
+    and the plate's prose."""
+    out: list[str] = []
+    fence = ""
+    for line in body.splitlines():
+        if m := FENCE_LINE_RE.match(line):
+            fence = "" if fence else m.group(1)
+        pm = None if fence else PLATE_LINE_RE.match(line.strip())
+        if pm is None:
+            out.append(line)
+            continue
+        out.append(plate_fallback_md(pm.group(1), (pm.group(2) or "").strip()))
+    return "\n".join(out) + ("\n" if body.endswith("\n") else "")
+
+
+def plate_fallback_md(name: str, caption: str = "", origin: str = "") -> str:
+    """A plate's Markdown stand-in: its static drawing, then the prose PLATES gives it."""
+    title = caption or diagram_title(diagram_path(f"plate-{name}").read_text(encoding="utf-8"))
+    return f"![{title}]({origin}/diagrams/plate-{name}.svg)\n\n{PLATES[name]['md']}"
+
+
+def insert_route_plate_markdown(route: str, text: str, origin: str) -> str:
+    """A synced guide's Markdown alternate with the plates PLATES places on its route, at the same
+    section ends insert_route_plates uses for the HTML page. The upstream source is untouched."""
+    lines = text.splitlines(keepends=True)
+    for name, spec in PLATES.items():
+        anchor = spec.get("routes", {}).get(route)
+        if anchor is None:
+            continue
+        heads, fence = [], ""
+        for k, line in enumerate(lines):
+            if m := FENCE_LINE_RE.match(line.rstrip("\n")):
+                fence = "" if fence else m.group(1)
+            elif not fence and line.startswith("#"):
+                heads.append(k)
+        at = next((k for k in heads if anchor in lines[k].lower()), None)
+        end = len(lines) if at is None else next((k for k in heads if k > at), len(lines))
+        block = plate_fallback_md(name, origin=origin) + "\n\n"
+        if end == len(lines):
+            block = ("\n" if lines and not lines[-1].endswith("\n") else "") + "\n" + block
+        lines.insert(end, block)
+    return "".join(lines)
+
+
+def renumber_figures(blocks: list[dict]) -> None:
+    """FIG numbers in reading order, after route plates joined a guide's own figures."""
+    n = 0
+
+    def walk(bs: list[dict]) -> None:
+        nonlocal n
+        for b in bs:
+            for key in ("figure", "diagram"):
+                if b.get(key):
+                    n += 1
+                    b[key]["number"] = n
+            if b.get("plate"):
+                n += 1
+                b["plate"]["fallback"]["number"] = n
+            walk(b.get("blocks") or [])
+            for item in b.get("items") or []:
+                walk(item.get("blocks") or [])
+
+    walk(blocks)
+
+
+def insert_route_plates(route: str, blocks: list[dict], ref: str) -> list[dict]:
+    """A synced guide's blocks with the plates PLATES places on its route, each at the end of the
+    section its anchor heading opens (before the next heading of any level). A missing anchor
+    puts the plate at the end of the page and says so on stderr."""
+    wanted = [(name, spec["routes"][route]) for name, spec in PLATES.items() if route in spec.get("routes", {})]
+    if not wanted:
+        return blocks
+    out = list(blocks)
+    for name, anchor in wanted:
+        caption = parse_inlines(PLATES[name]["caption"], ref)
+        blk = plate_block(name, 0, caption)
+        at = next((k for k, b in enumerate(out)
+                   if b["kind"] == "heading" and anchor in inlines_plain(b["inlines"]).lower()), None)
+        if at is None:
+            print(f"site_data: warning: {route} has no heading containing {anchor!r}; plate {name} goes at the end", file=sys.stderr)
+            out.append(blk)
+            continue
+        end = next((k for k in range(at + 1, len(out)) if out[k]["kind"] == "heading"), len(out))
+        out.insert(end, blk)
+    renumber_figures(out)
+    return out
+
+
 def gallery_images(page: GalleryPage) -> list[str]:
     body = GALLERY / page.slug / "page.html"
     return sorted(set(IMAGE_URL_RE.findall(body.read_text(encoding="utf-8")))) if body.is_file() else []
@@ -387,6 +530,17 @@ def load_content() -> tuple[Content, list[str], set[Path], set[str]]:
             return
         diagrams.add(name)
 
+    def check_plate(where: str, name: str) -> None:
+        if name not in PLATES:
+            errors.append(f"{where}: plate {name!r} is not in PLATES")
+            return
+        if not plate_script(name).is_file():
+            errors.append(f"{where}: plate {name!r} has no site/plates/{name}.js")
+        check_diagram(f"{where} fallback", f"plate-{name}")
+
+    for name in PLATES:
+        check_plate(f"PLATES[{name!r}]", name)
+
     for path in sorted((CONTENT / "gallery").glob("*.md")):
         where = f"content/gallery/{path.name}"
         slug = path.stem
@@ -433,6 +587,8 @@ def load_content() -> tuple[Content, list[str], set[Path], set[str]]:
                 check_image_file("blog", f"{where} figure", m.group(2))
             if m := DIAGRAM_LINE_RE.match(line):
                 check_diagram(f"{where} @diagram", m.group(1))
+            if m := PLATE_LINE_RE.match(line):
+                check_plate(f"{where} @plate", m.group(1))
         prose_lines = [ln for ln in lines if not SIDENOTE_DEF_LINE_RE.match(ln)]
         post.words = len(re.findall(r"[A-Za-z0-9][A-Za-z0-9'’.-]*", " ".join(prose_lines)))
         content.posts.append(post)
@@ -577,6 +733,13 @@ def build_gallery_wasm(page: GalleryPage, checkout: Path, cache_dir: Path, hirse
         prepared = Path(temp) / "src"
         shutil.copytree(checkout, prepared, ignore=shutil.ignore_patterns(".git"))
         prepare_wasm_checkout(prepared, page.wasm_pkg, page.wasm_frozen)
+        env = os.environ.copy()
+        env.setdefault("XDG_CACHE_HOME", str(cache_dir / "hirsel-cache"))
+        solve = [hirsel_bin, "lock", page.wasm_pkg]
+        subprocess.run(solve + (["--frozen"] if page.wasm_frozen else []), cwd=prepared, env=env, check=True)
+        install = json.loads(subprocess.check_output([hirsel_bin, "env", "--json"], cwd=prepared, env=env))["result"]
+        packages = Path(install["package_cache"])
+        archives = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in packages.glob("*.hpkg")}
         key = hashlib.sha256(json.dumps({
             "commit": page.commit,
             "toolchain": toolchain,
@@ -584,6 +747,8 @@ def build_gallery_wasm(page: GalleryPage, checkout: Path, cache_dir: Path, hirse
             "entries": list(page.wasm_entries),
             "frozen": page.wasm_frozen,
             "inputs": tree_digest(prepared),
+            "bundled_archives": archives,
+            "products": {name: product["image"] for name, product in install["products"].items()},
         }, sort_keys=True).encode()).hexdigest()[:16]
         sdk_cache = cache_dir / "wasm" / f"{page.slug}-{key}"
         if (sdk_cache / "compute.wasm").is_file() and (sdk_cache / "index.js").is_file():
@@ -595,11 +760,8 @@ def build_gallery_wasm(page: GalleryPage, checkout: Path, cache_dir: Path, hirse
         cmd = [hirsel_bin, "sdk", "ts", page.wasm_pkg, "--target", "wasm32-unknown-unknown"]
         for entry in page.wasm_entries:
             cmd.extend(["--entry", entry])
-        if page.wasm_frozen:
-            cmd.append("--frozen")
+        cmd.append("--frozen" if page.wasm_frozen else "--locked")
         cmd.extend(["-o", str(tmp_out)])
-        env = os.environ.copy()
-        env.setdefault("XDG_CACHE_HOME", str(cache_dir / "hirsel-cache"))
         print(f"site_data: building Wasm SDK for /gallery/{page.slug}/ from {page.repo}@{page.commit[:8]} (key {key})...", file=sys.stderr)
         subprocess.run(cmd, cwd=prepared, env=env, check=True)
     # Verify artifactHash matches compute.wasm SHA-256
@@ -671,6 +833,210 @@ def fill_wasm_facts(value, facts: dict[str, str]):
     if isinstance(value, dict):
         return {k: fill_wasm_facts(v, facts) for k, v in value.items()}
     return value
+
+
+# ---- The homepage stage: examples/home-stage built to Wasm, with its two recorded receipts ---
+# The stage runs the package's real Store frame writer and recovery in a browser worker. Everything
+# it prints about the module (bytes, digest, imports, entries) is measured here from the served
+# bytes; the CAP-1 receipt is re-run against this toolchain and the stack map against the source.
+HOME_STAGE_REL = "examples/home-stage"
+HOME_STAGE_ENTRY_NAMES = ("cut_byte", "metered_replay", "open", "query", "infinite_loop")
+HOME_STAGE_ENTRIES = tuple(f"local/home_stage@1/browser/{n}" for n in HOME_STAGE_ENTRY_NAMES)
+HOME_STAGE_CAP1 = f"{HOME_STAGE_REL}/cap1-refusal-fixture/consumer"
+HOME_STAGE_SERVICES = ("Postgres", "Redis", "Kafka", "Outbox", "Lock service", "Docker sandbox",
+                       "Nginx", "Cron", "MCP glue")
+HOME_STAGE_SOURCES = "https://github.com/hirsel-lang/hirsel-site/tree/main/examples/home-stage"
+
+
+def wasm_import_count(wasm: bytes) -> int:
+    """The number of entries in the module's import section (0 when it has none)."""
+    if wasm[:4] != b"\0asm":
+        sys.exit("site_data: home-stage compute.wasm is not a Wasm module")
+    i = 8
+    while i < len(wasm):
+        section, i = wasm[i], i + 1
+        size, i = _leb128(wasm, i)
+        if section == 2:
+            return _leb128(wasm, i)[0]
+        i += size
+    return 0
+
+
+def home_stage_tree(temp: str) -> Path:
+    """A copy of examples/home-stage at the same relative path, outside the site's own package."""
+    root = Path(temp) / "stage"
+    shutil.copytree(HOME_STAGE, root / HOME_STAGE_REL, ignore=shutil.ignore_patterns("receipts"))
+    return root
+
+
+def build_home_stage_wasm(cache_dir: Path, hirsel_bin: str, toolchain: str) -> Path:
+    """Build the stage's Wasm SDK (`hirsel sdk ts --frozen`), cached by toolchain and inputs."""
+    key = hashlib.sha256(json.dumps({
+        "toolchain": toolchain,
+        "entries": list(HOME_STAGE_ENTRIES),
+        "inputs": tree_digest(HOME_STAGE),
+    }, sort_keys=True).encode()).hexdigest()[:16]
+    sdk_cache = cache_dir / "wasm" / f"home-stage-{key}"
+    if (sdk_cache / "compute.wasm").is_file() and (sdk_cache / "index.js").is_file():
+        return sdk_cache
+    sdk_cache.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="home-stage-") as temp:
+        root = home_stage_tree(temp)
+        out = Path(temp) / "sdk"
+        cmd = [hirsel_bin, "sdk", "ts", HOME_STAGE_REL, "--target", "wasm32-unknown-unknown", "--frozen"]
+        for entry in HOME_STAGE_ENTRIES:
+            cmd.extend(["--entry", entry])
+        env = os.environ.copy()
+        env.setdefault("XDG_CACHE_HOME", str(cache_dir / "hirsel-cache"))
+        print(f"site_data: building the homepage stage Wasm SDK (key {key})...", file=sys.stderr)
+        subprocess.run(cmd + ["-o", str(out)], cwd=root, env=env, check=True)
+        loader = (out / "index.js").read_text(encoding="utf-8")
+        pinned = ARTIFACT_HASH_RE.search(loader)
+        if pinned is None or pinned.group(1) != hashlib.sha256((out / "compute.wasm").read_bytes()).hexdigest():
+            sys.exit("site_data: home-stage compute.wasm SHA-256 mismatch")
+        if sdk_cache.exists():
+            shutil.rmtree(sdk_cache)
+        shutil.copytree(out, sdk_cache)
+    return sdk_cache
+
+
+def check_home_stage_cap1(hirsel_bin: str, toolchain: str) -> dict:
+    """Re-run the CAP-1 fixture's `hirsel check` and require the committed receipt, byte for byte."""
+    path = HOME_STAGE / "receipts" / "cap1-refusal.json"
+    receipt = json.loads(path.read_text(encoding="utf-8"))
+    argv = ["check", HOME_STAGE_CAP1, "--frozen"]
+    with tempfile.TemporaryDirectory(prefix="home-stage-cap1-") as temp:
+        root = home_stage_tree(temp)
+        env = os.environ.copy()
+        env.setdefault("XDG_CACHE_HOME", str(Path(temp) / "xdg"))
+        run = subprocess.run([hirsel_bin, *argv], cwd=root, env=env, capture_output=True, text=True)
+    version = toolchain.splitlines()
+    measured = {"command": ["hirsel", *argv], "toolchain_version": version[0], "compiler": version[1],
+                "rule": "CAP-1", "exit_code": run.returncode, "stdout": run.stdout, "stderr": run.stderr}
+    if run.returncode == 0 or ": CAP-1 no `Net` argument:" not in run.stderr:
+        sys.exit(f"site_data: the CAP-1 fixture was not refused:\n{run.stderr}")
+    if measured != receipt:
+        sys.exit(f"site_data: {path.relative_to(ROOT)} differs from what this toolchain prints; "
+                 f"record it again from `hirsel {' '.join(argv)}`:\n{run.stderr}")
+    return receipt
+
+
+def check_home_stage_map() -> dict:
+    """The stack map's nine ranges, each snippet the exact lines of the displayed place.hirsel."""
+    path = HOME_STAGE / "receipts" / "stack-collapse.json"
+    stack = json.loads(path.read_text(encoding="utf-8"))
+    source = (HOME_STAGE / "src" / "place.hirsel").read_text(encoding="utf-8")
+    lines = source.splitlines()
+    errors = []
+    if stack.get("source") != f"{HOME_STAGE_REL}/src/place.hirsel" or stack.get("source_text") != source:
+        errors.append("source_text is not examples/home-stage/src/place.hirsel")
+    if stack.get("source_sha256") != hashlib.sha256(source.encode()).hexdigest():
+        errors.append("source_sha256 does not match place.hirsel")
+    if tuple(s.get("service") for s in stack.get("services", [])) != HOME_STAGE_SERVICES:
+        errors.append(f"services must be {', '.join(HOME_STAGE_SERVICES)} in that order")
+    for s in stack.get("services", []):
+        a, b = s.get("start_line", 0), s.get("end_line", 0)
+        if not (1 <= a <= b <= len(lines)) or s.get("snippet") != "\n".join(lines[a - 1 : b]):
+            errors.append(f"{s.get('service')}: lines {a}-{b} do not match its snippet")
+        if not s.get("seam_eliminated"):
+            errors.append(f"{s.get('service')}: no seam named")
+    if errors:
+        sys.exit(f"site_data: {path.relative_to(ROOT)}: " + "; ".join(errors))
+    return stack
+
+
+def check_home_stage_cuts() -> list[dict]:
+    """The recorded seed-42 cut reports the no-JS table prints; gallery_worker_check holds the
+    live worker to them, and each must state the invariant it claims."""
+    path = HOME_STAGE / "receipts" / "seed-42.json"
+    rec = json.loads(path.read_text(encoding="utf-8"))
+    cuts = rec.get("cuts", [])
+    if [c.get("mode") for c in cuts] != ["naive", "hirsel"] or any(c.get("seed") != 42 for c in cuts):
+        sys.exit(f"site_data: {path.relative_to(ROOT)} needs the naive and hirsel cuts at seed 42")
+    for c in cuts:
+        held = c["posting_count"] == 1 and c["original"] == c["retry"]
+        if c["invariant_held"] != held or c["discrepancy"] != c["posting_count"] - 1:
+            sys.exit(f"site_data: {path.relative_to(ROOT)}: the {c['mode']} cut misstates its invariant")
+        if not 0 < c["frame_offset"] < c["frame_bytes"]:
+            sys.exit(f"site_data: {path.relative_to(ROOT)}: the {c['mode']} cut is not inside its frame")
+    fence = rec.get("fence", {})
+    if fence.get("fault") != "OutOfTime" or fence.get("step_count") != 1000:
+        sys.exit(f"site_data: {path.relative_to(ROOT)}: the fence must stop at 1,000 steps with OutOfTime")
+    return cuts
+
+
+def version_home_stage(dest: Path) -> str:
+    """Key the worker -> index.js -> codec.js chain and the worker's fetches by one digest.
+    Returns the worker's versioned URL."""
+    names = ("home-stage-worker.js", "index.js", "codec.js", "compute.wasm", "metadata.json",
+             "cap1-refusal.json", "stack-collapse.json")
+    digest = asset_digest(b"\0".join((dest / n).read_bytes() for n in names))
+    for name, bare in (("index.js", "from './codec.js'"), ("home-stage-worker.js", "from './index.js'")):
+        text = (dest / name).read_text(encoding="utf-8")
+        if text.count(bare) != 1:
+            sys.exit(f"site_data: home-stage {name} must import {bare!r} once")
+        (dest / name).write_text(text.replace(bare, f"{bare[:-1]}?v={digest}'"), encoding="utf-8")
+    return f"/home-stage/home-stage-worker.js?v={digest}"
+
+
+def build_home_stage(out_dir: Path, cache_dir: Path, hirsel_bin: str, toolchain: str, parser, query) -> dict:
+    sdk = build_home_stage_wasm(cache_dir, hirsel_bin, toolchain)
+    cap1 = check_home_stage_cap1(hirsel_bin, toolchain)
+    stack = check_home_stage_map()
+    cuts = check_home_stage_cuts()
+    dest = out_dir / "home-stage"
+    dest.mkdir(parents=True, exist_ok=True)
+    for name in ("compute.wasm", "index.js", "codec.js"):
+        shutil.copyfile(sdk / name, dest / name)
+    wasm = (dest / "compute.wasm").read_bytes()
+    imports, entries = wasm_import_count(wasm), compute_entry_count(wasm)
+    if imports != 0 or entries != len(HOME_STAGE_ENTRIES):
+        sys.exit(f"site_data: home-stage compute.wasm has {imports} imports and {entries} entries")
+    sha = hashlib.sha256(wasm).hexdigest()
+    (dest / "metadata.json").write_text(json.dumps({
+        "bytes": len(wasm), "sha256": sha, "wasm_import_count": imports, "sdk_entry_count": entries,
+        "entries": list(HOME_STAGE_ENTRY_NAMES), "toolchain_version": toolchain,
+        "target": "wasm32-unknown-unknown",
+    }, indent=2) + "\n", encoding="utf-8")
+    (dest / "cap1-refusal.json").write_text(json.dumps(cap1, indent=2) + "\n", encoding="utf-8")
+    (dest / "stack-collapse.json").write_text(json.dumps(stack, indent=2) + "\n", encoding="utf-8")
+    shutil.copyfile(HOME_STAGE_WORKER, dest / "home-stage-worker.js")
+    worker = version_home_stage(dest)
+
+    source = stack["source_text"].splitlines()
+    card = make_code_card(source, "hirsel", parser, query, "home-stage/place")
+    card["lang_label"] = "src/place.hirsel"
+    fixture = (HOME_STAGE / "cap1-refusal-fixture" / "pure" / "quote.hirsel").read_text(encoding="utf-8").splitlines()
+    witness = re.match(r"(\S+?):(\d+):", cap1["stderr"])
+    if witness is None or not witness.group(1).endswith("/pure/quote.hirsel"):
+        sys.exit("site_data: the CAP-1 receipt does not name a line of pure/quote.hirsel")
+    cap_card = make_code_card(fixture, "hirsel", parser, query, "home-stage/cap1")
+    cap_card["lang_label"] = "pure/quote.hirsel"
+    cap_card["has_refusal"] = True
+    cap_card["lines"][int(witness.group(2)) - 1]["refused"] = True
+    version = toolchain.splitlines()[0].removeprefix("hirsel ").strip()
+    return {
+        "js_href": versioned_href("/home-stage.js", ROOT / "site" / "home-stage.js"),
+        "worker_href": worker,
+        "wasm_bytes": f"{len(wasm):,}",
+        "wasm_digest": sha,
+        "wasm_digest_short": sha[:12],
+        "imports": imports,
+        "entries": entries,
+        "hirsel_version": version,
+        "source": card,
+        "source_href": HOME_STAGE_SOURCES,
+        "services": [{"service": s["service"], "start_line": s["start_line"], "end_line": s["end_line"],
+                      "seam": s["seam_eliminated"]} for s in stack["services"]],
+        "cuts": [{"mode": c["mode"], "step_count": c["step_count"], "segment_offset": c["segment_offset"],
+                  "frame_offset": c["frame_offset"], "frame_bytes": c["frame_bytes"],
+                  "posting_count": c["posting_count"], "discrepancy": c["discrepancy"],
+                  "original_ordinal": c["original"]["ordinal"], "retry_ordinal": c["retry"]["ordinal"],
+                  "held": c["invariant_held"]} for c in cuts],
+        "cap1_command": " ".join(cap1["command"]),
+        "cap1_stderr": cap1["stderr"],
+        "cap1_source": cap_card,
+    }
 
 
 # ---- Structured AST builders matching src/model.hirsel --------------------------------------
@@ -797,34 +1163,7 @@ def make_code_card(lines: list[str], info: str, parser, query, label: str, *, to
     }
 
 
-# ---- The homepage hero: code cut from the checked examples in examples/hero/ -----------------
-HERO_BEGIN = "// hero:begin"
-HERO_END = "// hero:end"
-
-
-def hero_cut(rel: str) -> list[str]:
-    """The lines a hero card shows: the region between `// hero:begin` and `// hero:end`, or the
-    whole file when it has no markers. The Docker server stage checks and tests these files."""
-    lines = (HERO / rel).read_text(encoding="utf-8").splitlines()
-    marks = [i for i, ln in enumerate(lines) if ln.strip() in (HERO_BEGIN, HERO_END)]
-    if not marks:
-        return lines
-    if len(marks) != 2 or lines[marks[0]].strip() != HERO_BEGIN:
-        sys.exit(f"site_data: {rel} needs exactly one `{HERO_BEGIN}` ... `{HERO_END}` region")
-    cut = lines[marks[0] + 1 : marks[1]]
-    while cut and not cut[-1].strip():
-        cut.pop()
-    return cut
-
-
-def hero_hcfg_line(rel: str, field: str) -> list[str]:
-    hits = [ln.strip() for ln in (HERO / rel).read_text(encoding="utf-8").splitlines()
-            if ln.strip().startswith(f"{field}:")]
-    if len(hits) != 1:
-        sys.exit(f"site_data: {rel} needs exactly one `{field}:` line, found {len(hits)}")
-    return hits
-
-
+# ---- The homepage hero: the Decimal audit and timings from the checked examples/hero/ ---------
 def hero_audit_lines() -> list[str]:
     """Four verbatim lines of the saved `hirsel audit` run: the carried authority heading, the
     reached-kinds heading and its first kind, then the verdict. The kinds in between are elided
@@ -902,7 +1241,7 @@ def build_home_stats(runs: dict) -> list[dict]:
     ]
 
 
-def build_home_hero(parser, query) -> dict:
+def build_home_hero(parser, query, stage: dict) -> dict:
     measured = json.loads((HERO / "measured.json").read_text(encoding="utf-8"))
     runs = measured["runs"]
 
@@ -911,44 +1250,14 @@ def build_home_hero(parser, query) -> dict:
         out["lang_label"] = file
         return out
 
-    def hirsel_card(rel: str) -> dict:
-        # Highlight the whole file, then keep the region's lines, so a cut never tokenizes alone.
-        full = (HERO / rel).read_text(encoding="utf-8").splitlines()
-        cut = hero_cut(rel)
-        start = next(i for i in range(len(full)) if full[i : i + len(cut)] == cut)
-        out = card(rel.split("/", 1)[1], full, "hirsel")
-        out["lines"] = out["lines"][start : start + len(cut)]
-        return out
-
     audit = card("hirsel audit", hero_audit_lines(), "output")
     for ln in audit["lines"]:
         if ln["spans"] and "\u22ee" in ln["spans"][0]["text"]:
             ln["spans"] = [{"cls": "c", "text": ln["spans"][0]["text"]}]
-    refusal = card(
-        "parse.hirsel",
-        [
-            "// A pure package has no Net or Secret parameter.",
-            "pub fn parse_amount(raw: String) -> Result[u64, String] {",
-            "    let _ = std.net.connect(net, host) // refused: CAP-1 no Net in scope",
-            "    parse_digits(raw)",
-            "}",
-        ],
-        "hirsel",
-    )
-    size = measured["cli_release_bytes"]
+
     return {
-        "tabs": [
-            {"id": "place", "label": "Durable Place", "cards": [
-                hirsel_card("place/main.hirsel"),
-                hirsel_card("place/tests.hirsel"),
-            ]},
-            {"id": "cli", "label": "Standalone CLI", "cards": [
-                card("hirsel.hcfg", hero_hcfg_line("cli/hirsel.hcfg", "program"), "hcfg"),
-                hirsel_card("cli/main.hirsel"),
-            ]},
-        ],
+        "stage": stage,
         "audit": audit,
-        "refusal": refusal,
         "stats": build_home_stats(runs),
         "timings": {
             "cli_check": seconds(runs["cli_check"]["seconds"]),
@@ -958,7 +1267,6 @@ def build_home_hero(parser, query) -> dict:
             "place_test": seconds(runs["place_test"]["seconds"]),
             "place_test_run": seconds(runs["place_test_run"]["seconds"]),
             "cli_build": seconds(runs["cli_build"]["seconds"]),
-            "cli_size": f"{size / 1_000_000:.1f} MB",
             "measured_on": measured["measured_on"],
         },
     }
@@ -989,6 +1297,7 @@ def empty_block(kind: str, **kw: Any) -> dict:
         "blocks": [],
         "figure": None,
         "diagram": None,
+        "plate": None,
         "proof": None,
         "cards": [],
         "matrix": None,
@@ -1189,6 +1498,13 @@ def parse_markdown_blocks(
                 out.append(empty_block("diagram", diagram=dg_obj))
                 i += 1
                 continue
+            if pl_m := PLATE_LINE_RE.match(s):
+                fig_no[0] += 1
+                pname, cap_s = pl_m.group(1), (pl_m.group(2) or "").strip()
+                cap_s = cap_s or PLATES[pname]["caption"]
+                out.append(plate_block(pname, fig_no[0], parse_inlines(cap_s, ref, href_rewriter, sidenotes)))
+                i += 1
+                continue
             # Table
             if s.startswith("|") and i + 1 < n and TABLE_SEP_RE.match(lines[i + 1].strip()):
                 def split_row(r: str) -> list[str]:
@@ -1254,7 +1570,7 @@ def parse_markdown_blocks(
             i += 1
             while i < n:
                 nxt = lines[i].strip()
-                if not nxt or nxt in ("---", "***") or HEADING_RE.match(nxt) or FENCE_RE.match(lines[i]) or BULLET_RE.match(nxt) or ORDERED_RE.match(nxt) or nxt.startswith("> ") or CALLOUT_RE.match(nxt) or FIGURE_LINE_RE.match(nxt) or DIAGRAM_LINE_RE.match(nxt) or (nxt.startswith("|") and i + 1 < n and TABLE_SEP_RE.match(lines[i + 1].strip())):
+                if not nxt or nxt in ("---", "***") or HEADING_RE.match(nxt) or FENCE_RE.match(lines[i]) or BULLET_RE.match(nxt) or ORDERED_RE.match(nxt) or nxt.startswith("> ") or CALLOUT_RE.match(nxt) or FIGURE_LINE_RE.match(nxt) or DIAGRAM_LINE_RE.match(nxt) or PLATE_LINE_RE.match(nxt) or (nxt.startswith("|") and i + 1 < n and TABLE_SEP_RE.match(lines[i + 1].strip())):
                     break
                 para_lines.append(nxt)
                 i += 1
@@ -1767,6 +2083,7 @@ def build_docs(man: site_routes.Manifest, ref: str, install_sh: str, matrix: dic
                 )
             elif marker == "@install-matrix":
                 blocks[k] = empty_block("install_matrix", matrix=typed_matrix(matrix, ref, ts_parser, ts_query))
+        blocks = insert_route_plates(r.route, blocks, ref)
         pages[r.route] = page(
             r, title=site_routes.first_heading(text, r.label), lead=lead, blocks=blocks, toc=toc,
             banner=release_banner_inlines(r, banner),
@@ -2200,6 +2517,8 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
                 "source_tabs": tabs,
             })
 
+        home_stage = build_home_stage(out_dir, gallery_cache, hirsel_bin, toolchain, ts_parser, ts_query)
+
         # ---- 5. Gallery index entries -------------------------------------------------------
         gallery_groups_map: dict[str, list[dict]] = {k: [] for k in GROUPS}
         fig_n = 0
@@ -2338,7 +2657,7 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
             })
             # Plain Markdown alternate
             (out_dir / "blog" / f"{post.slug}.md").write_text(
-                f"# {m['title']}\n\n> {m['lede']}\n\n{post.body.lstrip()}", encoding="utf-8"
+                f"# {m['title']}\n\n> {m['lede']}\n\n{plate_markdown(post.body.lstrip())}", encoding="utf-8"
             )
 
         # Atom feed
@@ -2426,7 +2745,7 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
             "gallery_pages": gallery_pages_data,
             "blog_posts": blog_posts_data,
             "releases": releases_data,
-            "home": build_home_hero(ts_parser, ts_query),
+            "home": build_home_hero(ts_parser, ts_query, home_stage),
             "xray": site_xray.load(),
         }
         (out_dir / "data").mkdir(parents=True, exist_ok=True)

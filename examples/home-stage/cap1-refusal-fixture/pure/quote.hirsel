@@ -1,0 +1,3 @@
+pub fn attempt() -> Result[Socket, NetError] waits {
+    host.connect()
+}

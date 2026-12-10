@@ -44,9 +44,6 @@ const HOME_TITLE: String = "Hirsel | Good fences make fast systems"
 const HOME_DESCRIPTION: String =
     "Software rarely fails inside the boxes. It fails in the seams between them. Hirsel puts explicit capabilities, hard resource budgets, an ACID store, and deterministic crash testing into one GC-free compiled language."
 
-const PLACE_INTRO: String =
-    "Write a standalone native CLI, a Wasm module, or a durable Place in the same language. A Place pairs typed tables, transactions, live queries, and scheduled jobs inside one compiled executable. Test it locally under simulated power cuts, then run it on your own servers or across a multi-node cluster without a separate database."
-
 const HERO_SOURCES: String = "https://github.com/hirsel-lang/hirsel-site/tree/main/examples/hero"
 
 /// Derives the Schema.org `softwareVersion` string from a release tag (e.g. `v0.4.2-pre` -> `0.4.2-pre`).
@@ -283,7 +280,29 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                             html.class(mut a, "actions")
                                         },
                                         fn(mut ac) {
-                                            land_link(mut ac, "go-link", "/gallery/payment-ledger/", "Drop the reply ")
+                                            html.button(
+                                                mut ac,
+                                                fn(mut a) {
+                                                    html.class(mut a, "go-link")
+                                                    blocks.set_id_safe(mut a, "walkIn")
+                                                    html.button_type(mut a, Button)
+                                                    html.data(
+                                                        mut a,
+                                                        option.unwrap(html.name("t")),
+                                                        "stack",
+                                                    )
+                                                },
+                                                fn(mut b) {
+                                                    html.text(mut b, "Walk the hill ")
+                                                    html.span_text(
+                                                        mut b,
+                                                        fn(mut a) {
+                                                            html.toggle(mut a, AriaHidden, true)
+                                                        },
+                                                        "→",
+                                                    )
+                                                },
+                                            )
                                             land_link(mut ac, "in-sec", "/docs/install/", "Run your first Place ")
                                         },
                                     )
@@ -299,19 +318,6 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                                     blocks.set_href_safe(mut a, "/why/")
                                                 },
                                                 "Why Hirsel",
-                                            )
-                                            html.button_text(
-                                                mut q,
-                                                fn(mut a) {
-                                                    blocks.set_id_safe(mut a, "walkIn")
-                                                    html.button_type(mut a, Button)
-                                                    html.data(
-                                                        mut a,
-                                                        option.unwrap(html.name("t")),
-                                                        "stack",
-                                                    )
-                                                },
-                                                "Walk the hill",
                                             )
                                         },
                                     )
@@ -884,9 +890,511 @@ fn land_link(mut h: html.Writer, cls: String, href: String, label: String) {
     )
 }
 
-// ---- The hero: the checked examples, the Decimal audit and the Verification Loop ------------
-// Every snippet is cut from examples/hero/ (tools/site_data.py); the Docker server stage checks
-// and tests those packages and re-runs the audit. Timings come from examples/hero/measured.json.
+// ---- The hero: the live stage, the Decimal audit and the Verification Loop ------------------
+// The stage is examples/home-stage built to Wasm (tools/site_data.py measures its bytes, digest,
+// imports and entries from the served module). Without script it shows the Place and the seed-42
+// cuts recorded in receipts/seed-42.json; site/home-stage.js runs the same cuts live in a worker.
+// The audit and loop timings come from examples/hero/ and its measured.json.
+fn u32_text(n: u32) -> String {
+    let mut out = string.new()
+    string.push_u64(mut out, int.widen(n))
+    take out
+}
+
+fn stage_button(mut h: html.Writer, id: String, cls: String, label: String, disabled: bool) {
+    html.button_text(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, cls)
+            blocks.set_id_safe(mut a, id)
+            html.button_type(mut a, Button)
+            html.flag(mut a, Disabled, disabled)
+        },
+        label,
+    )
+}
+
+fn stage_cut_row(mut h: html.Writer, cut: model.StageCut) {
+    html.tr(
+        mut h,
+        fn(mut a) {
+            html.data(mut a, option.unwrap(html.name("mode")), cut.mode)
+        },
+        fn(mut tr) {
+            html.th_text(
+                mut tr,
+                html.plain,
+                if cut.mode == "naive" {
+                    "Naive"
+                } else {
+                    "Hirsel"
+                },
+            )
+            html.td(
+                mut tr,
+                fn(mut a) {
+                    html.data(mut a, option.unwrap(html.name("k")), "cut")
+                },
+                fn(mut td) {
+                    html.text(mut td, "byte ")
+                    html.text(mut td, u32_text(cut.frame_offset))
+                    html.text(mut td, " of ")
+                    html.text(mut td, u32_text(cut.frame_bytes))
+                    html.text(mut td, " at offset ")
+                    html.text(mut td, u32_text(cut.segment_offset))
+                },
+            )
+            html.td_text(
+                mut tr,
+                fn(mut a) {
+                    html.class(mut a, "num")
+                    html.data(mut a, option.unwrap(html.name("k")), "postings")
+                },
+                u32_text(cut.posting_count),
+            )
+            html.td(
+                mut tr,
+                fn(mut a) {
+                    html.data(mut a, option.unwrap(html.name("k")), "ordinals")
+                },
+                fn(mut td) {
+                    html.text(mut td, cut.original_ordinal)
+                    html.text(mut td, " then ")
+                    html.text(mut td, cut.retry_ordinal)
+                },
+            )
+            html.td(
+                mut tr,
+                fn(mut a) {
+                    html.data(mut a, option.unwrap(html.name("k")), "verdict")
+                },
+                fn(mut td) {
+                    html.span_text(
+                        mut td,
+                        fn(mut a) {
+                            html.class(
+                                mut a,
+                                if cut.held {
+                                    "verdict held"
+                                } else {
+                                    "verdict broken"
+                                },
+                            )
+                        },
+                        if cut.held {
+                            "INVARIANT HELD"
+                        } else {
+                            "INVARIANT BROKEN"
+                        },
+                    )
+                },
+            )
+        },
+    )
+}
+
+fn render_stage_cut(mut h: html.Writer, stage: model.HomeStage) {
+    html.article(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "atk")
+            blocks.set_id_safe(mut a, "atkCut")
+            html.idref(mut a, Labelledby, option.unwrap(html.id(string.from("atkCutT"))))
+        },
+        fn(mut ar) {
+            html.h3_text(
+                mut ar,
+                fn(mut a) {
+                    blocks.set_id_safe(mut a, "atkCutT")
+                },
+                "Cut power mid-write",
+            )
+            html.p_text(
+                mut ar,
+                fn(mut a) {
+                    html.class(mut a, "atk-label")
+                },
+                "Hirsel Store frame writer & recovery in browser Wasm",
+            )
+            html.p_text(
+                mut ar,
+                html.plain,
+                "A client posts a payment. Power goes at a seeded byte of the write, the Place reopens, and the client retries. The naive writer stores the posting before its receipt; Hirsel commits both in one frame.",
+            )
+            html.div(
+                mut ar,
+                fn(mut a) {
+                    html.class(mut a, "atk-ctl stage-live")
+                    html.flag(mut a, Hidden, true)
+                },
+                fn(mut c) {
+                    html.label_text(
+                        mut c,
+                        fn(mut a) {
+                            html.class(mut a, "seed")
+                            html.idref(mut a, For, option.unwrap(html.id(string.from("stageSeed"))))
+                        },
+                        "Seed",
+                    )
+                    html.input(
+                        mut c,
+                        fn(mut a) {
+                            blocks.set_id_safe(mut a, "stageSeed")
+                            html.input_type(mut a, Number)
+                            html.attr(mut a, Min, "0")
+                            html.attr(mut a, Max, "4294967295")
+                            html.attr(mut a, Value, "42")
+                        },
+                    )
+                    html.label(
+                        mut c,
+                        fn(mut a) {
+                            html.class(mut a, "cmp")
+                        },
+                        fn(mut l) {
+                            html.input(
+                                mut l,
+                                fn(mut a) {
+                                    blocks.set_id_safe(mut a, "stageCompare")
+                                    html.input_type(mut a, Checkbox)
+                                    html.flag(mut a, Checked, true)
+                                },
+                            )
+                            html.text(mut l, " Compare Naive vs Hirsel")
+                        },
+                    )
+                    stage_button(mut c, "stageCut", "atk-go", "Cut power", true)
+                    stage_button(mut c, "stageReplay", "atk-sec", "Replay seed #42", true)
+                    stage_button(mut c, "stageLink", "atk-sec", "Copy replay link", false)
+                },
+            )
+            html.table(
+                mut ar,
+                fn(mut a) {
+                    html.class(mut a, "cut-table")
+                    blocks.set_id_safe(mut a, "cutTable")
+                },
+                fn(mut t) {
+                    html.caption_text(
+                        mut t,
+                        fn(mut a) {
+                            blocks.set_id_safe(mut a, "cutCap")
+                        },
+                        "Seed 42, recorded by the build",
+                    )
+                    html.thead(
+                        mut t,
+                        html.plain,
+                        fn(mut hd) {
+                            html.tr(
+                                mut hd,
+                                html.plain,
+                                fn(mut tr) {
+                                    html.th_text(mut tr, html.plain, "Writer")
+                                    html.th_text(mut tr, html.plain, "Power cut")
+                                    html.th_text(mut tr, html.plain, "Postings")
+                                    html.th_text(mut tr, html.plain, "Receipt ordinal")
+                                    html.th_text(mut tr, html.plain, "Verdict")
+                                },
+                            )
+                        },
+                    )
+                    html.tbody(
+                        mut t,
+                        html.plain,
+                        fn(mut tb) {
+                            for cut in stage.cuts {
+                                stage_cut_row(mut tb, cut)
+                            }
+                        },
+                    )
+                },
+            )
+            html.p(
+                mut ar,
+                fn(mut a) {
+                    html.class(mut a, "atk-out")
+                    blocks.set_id_safe(mut a, "cutOut")
+                    html.role(mut a, ROLE_STATUS)
+                    html.aria(mut a, ARIA_LIVE, "polite")
+                },
+                fn(mut p) {
+                    html.text(
+                        mut p,
+                        "One payment, one retry. Naive posts it twice; Hirsel finds the receipt in the same frame and posts it once.",
+                    )
+                },
+            )
+        },
+    )
+}
+
+fn render_stage_fence(mut h: html.Writer, stage: model.HomeStage) {
+    html.article(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "atk")
+            blocks.set_id_safe(mut a, "atkFence")
+            html.idref(mut a, Labelledby, option.unwrap(html.id(string.from("atkFenceT"))))
+        },
+        fn(mut ar) {
+            html.h3_text(
+                mut ar,
+                fn(mut a) {
+                    blocks.set_id_safe(mut a, "atkFenceT")
+                },
+                "Attack the fence",
+            )
+            html.p_text(
+                mut ar,
+                html.plain,
+                "A pure dependency gets no authority, and a runaway step budget stops at its limit. Try both.",
+            )
+            html.div(
+                mut ar,
+                fn(mut a) {
+                    html.class(mut a, "atk-ctl stage-live")
+                    html.flag(mut a, Hidden, true)
+                },
+                fn(mut c) {
+                    stage_button(mut c, "fenceNet", "atk-go", "Sneak Net in pure dep", false)
+                    stage_button(mut c, "fenceLoop", "atk-go", "Inject infinite loop", true)
+                },
+            )
+            html.div(
+                mut ar,
+                fn(mut a) {
+                    html.class(mut a, "fence-net")
+                    blocks.set_id_safe(mut a, "fenceNetOut")
+                },
+                fn(mut fo) {
+                    blocks.render_code_card(mut fo, stage.cap1_source)
+                    html.p(
+                        mut fo,
+                        fn(mut a) {
+                            html.class(mut a, "fence-cmd")
+                        },
+                        fn(mut p) {
+                            html.code_text(mut p, html.plain, stage.cap1_command)
+                            html.text(mut p, " refuses it before a binary exists:")
+                        },
+                    )
+                    html.pre(
+                        mut fo,
+                        fn(mut a) {
+                            html.class(mut a, "fence-err")
+                        },
+                        fn(mut p) {
+                            html.text(mut p, stage.cap1_stderr)
+                        },
+                    )
+                },
+            )
+            html.p(
+                mut ar,
+                fn(mut a) {
+                    html.class(mut a, "atk-out")
+                    blocks.set_id_safe(mut a, "fenceOut")
+                    html.role(mut a, ROLE_STATUS)
+                    html.aria(mut a, ARIA_LIVE, "polite")
+                },
+                html.empty,
+            )
+        },
+    )
+}
+
+fn render_stage_stack(mut h: html.Writer, stage: model.HomeStage) {
+    html.article(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "atk")
+            blocks.set_id_safe(mut a, "atkStack")
+            html.idref(mut a, Labelledby, option.unwrap(html.id(string.from("atkStackT"))))
+        },
+        fn(mut ar) {
+            html.h3_text(
+                mut ar,
+                fn(mut a) {
+                    blocks.set_id_safe(mut a, "atkStackT")
+                },
+                "Collapse the stack",
+            )
+            html.p_text(
+                mut ar,
+                html.plain,
+                "Nine services a ledger like this usually runs beside it. Each one is a few lines of this Place.",
+            )
+            html.ul(
+                mut ar,
+                fn(mut a) {
+                    html.class(mut a, "stack-grid")
+                    blocks.set_id_safe(mut a, "stackGrid")
+                },
+                fn(mut ul) {
+                    for s in stage.services {
+                        html.li(
+                            mut ul,
+                            html.plain,
+                            fn(mut li) {
+                                html.button(
+                                    mut li,
+                                    fn(mut a) {
+                                        html.class(mut a, "stack-box")
+                                        html.button_type(mut a, Button)
+                                        html.toggle(mut a, AriaPressed, false)
+                                        html.data(mut a, option.unwrap(html.name("a")), u32_text(s.start_line))
+                                        html.data(mut a, option.unwrap(html.name("b")), u32_text(s.end_line))
+                                        html.data(mut a, option.unwrap(html.name("seam")), s.seam)
+                                    },
+                                    fn(mut b) {
+                                        html.span_text(
+                                            mut b,
+                                            fn(mut a) {
+                                                html.class(mut a, "sv")
+                                            },
+                                            s.service,
+                                        )
+                                        html.span(
+                                            mut b,
+                                            fn(mut a) {
+                                                html.class(mut a, "sl")
+                                            },
+                                            fn(mut sl) {
+                                                html.text(mut sl, "lines ")
+                                                html.text(mut sl, u32_text(s.start_line))
+                                                if s.end_line != s.start_line {
+                                                    html.text(mut sl, "-")
+                                                    html.text(mut sl, u32_text(s.end_line))
+                                                }
+                                            },
+                                        )
+                                    },
+                                )
+                            },
+                        )
+                    }
+                },
+            )
+            html.p(
+                mut ar,
+                fn(mut a) {
+                    html.class(mut a, "atk-out")
+                    blocks.set_id_safe(mut a, "stackOut")
+                    html.role(mut a, ROLE_STATUS)
+                    html.aria(mut a, ARIA_LIVE, "polite")
+                },
+                html.empty,
+            )
+        },
+    )
+}
+
+fn render_stage(mut h: html.Writer, stage: model.HomeStage) {
+    html.div(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "stage")
+            blocks.set_id_safe(mut a, "stage")
+            html.data(mut a, option.unwrap(html.name("worker")), stage.worker_href)
+            html.data(mut a, option.unwrap(html.name("sha")), stage.wasm_digest)
+            datastar.ignore_morph(mut a)
+        },
+        fn(mut st) {
+            html.div(
+                mut st,
+                fn(mut a) {
+                    html.class(mut a, "stage-src")
+                    blocks.set_id_safe(mut a, "stageSrc")
+                },
+                fn(mut sc) {
+                    blocks.render_code_card(mut sc, stage.source)
+                },
+            )
+            html.div(
+                mut st,
+                fn(mut a) {
+                    html.class(mut a, "stage-atk")
+                },
+                fn(mut at) {
+                    render_stage_cut(mut at, stage)
+                    render_stage_fence(mut at, stage)
+                    render_stage_stack(mut at, stage)
+                },
+            )
+            html.p(
+                mut st,
+                fn(mut a) {
+                    html.class(mut a, "stage-receipt")
+                },
+                fn(mut r) {
+                    html.a_text(
+                        mut r,
+                        fn(mut a) {
+                            blocks.set_href_safe(mut a, stage.source_href)
+                        },
+                        "home-stage.wasm",
+                    )
+                    html.text(mut r, " · ")
+                    html.span(
+                        mut r,
+                        fn(mut a) {
+                            blocks.set_id_safe(mut a, "rcImports")
+                        },
+                        fn(mut sp) {
+                            html.text(mut sp, u32_text(stage.imports))
+                            html.text(mut sp, " imports")
+                        },
+                    )
+                    html.text(mut r, " · ")
+                    html.span(
+                        mut r,
+                        fn(mut a) {
+                            blocks.set_id_safe(mut a, "rcSize")
+                        },
+                        fn(mut sp) {
+                            html.text(mut sp, stage.wasm_bytes)
+                            html.text(mut sp, " B")
+                        },
+                    )
+                    html.text(mut r, " · SHA-256 ")
+                    html.span_text(
+                        mut r,
+                        fn(mut a) {
+                            blocks.set_id_safe(mut a, "rcSha")
+                            html.attr(mut a, Title, stage.wasm_digest)
+                        },
+                        stage.wasm_digest_short,
+                    )
+                    html.text(mut r, " · reproduce locally: ")
+                    html.code_text(mut r, html.plain, "hirsel test")
+                    html.span_text(
+                        mut r,
+                        fn(mut a) {
+                            html.class(mut a, "rc-live")
+                            blocks.set_id_safe(mut a, "rcLive")
+                        },
+                        "",
+                    )
+                    html.button_text(
+                        mut r,
+                        fn(mut a) {
+                            html.class(mut a, "rc-link stage-live")
+                            blocks.set_id_safe(mut a, "rcLink")
+                            html.button_type(mut a, Button)
+                            html.flag(mut a, Hidden, true)
+                        },
+                        "Copy replay link",
+                    )
+                },
+            )
+        },
+    )
+    if let Some(take u) = html.asset(bytebuf.freeze(std.http.copy_bytes(string.as_bytes(stage.js_href)))) {
+        html.script_src(mut h, take u, Defer)
+    }
+}
+
 fn render_hero(mut h: html.Writer, hero: model.HomeHero) {
     html.section(
         mut h,
@@ -907,71 +1415,18 @@ fn render_hero(mut h: html.Writer, hero: model.HomeHero) {
                         fn(mut a) {
                             blocks.set_id_safe(mut a, "heroTitle")
                         },
-                        "From one binary to a Fleet",
+                        "Break a real Place",
                     )
                     html.p_text(
                         mut ld,
                         fn(mut a) {
                             html.class(mut a, "hero-intro")
                         },
-                        PLACE_INTRO,
+                        "This is a payment ledger written in Hirsel, built to WebAssembly and running in this tab. Cut its power mid-write, attack its fence, and collapse the stack it replaces.",
                     )
                 },
             )
-            let mut heads: List[rocket.CodeTab] = list.new()
-            for tab in hero.tabs {
-                list.push(
-                    mut heads,
-                    rocket.CodeTab(
-                        id: string.from(tab.id),
-                        label: string.from(tab.label),
-                        count: 0u32,
-                    ),
-                )
-            }
-            html.div(
-                mut s,
-                fn(mut a) {
-                    html.class(mut a, "hero-code")
-                },
-                fn(mut cd) {
-                    rocket.render_tabs(
-                        mut cd,
-                        "Example programs",
-                        "hero-",
-                        heads,
-                        fn(mut pn, i) {
-                            let tab = hero.tabs[i]
-                            for card in tab.cards {
-                                blocks.render_code_card(mut pn, card)
-                            }
-                            html.p(
-                                mut pn,
-                                fn(mut a) {
-                                    html.class(mut a, "hero-note")
-                                },
-                                fn(mut nt) {
-                                    if tab.id == "cli" {
-                                        html.code_text(mut nt, html.plain, "hirsel build --release")
-                                        html.text(mut nt, " makes this a ")
-                                        html.text(mut nt, hero.timings.cli_size)
-                                        html.text(
-                                            mut nt,
-                                            " static executable with no garbage collector. It can reach only what hirsel.hcfg grants: standard output and the current directory.",
-                                        )
-                                    } else {
-                                        html.text(
-                                            mut nt,
-                                            "The test saves a note and waits until it is on disk, cuts power to a simulated disk at a seeded point, reopens the store, then moves a simulated clock past the note’s expiry. With this build and these limits, the test repeats the same simulated disk failure for a given seed.",
-                                        )
-                                    }
-                                },
-                            )
-                        },
-                        fn(mut _foot) {},
-                    )
-                },
-            )
+            render_stage(mut s, hero.stage)
             html.div(
                 mut s,
                 fn(mut a) {
@@ -1001,17 +1456,6 @@ fn render_hero(mut h: html.Writer, hero: model.HomeHero) {
                         },
                     )
                     blocks.render_code_card(mut au, hero.audit)
-                    html.p(
-                        mut au,
-                        html.plain,
-                        fn(mut p) {
-                            html.text(
-                                mut p,
-                                "If a pure package tries to touch a capability it was never passed, the compiler refuses it before a binary is built.",
-                            )
-                        },
-                    )
-                    blocks.render_code_card(mut au, hero.refusal)
                 },
             )
             html.div(

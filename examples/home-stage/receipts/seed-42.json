@@ -1,0 +1,47 @@
+{
+  "recorded_by": "the home-stage worker (content/home-stage/home-stage-worker.js) on the served compute.wasm; tools/gallery_worker_check.mjs requires the live worker to return these exact reports",
+  "cuts": [
+    {
+      "seed": 42,
+      "mode": "naive",
+      "step_count": 15257,
+      "segment_offset": 150,
+      "frame_offset": 78,
+      "frame_bytes": 106,
+      "original": {
+        "request": 7,
+        "ordinal": "0"
+      },
+      "retry": {
+        "request": 7,
+        "ordinal": "1"
+      },
+      "posting_count": 2,
+      "discrepancy": 1,
+      "invariant_held": false
+    },
+    {
+      "seed": 42,
+      "mode": "hirsel",
+      "step_count": 12589,
+      "segment_offset": 150,
+      "frame_offset": 78,
+      "frame_bytes": 106,
+      "original": {
+        "request": 7,
+        "ordinal": "0"
+      },
+      "retry": {
+        "request": 7,
+        "ordinal": "0"
+      },
+      "posting_count": 1,
+      "discrepancy": 0,
+      "invariant_held": true
+    }
+  ],
+  "fence": {
+    "fault": "OutOfTime",
+    "step_count": 1000
+  }
+}

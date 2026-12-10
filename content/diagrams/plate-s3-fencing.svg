@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 316" width="740" height="316">
+<title>Host A pauses, Host B claims the Place at epoch 2, Host A wakes: under a clock lease A’s stale write lands beside B’s, while on a Hirsel Bucket Place A’s conditional PUT gets 412 and A latches Fenced(epoch 2)</title>
+<defs><marker id="s3-fencing-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="none" stroke="currentColor" stroke-width="1.25">
+<rect x="20" y="38" width="170" height="64" rx="6"/>
+<rect x="285" y="38" width="170" height="64" rx="6"/>
+<rect x="550" y="38" width="170" height="64" rx="6"/>
+<path d="M548 70H457" marker-end="url(#s3-fencing-arrow)"/>
+<path d="M192 70H283" marker-end="url(#s3-fencing-arrow)"/>
+<rect x="20" y="198" width="170" height="64" rx="6"/>
+<rect x="285" y="198" width="170" height="64" rx="6"/>
+<rect x="550" y="198" width="170" height="64" rx="6"/>
+<path d="M548 230H457" marker-end="url(#s3-fencing-arrow)"/>
+<path d="M192 230H283" marker-end="url(#s3-fencing-arrow)"/>
+</g>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="currentColor">
+<text x="20" y="24" font-weight="700">Clock-lease system</text>
+<text x="32" y="60" font-weight="700">Host A</text>
+<text x="562" y="60" font-weight="700">Host B</text>
+<text class="mute" x="562" y="80">took the lease</text>
+<text x="297" y="60" font-weight="700">object store</text>
+<text class="mute" x="297" y="80">writes: B, then A</text>
+<text class="mute" x="237" y="64" text-anchor="middle">woken A writes</text>
+<text x="20" y="133" font-weight="700"></text>
+<text class="mute" x="32" y="94">lease checked before pause</text>
+<rect class="accent" x="20" y="114" width="330" height="28" rx="14"/>
+<text class="on-accent" x="34" y="133" font-weight="700">split brain: A’s stale write lands</text>
+<text x="20" y="184" font-weight="700">Hirsel Bucket Place</text>
+<text x="32" y="220" font-weight="700">Host A</text>
+<text x="562" y="220" font-weight="700">Host B</text>
+<text class="mute" x="562" y="240">claimed epoch 2</text>
+<text x="297" y="220" font-weight="700">head</text>
+<text class="mute" x="297" y="240">epoch 2 · B · ETag e2</text>
+<text class="mute" x="237" y="224" text-anchor="middle">If-Match: e1</text>
+<text x="20" y="293" font-weight="700"></text>
+<text class="mute" x="32" y="254">woken, still at epoch 1</text>
+<rect class="accent" x="20" y="274" width="330" height="28" rx="14"/>
+<text class="on-accent" x="34" y="293" font-weight="700">412 Precondition Failed: Fenced(epoch 2)</text>
+<text class="mute" x="372" y="293">no write lands · no safety rule reads a clock</text>
+</g></svg>

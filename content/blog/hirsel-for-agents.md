@@ -80,6 +80,8 @@ hirsel audit --since origin/main --json
 
 Without touching the checkout, Hirsel compares every exported definition in the workspace against `origin/main`. If an agent's patch causes a previously pure handler or library export to reach `Net`, `Dir`, `Env`, `Exec`, `Secret`, or `Foreign`, `hirsel audit --since` prints the exact witness call path and exits `2`.
 
+@plate(audit-witness)
+
 There is one deliberate limitation to keep in mind: `hirsel audit --since` tracks coarse capability *kinds*. Widening a `Dir` path or adding a host rule under a `Net` capability that an export already reached is reviewed in the launch grant or deploy plan, not in the kind diff.
 
 ## Confine untrusted code in-process, without containers or Wasm

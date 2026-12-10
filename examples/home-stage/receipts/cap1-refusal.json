@@ -1,0 +1,14 @@
+{
+  "command": [
+    "hirsel",
+    "check",
+    "examples/home-stage/cap1-refusal-fixture/consumer",
+    "--frozen"
+  ],
+  "toolchain_version": "hirsel 0.5.0-pre",
+  "compiler": "compiler 0f5e5a91f704ee3c05a42554256a71d77bca30f2a528e09905a2daab2dca0916",
+  "rule": "CAP-1",
+  "exit_code": 2,
+  "stdout": "",
+  "stderr": "examples/home-stage/cap1-refusal-fixture/pure/quote.hirsel:2:18-19: CAP-1 no `Net` argument: authority comes only from a capability argument\n  2 |     host.connect()\n    |                  ^\n  declared here: core/core/host.hirsel:165:8-15  core@1/host/connect(n: core@1/core/Net, a: core@1/core/Addr, until: core@1/core/Until) -> core@1/core/Result[core@1/core/Socket, core@1/core/NetError] waits\n  165 | pub fn connect(n: Net, a: Addr, until: Until) -> Result[Socket, NetError] waits\n      |        ^~~~~~~\n  insert \"net: Net\" at examples/home-stage/cap1-refusal-fixture/pure/quote.hirsel:1:16; insert \"net\" at examples/home-stage/cap1-refusal-fixture/pure/quote.hirsel:2:18\n  hint: hirsel explain CAP-1 --shape 'missing_capability'\nhirsel: examples/home-stage/cap1-refusal-fixture/consumer/hirsel.hcfg: dependencies.pure: local/pure@1: what local/pure@1/pure/attempt reaches cannot be resolved: CAP-1: no `Net` argument: authority comes only from a capability argument\n"
+}

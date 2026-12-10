@@ -1,0 +1,69 @@
+pub type Replay: codec {
+    segment_offset: u32,
+    frame_offset: u32,
+    frame_bytes: u32,
+    original: place.Receipt,
+    retry: place.Receipt,
+    posting_count: u32,
+    discrepancy: i32,
+    invariant_held: bool,
+}
+
+pub type Session {
+    rows: journal.Rows,
+    original: place.Receipt,
+    retry: place.Receipt,
+    frame_offset: u32,
+    frame_bytes: u32,
+}
+
+pub fn query(s: Session) -> Replay {
+    let count: u32 = int.narrow(journal.posting_count(s.rows))
+    let same = s.original.request == s.retry.request && s.original.ordinal == s.retry.ordinal
+    Replay(segment_offset: 72u32 + s.frame_offset, frame_offset: s.frame_offset, frame_bytes: s.frame_bytes,
+        original: clone(s.original), retry: clone(s.retry), posting_count: count,
+        discrepancy: int.narrow(count) - 1i32, invariant_held: count == 1 && same)
+}
+
+pub fn infinite_loop(_s: Session) -> Result[(), (u64, u64)] { place.fence() }
+
+pub fn cut_byte(seed: u32, frame_bytes: u32) -> u32 {
+    let mut plan = std.sim.world.plan(int.widen(seed))
+    1u32 + int.narrow(std.sim.world.pick(mut plan, int.widen(frame_bytes - 1u32)))
+}
+
+pub fn open(seed: u32, naive: bool, complete: bool) -> Session {
+    let mut live = journal.open_empty()
+    let durable = journal.post_frame(live, naive, 7u32, 2u64, 72u64)
+    assert(journal.apply(mut live, durable))
+    let original = journal.posting(live, 0)
+    let flush = journal.hint_frame(live, original, list.len(durable))
+    let frame_bytes: u32 = int.narrow(list.len(flush) - 72)
+    let frame_offset = if complete { frame_bytes } else { cut_byte(seed, frame_bytes) }
+    let segment_offset = 72u32 + frame_offset
+    let disk = clone(list.slice(flush, 0, int.widen(segment_offset)))
+    drop(take live)
+
+    let mut rows = journal.open_empty()
+    assert(journal.apply(mut rows, durable))
+    assert(journal.apply(mut rows, disk) == complete)
+    let retry = match journal.lookup(rows, naive, original.request) {
+        Some(take previous) => take previous,
+        None => {
+            let ordinal = journal.posting_count(rows)
+            let next = journal.post_frame(rows, naive, original.request, 4u64, 72u64)
+            assert(journal.apply(mut rows, next))
+            journal.posting(rows, ordinal)
+        },
+    }
+    Session(rows: take rows, original: take original, retry: take retry,
+        frame_offset: frame_offset, frame_bytes: frame_bytes)
+}
+
+// The worker measures the least passing inner budget with this exact entry.
+pub fn metered_replay(seed: u32, naive: bool, complete: bool, steps: u64) -> Option[Replay] {
+    match (bound steps steps { query(open(seed, naive, complete)) }) {
+        Ok(take r) => Some(take r),
+        Error(_) => None,
+    }
+}

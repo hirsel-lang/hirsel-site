@@ -227,17 +227,37 @@ fn sample_site_data() -> model.SiteData {
         blog_posts: list.new(),
         releases: take rel,
         home: model.HomeHero(
-            tabs: list.new(),
+            stage: model.HomeStage(
+                js_href: "/home-stage.js?v=0123456789ab",
+                worker_href: "/home-stage/home-stage-worker.js?v=0123456789ab",
+                wasm_bytes: "1,000",
+                wasm_digest: "00",
+                wasm_digest_short: "00",
+                imports: 0u32,
+                entries: 5u32,
+                hirsel_version: "0.5.0-pre",
+                source: model.CodeCard(
+                    lang_label: "src/place.hirsel",
+                    is_output: false,
+                    has_refusal: false,
+                    lines: list.new(),
+                ),
+                source_href: "https://github.com/hirsel-lang/hirsel-site",
+                services: list.new(),
+                cuts: list.new(),
+                cap1_command: "hirsel check",
+                cap1_stderr: "",
+                cap1_source: model.CodeCard(
+                    lang_label: "pure/quote.hirsel",
+                    is_output: false,
+                    has_refusal: true,
+                    lines: list.new(),
+                ),
+            ),
             audit: model.CodeCard(
                 lang_label: "output",
                 is_output: true,
                 has_refusal: false,
-                lines: list.new(),
-            ),
-            refusal: model.CodeCard(
-                lang_label: "hirsel",
-                is_output: false,
-                has_refusal: true,
                 lines: list.new(),
             ),
             stats: list.new(),
@@ -249,7 +269,6 @@ fn sample_site_data() -> model.SiteData {
                 place_test: "",
                 place_test_run: "",
                 cli_build: "",
-                cli_size: "",
                 measured_on: "",
             ),
         ),
@@ -545,50 +564,51 @@ fn law_social_metadata() -> Result[(), ()] {
     Ok(())
 }
 
-// Verify both homepage hero tabs carry a copy button on their code card, and that the page
-// declares <hirsel-code-tabs> before <hirsel-copy-button>: the Light tabs host must upgrade and
-// place its children first, or the nested button reads its props from the wrong scope and throws.
+// Verify the homepage stage prints the module facts and seed-42 verdicts it is given, not
+// numbers of its own, and that its container keeps Datastar morphs away from the live state
+// site/home-stage.js writes into it.
 @test
-fn law_hero_tabs_copy_buttons() -> Result[(), ()] {
+fn law_stage_prints_its_measured_receipts() -> Result[(), ()] {
     let mut data = sample_site_data()
-    let card = model.CodeCard(
-        lang_label: "main.hirsel",
-        is_output: false,
-        has_refusal: false,
-        lines: [model.CodeLine(refused: false, spans: [model.CodeSpan(cls: "k", text: "fn")])],
-    )
+    data.home.stage.wasm_bytes = "7,654,321"
+    data.home.stage.wasm_digest_short = "c0ffee123456"
     data
         .home
-        .tabs = [
-        model.HeroTab(id: "cli", label: "CLI", cards: [clone(card)]),
-        model.HeroTab(id: "place", label: "Place", cards: [take card]),
+        .stage
+        .cuts = [
+        model.StageCut(
+            mode: "naive",
+            step_count: 9u32,
+            segment_offset: 150u32,
+            frame_offset: 61u32,
+            frame_bytes: 97u32,
+            posting_count: 2u32,
+            discrepancy: 1u32,
+            original_ordinal: "0",
+            retry_ordinal: "1",
+            held: false,
+        ),
     ]
     let mut buf: Bytes = list.new()
     result.unwrap(pages.render_home(mut buf, data))
     let home = result.unwrap(string.from_utf8(take buf))
-    let Some(cli) = string.find(home, 0, "id=\"hero-panel-cli\"") else {
-        fail("home missing the cli hero panel")
+    let Some(stage) = string.find(home, 0, "id=\"stage\"") else {
+        fail("home has no #stage")
     }
-    let Some(place) = string.find(home, cli, "id=\"hero-panel-place\"") else {
-        fail("home missing the place hero panel")
+    let Some(open_end) = string.find(home, stage, ">") else {
+        fail("#stage tag is not closed")
     }
-    let Some(in_cli) = string.find(home, cli, "<hirsel-copy-button") else {
-        fail("cli hero tab has no copy button")
+    let tag = string.from(string.slice(home, stage, open_end))
+    if !string.contains(tag, "data-ignore-morph") || !string.contains(tag, "data-worker=\"/home-stage/home-stage-worker.js?v=0123456789ab\"") {
+        fail("#stage must ignore morphs and name its versioned worker")
     }
-    if in_cli > place {
-        fail("cli hero tab has no copy button")
+    for want in ["7,654,321 B", "c0ffee123456", "byte 61 of 97 at offset 150", "INVARIANT BROKEN"] {
+        if let None = string.find(home, stage, want) {
+            fail("the stage does not print a measured receipt it was given")
+        }
     }
-    if let None = string.find(home, place, "<hirsel-copy-button") {
-        fail("place hero tab has no copy button")
-    }
-    let Some(tabs_decl) = string.find(home, 0, "data-rocket:hirsel-code-tabs") else {
-        fail("home missing the code-tabs declaration")
-    }
-    let Some(copy_decl) = string.find(home, 0, "data-rocket:hirsel-copy-button") else {
-        fail("home missing the copy-button declaration")
-    }
-    if copy_decl < tabs_decl {
-        fail("home declares hirsel-copy-button before hirsel-code-tabs")
+    if string.contains(home, "INVARIANT HELD") {
+        fail("the stage printed a verdict no recorded cut gave")
     }
     Ok(())
 }

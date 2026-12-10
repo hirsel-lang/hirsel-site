@@ -1,0 +1,48 @@
+pub fn schema(mut d: store.Declare) -> Result[Tables, store.Error] {
+    let journal = store.declare_seq_table(mut d, "postings", (std.codec.of() : std.codec.Codec[u32]))?
+    let receipts = store.declare_table(mut d, "receipts", std.codec.key_u32(), (std.codec.of() : std.codec.Codec[Receipt]))?
+    let mut hints = store.declare_table(mut d, "hints", std.codec.key_u32(), (std.codec.of() : std.codec.Codec[Receipt]))?
+    store.expire_rows(mut d, mut hints, code.describe(expires))?
+    Ok(Tables(postings: store.finish_seq(mut d, take journal)?, receipts: store.finish(mut d, take receipts)?,
+        hints: store.finish(mut d, take hints)?))
+}
+
+pub fn post(mut tx: store.Tx, t: Tables, _who: runner.Caller, take input: Post) -> Result[Receipt, String] {
+    let request = input.request
+    if let Some(take previous) = result.unwrap(store.fetch(tx, t.receipts, request)) {
+        return Ok(take previous)
+    }
+    let ordinal = result.unwrap(store.put_next(mut tx, t.postings, request))
+    let receipt = Receipt(request: request, ordinal: ordinal)
+    result.unwrap(store.put(mut tx, t.receipts, request, receipt))
+    Ok(take receipt)
+}
+
+fn statement(_tx: store.Tx, t: Tables, take _input: ()) -> Result[runner.Answer[()], Capacity] {
+    let mut covers = runner.covers()
+    result.unwrap(runner.cover_seq(mut covers, "postings", t.postings, Unbounded, Unbounded))
+    Ok(runner.Answer(value: (), covers: take covers))
+}
+
+pub fn register(mut reg: runner.Registry[(), Tables]) -> Result[(), runner.RegisterError] {
+    runner.transact_recovered(mut reg, code.describe(post), 65536u64, runner.DEFAULT_STEPS)?
+    let mut slots: runner.Slots[Tables] = runner.slots()
+    runner.slot_seq(mut slots, "postings", code.describe(journal))?
+    let view_key = runner.client.view_entry_key(runner.client.query_entry(code.describe(statement), slots))
+    runner.query(mut reg, code.describe(statement), take slots, 65536u64, runner.DEFAULT_STEPS)?
+    runner.bind(mut reg, runner.HttpBinding(op: "postings", method: Get, path: "/postings",
+        entry: take view_key, fields: list.new(), mode: Read, ok_status: 200, error_status: 409,
+        body_max: 16384, arg_max: 65536, deadline_ms: 1000, steps: runner.DEFAULT_STEPS))
+}
+
+pub fn fence() -> Result[(), (u64, u64)] {
+    match (bound steps 1000 { isolate(fn() { loop {} }) }) {
+        Error(stop) => Error((stop.steps, site_word(stop.site))),
+        Ok(_) => Ok(()),
+    }
+}
+
+pub fn post_input_schema(mut out: Bytes) -> Result[(), std.json.SchemaWriteError] {
+    let format: std.json.Format[Post] = result.unwrap(std.json.typed())
+    std.json.schema(mut out, format, list.new())
+}

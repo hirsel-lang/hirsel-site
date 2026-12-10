@@ -139,7 +139,7 @@ def negotiate(base, page, alternate):
 
 
 def smoke_galleries(base):
-    """Run both live gallery workers against the deployed Wasm and check the facts each page prints."""
+    """Run both live gallery workers and the homepage stage worker against the deployed Wasm, and check the facts each page prints."""
     check = Path(__file__).with_name("gallery_worker_check.mjs")
     subprocess.run(["node", str(check), "--base", base], check=True, timeout=300)
 

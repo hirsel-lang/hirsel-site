@@ -66,6 +66,8 @@ A managed subscription route installs a `runner.HttpRenderer` built by `datastar
 
 On initial load and after any reset (`batch.complete == true`), Runner clears `previous` and `datastar.render` emits one `event: datastar-patch-elements` frame containing `<div id="{region}">`, `{region}-value`, and one `{region}-{slot}` container per declared slot in `(slot, key)` order. Datastar morphs by `id`, so absent rows leave the DOM with no replay history. On subsequent commits (`batch.complete == false`), `datastar.render` folds changed rows into `previous` and emits one keyed patch per changed row.
 
+@plate(reactive-diff)
+
 Two layout choices keep deltas small and per-connection memory flat. First, `HttpRenderBatch.value` is an `Option[View[Bytes]]`: when a commit touches rows without changing the query's scalar return value, Runner passes `None` and the SDK skips `{region}-value`. Second, between deltas the retained `image: Bytes` stores only `(slot: u16 LE, key_len: u32 LE, key)` in sorted `(slot, key)` order, never row payloads.
 
 Each row gets a stable ID from `datastar.row_id`: `{region}-{slot}-{lowercase hex of key}`. The ID is fixed for the row's lifetime, so focus, selection and in-progress input survive patches to sibling rows. Each `HttpRenderRow` in a delta maps to one patch:

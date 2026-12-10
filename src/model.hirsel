@@ -67,6 +67,15 @@ pub type DiagramData: codec + shareable + send {
     enter_badge: String,
 }
 
+// An explorable Field Plate (site/plates/<name>.js). The server prints its static drawing, number
+// and caption; the script, loaded only on pages that carry the plate, builds the live figure in
+// place and leaves the drawing showing if it cannot.
+pub type PlateData: codec + shareable + send {
+    name: String,
+    script_href: String,
+    fallback: DiagramData,
+}
+
 pub type ProofFact: codec + shareable + send {
     value: String,
     label: List[InlineNode],
@@ -86,7 +95,7 @@ pub type ListItem: codec + shareable + send {
 pub type Block: codec + shareable + send {
     // "heading" | "para" | "rule" | "outcome" | "code" | "table" | "ul" | "ol" |
     // "blockquote" | "hr" | "callout" | "figure" | "diagram" | "details_code" |
-    // "proof" | "spec_grid" | "nav_cards" | "anchor"
+    // "proof" | "spec_grid" | "nav_cards" | "anchor" | "plate"
     kind: String,
     id: String,
     level: u32,
@@ -100,6 +109,7 @@ pub type Block: codec + shareable + send {
     blocks: List[Block],
     figure: Option[FigureData],
     diagram: Option[DiagramData],
+    plate: Option[PlateData],
     proof: Option[ProofStrip],
     cards: List[CardLink],
     matrix: Option[InstallMatrix],
@@ -399,13 +409,48 @@ pub type QuickJump: codec + shareable + send {
     excerpt: String,
 }
 
-// The homepage hero: two tabs of code cut from the checked examples in examples/hero/, the
-// Decimal audit excerpt, and the Verification Loop timings measured on those examples.
-pub type HeroTab: codec + shareable + send {
-    id: String,
-    label: String,
-    // Each card's lang_label is the example file it is cut from.
-    cards: List[CodeCard],
+// The homepage hero: the live stage built from examples/home-stage/, the Decimal audit excerpt,
+// and the Verification Loop timings measured on the examples in examples/hero/.
+pub type StageService: codec + shareable + send {
+    service: String,
+    // the 1-based line range of src/place.hirsel that replaces the service
+    start_line: u32,
+    end_line: u32,
+    seam: String,
+}
+
+/// One recorded seed-42 power cut from examples/home-stage/receipts/seed-42.json.
+pub type StageCut: codec + shareable + send {
+    // "naive" | "hirsel"
+    mode: String,
+    step_count: u32,
+    segment_offset: u32,
+    frame_offset: u32,
+    frame_bytes: u32,
+    posting_count: u32,
+    discrepancy: u32,
+    original_ordinal: String,
+    retry_ordinal: String,
+    held: bool,
+}
+
+/// The stage's module facts are measured from the served compute.wasm at build time.
+pub type HomeStage: codec + shareable + send {
+    js_href: String,
+    worker_href: String,
+    wasm_bytes: String,
+    wasm_digest: String,
+    wasm_digest_short: String,
+    imports: u32,
+    entries: u32,
+    hirsel_version: String,
+    source: CodeCard,
+    source_href: String,
+    services: List[StageService],
+    cuts: List[StageCut],
+    cap1_command: String,
+    cap1_stderr: String,
+    cap1_source: CodeCard,
 }
 
 pub type HeroTimings: codec + shareable + send {
@@ -416,7 +461,6 @@ pub type HeroTimings: codec + shareable + send {
     place_test: String,
     place_test_run: String,
     cli_build: String,
-    cli_size: String,
     measured_on: String,
 }
 
@@ -428,9 +472,8 @@ pub type HomeStat: codec + shareable + send {
 }
 
 pub type HomeHero: codec + shareable + send {
-    tabs: List[HeroTab],
+    stage: HomeStage,
     audit: CodeCard,
-    refusal: CodeCard,
     stats: List[HomeStat],
     timings: HeroTimings,
 }

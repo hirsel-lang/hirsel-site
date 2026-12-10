@@ -948,14 +948,15 @@ function skyNow() {
   return SKY = Math.max(B.minSky, Math.round(sky));
 }
 /* the cover measures the walk's ridge while idle, so the first step onto a trail pays nothing:
-   the page is put in walk mode, measured and put back inside one task, so nothing paints between */
+   the page is put in walk mode, measured and put back inside one task, so nothing paints between;
+   walk mode is one screen tall, so the reader's scroll is put back too */
 function warmSky() {
   if (view !== 'hill' || (SKY !== null && skyKey === skyAt() && skyAns === ansSig())) return;
-  const de = document.documentElement, show = [$('wm'), $('idx')], hide = [$('land')];
+  const de = document.documentElement, show = [$('wm'), $('idx')], hide = [$('land')], y = scrollY;
   de.classList.add('walk-mode'); document.body.classList.add('in-walk'); show.forEach(e => e.hidden = false); hide.forEach(e => e.hidden = true);
   if (!laid) layTrail('stack');
   if (skyAns !== ansSig()) SKY = null;
-  try { skyNow(); } finally { de.classList.remove('walk-mode'); document.body.classList.remove('in-walk'); show.forEach(e => e.hidden = true); hide.forEach(e => e.hidden = false); }
+  try { skyNow(); } finally { de.classList.remove('walk-mode'); document.body.classList.remove('in-walk'); show.forEach(e => e.hidden = true); hide.forEach(e => e.hidden = false); if (scrollY !== y) scrollTo(0, y); }
 }
 /* side by side: the panel stands on the scene's middle while it fits, rises toward the ridge when
    it does not, and is pinned and scrolling only once it is taller than the room under the ridge */
@@ -2600,7 +2601,7 @@ function setView(v, first, again) {
   }
   const instant = first || reduced;
   if (trailOf(v)) lastStop[trailOf(v)] = v;
-  try { history.replaceState(null, '', v === 'hill' ? location.pathname : '#' + trailOf(v) + '/' + v); } catch (e) {}
+  try { history.replaceState(null, '', v === 'hill' ? location.pathname + location.search : '#' + trailOf(v) + '/' + v); } catch (e) {}
   if (instant) fading = [];
   else if (along) fading = [];
   else {

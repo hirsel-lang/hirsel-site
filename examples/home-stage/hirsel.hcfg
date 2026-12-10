@@ -1,0 +1,15 @@
+pkg_v1.Package(
+    name: "local/home_stage",
+    version: "1.0.0",
+    min_hirsel: "0.5.0",
+    charge: ChargeV1,
+    sources: [("src/place.hirsel", "place"), ("src/tables.hirsel", "place"), ("src/journal.hirsel", "journal"), ("src/browser.hirsel", "browser"), ("src/native.hirsel", "main")],
+    compute_state: Some("browser.Session"),
+    dependencies: [
+        ("std", Toolchain(package: "std", major: 1, authority: [])),
+        ("store", Toolchain(package: "store", major: 1, authority: [])),
+        ("runner", Toolchain(package: "runner", major: 1, authority: [])),
+    ],
+    tests: Some(Tests(sources: [("tests/stage_laws.hirsel", "main"), ("tests/sim_disk.hirsel", "sim_disk"), ("tests/wal_fixtures.hirsel", "wal_fixtures")],
+        root_limit: Some(268435456), grants: [Tasks], runs: [])),
+)

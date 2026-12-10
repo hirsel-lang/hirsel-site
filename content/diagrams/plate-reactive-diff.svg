@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 290" width="740" height="290">
+<title>Eight rows seen by one live query: four covered rows push one keyed row each with no query run, one read-set row reruns the query, and the other rows send nothing to this subscriber</title>
+<defs><marker id="reactive-diff-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="none" stroke="currentColor" stroke-width="1.25">
+<rect x="20" y="36" width="300" height="24" rx="4" stroke-width="2"/>
+<rect x="20" y="66" width="300" height="24" rx="4" stroke-width="2"/>
+<rect x="20" y="96" width="300" height="24" rx="4" stroke-width="2"/>
+<rect x="20" y="126" width="300" height="24" rx="4" stroke-width="2"/>
+<rect x="20" y="156" width="300" height="24" rx="4" stroke-dasharray="4 3"/>
+<rect x="20" y="186" width="300" height="24" rx="4" stroke-opacity=".35"/>
+<rect x="20" y="216" width="300" height="24" rx="4" stroke-opacity=".35"/>
+<rect x="20" y="246" width="300" height="24" rx="4" stroke-opacity=".35"/>
+<rect x="370" y="50" width="350" height="56" rx="6"/>
+<rect x="370" y="130" width="350" height="56" rx="6"/>
+<rect x="370" y="210" width="350" height="56" rx="6"/>
+</g>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="currentColor">
+<text class="mute" x="20" y="22">one subscriber · query board(ada)</text>
+<text x="30" y="52">tickets/T1</text>
+<text class="mute" x="310" y="52" text-anchor="end">covered</text>
+<text x="30" y="82">tickets/T2</text>
+<text class="mute" x="310" y="82" text-anchor="end">covered</text>
+<text x="30" y="112">tickets/T3</text>
+<text class="mute" x="310" y="112" text-anchor="end">covered</text>
+<text x="30" y="142">tickets/T4</text>
+<text class="mute" x="310" y="142" text-anchor="end">covered</text>
+<text x="30" y="172">techs/ada</text>
+<text class="mute" x="310" y="172" text-anchor="end">read set</text>
+<text x="30" y="202">tickets/T5</text>
+<text x="30" y="232">tickets/T6</text>
+<text x="30" y="262">techs/grace</text>
+<text x="384" y="72" font-weight="700">edit a covered row</text>
+<text class="mute" x="384" y="92">1 keyed row sent · 0 query runs</text>
+<text x="384" y="152" font-weight="700">edit the read-set row</text>
+<text class="mute" x="384" y="172">1 query rerun · its diff sent</text>
+<text x="384" y="232" font-weight="700">edit any other row</text>
+<text class="mute" x="384" y="252">0 bytes sent to this subscriber</text>
+</g></svg>
