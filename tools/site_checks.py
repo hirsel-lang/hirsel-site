@@ -1617,7 +1617,10 @@ def check_built_diagrams(out_dir: Path) -> list[str]:
     return errs
 
 
-SOCIAL_TAG_RE = re.compile(r'social_tag\(mut out, b"(?:property|name)", b"([a-z:_]+)", "?([^")]*)"?\)')
+SOCIAL_TAG_RE = re.compile(
+    r'html\.meta_(?:property|name)\(\s*mut h,\s*option\.unwrap\(html\.meta_key\("([a-z:_]+)"\)\),'
+    r'\s*"?([^"),]+)"?\s*,?\s*\)'
+)
 
 
 def png_size(data: bytes) -> tuple[int, int] | None:

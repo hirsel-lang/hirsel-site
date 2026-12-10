@@ -75,95 +75,35 @@ const SITE_ORIGIN: String = "https://hirsel.ai"
 /// The link-preview card every page names: 1200×630, version-free (site/social-card.png).
 pub const SOCIAL_CARD_URL: String = "https://hirsel.ai/social-card.png"
 
-const SOCIAL_CARD_ALT: String = "Hirsel: the ram mark and wordmark, with the line Good fences make fast systems."
-
-fn push_attr_text(mut out: Bytes, s: String) {
-    for b in string.as_bytes(s) {
-        if b == b'&' {
-            list.append(mut out, b"&amp;")
-        } else if b == b'"' {
-            list.append(mut out, b"&quot;")
-        } else if b == b'<' {
-            list.append(mut out, b"&lt;")
-        } else if b == b'>' {
-            list.append(mut out, b"&gt;")
-        } else {
-            list.push(mut out, b)
-        }
-    }
-}
-
-fn social_tag(mut out: Bytes, key: FrozenBytes, name: FrozenBytes, content: String) {
-    list.append(mut out, b"<meta ")
-    list.append(mut out, bytebuf.as_bytes(key))
-    list.append(mut out, b"=\"")
-    list.append(mut out, bytebuf.as_bytes(name))
-    list.append(mut out, b"\" content=\"")
-    push_attr_text(mut out, content)
-    list.append(mut out, b"\">")
-}
+const SOCIAL_CARD_ALT: String =
+    "Hirsel: the ram mark and wordmark, with the line Good fences make fast systems."
 
 /// The Open Graph (`property=`) and X card (`name=`) tags link unfurlers read for the title,
-/// summary and preview image, and, for a page with a path, its canonical URL.
-pub fn write_social_meta(mut out: Bytes, title: String, description: String, path: String) {
+/// summary and preview image, and, for a page with a valid path, its canonical URL.
+pub fn write_social_meta(mut h: html.Writer, title: String, description: String, path: String) {
     if string.byte_len(path) > 0 {
         let mut url = string.from(SITE_ORIGIN)
         string.push(mut url, path)
-        list.append(mut out, b"<link rel=\"canonical\" href=\"")
-        push_attr_text(mut out, url)
-        list.append(mut out, b"\">")
-        social_tag(mut out, b"property", b"og:url", url)
-    }
-    social_tag(mut out, b"property", b"og:type", "website")
-    social_tag(mut out, b"property", b"og:site_name", "Hirsel")
-    social_tag(mut out, b"property", b"og:title", title)
-    social_tag(mut out, b"property", b"og:description", description)
-    social_tag(mut out, b"property", b"og:image", SOCIAL_CARD_URL)
-    social_tag(mut out, b"property", b"og:image:type", "image/png")
-    social_tag(mut out, b"property", b"og:image:width", "1200")
-    social_tag(mut out, b"property", b"og:image:height", "630")
-    social_tag(mut out, b"property", b"og:image:alt", SOCIAL_CARD_ALT)
-    social_tag(mut out, b"name", b"twitter:card", "summary_large_image")
-    social_tag(mut out, b"name", b"twitter:site", "@hirselai")
-    social_tag(mut out, b"name", b"twitter:title", title)
-    social_tag(mut out, b"name", b"twitter:description", description)
-    social_tag(mut out, b"name", b"twitter:image", SOCIAL_CARD_URL)
-    social_tag(mut out, b"name", b"twitter:image:alt", SOCIAL_CARD_ALT)
-}
-
-fn find_bytes(haystack: Bytes, needle: Bytes) -> Option[u64] {
-    let hn = list.len(haystack)
-    let nn = list.len(needle)
-    if nn == 0 || nn > hn {
-        return None
-    }
-    let limit = hn - nn + 1
-    for i in 0u64 .. limit {
-        let mut matched = true
-        for j in 0u64 .. nn {
-            if haystack[i + j] != needle[j] {
-                matched = false
-                break
-            }
-        }
-        if matched {
-            return Some(i)
+        if let Some(take safe) = html.url(clone(url)) {
+            html.link_canonical(mut h, safe)
+            html.meta_property(mut h, option.unwrap(html.meta_key("og:url")), url)
         }
     }
-    None
-}
-
-/// Copies doc into out with head_end written just before `</head>`.
-// Hirsel gap: hirsel.ai/html@2 spells `<meta>` only with `name=` and refuses `:` in names, and has
-// no `<script type="application/ld+json">`, so these head tags are spliced into the document.
-pub fn splice_head(mut out: Bytes, doc: Bytes, head_end: scoped fn(mut Bytes)) {
-    if let Some(pos) = find_bytes(doc, b"</head><body>") {
-        list.append(mut out, list.slice(doc, 0, pos))
-        head_end(mut out)
-        list.append(mut out, list.slice(doc, pos, list.len(doc)))
-    } else {
-        list.append(mut out, doc)
-    }
+    html.meta_property(mut h, option.unwrap(html.meta_key("og:type")), "website")
+    html.meta_property(mut h, option.unwrap(html.meta_key("og:site_name")), "Hirsel")
+    html.meta_property(mut h, option.unwrap(html.meta_key("og:title")), title)
+    html.meta_property(mut h, option.unwrap(html.meta_key("og:description")), description)
+    html.meta_property(mut h, option.unwrap(html.meta_key("og:image")), SOCIAL_CARD_URL)
+    html.meta_property(mut h, option.unwrap(html.meta_key("og:image:type")), "image/png")
+    html.meta_property(mut h, option.unwrap(html.meta_key("og:image:width")), "1200")
+    html.meta_property(mut h, option.unwrap(html.meta_key("og:image:height")), "630")
+    html.meta_property(mut h, option.unwrap(html.meta_key("og:image:alt")), SOCIAL_CARD_ALT)
+    html.meta_name(mut h, option.unwrap(html.meta_key("twitter:card")), "summary_large_image")
+    html.meta_name(mut h, option.unwrap(html.meta_key("twitter:site")), "@hirselai")
+    html.meta_name(mut h, option.unwrap(html.meta_key("twitter:title")), title)
+    html.meta_name(mut h, option.unwrap(html.meta_key("twitter:description")), description)
+    html.meta_name(mut h, option.unwrap(html.meta_key("twitter:image")), SOCIAL_CARD_URL)
+    html.meta_name(mut h, option.unwrap(html.meta_key("twitter:image:alt")), SOCIAL_CARD_ALT)
 }
 
 pub fn write_head(
@@ -245,11 +185,7 @@ pub fn render_top_header(mut h: html.Writer, active_key: String) {
                     html.set_id(mut a, option.unwrap(html.id(string.from("menuBtn"))))
                     html.button_type(mut a, Button)
                     html.aria(mut a, ARIA_LABEL, "Open navigation")
-                    html.idref(
-                        mut a,
-                        AriaControls,
-                        option.unwrap(html.id(string.from("sidebar"))),
-                    )
+                    html.idref(mut a, AriaControls, option.unwrap(html.id(string.from("sidebar"))))
                     html.toggle(mut a, AriaExpanded, false)
                 },
                 fn(mut b) {
@@ -338,11 +274,7 @@ pub fn render_home_header(mut h: html.Writer, walk_controls: scoped fn(mut html.
                     html.set_id(mut a, option.unwrap(html.id(string.from("menuBtn"))))
                     html.button_type(mut a, Button)
                     html.aria(mut a, ARIA_LABEL, "Open navigation")
-                    html.idref(
-                        mut a,
-                        AriaControls,
-                        option.unwrap(html.id(string.from("sidebar"))),
-                    )
+                    html.idref(mut a, AriaControls, option.unwrap(html.id(string.from("sidebar"))))
                     html.toggle(mut a, AriaExpanded, false)
                 },
                 fn(mut b) {
@@ -608,7 +540,13 @@ pub fn render_footer(mut h: html.Writer, ref_name: String) {
     )
 }
 
-fn mobile_site_link(mut h: html.Writer, key: String, active_key: String, href: String, label: String) {
+fn mobile_site_link(
+    mut h: html.Writer,
+    key: String,
+    active_key: String,
+    href: String,
+    label: String,
+) {
     html.li(
         mut h,
         html.plain,
@@ -652,7 +590,13 @@ fn render_mobile_site_group(mut s: html.Writer, active_key: String) {
                     mobile_site_link(mut ul, "docs", active_key, "/docs/", "Docs")
                     mobile_site_link(mut ul, "std", active_key, "/docs/std/", "Std")
                     mobile_site_link(mut ul, "spec", active_key, "/docs/spec/", "Spec")
-                    mobile_site_link(mut ul, "packages", active_key, "https://pkg.hirsel.ai", "Packages")
+                    mobile_site_link(
+                        mut ul,
+                        "packages",
+                        active_key,
+                        "https://pkg.hirsel.ai",
+                        "Packages",
+                    )
                     mobile_site_link(mut ul, "gallery", active_key, "/gallery/", "Gallery")
                     mobile_site_link(mut ul, "releases", active_key, "/releases/", "Releases")
                     mobile_site_link(mut ul, "blog", active_key, "/blog/", "Blog")
@@ -669,14 +613,7 @@ fn side_foot(mut h: html.Writer) {
             html.class(mut a, "side-foot side-utility")
         },
         fn(mut fm) {
-            rocket.render_copy_button(
-                mut fm,
-                AGENT_TXT,
-                "Copy for agents",
-                "Copied",
-                false,
-                "pill",
-            )
+            rocket.render_copy_button(mut fm, AGENT_TXT, "Copy for agents", "Copied", false, "pill")
             side_more_link(mut fm, GITHUB_REPO, "GitHub", "")
             side_more_link(mut fm, X_URL, "X", "@hirselai")
         },
@@ -774,14 +711,7 @@ fn drawer(
 /// Mobile-only navigation drawer for pages without a desktop sidebar (Home, Blog, Releases, 404,
 /// and interactive Gallery pages).
 pub fn render_site_drawer(mut h: html.Writer, active_key: String) {
-    drawer(
-        mut h,
-        "hirsel",
-        "Site navigation",
-        active_key,
-        true,
-        html.empty,
-    )
+    drawer(mut h, "hirsel", "Site navigation", active_key, true, html.empty)
 }
 
 /// Whether `route` is `href` or a page below it.
@@ -1098,20 +1028,13 @@ pub fn render_shell(
     body: scoped fn(mut html.Writer),
 ) -> Result[(), html.Error] {
     let reading = chrome.shell_mode == "reading"
-    let mut doc: Bytes = list.with_capacity(16384)
     html.document(
-        mut doc,
+        mut out,
         LANG_EN,
         chrome.title,
         fn(mut hd) {
-            write_head(
-                mut hd,
-                data,
-                chrome.description,
-                chrome.extra_css,
-                chrome.extra_js,
-                true,
-            )
+            write_head(mut hd, data, chrome.description, chrome.extra_css, chrome.extra_js, true)
+            write_social_meta(mut hd, chrome.title, chrome.description, chrome.path)
         },
         fn(mut bd) {
             render_skip(mut bd)
@@ -1214,13 +1137,5 @@ pub fn render_shell(
                 },
             )
         },
-    )?
-    splice_head(
-        mut out,
-        doc,
-        fn(mut head) {
-            write_social_meta(mut head, chrome.title, chrome.description, chrome.path)
-        },
     )
-    Ok(())
 }

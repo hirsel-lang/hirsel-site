@@ -200,22 +200,8 @@ fn sample_site_data() -> model.SiteData {
     ] = [
         doc_page("/docs/", "site", "docs", "Documentation", Some(take ck), list.new()),
         doc_page("/docs/std/", "std", "std", "Standard library", None, list.new()),
-        doc_page(
-            "/docs/std/json/",
-            "std",
-            "std",
-            "json",
-            None,
-            take json_ops,
-        ),
-        doc_page(
-            "/docs/spec/ownership/",
-            "spec",
-            "spec",
-            "Ownership",
-            None,
-            list.new(),
-        ),
+        doc_page("/docs/std/json/", "std", "std", "json", None, take json_ops),
+        doc_page("/docs/spec/ownership/", "spec", "spec", "Ownership", None, list.new()),
     ]
     model.SiteData(
         ref_name: "main",
@@ -492,6 +478,45 @@ fn law_typed_html_and_rocket() -> Result[(), ()] {
     }
     if !string.contains(gp, "<hirsel-code-tabs") {
         fail("gallery page missing hirsel-code-tabs instance")
+    }
+    Ok(())
+}
+
+@test
+fn law_social_metadata() -> Result[(), ()] {
+    let mut data = sample_site_data()
+    data.doc_pages[0].title = string.from("First & \"second\"\nThird")
+    data.doc_pages[0].route = string.from("/docs/guide/?a=1&b=2")
+    let mut buf: Bytes = list.new()
+    result.unwrap(pages.render_doc_page(mut buf, data, 0u64))
+    let doc = result.unwrap(string.from_utf8(take buf))
+    if !string.contains(
+        doc,
+        "<link rel=\"canonical\" href=\"https://hirsel.ai/docs/guide/?a=1&amp;b=2\">",
+    )
+        || !string.contains(
+            doc,
+            "<meta property=\"og:url\" content=\"https://hirsel.ai/docs/guide/?a=1&amp;b=2\">",
+        ) {
+        fail("canonical and Open Graph URLs must agree and escape query separators")
+    }
+    if !string.contains(
+        doc,
+        "<meta property=\"og:title\" content=\"First &amp; &quot;second&quot;&#10;Third | Hirsel docs\">",
+    )
+        || !string.contains(
+            doc,
+            "<meta name=\"twitter:title\" content=\"First &amp; &quot;second&quot;&#10;Third | Hirsel docs\">",
+        ) {
+        fail("social titles must keep their line breaks in escaped attributes")
+    }
+    data.doc_pages[0].route = string.from("/docs/guide/\n")
+    let mut refused_buf: Bytes = list.new()
+    result.unwrap(pages.render_doc_page(mut refused_buf, data, 0u64))
+    let refused = result.unwrap(string.from_utf8(take refused_buf))
+    if string.contains(refused, "<link rel=\"canonical\"")
+        || string.contains(refused, "<meta property=\"og:url\"") {
+        fail("an invalid route must not be used as a canonical URL")
     }
     Ok(())
 }
