@@ -1014,6 +1014,10 @@ SC.hill = (g) => {
   const lr = document.getElementById('land').getBoundingClientRect();
   const land = { left: lr.left - st.left, right: lr.right - st.left, top: lr.top - st.top };
   const ex = { l: land.left - 30, r: land.right + 72, t: land.top - (MOB ? 30 : 34) };
+  /* the scroll cue at the cover's foot keeps a patch of open hill round it too */
+  const cueEl = document.getElementById('cue'), cr = cueEl && !cueEl.hidden ? cueEl.getBoundingClientRect() : null;
+  const cue = cr && cr.width ? { x: (cr.left + cr.right) / 2 - st.left, t: cr.top - st.top } : null;
+  const nearCue = (x, y, dx, dy) => cue && Math.abs(x - cue.x) < dx && y > cue.t - dy;
   /* hefting: no two sheep get edge-neighbouring diamonds, so every patch has open hill round it.
      A big screen sizes the patches so the whole flock grazes the near slope. A phone keeps them
      big enough to read, takes as many as fit whole above the name, and leaves the rest of the
@@ -1031,6 +1035,7 @@ SC.hill = (g) => {
         if ((i + j) % 2) continue;
         if (y < rY(x, g.pTo, g.rTo) + ch * .9) continue;
         if (x > ex.l && x < ex.r && y > ex.t - (MOB ? ch * .6 : 0)) continue;
+        if (nearCue(x, y, cw * .6, ch * .7)) continue;
         cand.push([x, y]);
       }
     }
@@ -1046,7 +1051,7 @@ SC.hill = (g) => {
      direction. A run breaks off here and there, and some breaks are gates between two posts. */
   const Y0 = g.rTo + ch * .9, cp = (A, B) => [cw * .5 + (A - B) * cw * .5, Y0 + (A + B) * ch * .5];
   const segs = [], posts = [], top = g.rTo + 30;
-  const inside = p => p[0] > -cw && p[0] < W + cw && p[1] > top && p[1] < H + ch && !(p[0] > ex.l - 12 && p[0] < ex.r && p[1] > ex.t - 12);
+  const inside = p => p[0] > -cw && p[0] < W + cw && p[1] > top && p[1] < H + ch && !(p[0] > ex.l - 12 && p[0] < ex.r && p[1] > ex.t - 12) && !nearCue(p[0], p[1], 40, 16);
   const dir = [[1, 0], [0, 1]], lim = Math.ceil((W / cw + H / ch) * 1.2) + 4;
   dir.forEach(([dA, dB], d) => {
     for (let m = -lim, gap = 0; m < lim; m += 4 + (hh(m, 40 + d) > .5 ? 1 : 0)) {
@@ -1065,7 +1070,7 @@ SC.hill = (g) => {
      language's. Fixed by the layout, so they are laid out once and only their ink changes. */
   const trails = {};
   {
-    const elS = document.getElementById('walkIn'), elL = document.getElementById('walkLang') || elS;
+    const elS = document.getElementById('walkIn'), elL = elS.parentElement;
     const rS = elS.getBoundingClientRect(), rL = elL.getBoundingClientRect();
     const F = MOB ? [W * .8, ex.t - 8] : [Math.max(rS.right, rL.right) - st.left + 24, (rL.top + rL.bottom) / 2 - st.top];
     const ends = MOB ? { stack: W * .3, language: W * .9 } : { stack: F[0] + (W - F[0]) * .3, language: F[0] + (W - F[0]) * .86 };
@@ -2618,7 +2623,7 @@ function setView(v, first, again) {
   arr = first && !reduced ? 0 : -1;
   /* first arrival on the hill: the bottom-left words come up with the flock, the name first, the way in last;
      the top bar is there from the first paint */
-  if (first && v === 'hill') textIn([...$('land').children], [8, 36, 42, 54, 60], 0, 38);
+  if (first && v === 'hill') textIn([...$('land').children], [8, 36, 42, 54], 0, 38);
   if (instant) { pan = panB; rb = rbB; strips = null; }
   else { plan(); if (panA !== panB || rbA !== rbB) makeStrips(); else strips = null; }
   if (reduced) still();
@@ -2927,7 +2932,7 @@ function renderDom(v, quiet) {
   const hill = v === 'hill', t = trailOf(v), c = COPY[v];
   document.documentElement.classList.toggle('walk-mode', !hill);
   document.body.classList.toggle('in-walk', !hill);
-  $('wm').hidden = hill; $('idx').hidden = hill; $('land').hidden = !hill; $('hero').hidden = !hill; $('about').hidden = !hill;
+  $('wm').hidden = hill; $('idx').hidden = hill; $('land').hidden = !hill; $('cue').hidden = !hill; $('hero').hidden = !hill; $('about').hidden = !hill;
   for (const id of ['fences', 'agents', 'proofs']) if ($(id)) $(id).hidden = !hill;
   if ($('homeFooter')) $('homeFooter').hidden = !hill;
   $('panel').hidden = hill; $('bar').hidden = hill;
@@ -2990,8 +2995,13 @@ addEventListener('resize', rebuild);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fontGen++; if (tr >= 1) rebuild(); else refit = true; });
 
 $('wm').addEventListener('click', () => setView('hill'));
-/* the cover's two ways in: each opens its trail at its entry stop, and inks its trail on the hill while pointed at */
-for (const id of ['walkIn', 'walkLang']) {
+{
+  const cue = $('cue'), fade = () => cue.classList.toggle('gone', scrollY > 24);
+  cue.addEventListener('click', e => { e.preventDefault(); $('hero').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' }); });
+  addEventListener('scroll', fade, { passive: true }); fade();
+}
+/* the cover's way in: it opens its trail at its entry stop, and inks that trail on the hill while pointed at */
+for (const id of ['walkIn']) {
   const b = $(id);
   if (!b) continue;
   const t = b.dataset.t, hi = on => { trailWant[t] = on ? 1 : 0; if (reduced) { trailHi[t] = trailWant[t]; if (view === 'hill') draw(); } };

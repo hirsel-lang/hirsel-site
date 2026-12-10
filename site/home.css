@@ -58,22 +58,45 @@ header.top.home-top .strip button.on::after{transform:scaleX(1);opacity:1}
 .land h1{margin:0;font-size:clamp(72px,10.5vw,148px);line-height:.82}
 .land .head{margin:18px 0 0 4px;font-size:var(--fs-head);line-height:1.2;font-weight:600;letter-spacing:-.02em;color:var(--ink);text-wrap:balance}
 .land .tag{margin:10px 0 0 5px;max-width:46ch;font-size:var(--fs-body);line-height:1.52;font-weight:400;color:var(--body-soft);text-wrap:pretty}
-.land .actions{margin:22px 0 0 4px;display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px}
-.land .go-link span{display:inline-block;transition:transform var(--t-state) var(--ease)}
-.land .go-link:hover span,.land .go-link:focus-visible span{transform:translateX(4px)}
-.land .in-sec{
-  display:inline-flex;align-items:center;gap:.45em;min-height:44px;padding:0 18px;border-radius:999px;
-  border:1px solid var(--rule-strong);background:rgb(var(--cream-rgb) / .78);color:var(--ink);
-  font:600 var(--fs-ui)/1 var(--sans);white-space:nowrap;
-  transition:border-color var(--t-state) var(--ease),background-color var(--t-state) var(--ease);
-}
-.land .in-sec:hover,.land .in-sec:focus-visible{border-color:var(--ink);background:var(--paper)}
-.land .in-sec span{display:inline-block;transition:transform var(--t-state) var(--ease)}
-.land .in-sec:hover span,.land .in-sec:focus-visible span{transform:translateX(4px)}
-.land .in-sec{text-decoration:none}
-.land .quiet{margin:14px 0 0 4px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;font-size:var(--fs-ui);font-weight:500}
-.land .quiet a,.land .quiet button{padding:3px 0;color:var(--mute);text-decoration:none;border-bottom:1px solid var(--rule-strong)}
-.land .quiet a:hover,.land .quiet a:focus-visible,.land .quiet button:hover,.land .quiet button:focus-visible{color:var(--ink);border-bottom-color:var(--ink)}
+/* the cover's three ways on, one group read left to right: walk it (the red act), start it
+   (a surface), read why (a quiet tint). One height and radius; each says what it does by its
+   glyph, so no two carry the same arrow. Surfaces are near-opaque and blurred so the chalk and
+   grass under them never show through. */
+.land .actions{margin:24px 0 0 2px;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.land .actions>*{display:inline-flex;align-items:center;min-height:46px;border-radius:999px;font:600 var(--fs-aside)/1 var(--sans);letter-spacing:-.006em;white-space:nowrap;text-decoration:none;cursor:pointer;
+  transition:transform var(--t-press) var(--ease),filter var(--t-state) var(--ease),box-shadow var(--t-state) var(--ease),background-color var(--t-state) var(--ease),border-color var(--t-state) var(--ease),color var(--t-state) var(--ease)}
+.land .actions svg{width:16px;height:16px;flex:none;transition:transform var(--t-state) var(--ease),color var(--t-state) var(--ease),opacity var(--t-state) var(--ease)}
+.land .actions>*:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.land .actions>*:active{transform:translateY(1px) scale(.985)}
+.land .go-link{gap:12px;padding:0 6px 0 22px;border:0;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / .18),0 1px 2px rgb(0 0 0 / .22),0 10px 24px -12px rgb(203 39 31 / .75)}
+.land .go-link .chip{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:rgb(255 255 255 / .16);box-shadow:inset 0 0 0 1px rgb(255 255 255 / .1);transition:background-color var(--t-state) var(--ease)}
+.land .go-link .ar{width:16px;height:16px}
+.land .go-link:hover{filter:brightness(1.07);transform:translateY(-1px);box-shadow:inset 0 1px 0 rgb(255 255 255 / .2),0 2px 4px rgb(0 0 0 / .2),0 14px 30px -12px rgb(203 39 31 / .9)}
+.land .go-link:hover .chip,.land .go-link:focus-visible .chip{background:rgb(255 255 255 / .26)}
+.land .go-link:hover .ar,.land .go-link:focus-visible .ar{transform:translateX(2px)}
+.land .act-sec{gap:10px;padding:0 20px 0 16px;border:1px solid rgb(var(--ink-rgb) / .22);background:rgb(var(--cream-rgb) / .82);color:var(--ink);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:inset 0 1px 0 rgb(var(--ink-rgb) / .06),0 1px 2px rgb(var(--shade-rgb) / .14)}
+.land .act-sec .pr{color:var(--red)}
+.land .act-sec:hover{transform:translateY(-1px);border-color:rgb(var(--ink-rgb) / .48);background:var(--paper);box-shadow:inset 0 1px 0 rgb(var(--ink-rgb) / .08),0 8px 20px -12px rgb(var(--shade-rgb) / .55)}
+.land .act-sec:hover .pr,.land .act-sec:focus-visible .pr{transform:translateX(1px)}
+.land .act-why{gap:4px;padding:0 12px 0 18px;border:1px solid transparent;background:rgb(var(--ink-rgb) / .07);color:var(--body);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.land .act-why .co{width:15px;height:15px;opacity:.6}
+.land .act-why:hover{transform:translateY(-1px);color:var(--ink);background:rgb(var(--ink-rgb) / .13)}
+.land .act-why:hover .co,.land .act-why:focus-visible .co{opacity:1;transform:translateX(2px)}
+/* the way down: one small chevron that drifts, centred at the cover's foot, gone once you scroll */
+.cue{position:absolute;left:50%;bottom:calc(16px + var(--sab));z-index:2;display:grid;place-items:center;width:44px;height:44px;margin-left:-22px;border-radius:50%;color:var(--body-soft);text-decoration:none;
+  animation:cue-in .7s var(--ease) .9s backwards;transition:opacity .35s var(--ease),visibility .35s,color var(--t-state) var(--ease)}
+.cue::before{content:"";position:absolute;inset:5px;border-radius:50%;border:1px solid rgb(var(--ink-rgb) / .2);background:rgb(var(--cream-rgb) / .6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);transition:border-color var(--t-state) var(--ease),background-color var(--t-state) var(--ease)}
+.cue svg{position:relative;width:16px;height:16px;animation:cue-drift 2.8s cubic-bezier(.45,0,.55,1) infinite}
+.cue:hover,.cue:focus-visible{color:var(--ink)}
+.cue:hover::before,.cue:focus-visible::before{border-color:rgb(var(--ink-rgb) / .45);background:var(--paper)}
+.cue:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.cue.gone{opacity:0;visibility:hidden;pointer-events:none}
+.cue[hidden]{display:none}
+@keyframes cue-in{from{opacity:0}}
+@keyframes cue-drift{0%,100%{transform:translateY(-2px)}50%{transform:translateY(2.5px)}}
 
 /* About Hirsel: the six claims, read below the fold on a quiet sheet */
 /* the hero: the first section below the stage, so it carries the stage's 100dvh offset */
@@ -141,7 +164,6 @@ header.top.home-top .strip button.on::after{transform:scaleX(1);opacity:1}
 .stage-receipt .rc-live{color:var(--moss)}
 .stage-receipt .rc-link{margin-left:auto;min-height:36px}
 .stage-receipt .rc-link[hidden]{display:none}
-.land button.go-link{border:0;cursor:pointer}
 .hero h3{margin:0;font:600 var(--fs-lead)/1.3 var(--sans);letter-spacing:-.01em;color:var(--ink)}
 .hero-audit,.hero-loop{margin-top:56px;padding-top:18px;border-top:1px solid var(--rule)}
 .hero-audit p{margin:12px 0 0;font-size:var(--fs-aside);line-height:1.6;color:var(--body);text-wrap:pretty}
@@ -211,8 +233,6 @@ header.top.home-top .strip button.on::after{transform:scaleX(1);opacity:1}
 .about .about-link-row a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--rule)}
 .about .about-link-row a:hover,.about .about-link-row a:focus-visible{color:var(--red);border-bottom-color:var(--red)}
 .about-go{margin:48px auto 0;max-width:1080px}
-.about-go .go-link span{display:inline-block;transition:transform var(--t-state) var(--ease)}
-.about-go .go-link:hover span,.about-go .go-link:focus-visible span{transform:translateX(4px)}
 
 .home-footer{position:relative;z-index:3;background:var(--cream);padding:0 max(48px,var(--sar)) calc(48px + var(--sab)) max(48px,var(--sal))}
 .home-footer .doc-footer{max-width:1080px;margin:0 auto;padding-top:24px;border-top:1px solid var(--rule)}
@@ -363,13 +383,16 @@ header .strip button.done::before{content:"";position:absolute;right:-9px;top:50
   .land h1{font-size:64px}
   .land .head{font-size:var(--fs-subhead);margin-top:12px;margin-left:2px}
   .land .tag{font-size:var(--fs-ui);margin-top:8px;margin-left:2px}
-  .land .actions{margin-top:14px;margin-left:2px;gap:10px 12px}
+  .land{bottom:calc(66px + var(--sab))}
+  .land .actions{margin-top:16px;margin-left:0;display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .land .go-link{grid-column:1/-1;justify-content:space-between;min-height:50px;padding-left:24px}
+  .land .act-sec{justify-content:center;padding:0 16px 0 14px}
+  .cue{bottom:calc(10px + var(--sab))}
   .home-proofs{padding:56px max(16px,var(--sar)) 56px max(16px,var(--sal))}
   .proof-grid{grid-template-columns:minmax(0,1fr)}
   .home-fences,.home-agents{padding:56px max(16px,var(--sar)) 56px max(16px,var(--sal))}
   .home-fences-sub,.home-agents-sub{font-size:var(--fs-body)}
   .fence-rows,.agent-rows{grid-template-columns:minmax(0,1fr);gap:24px;margin-top:28px}
-  .land .quiet{margin-top:10px;margin-left:2px}
   .about{padding:56px max(16px,var(--sar)) 48px max(16px,var(--sal))}
   .home-footer{padding:0 max(16px,var(--sar)) calc(40px + var(--sab)) max(16px,var(--sal))}
   .hero{padding:56px max(16px,var(--sar)) 56px max(16px,var(--sal))}
@@ -485,7 +508,8 @@ header .menu:active{background:rgb(var(--ink-rgb) / .06)}
 @media (prefers-reduced-motion:reduce){
   /* no travel: state still changes colour and weight, nothing slides or turns */
   header .strip button::after{transition:opacity var(--t-state) var(--ease)}
-  .land .in span,.about-go .in span,.walk .ar,header .gh svg,.det button svg,.bar .ar{transform:none!important}
+  .land .actions>*,.land .actions svg,.walk .ar,header .gh svg,.det button svg,.bar .ar{transform:none!important}
+  .cue,.cue svg{animation:none}
   .panel .body,.panel .code,.panel .quiz,.panel[data-r] :is(.body,.code,.quiz){transition:none}
   .list,.list:not([open]){transform:none;transition:opacity var(--t-state) var(--ease),overlay var(--t-state) allow-discrete,display var(--t-state) allow-discrete}
   .list:not([open]){opacity:0}

@@ -293,34 +293,54 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                                     )
                                                 },
                                                 fn(mut b) {
-                                                    html.text(mut b, "Walk the hill ")
-                                                    html.span_text(
+                                                    html.text(mut b, "Walk the hill")
+                                                    html.span(
                                                         mut b,
                                                         fn(mut a) {
-                                                            html.toggle(mut a, AriaHidden, true)
+                                                            html.class(mut a, "chip")
                                                         },
-                                                        "→",
+                                                        fn(mut c) {
+                                                            icons.arrow_right(mut c)
+                                                        },
                                                     )
                                                 },
                                             )
-                                            land_link(mut ac, "in-sec", "/docs/install/", "Run your first Place ")
-                                        },
-                                    )
-                                    html.p(
-                                        mut ln,
-                                        fn(mut a) {
-                                            html.class(mut a, "quiet")
-                                        },
-                                        fn(mut q) {
-                                            html.a_text(
-                                                mut q,
+                                            html.a(
+                                                mut ac,
                                                 fn(mut a) {
+                                                    html.class(mut a, "act-sec")
+                                                    blocks.set_href_safe(mut a, "/docs/install/")
+                                                },
+                                                fn(mut b) {
+                                                    icons.run_prompt(mut b)
+                                                    html.text(mut b, "Run your first Place")
+                                                },
+                                            )
+                                            html.a(
+                                                mut ac,
+                                                fn(mut a) {
+                                                    html.class(mut a, "act-why")
                                                     blocks.set_href_safe(mut a, "/why/")
                                                 },
-                                                "Why Hirsel",
+                                                fn(mut b) {
+                                                    html.text(mut b, "Why Hirsel")
+                                                    icons.chevron_on(mut b)
+                                                },
                                             )
                                         },
                                     )
+                                },
+                            )
+                            html.a(
+                                mut st,
+                                fn(mut a) {
+                                    html.class(mut a, "cue")
+                                    blocks.set_id_safe(mut a, "cue")
+                                    blocks.set_href_safe(mut a, "#hero")
+                                    html.aria(mut a, ARIA_LABEL, "Scroll down")
+                                },
+                                fn(mut c) {
+                                    icons.chevron_scroll(mut c)
                                 },
                             )
                         },
@@ -865,26 +885,6 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                     )
                     rocket.render_search_palette(mut root, data.quick_jumps, layout.index_url(data))
                 },
-            )
-        },
-    )
-}
-
-fn land_link(mut h: html.Writer, cls: String, href: String, label: String) {
-    html.a(
-        mut h,
-        fn(mut a) {
-            html.class(mut a, cls)
-            blocks.set_href_safe(mut a, href)
-        },
-        fn(mut b) {
-            html.text(mut b, label)
-            html.span_text(
-                mut b,
-                fn(mut a) {
-                    html.toggle(mut a, AriaHidden, true)
-                },
-                "→",
             )
         },
     )
@@ -2125,14 +2125,8 @@ fn render_home_about(mut h: html.Writer, stats: List[model.HomeStat]) {
                             blocks.set_href_safe(mut a, "/docs/install/")
                         },
                         fn(mut b) {
-                            html.text(mut b, "Install Hirsel ")
-                            html.span_text(
-                                mut b,
-                                fn(mut a) {
-                                    html.toggle(mut a, AriaHidden, true)
-                                },
-                                "→",
-                            )
+                            html.text(mut b, "Install Hirsel")
+                            icons.arrow_right(mut b)
                         },
                     )
                 },
@@ -3510,13 +3504,16 @@ pub fn render_blog_post(mut out: Bytes, data: model.SiteData, pos: u64) -> Resul
                                     html.class(mut a, "post-cta-actions")
                                 },
                                 fn(mut ac) {
-                                    html.a_text(
+                                    html.a(
                                         mut ac,
                                         fn(mut a) {
                                             html.class(mut a, "go-link")
                                             blocks.set_href_safe(mut a, "/docs/install/")
                                         },
-                                        "Install Hirsel →",
+                                        fn(mut b) {
+                                            html.text(mut b, "Install Hirsel")
+                                            icons.arrow_right(mut b)
+                                        },
                                     )
                                     html.a_text(
                                         mut ac,
@@ -3839,14 +3836,8 @@ pub fn render_releases_page(
                                             blocks.set_href_safe(mut a, "/docs/install/")
                                         },
                                         fn(mut b) {
-                                            html.text(mut b, "Install Hirsel ")
-                                            html.span_text(
-                                                mut b,
-                                                fn(mut a) {
-                                                    html.toggle(mut a, AriaHidden, true)
-                                                },
-                                                "→",
-                                            )
+                                            html.text(mut b, "Install Hirsel")
+                                            icons.arrow_right(mut b)
                                         },
                                     )
                                 },
