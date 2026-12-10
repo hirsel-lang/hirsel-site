@@ -6,7 +6,7 @@ Writes the Markdown alternate of every docs route in tools/site_routes.py (for e
 /docs/spec/ownership.md), plus llms.txt, llms-full.txt and sitemap.xml, into --out-dir.
 Hirsel sources come from the checkout named by HIRSEL_REPO, read at --ref (git for a release
 tag, the working tree for main). Site-authored guides come from content/docs/. The gallery and
-blog rows of llms.txt and sitemap.xml come from this repository's content/ and the gallery
+blog rows of sitemap.xml come from this repository's content/ and the gallery
 pages named in tools/site_data.py. Nothing is written into either repository.
 
 The install selector's commands come from --install-matrix (tools/install_matrix.py, written by
@@ -27,38 +27,13 @@ import sys
 import install_matrix
 import site_data
 import site_routes
-from docs_edition import EDITIONS, tag_key
 from site_checks import render_cli_status
-from site_routes import ORIGIN, Manifest, Route, bootstrap_tag, expand_site_source, qualified_tag, release_banner, resolve_doc_link
-
-GITHUB = "https://github.com/hirsel-lang/hirsel/"
+from site_routes import ORIGIN, Manifest, Route, expand_site_source, release_banner, resolve_doc_link
 
 FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
 LINK_RE = re.compile(r"(\]\()([^)\s]+)(\))")
 REF_DEF_RE = re.compile(r"^(\s*\[[^\]^]+\]:\s+)(\S+)(.*)$")
 CODE_SPAN_RE = re.compile(r"(`+[^`]*`+)")
-
-# Guide alternates listed under "Guides" in llms.txt, with one line on what each covers.
-GUIDE_NOTES = {
-    "/docs/install/": "install the toolchain, pin a release or uninstall",
-    "/docs/quickstart/": "first day: install, run, add a library, test and record",
-    "/docs/why/": "what Hirsel is for and the trade-offs it makes",
-    "/docs/status/": "pre-1.0 compatibility policy, readiness by area, and path toward 1.0",
-    "/docs/editors/": "editor support: VS Code, Cursor, Zed and Neovim",
-    "/docs/faq/": "common questions, including platform support",
-    "/docs/places/": "build a stateful backend as a Place",
-    "/docs/place-store/": "Store architecture, durability, S3-compatible Bucket Places, indexes, Tiered collections, projectors, forks and operator commands",
-    "/docs/fleet-and-scaling/": "scaling past one Place with Place Classes, tenants@1, cross-Place outboxes, exact-version forks and Fleet moves",
-    "/docs/deploy/": "package a Place and run a test deployment on a Hirsel host",
-    "/docs/packages/": "browse, audit and publish registry packages",
-    "/docs/foreign/": "four-layer ecosystem, Wasmtime-contained Foreign and audited native archives",
-    "/docs/examples/": "worked examples of the language",
-    "/docs/building/": "build, run, test, profile and cross-compile",
-    "/docs/testing-and-simulation/": "hirsel test, std.prop, std.model, law strength, std.sim deterministic simulation and replay tapes",
-    "/docs/recording/": "record runs to tapes and replay them offline",
-    "/docs/verification/": "Lean 4 ownership soundness, Veil unbounded Fleet fencing, 19 TLA+ models, mutants and live trace validation",
-    "/docs/benchmarks/": "dated, reproducible benchmarks against Rust and Go across Structures, AWFY, Store, Place density and Checkboxes",
-}
 
 
 def rewrite_links(text: str, fn) -> str:
@@ -117,102 +92,68 @@ def alt_file(alt: str) -> str:
     return alt.lstrip("/")
 
 
-def llms_header(man: Manifest, content: site_data.Content) -> str:
-    ref = man.ref
-    place_tag = ref if ref != "main" else qualified_tag()
-    tag_note = (
-        f"Published web docs align with release `{ref}`."
-        if ref != "main"
-        else "Repository docs track `main`."
-    )
-    gallery_titles = ", ".join(e.meta["title"] for e in content.entries)
-    page_lines = "\n".join(
-        f"  - [{p.title}]({ORIGIN}/gallery/{p.slug}/): {p.description}" for p in site_data.PAGES
-    )
-    guide_lines = "\n".join(
-        f"- [{r.label}]({ORIGIN}{r.alt}): {GUIDE_NOTES[r.route]}"
-        for r in man.of_kind("guide")
-        if r.route in GUIDE_NOTES
-    )
-    blog_lines = "\n".join(
-        f"- [{p.meta['title']}]({ORIGIN}/blog/{p.slug}.md): {p.meta['lede']}" for p in content.posts
-    )
-    tags = sorted((d.name for d in EDITIONS.iterdir() if d.is_dir()), key=tag_key, reverse=True) if EDITIONS.is_dir() else []
-    edition_lines = "".join(
-        f"\n- [{tag}]({ORIGIN}/docs/{tag}/llms.txt): pages at `{ORIGIN}/docs/{tag}/<page>/`, Markdown at "
-        f"`{ORIGIN}/docs/{tag}/<page>.md`, search data at `{ORIGIN}/docs/{tag}/search.json`"
-        for tag in tags
-    )
+def llms_header(man: Manifest) -> str:
+    guide_paths = {
+        "/docs/install/", "/docs/quickstart/", "/docs/language/", "/docs/cookbook/",
+        "/docs/places/", "/docs/place-store/", "/docs/fleet-and-scaling/", "/docs/deploy/",
+        "/docs/testing-and-simulation/", "/docs/packages/", "/docs/foreign/", "/docs/std/", "/docs/spec/",
+    }
+    guides = "\n".join(f"- [{r.label}]({ORIGIN}{r.alt})" for r in man.routes if r.route in guide_paths)
     return f"""# Hirsel
 
-> Good fences make fast systems.
+A Place serves typed calls and live queries over durable Store transactions. These web docs track `{man.ref}`.
 
-Hirsel unifies the language, database, actor runtime, deterministic simulator and deployment fleet under one compiler and one capability model. It compiles fast, runs at Rust-class speed and frees memory without a garbage collector. A Place keeps durable tables, typed endpoints, live queries, scheduled jobs and authority checks in one program.
+## Match the docs to your toolchain
 
-Store runs locally on a directory or directly against an S3-compatible bucket with Tiered hot/cold packs, point-in-time restore, projectors and exact-version forks. Deterministic replay applies to the same build with the same inputs and limits. Native Foreign code and runs ended by a run stop fall outside that guarantee.
+| Toolchain | Lookup |
+| --- | --- |
+| Before v0.5.0-pre | Use `hirsel explain OWN-7` for a diagnostic and `hirsel inspect --std --interface` for installed signatures. |
+| v0.5.0-pre | Search the signed offline docs with `hirsel docs search ownership`. Read the installed language rules with `hirsel docs show guide/primer`. |
+| Main builds with library discovery, after v0.5.0-pre | `hirsel search jwt` searches built-ins, locked dependencies and the registry together. Use `hirsel search jwt --local` offline and `hirsel info std.jwt` or `hirsel info hirsel.ai/decimal@1` for a card. |
 
-**Authority rule:** Always run `hirsel explain primer` from your installed binary as the exact authority for your installed version. Use `hirsel explain RULE` for any diagnostic rule ID and `hirsel inspect --core --interface` / `hirsel inspect --std --interface` for exact function signatures. {tag_note}
+## Look up a package
 
-## Quick start
+Read the [live registry catalog](https://pkg.hirsel.ai/llms.txt) or its [JSON index](https://pkg.hirsel.ai/index.json). A [package card](https://pkg.hirsel.ai/p/hirsel.ai/decimal@1/metadata.json) lists checked exports and authority. Connect an MCP client to the [registry server](https://pkg.hirsel.ai/mcp) for programmatic discovery.
 
-Use `{place_tag}` for this Place example. In the [install selector]({ORIGIN}/docs/install/), choose a Linux x86-64 or ARM64 Homebrew or tarball command for that version.
+## Guides and references
 
-```sh
-hirsel new app --place
-cd app
-hirsel test
-hirsel dev
-```
+{guides}
 
-Open the loopback sign-in link printed by `hirsel dev` and save a note.
+Docs pages serve Markdown with `Accept: text/markdown`. The [full bundle]({ORIGIN}/llms-full.txt) includes the primer and working examples. See [frozen editions]({ORIGIN}/docs/editions.json) for historical releases.
 
-## Docs
-
-- [Primer]({ORIGIN}/primer.md): the whole language on one page: syntax, ownership, capabilities, budgets and the CLI loop
-- [Cookbook]({ORIGIN}/cookbook.md): tested task-shaped recipes (CLI, files, HTTP router, Store, tasks/units, `sim` testing & laws, `Inline`/`Simd`)
-- [Standard library index]({ORIGIN}/api-index.md): every `std` module and its operations; each module's contract is at `{ORIGIN}/docs/std/<module>.md`
-- [Specification]({ORIGIN}/docs/spec.md): normative chapters for syntax, ownership, memory, budgets, capabilities, CLI, packages and protocols; each chapter is at `{ORIGIN}/docs/spec/<chapter>.md`
-- [Package registry](https://pkg.hirsel.ai): preview registry for signed Hirsel libraries and their declared authority
-- [Gallery]({ORIGIN}/gallery/): systems built in Hirsel ({gallery_titles})
-{page_lines}
-- [Blog]({ORIGIN}/blog/): notes on Hirsel's language, compiler, runtime, and the systems built with it; every post has a Markdown alternate (listed below)
-- [Full agent bundle (llms-full.txt)]({ORIGIN}/llms-full.txt): single-file bundle containing intro, primer, cookbook, std API index, and agent skill
-- [Agent skill (SKILL.md)]({GITHUB}blob/{ref}/skills/hirsel/SKILL.md): iterative check/explain/inspect workflow for coding agents
-- [Install script]({ORIGIN}/install.sh): hosted `{bootstrap_tag()}` installer for standalone projects on Linux x86-64 and macOS 26+ on Apple Silicon
-
-## Versions
-
-Every docs page URL also answers `Accept: text/markdown` with its Markdown alternate. Each release's docs stay unchanged at `/docs/<tag>/`, with their own `llms.txt`, `llms-full.txt` and `search.json`; `{ORIGIN}/docs/editions.json` lists them.{edition_lines}
-
-## Guides
-
-{guide_lines}
-
-## Blog
-
-{blog_lines}
+The [capability map]({ORIGIN}/docs/std/capabilities.md) follows.
 """
 
 
-def readme_catalog(readme_text: str, ref: str) -> str:
-    """Read the package catalog from the README at the selected ref."""
-    start_marker = "\n## What's included\n"
-    end_marker = "\n## For agents\n"
-    if start_marker not in readme_text:
-        start_marker = "\n## Core and toolchain packages\n"
-        end_marker = "\n## License\n"
-    if start_marker not in readme_text:
-        raise ValueError(f"README.md at {ref!r} has no package catalog heading")
-    start = readme_text.index(start_marker)
-    end = readme_text.index(end_marker, start)
-
-    def github(target: str) -> str:
-        if "://" in target or target.startswith("#"):
-            return target
-        kind = "tree" if target.split("#", 1)[0].endswith("/") else "blob"
-        return f"{GITHUB}{kind}/{ref}/{target}"
-
-    return rewrite_links(readme_text[start:end], github)
+def quick_reference(man: Manifest, docs: dict[str, bytes]) -> str:
+    """Extract short, complete sections from the same guides the site publishes."""
+    excerpts = []
+    for route, heading in (
+        ("/docs/places/", "# Places in ten minutes"),
+        ("/docs/place-store/", "## Transactions, isolation and boundaries"),
+        ("/docs/testing-and-simulation/", "## Unit and Place tests (`hirsel test`)"),
+        ("/docs/quickstart/", "## Run an application"),
+    ):
+        page = man.get(route)
+        lines = docs[alt_file(page.alt)].decode().splitlines()
+        try:
+            start = lines.index(heading)
+        except ValueError:
+            raise ValueError(f"{page.source}: missing bundle heading {heading!r}") from None
+        section = [heading]
+        fence = ""
+        for line in lines[start + 1:]:
+            if mark := FENCE_RE.match(line):
+                if not fence:
+                    fence = mark[1]
+                elif line.strip().startswith(fence) and not line.strip().strip(fence[0]):
+                    fence = ""
+            if not fence and re.match(r"^#{1,6} ", line):
+                break
+            section.append(line)
+        excerpt = "\n".join(section).rstrip()
+        excerpts.append(f"{excerpt}\n\n[{page.label}]({ORIGIN}{page.alt})")
+    return "\n\n".join(excerpts)
 
 
 def sitemap_entries(man: Manifest, lastmod: str, content: site_data.Content) -> list[tuple[str, str, str, str]]:
@@ -272,28 +213,16 @@ def ref_date(ref: str) -> str:
     return proc.stdout.strip()
 
 
-def build_site_docs(ref: str, lastmod: str, install_sh: str, matrix: dict) -> tuple[dict[str, bytes], Manifest]:
+def build_site_docs(ref: str, lastmod: str, install_sh: str, matrix: dict) -> tuple[dict[str, bytes], Manifest, str]:
     man = site_routes.manifest(ref)
-    skill = site_routes.read_source(ref, "skills/hirsel/SKILL.md")
-    if skill is None:
-        raise ValueError(f"git ref {ref!r} has no skills/hirsel/SKILL.md")
-    readme = site_routes.read_source(ref, "README.md")
-    if readme is None:
-        raise ValueError(f"git ref {ref!r} has no README.md")
-
     docs: dict[str, bytes] = {}
     for r in man.alternates():
         docs[alt_file(r.alt)] = alternate_text(man, r, install_sh, matrix).encode("utf-8")
 
     content = site_data.load_or_exit()
-    llms = llms_header(man, content) + readme_catalog(readme, ref)
-    bundle = [llms.rstrip()] + [docs[name].decode("utf-8").rstrip() for name in ("primer.md", "cookbook.md", "api-index.md")]
-    llms_full = (
-        "\n\n---\n\n".join(bundle)
-        + "\n\n---\n\n# Agent Skill (skills/hirsel/SKILL.md)\n\n"
-        + skill.strip()
-        + "\n"
-    )
+    llms = llms_header(man) + "\n" + docs["docs/std/capabilities.md"].decode()
+    bundle = [llms.rstrip(), docs["primer.md"].decode().rstrip(), quick_reference(man, docs)]
+    llms_full = "\n\n---\n\n".join(bundle) + "\n"
     docs["llms.txt"] = llms.encode("utf-8")
     docs["llms-full.txt"] = llms_full.encode("utf-8")
     docs["sitemap.xml"] = render_sitemap(sitemap_entries(man, lastmod, content))

@@ -2,6 +2,7 @@
 title     = "Why Hirsel fits AI-written and untrusted code"
 lede      = "Local complete signatures, CI authority-gain gates, in-process byte and step bounds, and built-in MCP servers all fall out of one mechanism: explicit capabilities."
 published = 2026-12-09
+updated   = 2026-12-10
 kind      = "platform"
 tags      = ["agents", "capabilities", "sandboxing", "mcp"]
 
@@ -61,7 +62,9 @@ hirsel inspect --std --interface
 hirsel explain OWN-7
 ```
 
-Starting in `v0.5.0-pre` (`main`), every installation ships a signed offline documentation sidecar searched with `hirsel docs search` (planned) and read with `hirsel docs show` (planned). Every finite JSON CLI command also shares one versioned v2 envelope (`result`, `exit`, top-level `diagnostics`, and closed `snake_case` error codes). Agents query the installed toolchain directly instead of guessing from stale training data.
+The `v0.5.0-pre` toolchain ships a signed offline documentation bundle. Run `hirsel docs search ownership` for matching guides, rule IDs and symbols. Use `hirsel docs show guide/primer` to read the language rules for that installation. In v2 JSON output, read diagnostics from the top-level `diagnostics` array.
+
+On compiler builds from main after that release, `hirsel search jwt` searches built-in libraries, locked dependencies and the registry together. Use `hirsel info std.jwt` to read the module card before adding a dependency. With an earlier compiler, you can still read the [live package catalog](https://pkg.hirsel.ai/llms.txt) or connect an MCP client to the [registry server](https://pkg.hirsel.ai/mcp).
 
 ## Gate agent PRs with `hirsel audit --since`
 
@@ -106,7 +109,7 @@ On `main`, the runtime extends that model to untrusted Hirsel *source code* comp
 In-process bounds enforce capability confinement, logical memory caps, and step limits for single-owner workloads and plugins. They do not protect against hardware timing side channels across mutually distrusting tenants: two customers' code, or untrusted code that must never share an address space with host `Secret` keys, still belongs in separate OS processes.
 :::
 
-Open Place Classes (`places.publish` and `places.upgrade`), which let a Hub publish user- or agent-authored durable Places under an operator-approved capability allow-list, are specified in [`docs/spec/launch.md`](/docs/spec/launch/) and not yet built.
+On main, a Hub can use `places.publish` to publish a Place from a source tree and `places.upgrade` to upgrade a child. The operator sets the capability ceiling for the class. See the [Launch specification](/docs/spec/launch/).
 
 ## Every Place is already an auth-scoped MCP server
 

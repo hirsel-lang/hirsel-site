@@ -1,8 +1,8 @@
 """Where the site's two inputs live.
 
 This repo holds the hand-written pages (site/) and the generators (tools/). The language
-documentation (docs/PRIMER.md, docs/COOKBOOK.md, docs/spec/, core/std/API-INDEX.md,
-skills/hirsel/SKILL.md, README.md) and the Tree-sitter grammar come from a checkout of
+documentation (docs/PRIMER.md, docs/COOKBOOK.md, docs/spec/, core/std/API-INDEX.md
+and core/std/CAPABILITIES.md) and the Tree-sitter grammar come from a checkout of
 hirsel-lang/hirsel, named by HIRSEL_REPO (tools/build_site.py sets it from --hirsel-repo).
 """
 

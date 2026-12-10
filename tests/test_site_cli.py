@@ -63,6 +63,37 @@ class SiteCliTest(unittest.TestCase):
         )
         self.assertEqual(self.check({"inlines": inlines}), [])
 
+    def test_current_discovery_copy_and_frozen_editions(self):
+        stale = (
+            "Use `hirsel explain primer` and `hirsel laws check`.\n"
+            "Try `hirsel docs search OWN-7` (planned).\n"
+        )
+        errors = self.check_current_copy(stale)
+        for message in (
+            "stale agent instruction 'hirsel laws check'",
+            "stale agent instruction 'hirsel explain primer'",
+            "shipped command marked planned: 'hirsel docs search OWN-7'",
+        ):
+            self.assertTrue(any(message in error for error in errors), errors)
+        frozen = self.out / "docs" / "v0.4.4-pre" / "old.md"
+        frozen.parent.mkdir(parents=True)
+        frozen.write_text(stale)
+        fallback = "On earlier releases without `hirsel docs`, run `hirsel explain primer` offline."
+        self.assertEqual(self.check_current_copy(fallback), [])
+
+    def check_current_copy(self, copy):
+        (self.out / "guide.md").write_text(copy + "\nRead `hirsel docs show guide/primer`.\n")
+        return self.check({"ref_name": "main"})
+
+    def test_agent_byte_budgets_include_multibyte_text(self):
+        for name, limit in (("llms.txt", 7_000), ("llms-full.txt", 45_000)):
+            (self.out / name).write_bytes("é".encode() * (limit // 2))
+        self.assertEqual(site_checks.check_agent_budgets(self.out), [])
+        for name in ("llms.txt", "llms-full.txt"):
+            with (self.out / name).open("ab") as stream:
+                stream.write(b"x")
+        self.assertEqual(len(site_checks.check_agent_budgets(self.out)), 2)
+
     def test_release_refusal_fails_even_when_source_lists_the_command(self):
         cli_table = self.out / "input" / "crates" / "hirsel-cli-args" / "src" / "lib.rs"
         cli_table.parent.mkdir(parents=True)

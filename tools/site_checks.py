@@ -1137,6 +1137,36 @@ def _record_hirsel_invocation(
         commands.setdefault(path, where)
 
 
+# Current copy may cite the old embedded primer as a fallback for installations
+# without the signed sidecar. Unqualified instructions send readers to stale docs.
+LEGACY_PRIMER = re.compile(r"\bhirsel explain primer\b")
+PRIMER_FALLBACK = re.compile(
+    r"or `hirsel explain primer` without the bundle|"
+    r"On earlier releases without `hirsel docs`, run `hirsel explain primer` offline"
+)
+STALE_AGENT_COPY = re.compile(
+    r"\bhirsel laws check\b|\bresult\.diagnostics\b|"
+    r"places\.ensure_from\(\s*p,\s*child_key,\s*fork_at,\s*seed\s*\)"
+)
+
+
+def check_agent_line(where: str, line: str) -> list[str]:
+    stale = list(STALE_AGENT_COPY.finditer(line))
+    stale += list(LEGACY_PRIMER.finditer(PRIMER_FALLBACK.sub("", line)))
+    return [f"{where}: stale agent instruction {match[0]!r}" for match in stale]
+
+
+def check_agent_budgets(out_dir: Path) -> list[str]:
+    errors = []
+    for name, limit in (("llms.txt", 7_000), ("llms-full.txt", 45_000)):
+        path = out_dir / name
+        if not path.is_file():
+            errors.append(f"{name}: missing agent document")
+        elif (size := path.stat().st_size) > limit:
+            errors.append(f"{name}: {size} bytes exceeds {limit}")
+    return errors
+
+
 def check_site_cli_commands(out_dir: Path, site_data: dict[str, Any], hirsel_repo: Path, hirsel: str) -> list[str]:
     valid, namespaces = load_cli_commands(hirsel_repo)
     children: dict[tuple[str, ...], set[str]] = {}
@@ -1145,6 +1175,7 @@ def check_site_cli_commands(out_dir: Path, site_data: dict[str, Any], hirsel_rep
     errs: list[str] = []
     commands: dict[tuple[str, ...], str] = {}
 
+    current = site_data.get("ref_name") == "main"
     retired_re = RETIRED_CLI_MAIN_RE if ("replay",) in valid else RETIRED_CLI_RE
 
     def check_retired(where: str, text: str) -> bool:
@@ -1157,11 +1188,35 @@ def check_site_cli_commands(out_dir: Path, site_data: dict[str, Any], hirsel_rep
             for seg in _split_shell_segments(line):
                 _record_hirsel_invocation(where, seg, children, namespaces, commands, errs)
 
-    def check_inline(where: str, text: str) -> None:
+    def check_inline(where: str, text: str, status: str | None = None) -> None:
+        if status:
+            if current and status == "planned":
+                known: dict[tuple[str, ...], str] = {}
+                _record_hirsel_invocation(where, text, children, namespaces, known, [], inline=True)
+                if known.keys() & valid:
+                    errs.append(f"{where}: shipped command marked planned: {text!r}")
+            return
         if not check_retired(where, text):
             _record_hirsel_invocation(where, text, children, namespaces, commands, errs, inline=True)
 
-    def walk(node: Any, where: str, *, marked: bool = False) -> None:
+    def inline_status(line: str, end: int) -> str | None:
+        if status := CLI_STATUS_RE.match(line, end):
+            return status[1]
+        if marker := DOC_REF_STATUS_RE.match(line, end):
+            return marker["status"]
+        return None
+
+    if current:
+        # The server renders template copy at request time, outside site-data.json.
+        for template in sorted((ROOT / "src").glob("*.hirsel")):
+            for number, line in enumerate(template.read_text(encoding="utf-8").splitlines(), 1):
+                where = f"{template.name}:{number}"
+                errs.extend(check_agent_line(where, line))
+                for span in INLINE_CODE_RE.finditer(line):
+                    if status := inline_status(line, span.end()):
+                        check_inline(where, span["code"], status)
+
+    def walk(node: Any, where: str, *, status: str | None = None) -> None:
         if isinstance(node, dict):
             if "lang_label" in node and isinstance(node.get("lines"), list):
                 shell = node["lang_label"].lower() in SHELL_LANGS and not node.get("is_output")
@@ -1169,8 +1224,7 @@ def check_site_cli_commands(out_dir: Path, site_data: dict[str, Any], hirsel_rep
                     check_code_line(f"{where}:{idx}", "".join(sp["text"] for sp in line["spans"]), shell)
                 return
             if node.get("kind") in {"code", "code_w"} and isinstance(node.get("text"), str):
-                if not marked:
-                    check_inline(where, node["text"])
+                check_inline(where, node["text"], status)
             elif node.get("kind") == "text" and isinstance(node.get("text"), str):
                 check_retired(where, node["text"])
             for key, value in node.items():
@@ -1178,10 +1232,11 @@ def check_site_cli_commands(out_dir: Path, site_data: dict[str, Any], hirsel_rep
         elif isinstance(node, list):
             for idx, item in enumerate(node):
                 following = node[idx + 1] if idx + 1 < len(node) else None
-                marked = (isinstance(following, dict) and following.get("kind") == "text"
-                          and CLI_STATUS_RE.match(following["text"]) is not None)
+                status = None
+                if isinstance(following, dict) and following.get("kind") == "text":
+                    status = inline_status(following["text"], 0)
                 label = item.get("route", idx) if isinstance(item, dict) else idx
-                walk(item, f"{where}[{label}]", marked=marked)
+                walk(item, f"{where}[{label}]", status=status)
 
     walk(site_data, "site-data.json")
 
@@ -1197,6 +1252,8 @@ def check_site_cli_commands(out_dir: Path, site_data: dict[str, Any], hirsel_rep
         shell = False
         for line_num, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             where = f"{path.relative_to(out_dir)}:{line_num}"
+            if current:
+                errs.extend(check_agent_line(where, line))
             if match := FENCE_RE.match(line):
                 mark, info = match.groups()
                 if not fence:
@@ -1210,8 +1267,7 @@ def check_site_cli_commands(out_dir: Path, site_data: dict[str, Any], hirsel_rep
                 check_code_line(where, line, shell)
                 continue
             for match in INLINE_CODE_RE.finditer(line):
-                if not CLI_STATUS_RE.match(line, match.end()):
-                    check_inline(where, match["code"])
+                check_inline(where, match["code"], inline_status(line, match.end()))
             check_retired(where, INLINE_CODE_RE.sub("", line))
 
     if not commands:
@@ -1671,6 +1727,7 @@ def check_built_site(out_dir: Path, hirsel_repo: Path, hirsel: str) -> list[str]
         if data_tag != boot_tag:
             errs.append(f"site-data.json releases.latest_tag={data_tag!r} != releases/bootstrap-tag={boot_tag!r}")
     errs.extend(check_headers_csp())
+    errs.extend(check_agent_budgets(out_dir))
     errs.extend(check_built_diagrams(out_dir))
     errs.extend(check_external_github_links(site_data))
     errs.extend(check_internal_hrefs(out_dir, site_data))

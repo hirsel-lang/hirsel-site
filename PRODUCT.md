@@ -20,7 +20,7 @@ web
   while writing code, and install with `curl -fsSL https://hirsel.ai/install.sh | sh`.
 - **Coding agents working on a developer's behalf**: they read `llms.txt`, `llms-full.txt`,
   `primer.md`, `cookbook.md`, `api-index.md` and the Markdown alternate of every post. The site
-  tells them the installed binary (`hirsel explain primer`) is the authority over the web docs.
+  tells them the installed toolchain (on v0.5.0-pre, `hirsel docs show guide/primer`) is the authority over the web docs.
   _(inferred from `llms.txt` and the authority rule printed on every docs page)_
 
 ## Product Purpose

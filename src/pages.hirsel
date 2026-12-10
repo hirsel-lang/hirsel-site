@@ -1497,9 +1497,9 @@ fn render_home_about(mut h: html.Writer) {
                         fn(mut p) {
                             html.text(
                                 mut p,
-                                "Complete function signatures let a reader verify ownership and authority without chasing transitive call graphs. Run ",
+                                "Complete function signatures let a reader verify ownership and authority without chasing transitive call graphs. On v0.5.0-pre, run ",
                             )
-                            html.code_text(mut p, html.plain, "hirsel explain primer")
+                            html.code_text(mut p, html.plain, "hirsel docs show guide/primer")
                             html.text(
                                 mut p,
                                 " for the exact rules enforced by your installed compiler.",

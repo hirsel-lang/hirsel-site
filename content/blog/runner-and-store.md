@@ -2,7 +2,7 @@
 title     = "Runner and Store: the backend and its database in one binary"
 lede      = "HTTP, WebSockets, live subscriptions, ephemeral Rooms, scheduled jobs and a pure-Hirsel ACID Store in one executable, with one fenced writer per Place on local disk or directly on S3."
 published = 2026-11-29
-updated   = 2026-12-09
+updated   = 2026-12-10
 kind      = "platform"
 tags      = ["store", "runner"]
 gallery   = "runner-store"
@@ -113,7 +113,7 @@ Three mechanisms handle derived state, branching, and upgrades without external 
 
 Incremental projectors (`store.projector`) fold a source table's `changes_page` stream, either `Local` or across Places via a read `Follower`, into immutable log-merged generations of derived rows. Derived writes and cursor state commit in the same transaction, and Runner drives registered projectors automatically via `store.tend` on idle turns. Readers combine `store.live` generations with `store.read_tail` for head-consistent answers, and external side effects ride outbox rows written inside `apply`.
 
-Inside one Store, `store.fork`, `store.pin`, and fast-forward `store.adopt` manage copy-on-write heads (`Diverged` if `main` moved). Across Places, you can stamp a main-branch commit atomically with `store.mark_version(mut tx, labels, key)?`, resolve it with `runner.fork_at(r, s, labels, key)?`, and materialize an isolated child Place via `places.ensure_from(p, key, seed, parent_key, at)` at `Latest`, `Version(v)`, or timestamp `At(t)`.
+Inside one Store, `store.fork`, `store.pin`, and fast-forward `store.adopt` manage copy-on-write heads (`Diverged` if `main` moved). Across Places, stamp a main-branch commit with `store.mark_version(mut tx, labels, key)?`. Resolve its cut with `runner.fork_at(p, parent_key, r, s, labels, key)?`. Given `Some(cut)`, fork the child with `places.ensure_from(p, child_key, seed, parent_key, Cut(cut))?`. See [Cross-Place exact-version forks](/docs/place-store/#cross-place-exact-version-forks) for the other selectors.
 
 Every stored row begins with an append-only `u16` schema number. Compatible changes, such as adding a field with a default, append a new schema number and decode older rows on read without rewriting them. Destructive or structural changes declare their intent explicitly with `store.former`, `store.renamed`, `store.evolve` hops, or `store.former_table` plus `store.seed_from_former`. Before deploying, `hirsel store rehearse DIR --release EXE` previews the exact plan, catches incompatible changes (`SE101`/`SE102`), and prints a `rollback:` verdict showing whether the previous release can still open the Store after activation. Store's current on-disk format word is **22**; opening a Store written by an older format fails fast with `NewStore(FormatWord(..))` before touching a byte.
 

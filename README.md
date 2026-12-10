@@ -27,16 +27,18 @@ curl -fsSL https://hirsel.ai/install.sh | env HIRSEL_VERSION=v0.4.2-pre sh
 
 ## Building the site
 
-The release image builds with the GitHub toolchain and docs tag pinned in the Dockerfile. For a
-local build, install that toolchain and check out the matching Hirsel source tag.
+The release image uses the toolchain pinned in the Dockerfile and takes its docs from
+Hirsel `main`. For a local build, install the pinned toolchain and point `--hirsel-repo`
+at a clean checkout of Hirsel `main`. The build verifies and copies frozen editions from
+`editions/`. Each edition manifest records the original compiler and site commits.
 
 ```sh
 pip install tree-sitter==0.25.2 cryptography   # also install a C compiler
 installer_dir=$(mktemp -d)
 python3 tools/release_channels.py fetch-installer "$(cat releases/bootstrap-tag)" "$installer_dir/install.sh"
 python3 tools/build_site.py --hirsel-repo ../hirsel --installer "$installer_dir/install.sh" \
-    --release-tag v0.4.4-pre --out _site
-SITE_DIR=_site HIRSEL_REPO=../hirsel RELEASE_TAG=v0.4.4-pre python3 -m unittest tests/test_site_search.py
+    --release-tag main --out _site
+SITE_DIR=_site HIRSEL_REPO=../hirsel RELEASE_TAG=main python3 -m unittest tests/test_site_search.py
 ```
 
 `/install.sh` comes from the GitHub release named in `releases/bootstrap-tag`. The build checks

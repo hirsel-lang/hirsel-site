@@ -16,7 +16,6 @@ import json
 import posixpath
 import re
 import subprocess
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -74,18 +73,19 @@ GUIDES: tuple[Route, ...] = (
     Route("/docs/language/", "docs/PRIMER.md", "/primer.md", "Build", 10, True, "guide", "Language"),
     Route("/docs/cookbook/", "docs/COOKBOOK.md", "/cookbook.md", "Build", 11, True, "guide", "Cookbook"),
     Route("/docs/places/", "docs/PLACES.md", "/docs/places.md", "Build", 12, False, "guide", "Places"),
-    Route("/docs/place-store/", "content/docs/place-store.md", "/docs/place-store.md", "Build", 13, True, "guide", "Place Store", "site"),
-    Route("/docs/fleet-and-scaling/", "content/docs/fleet-and-scaling.md", "/docs/fleet-and-scaling.md", "Build", 14, True, "guide", "Fleet and scaling", "site"),
+    Route("/docs/place-store/", "docs/place-store.md", "/docs/place-store.md", "Build", 13, True, "guide", "Place Store"),
+    Route("/docs/fleet-and-scaling/", "docs/fleet-and-scaling.md", "/docs/fleet-and-scaling.md", "Build", 14, True, "guide", "Fleet and scaling"),
     Route("/docs/deploy/", "docs/DEPLOY.md", "/docs/deploy.md", "Build", 15, False, "guide", "Deploy"),
-    Route("/docs/packages/", "content/docs/packages.md", "/docs/packages.md", "Build", 16, True, "guide", "Packages", "site"),
-    Route("/docs/foreign/", "content/docs/foreign.md", "/docs/foreign.md", "Build", 17, True, "guide", "Foreign code", "site"),
+    Route("/docs/packages/", "docs/packages.md", "/docs/packages.md", "Build", 16, True, "guide", "Packages"),
+    Route("/docs/foreign/", "docs/foreign.md", "/docs/foreign.md", "Build", 17, True, "guide", "Foreign code"),
     Route("/docs/examples/", "docs/examples.md", "/docs/examples.md", "Build", 18, True, "guide", "Examples"),
     Route("/docs/building/", "docs/building.md", "/docs/building.md", "Tools", 20, True, "guide", "Building and running"),
-    Route("/docs/testing-and-simulation/", "content/docs/testing-and-simulation.md", "/docs/testing-and-simulation.md", "Tools", 21, True, "guide", "Testing and simulation", "site"),
+    Route("/docs/testing-and-simulation/", "docs/testing-and-simulation.md", "/docs/testing-and-simulation.md", "Tools", 21, True, "guide", "Testing and simulation"),
     Route("/docs/recording/", "docs/recording.md", "/docs/recording.md", "Tools", 22, True, "guide", "Recording and replay"),
     Route("/docs/verification/", "content/docs/verification.md", "/docs/verification.md", "Tools", 23, True, "guide", "Verification", "site"),
     Route("/docs/benchmarks/", "content/docs/benchmarks.md", "/docs/benchmarks.md", "Tools", 24, True, "guide", "Benchmarks", "site"),
     Route("/docs/std/", STD_INDEX, "/api-index.md", "Reference", 30, True, "std", "Standard library"),
+    Route("/docs/std/capabilities/", "core/std/CAPABILITIES.md", "/docs/std/capabilities.md", "Reference", 31, True, "guide", "Capability map"),
     Route("/docs/spec/", SPEC_INDEX, "/docs/spec.md", "Reference", 40, True, "spec", "Specification"),
 )
 
@@ -150,8 +150,8 @@ def bootstrap_install_command(tag: str | None = None) -> str:
 
 def release_banner(ref: str) -> str:
     return (
-        f"> Documentation for Hirsel `{ref}`. Always run `hirsel explain primer` from your installed "
-        "binary as the exact authority for your installed version."
+        f"> Documentation for Hirsel `{ref}`. Use your installed "
+        "toolchain for its exact language rules."
     )
 
 
@@ -163,97 +163,6 @@ def expand_site_source(text: str, install_sh: str, ref: str | None = None) -> st
             .replace("{{release_tag}}", release_tag)
             .replace("{{bootstrap_install}}", bootstrap_install_command())
             .replace("{{uninstall_flags}}", quiesced))
-
-
-def _replace_once(text: str, pattern: str, repl: str | Callable[[re.Match[str]], str],
-                  route: str, flags: int = 0) -> str:
-    out, n = re.subn(pattern, repl, text, count=1, flags=flags)
-    if n != 1:
-        raise SystemExit(f"site_routes: {route} no longer matches {pattern!r}; update published_doc")
-    return out
-
-
-def _replace_if_present(text: str, pattern: str, repl: str | Callable[[re.Match[str]], str],
-                        flags: int = 0) -> str:
-    out, _ = re.subn(pattern, repl, text, count=1, flags=flags)
-    return out
-
-
-def published_doc(ref: str, route: str, text: str) -> str:
-    """Direct readers of a release tag to the site's verified install steps and guides, point
-    older quickstarts at a published registry package (hirsel.ai/json@1 is not published), and
-    annotate planned or renamed CLI references when present."""
-    if route == "/docs/quickstart/":
-        apply = (lambda t, p, r, f=0: _replace_once(t, p, r, route, f)) if ref == "v0.4.4-pre" else _replace_if_present
-        text = apply(
-            text,
-            r"(?<=## Install\n\n)Run the \[installer\].*?(?=\n\n)",
-            "Follow the [install guide](/docs/install/) for your platform. Confirm that the CLI is on your PATH.",
-        )
-        text = apply(
-            text,
-            r"From `hello`, add the JSON library and review the resulting authority\.",
-            "From `hello`, add the decimal library and review the resulting authority.",
-        )
-        text = apply(text, r"hirsel add hirsel\.ai/json@1\n", "hirsel add hirsel.ai/decimal@1.0.0\n")
-        text = _replace_if_present(
-            text,
-            r"(?=## Publish a library\n)",
-            "To share an archive or prepare a closure for guest compilation, follow "
-            "[Pack a library offline](/docs/packages/#pack-a-library-offline).\n\n",
-        )
-        text = apply(
-            text,
-            r"Press Ctrl-C in the dev terminal to stop it\.",
-            "Press Ctrl-C in the dev terminal to stop it. Follow the "
-            "[Place Store guide](/docs/place-store/#add-a-recovered-transaction) "
-            "to extend the starter.",
-        )
-        return _replace_if_present(
-            text,
-            r"The built-in route resolves this package through the preview registry\.",
-            "The built-in route resolves this package through the preview registry. An exact version "
-            "takes a release before the registry's automatic-selection wait has passed.",
-        )
-    if route == "/docs/places/":
-        return _replace_if_present(
-            text,
-            r"(?=## Add a Room or a scheduled job\n)",
-            "## Extend the Place and its Store\n\n"
-            "To add a recovered transaction, serve static files, or read the full Store reference "
-            "(durability tickets, direct S3-compatible Bucket Places, indexes, Tiered collections, "
-            "projectors, exact-version forks, schema evolution and operator commands), continue to "
-            "[Place Store](/docs/place-store/).\n\n",
-        )
-    if route == "/docs/building/":
-        apply = (lambda t, p, r, f=0: _replace_once(t, p, r, route, f)) if ref == "v0.4.4-pre" else _replace_if_present
-        return apply(
-            text,
-            r"(?<=## The installation\n\n)Install the toolchain.*?(?=An installation is a relocatable prefix)",
-            "See the [install guide](/docs/install/) for Homebrew and the Linux GitHub archives, and the hosted macOS installer.\n\n",
-            re.S,
-        )
-    if route == "/docs/recording/":
-        return _replace_if_present(
-            text,
-            r"`hirsel debug anchors`(?!<!-- doc-ref:)",
-            "`hirsel debug anchors`<!-- doc-ref: planned -->",
-        )
-    if route == "/docs/std/runner/":
-        return _replace_if_present(text, r"`hirsel decide`", "`hirsel op decide`")
-    if route == "/docs/spec/cli/":
-        return _replace_if_present(
-            text,
-            r"release-statements\.md#promote-v044-pre-and-later-releases",
-            "release-statements.md#promote-tagged-releases",
-        )
-    if route == "/docs/spec/launch/":
-        return _replace_if_present(
-            text,
-            r"(?m)^\*\*Group directories\.\*\*",
-            '<a id="group-directories"></a>\n\n**Group directories.**',
-        )
-    return text
 
 
 # ---- Std and spec rows ------------------------------------------------------------------------
@@ -379,10 +288,10 @@ def manifest(ref: str) -> Manifest:
             m.pending.append(g)
             continue
         m.routes.append(g)
-        m.texts[g.route] = published_doc(ref, g.route, text)
+        m.texts[g.route] = text
 
     # Std modules: one route per API-INDEX.md row (table and related contracts). Every row
-    # needs its api/ file and every api/ file needs a row.
+    # needs its api/ file and every public contract needs a row.
     index_md = m.texts["/docs/std/"]
     m.std = std_rows(index_md)
     names = [r.name for r in m.std]
@@ -391,7 +300,9 @@ def manifest(ref: str) -> Manifest:
     files = {f[:-3] for f in list_dir(ref, "core/std/api") if f.endswith(".md")}
     for sub in sorted({n.split("/", 1)[0] for n in names if "/" in n}):
         files |= {f"{sub}/{f[:-3]}" for f in list_dir(ref, f"core/std/api/{sub}") if f.endswith(".md")}
-    missing, unlisted = sorted(set(names) - files), sorted(files - set(names))
+    # The compiler excludes these package-private modules from its public operation index.
+    internal = {"json/budget", "json/glyphs", "sim/control", "zstd_encode"}
+    missing, unlisted = sorted(set(names) - files), sorted(files - set(names) - internal)
     if missing or unlisted:
         raise ValueError(f"std contracts at {ref}: rows without a file {missing}, files without a row {unlisted}")
     order = 31
@@ -399,7 +310,7 @@ def manifest(ref: str) -> Manifest:
         src = f"core/std/api/{name}.md"
         r = Route(f"/docs/std/{name}/", src, f"/docs/std/{name}.md", "Reference", order, True, "std", name)
         m.routes.append(r)
-        m.texts[r.route] = published_doc(ref, r.route, read_source(ref, src) or "")
+        m.texts[r.route] = read_source(ref, src) or ""
     m.std_groups = sorted({n.split("/", 1)[0] for n in names if "/" in n} - set(names))
 
     # Spec chapters, in index.md order, after the spec index.
@@ -411,7 +322,7 @@ def manifest(ref: str) -> Manifest:
         r = Route(f"/docs/spec/{stem}/", src, f"/docs/spec/{stem}.md", "Reference", 41, True, "spec",
                   first_heading(text, stem.replace("-", " ").title()))
         m.routes.append(r)
-        m.texts[r.route] = published_doc(ref, r.route, text)
+        m.texts[r.route] = text
         m.spec_titles[r.route] = r.label
     m.index()
     return m

@@ -23,7 +23,7 @@ const GITHUB_REPO: String = "https://github.com/hirsel-lang/hirsel"
 const X_URL: String = "https://x.com/hirselai"
 
 const AGENT_TXT: String =
-    "Hirsel docs and install for coding agents:\nAuthority rule: Always run `hirsel explain primer` from your installed binary as the exact authority for your installed version.\n- Index: https://hirsel.ai/llms.txt\n- Full single-file bundle: https://hirsel.ai/llms-full.txt\n- Primer: https://hirsel.ai/primer.md\n- Cookbook: https://hirsel.ai/cookbook.md\n- Standard library index: https://hirsel.ai/api-index.md\n- Specification reference: https://hirsel.ai/docs/spec/\n- Package registry: https://pkg.hirsel.ai\n- Gallery: https://hirsel.ai/gallery/\n- Blog: https://hirsel.ai/blog/\n- Releases: https://hirsel.ai/releases/\n- Install: https://hirsel.ai/docs/install/"
+    "On v0.5.0-pre, read the installed primer with `hirsel docs show guide/primer`. On main after that release, use `hirsel search QUERY` to find libraries and `hirsel info TARGET` for exports and authority.\nDocs index: https://hirsel.ai/llms.txt\nPrimer, capability map and working reference: https://hirsel.ai/llms-full.txt\nInstall: https://hirsel.ai/docs/install/\nPackage catalog: https://pkg.hirsel.ai/llms.txt\nRegistry MCP server: https://pkg.hirsel.ai/mcp"
 
 // Single-line theme boot script run in <head> before stylesheets so dark theme never flashes.
 pub const THEME_BOOT_JS: FrozenBytes =
@@ -511,9 +511,9 @@ pub fn render_footer(mut h: html.Writer, ref_name: String) {
                         html.text(mut s, "Aligned with ")
                         html.text(mut s, ref_name)
                     }
-                    html.text(mut s, " · Run ")
-                    html.code_text(mut s, html.plain, "hirsel explain primer")
-                    html.text(mut s, " from your binary for exact local authority.")
+                    html.text(mut s, " · On v0.5.0-pre, run ")
+                    html.code_text(mut s, html.plain, "hirsel docs show guide/primer")
+                    html.text(mut s, " for your installed language rules.")
                 },
             )
             html.span(
