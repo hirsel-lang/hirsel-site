@@ -101,10 +101,11 @@
       tbody.replaceChildren(...out.map(row));
       text($('cutCap'), 'Seed ' + seed + ', live in this tab');
       const h = out[out.length - 1], n = out.length > 1 ? out[0] : null;
-      text(cutOut, (n ? 'Naive posted the payment ' + n.posting_count + ' times; ' : '') +
+      text(cutOut, (n ? 'Naive posted the 250 transfer ' + n.posting_count + ' times (balances ' +
+          fmt(n.from_balance) + ' / ' + fmt(n.to_balance) + '); ' : '') +
         'Hirsel posted it ' + (h.posting_count === 1 ? 'once' : h.posting_count + ' times') +
-        ' and recovered in ' + fmt(h.step_count) + ' Wasm steps' +
-        (n ? ' (naive ' + fmt(n.step_count) + ').' : '.'));
+        ' (balances ' + fmt(h.from_balance) + ' / ' + fmt(h.to_balance) + ') and recovered in ' +
+        fmt(h.step_count) + ' Wasm steps' + (n ? ' (naive ' + fmt(n.step_count) + ').' : '.'));
     } catch (e) {
       text(cutOut, 'The cut failed: ' + e.message);
     } finally {
@@ -153,9 +154,9 @@
     try {
       const r = await ask({kind: 'attack_fence', attack: 'cap1'});
       text(netOut.querySelector('.fence-err'), r.receipt.stderr);
-      text(fenceOut, 'Refused at compile time: CAP-1, exit ' + r.receipt.exit_code + '. The pure package never got a binary.');
+      text(fenceOut, 'Refused at compile time: authority = [] ceiling, exit ' + r.receipt.exit_code + '. The pure package never got a binary.');
     } catch {
-      text(fenceOut, 'Refused at compile time: CAP-1. The pure package never got a binary.');
+      text(fenceOut, 'Refused at compile time: authority = [] ceiling. The pure package never got a binary.');
     }
   });
   loopBtn.addEventListener('click', async () => {

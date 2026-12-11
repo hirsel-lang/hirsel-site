@@ -6,89 +6,306 @@ fn write_image(d: Dir, path: String, data: Bytes) waits {
     result.unwrap(host.sync_dir(d))
 }
 
-fn seed_42(tasks: Tasks, naive: bool) -> Result[(), store.Error] waits {
-    let mode = if naive { "naive" } else { "hirsel" }
-    let (clock, _hand) = provide.clock(0u64, 1000u64)
-    let (d, disk) = sim_disk.mount(tasks, clock, std.sim.fs.new())
-    let (take opened, tables) = open_book(tasks, d, Migrate)?
-    let mut db = take opened
-    let original = transact(mut db, tables, mode)?
-    store.close(take db)?
+fn read_image(d: Dir, path: String) -> Bytes waits {
+    let mut out: Bytes = list.new()
+    result.unwrap(std.file.read(d, mut out, path))
+    take out
+}
 
-    // Keep exactly the bytes that reached this disk. END still covers only the segment header.
-    let pending = wal_fixtures.hint(naive)
-    let size: u32 = int.narrow(list.len(pending) - 72)
-    let cut = browser.cut_byte(42u32, size)
-    assert(size == 106u32 && cut == 78u32)
-    write_image(d, "j-3", list.slice(pending, 0, 72 + int.widen(cut)))
-    write_image(d, "j-3.end", wal_fixtures.end(naive))
-    let torn = sim_disk.power_cut(take d, take disk, 42u64)
-    let (root, _server) = sim_disk.mount(tasks, clock, take torn)
-    let (take opened, tables) = open_book(tasks, root, Open)?
-    let mut reopened = take opened
-    let retry = transact(mut reopened, tables, mode)?
-    let reader = store.reader(reopened)?
-    let snapshot = store.snapshot(reopened)
+// Read the committed prefix of a Directory journal segment using its sibling `.end` file.
+fn read_segment(d: Dir, seg: String, end_file: String) -> Bytes waits {
+    let raw = read_image(d, seg)
+    let end_raw = read_image(d, end_file)
+    let end_pos = store.format.read_le(end_raw, 88, 8)
+    clone(list.slice(raw, 0, end_pos))
+}
+
+fn naive_post(mut db: store.Db, t: place.Tables, take input: place.Post) -> Result[place.Receipt, store.Error] waits {
+    let res = store.run(
+        mut db,
+        None,
+        (clone(t), take input),
+        fn(mut tx: store.Tx, env: (place.Tables, place.Post)) -> Result[place.Receipt, store.Error] {
+            let t = view env.0
+            let p = view env.1
+            if let Some(take prev) = store.fetch(tx, t.receipts, p.request)? {
+                return Ok(take prev)
+            }
+            let from_bal = match store.fetch(tx, t.accounts, p.from)? {
+                Some(b) => b,
+                None => 0u64,
+            }
+            store.put(mut tx, t.accounts, p.from, from_bal - p.amount)?
+            let to_bal = match store.fetch(tx, t.accounts, p.to)? {
+                Some(b) => b,
+                None => 0u64,
+            }
+            store.put(mut tx, t.accounts, p.to, to_bal + p.amount)?
+            let ordinal = store.put_next(mut tx, t.postings, clone(p))?
+            let ttl = store.info(mut tx).at + journal.RECEIPT_TTL_MS
+            Ok(place.Receipt(request: p.request, ordinal: ordinal, amount: p.amount, expires_at_ms: ttl))
+        },
+    )?
+    let Committed(done) = res else { fail("naive post refused") }
+    store.durable(mut db, done.ticket)?
+    Ok(clone(done.value))
+}
+
+fn naive_receipt(mut db: store.Db, t: place.Tables, take r: place.Receipt) -> Result[(), store.Error] waits {
+    let res = store.run(
+        mut db,
+        None,
+        (clone(t), take r),
+        fn(mut tx: store.Tx, env: (place.Tables, place.Receipt)) -> Result[(), store.Error] {
+            store.put(mut tx, env.0.receipts, env.1.request, clone(env.1))
+        },
+    )?
+    let Committed(done) = res else { fail("naive receipt refused") }
+    store.durable(mut db, done.ticket)
+}
+
+fn read_account(db: store.Db, t: place.Tables, account: u32) -> Result[u64, store.Error] waits {
+    let reader = store.reader(db)?
+    let snapshot = store.snapshot(db)
+    Ok(match store.get(reader, snapshot, t.accounts, account)? {
+        Some(b) => b,
+        None => 0u64,
+    })
+}
+
+fn count_postings(db: store.Db, t: place.Tables, expected: place.Post) -> Result[u64, store.Error] waits {
+    let reader = store.reader(db)?
+    let snapshot = store.snapshot(db)
     let mut count = 0u64
-    while let Some(request) = store.seq_get(reader, snapshot, tables.postings, count)? {
-        assert(request == original.request)
+    while let Some(got) = store.seq_get(reader, snapshot, t.postings, count)? {
+        assert(got.request == expected.request && got.from == expected.from
+            && got.to == expected.to && got.amount == expected.amount)
         count += 1
     }
-    let report = option.unwrap(browser.metered_replay(42u32, naive, false, 1000000u64))
-    assert(int.widen(report.posting_count) == count && report.retry.ordinal == retry.ordinal)
-    assert(report.original.request == original.request && report.original.ordinal == original.ordinal)
-    assert(report.retry.request == retry.request && report.invariant_held == !naive)
-    assert(count == (if naive { 2u64 } else { 1u64 }))
-    assert(retry.ordinal == (if naive { 1u64 } else { 0u64 }))
+    Ok(count)
+}
+
+// Build a header-only END file for segment `seq` (offset 72) dynamically from the Store's own
+// Directory format — zero committed hex blobs.
+fn header_only_end(tasks: Tasks, clock: Clock, take base_disk: std.sim.fs.Fs, end_name: String) -> Bytes waits {
+    let (d, server) = sim_disk.mount(tasks, clock, take base_disk)
+    let (take opened, _tables) = result.unwrap(open_book(tasks, d, clock, Open))
+    result.unwrap(store.close(take opened))
+    let raw = read_image(d, end_name)
+    drop(take d)
+    let _ = result.unwrap(task.join(take server))
+    take raw
+}
+
+@test
+fn hirsel_power_cut_at_seed_42(tasks: Tasks) -> Result[(), store.Error] waits {
+    let p = browser.payment()
+    let (clock, _hand) = provide.clock(0u64, 1000u64)
+
+    // 1. Capture native Directory segments (j-2 funded, j-3 atomic post_frame, j-3.end) dynamically.
+    let (d0, disk0) = sim_disk.mount(tasks, clock, std.sim.fs.new())
+    let (take db0, t0) = open_book(tasks, d0, clock, Migrate)?
+    let mut db0 = take db0
+    fund_accounts(mut db0, t0)?
+    store.close(take db0)?
+    let native_funded = read_segment(d0, "j-2", "j-2.end")
+    drop(take d0)
+    let funded_img = result.unwrap(task.join(take disk0))
+
+    let end_j3 = header_only_end(tasks, clock, clone(funded_img), "j-3.end")
+
+    let (d1, disk1) = sim_disk.mount(tasks, clock, clone(funded_img))
+    let (take db1, t1) = open_book(tasks, d1, clock, Open)?
+    let mut db1 = take db1
+    let Ok(native_first) = post_payment(mut db1, t1, clone(p))? else { fail("post refused") }
+    store.close(take db1)?
+    let native_post = read_segment(d1, "j-3", "j-3.end")
+    drop(take d1)
+    let _ = result.unwrap(task.join(take disk1))
+
+    // Verify byte-for-byte parity between Wasm journal encoder and native Directory Store.
+    let mut rows = journal.open_empty()
+    let wasm_funded = journal.fund_frame(rows, 2u64, 72u64)
+    assert(wasm_funded == native_funded)
+    assert(journal.apply(mut rows, wasm_funded))
+    let wasm_post = journal.post_frame(rows, false, clone(p), 3u64, list.len(wasm_funded))
+    assert(wasm_post == native_post)
+
+    // 2. Cut power mid-write of Hirsel's actual post_frame (j-3) at seed 42.
+    let size: u32 = int.narrow(list.len(native_post) - 72)
+    let cut = browser.cut_byte(42u32, size)
+    let (d2, disk2) = sim_disk.mount(tasks, clock, take funded_img)
+    write_image(d2, "j-3", list.slice(native_post, 0, 72 + int.widen(cut)))
+    write_image(d2, "j-3.end", end_j3)
+    let torn = sim_disk.power_cut(take d2, take disk2, 42u64)
+
+    // 3. Reopen: torn post_frame is discarded cleanly -> 0 postings, balances 1000/500 conserved.
+    let (root, _server) = sim_disk.mount(tasks, clock, take torn)
+    let (take reopened, tables) = open_book(tasks, root, clock, Open)?
+    let mut reopened = take reopened
+    assert(count_postings(reopened, tables, clone(p))? == 0u64)
+    assert(read_account(reopened, tables, 1u32)? == 1000u64)
+    assert(read_account(reopened, tables, 2u32)? == 500u64)
+
+    // 4. Client retries -> commits once; second retry hits same-tx receipt -> still 1 posting.
+    let Ok(first) = post_payment(mut reopened, tables, clone(p))? else { fail("retry post refused") }
+    let Ok(retry) = post_payment(mut reopened, tables, clone(p))? else { fail("idempotent retry refused") }
+    assert(first.ordinal == 0u64 && retry.ordinal == 0u64 && first.amount == 250u64)
+    assert(first.expires_at_ms == native_first.expires_at_ms)
+    let count = count_postings(reopened, tables, clone(p))?
+    let from_bal = read_account(reopened, tables, 1u32)?
+    let to_bal = read_account(reopened, tables, 2u32)?
+    assert(count == 1u64 && from_bal == 750u64 && to_bal == 750u64)
+
+    // 5. Cross-check against browser Wasm replay.
+    let report = option.unwrap(browser.metered_replay(42u32, false, false, 1000000u64))
+    assert(report.frame_bytes == size && report.frame_offset == cut && report.segment_offset == 72u32 + cut)
+    assert(int.widen(report.posting_count) == count && report.discrepancy == 0i32)
+    assert(report.original.ordinal == first.ordinal && report.retry.ordinal == retry.ordinal)
+    assert(report.from_balance == from_bal && report.to_balance == to_bal && report.invariant_held)
     store.close(take reopened)
 }
 
 @test
-fn naive_reposts_at_seed_42(tasks: Tasks) -> Result[(), store.Error] waits { seed_42(tasks, true) }
+fn naive_power_cut_at_seed_42(tasks: Tasks) -> Result[(), store.Error] waits {
+    let p = browser.payment()
+    let (clock, _hand) = provide.clock(0u64, 1000u64)
+
+    // 1. Capture native Directory segments: j-2 funded, j-3 transfer-only, j-4 separate receipt.
+    let (d0, disk0) = sim_disk.mount(tasks, clock, std.sim.fs.new())
+    let (take db0, t0) = open_book(tasks, d0, clock, Migrate)?
+    let mut db0 = take db0
+    fund_accounts(mut db0, t0)?
+    store.close(take db0)?
+    let native_funded = read_segment(d0, "j-2", "j-2.end")
+    drop(take d0)
+    let funded_img = result.unwrap(task.join(take disk0))
+
+    let (d1, disk1) = sim_disk.mount(tasks, clock, take funded_img)
+    let (take db1, t1) = open_book(tasks, d1, clock, Open)?
+    let mut db1 = take db1
+    let original = naive_post(mut db1, t1, clone(p))?
+    store.close(take db1)?
+    let native_post = read_segment(d1, "j-3", "j-3.end")
+    drop(take d1)
+    let posted_img = result.unwrap(task.join(take disk1))
+
+    let end_j4 = header_only_end(tasks, clock, clone(posted_img), "j-4.end")
+
+    let (d2, disk2) = sim_disk.mount(tasks, clock, clone(posted_img))
+    let (take db2, t2) = open_book(tasks, d2, clock, Open)?
+    let mut db2 = take db2
+    naive_receipt(mut db2, t2, clone(original))?
+    store.close(take db2)?
+    let native_receipt = read_segment(d2, "j-4", "j-4.end")
+    drop(take d2)
+    let _ = result.unwrap(task.join(take disk2))
+
+    // Verify byte-for-byte parity between Wasm journal encoder and native Directory Store.
+    let mut rows = journal.open_empty()
+    let wasm_funded = journal.fund_frame(rows, 2u64, 72u64)
+    assert(wasm_funded == native_funded)
+    assert(journal.apply(mut rows, wasm_funded))
+    let wasm_post = journal.post_frame(rows, true, clone(p), 3u64, list.len(wasm_funded))
+    assert(wasm_post == native_post)
+    assert(journal.apply(mut rows, wasm_post))
+    let wasm_receipt = journal.receipt_frame(rows, clone(original), 4u64, list.len(wasm_post))
+    assert(wasm_receipt == native_receipt)
+
+    // 2. Cut power mid-write of the separate receipt frame (j-4) at seed 42.
+    let size: u32 = int.narrow(list.len(native_receipt) - 72)
+    let cut = browser.cut_byte(42u32, size)
+    let (d3, disk3) = sim_disk.mount(tasks, clock, take posted_img)
+    write_image(d3, "j-4", list.slice(native_receipt, 0, 72 + int.widen(cut)))
+    write_image(d3, "j-4.end", end_j4)
+    let torn = sim_disk.power_cut(take d3, take disk3, 42u64)
+
+    // 3. Reopen and retry: receipt lost -> double-posts & breaks balances (500/1000).
+    let (root, _server) = sim_disk.mount(tasks, clock, take torn)
+    let (take reopened, tables) = open_book(tasks, root, clock, Open)?
+    let mut reopened = take reopened
+    let retry = naive_post(mut reopened, tables, clone(p))?
+    let count = count_postings(reopened, tables, clone(p))?
+    let from_bal = read_account(reopened, tables, 1u32)?
+    let to_bal = read_account(reopened, tables, 2u32)?
+    assert(count == 2u64 && retry.ordinal == 1u64 && from_bal == 500u64 && to_bal == 1000u64)
+
+    // 4. Cross-check against browser Wasm replay.
+    let report = option.unwrap(browser.metered_replay(42u32, true, false, 1000000u64))
+    assert(report.frame_bytes == size && report.frame_offset == cut && report.segment_offset == 72u32 + cut)
+    assert(int.widen(report.posting_count) == count && report.discrepancy == 1i32)
+    assert(report.original.ordinal == original.ordinal && report.retry.ordinal == retry.ordinal)
+    assert(report.from_balance == from_bal && report.to_balance == to_bal && !report.invariant_held)
+    store.close(take reopened)
+}
 
 @test
-fn durable_receipt_replays_at_seed_42(tasks: Tasks) -> Result[(), store.Error] waits { seed_42(tasks, false) }
+fn ledger_laws_and_expiry_sweep(tasks: Tasks) -> Result[(), store.Error] waits {
+    let (clk, take hand0) = provide.clock(0u64, 1000u64)
+    let mut hand = take hand0
+    let (d, _disk) = sim_disk.mount(tasks, clk, std.sim.fs.new())
+    let (take opened, t) = open_book(tasks, d, clk, Migrate)?
+    let mut db = take opened
+    fund_accounts(mut db, t)?
+
+    // InsufficientFunds refused without mutating accounts.
+    let too_big = place.Post(request: 9u32, from: 1u32, to: 2u32, amount: 5000u64)
+    let Error(InsufficientFunds) = post_payment(mut db, t, too_big)? else {
+        fail("expected InsufficientFunds")
+    }
+    assert(read_account(db, t, 1u32)? == 1000u64 && read_account(db, t, 2u32)? == 500u64)
+
+    // Normal post succeeds and conserves balances.
+    let p = browser.payment()
+    let Ok(r) = post_payment(mut db, t, clone(p))? else { fail("expected Ok") }
+    assert(r.ordinal == 0u64 && r.expires_at_ms == 1000u64 + journal.RECEIPT_TTL_MS)
+    assert(read_account(db, t, 1u32)? == 750u64 && read_account(db, t, 2u32)? == 750u64)
+
+    // Conflicting retry (same request id, different amount) refused without moving money.
+    let conflict = place.Post(request: 7u32, from: 1u32, to: 2u32, amount: 300u64)
+    let Error(ConflictingRetry) = post_payment(mut db, t, conflict)? else {
+        fail("expected ConflictingRetry")
+    }
+    assert(read_account(db, t, 1u32)? == 750u64 && read_account(db, t, 2u32)? == 750u64)
+
+    // Real TTL expiry via store.expire_rows + store.sweep_expired.
+    let limits = store.Limits(rows: 16u64, byte_limit: 65536u64, postings: 16u64)
+    let before = store.sweep_expired(mut db, limits)?
+    assert(before.rows == 0u64)
+    clock.set_wall(mut hand, r.expires_at_ms + 1u64)
+    let after = store.sweep_expired(mut db, limits)?
+    assert(after.rows == 1u64)
+    let reader = store.reader(db)?
+    let snap = store.snapshot(db)
+    let None = store.get(reader, snap, t.receipts, 7u32)? else { fail("receipt not swept") }
+    store.close(take db)
+}
 
 @test
 fn loop_stops() -> Result[(), String] {
-    let Error(stop) = place.fence() else { fail("loop returned") }
-    assert(stop.0 == 1000u64)
+    let Error(steps) = place.fence() else { fail("loop returned") }
+    assert(steps == 1000u64)
     Ok(())
 }
 
 @test
-fn routes_and_tool_input_schema() -> Result[(), String] {
+fn routes_bind_post_and_get() -> Result[(), String] {
     let mut reg: runner.Registry[(), place.Tables] = runner.registry()
     result.unwrap(place.register(mut reg))
     let builder: std.router.Builder[runner.HttpConnection[(), place.Tables, ()]] = std.router.builder()
     let (take router, _plan) = result.unwrap(runner.http_router(reg, None, take builder))
     let routes = std.router.published_routes(router)
+    assert(list.any(routes, fn(route: (String, String)) -> bool { route.0 == "POST" && route.1 == "/postings" }))
     assert(list.any(routes, fn(route: (String, String)) -> bool { route.0 == "GET" && route.1 == "/postings" }))
-    let mut encoded: Bytes = list.new()
-    result.unwrap(place.post_input_schema(mut encoded))
-    let schema = result.unwrap(string.from_utf8(take encoded))
-    assert(string.contains(schema, "\"request\""))
     Ok(())
 }
 
-fn same_frames(naive: bool) {
-    let mut rows = journal.open_empty()
-    let initial = journal.post_frame(rows, naive, 7u32, 2u64, 72u64)
-    assert(initial == wal_fixtures.initial(naive))
-    assert(journal.apply(mut rows, initial))
-    let hint = journal.hint_frame(rows, journal.posting(rows, 0), list.len(initial))
-    assert(hint == wal_fixtures.hint(naive))
-    if naive {
-        let retry = journal.post_frame(rows, true, 7u32, 4u64, 72u64)
-        assert(retry == wal_fixtures.retry())
-    }
-    let complete = option.unwrap(browser.metered_replay(42u32, naive, true, 1000000u64))
-    assert(complete.posting_count == 1u32 && complete.invariant_held)
-}
-
 @test
-fn compute_frames_match_directory_writer_bytes() -> Result[(), String] {
-    same_frames(false)
-    same_frames(true)
+fn complete_writes_hold_invariant() -> Result[(), String] {
+    for naive in [false, true] {
+        let complete = option.unwrap(browser.metered_replay(42u32, naive, true, 1000000u64))
+        assert(complete.posting_count == 1u32 && complete.from_balance == 750u64
+            && complete.to_balance == 750u64 && complete.invariant_held)
+    }
     Ok(())
 }

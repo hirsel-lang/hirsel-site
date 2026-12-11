@@ -1,48 +1,116 @@
+pub type Post: codec + send { request: u32, from: u32, to: u32, amount: u64 }
+pub type Receipt: codec + send {
+    request: u32, ordinal: u64, amount: u64, expires_at_ms: u64,
+}
+pub type PostError: codec + send =
+    InsufficientFunds | ConflictingRetry | Store
+pub type Tables: shareable + send {
+    accounts: store.Table[u32, u64],
+    postings: store.SeqTable[Post],
+    receipts: store.Table[u32, Receipt],
+}
+
+fn expires(_req: u32, r: Receipt) -> Option[u64] { Some(r.expires_at_ms) }
+fn journal(t: Tables) -> store.SeqTable[Post] { clone(t.postings) }
+
 pub fn schema(mut d: store.Declare) -> Result[Tables, store.Error] {
-    let journal = store.declare_seq_table(mut d, "postings", (std.codec.of() : std.codec.Codec[u32]))?
-    let receipts = store.declare_table(mut d, "receipts", std.codec.key_u32(), (std.codec.of() : std.codec.Codec[Receipt]))?
-    let mut hints = store.declare_table(mut d, "hints", std.codec.key_u32(), (std.codec.of() : std.codec.Codec[Receipt]))?
-    store.expire_rows(mut d, mut hints, code.describe(expires))?
-    Ok(Tables(postings: store.finish_seq(mut d, take journal)?, receipts: store.finish(mut d, take receipts)?,
-        hints: store.finish(mut d, take hints)?))
+    let post_c: std.codec.Codec[Post] = std.codec.of()
+    let receipt_c: std.codec.Codec[Receipt] = std.codec.of()
+    let accounts = store.declare_table(
+        mut d, "accounts", std.codec.key_u32(), std.codec.of_u64(),
+    )?
+    let postings = store.declare_seq_table(mut d, "postings", post_c)?
+    let mut receipts = store.declare_table(
+        mut d, "receipts", std.codec.key_u32(), receipt_c,
+    )?
+    store.expire_rows(mut d, mut receipts, code.describe(expires))?
+    Ok(Tables(
+        accounts: store.finish(mut d, take accounts)?,
+        postings: store.finish_seq(mut d, take postings)?,
+        receipts: store.finish(mut d, take receipts)?,
+    ))
 }
 
-pub fn post(mut tx: store.Tx, t: Tables, _who: runner.Caller, take input: Post) -> Result[Receipt, String] {
-    let request = input.request
-    if let Some(take previous) = result.unwrap(store.fetch(tx, t.receipts, request)) {
-        return Ok(take previous)
+pub fn post(
+    mut tx: store.Tx, t: Tables, _who: runner.Caller, take input: Post,
+) -> Result[Receipt, PostError] {
+    let req = input.request
+    if let Some(take prev) = store.fetch(tx, t.receipts, req) ?=> |_| Store {
+        if prev.amount != input.amount { return Error(ConflictingRetry) }
+        return Ok(take prev)
     }
-    let ordinal = result.unwrap(store.put_next(mut tx, t.postings, request))
-    let receipt = Receipt(request: request, ordinal: ordinal)
-    result.unwrap(store.put(mut tx, t.receipts, request, receipt))
-    Ok(take receipt)
+    let amt = input.amount
+    let bal = match store.fetch(tx, t.accounts, input.from) ?=> |_| Store {
+        Some(b) => b,
+        None => 0u64,
+    }
+    if bal < amt { return Error(InsufficientFunds) }
+    store.put(mut tx, t.accounts, input.from, bal - amt) ?=> |_| Store
+    let to_bal = match store.fetch(tx, t.accounts, input.to) ?=> |_| Store {
+        Some(b) => b,
+        None => 0u64,
+    }
+    store.put(mut tx, t.accounts, input.to, to_bal + amt) ?=> |_| Store
+    let ord = store.put_next(mut tx, t.postings, input) ?=> |_| Store
+    let ttl = store.info(mut tx).at + 86_400_000u64
+    let r = Receipt(
+        request: req, ordinal: ord, amount: amt, expires_at_ms: ttl,
+    )
+    store.put(mut tx, t.receipts, req, r) ?=> |_| Store
+    Ok(take r)
 }
 
-fn statement(_tx: store.Tx, t: Tables, take _input: ()) -> Result[runner.Answer[()], Capacity] {
+fn statement(
+    _tx: store.Tx, t: Tables, take _: (),
+) -> Result[runner.Answer[()], Capacity] {
     let mut covers = runner.covers()
-    result.unwrap(runner.cover_seq(mut covers, "postings", t.postings, Unbounded, Unbounded))
+    runner.cover_seq(
+        mut covers, "postings", t.postings, Unbounded, Unbounded,
+    ) ?=> |_| Capacity(requested: 1u64, available: 0u64)
     Ok(runner.Answer(value: (), covers: take covers))
 }
 
-pub fn register(mut reg: runner.Registry[(), Tables]) -> Result[(), runner.RegisterError] {
-    runner.transact_recovered(mut reg, code.describe(post), 65536u64, runner.DEFAULT_STEPS)?
+pub fn register(
+    mut reg: runner.Registry[(), Tables],
+) -> Result[(), runner.RegisterError] {
+    runner.transact_recovered(
+        mut reg, code.describe(post), 65536u64, runner.DEFAULT_STEPS,
+    )?
     let mut slots: runner.Slots[Tables] = runner.slots()
     runner.slot_seq(mut slots, "postings", code.describe(journal))?
-    let view_key = runner.client.view_entry_key(runner.client.query_entry(code.describe(statement), slots))
-    runner.query(mut reg, code.describe(statement), take slots, 65536u64, runner.DEFAULT_STEPS)?
-    runner.bind(mut reg, runner.HttpBinding(op: "postings", method: Get, path: "/postings",
-        entry: take view_key, fields: list.new(), mode: Read, ok_status: 200, error_status: 409,
-        body_max: 16384, arg_max: 65536, deadline_ms: 1000, steps: runner.DEFAULT_STEPS))
+    let view_key = runner.client.view_entry_key(
+        runner.client.query_entry(code.describe(statement), slots),
+    )
+    runner.query(
+        mut reg, code.describe(statement), take slots,
+        65536u64, runner.DEFAULT_STEPS,
+    )?
+    let post_key = runner.client.entry_key(
+        runner.client.transact_entry(code.describe(post)),
+    )
+    let fields: List[runner.FieldSource] = [
+        runner.FieldSource(field: "request", source: Body),
+        runner.FieldSource(field: "from", source: Body),
+        runner.FieldSource(field: "to", source: Body),
+        runner.FieldSource(field: "amount", source: Body),
+    ]
+    runner.bind(mut reg, runner.HttpBinding(
+        op: "post", method: Post, path: "/postings", entry: take post_key,
+        fields: take fields, mode: Stream, ok_status: 201, error_status: 409,
+        body_max: 16384, arg_max: 65536, deadline_ms: 1000,
+        steps: runner.DEFAULT_STEPS,
+    ))?
+    runner.bind(mut reg, runner.HttpBinding(
+        op: "postings", method: Get, path: "/postings", entry: take view_key,
+        fields: list.new(), mode: Read, ok_status: 200, error_status: 409,
+        body_max: 16384, arg_max: 65536, deadline_ms: 1000,
+        steps: runner.DEFAULT_STEPS,
+    ))
 }
 
-pub fn fence() -> Result[(), (u64, u64)] {
+pub fn fence() -> Result[(), u64] {
     match (bound steps 1000 { isolate(fn() { loop {} }) }) {
-        Error(stop) => Error((stop.steps, site_word(stop.site))),
+        Error(stop) => Error(stop.steps),
         Ok(_) => Ok(()),
     }
-}
-
-pub fn post_input_schema(mut out: Bytes) -> Result[(), std.json.SchemaWriteError] {
-    let format: std.json.Format[Post] = result.unwrap(std.json.typed())
-    std.json.schema(mut out, format, list.new())
 }

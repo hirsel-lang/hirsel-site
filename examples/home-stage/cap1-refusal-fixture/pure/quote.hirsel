@@ -1,3 +1,7 @@
-pub fn attempt() -> Result[Socket, NetError] waits {
-    host.connect()
+pub fn attempt(
+    net: Net,
+    addr: Addr,
+    until: Until,
+) -> Result[Socket, NetError] waits {
+    host.connect(net, addr, until)
 }

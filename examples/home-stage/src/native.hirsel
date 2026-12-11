@@ -1,27 +1,57 @@
-pub fn open_book(tasks: Tasks, d: Dir, mode: store.Mode) -> Result[(store.Db, place.Tables), store.Error] waits {
-    let (clock, _hand) = provide.clock(0u64, 1000u64)
+pub fn open_book(
+    tasks: Tasks,
+    d: Dir,
+    clock: Clock,
+    mode: store.Mode,
+) -> Result[(store.Db, place.Tables), store.Error] waits {
     let options = store.writer_opening(Directory, 67108864u64, store.default_settings())
     let mut db = store.open(tasks, d, clock, provide.random(7u64), options)?
     let t = store.bind_declaration(mut db, mode, place.schema)?
     Ok((take db, take t))
 }
 
-pub fn transact(mut db: store.Db, t: place.Tables, action: String) -> Result[place.Receipt, store.Error] waits {
-    let result = store.run(mut db, None, (clone(t), clone(action)), fn(mut tx: store.Tx, env: (place.Tables, String)) -> Result[place.Receipt, store.Error] {
-        let t = view env.0
-        if env.1 == "hint" {
-            let r = place.Receipt(request: 7u32, ordinal: 0u64)
-            store.put(mut tx, t.hints, r.request, r)?
-            return Ok(take r)
-        }
-        if env.1 == "naive" {
-            if let Some(take r) = store.fetch(tx, t.hints, 7u32)? { return Ok(take r) }
-            let ordinal = store.put_next(mut tx, t.postings, 7u32)?
-            return Ok(place.Receipt(request: 7u32, ordinal: ordinal))
-        }
-        Ok(result.unwrap(place.post(mut tx, t, store.Caller(issuer: 2u8, subject: b"local"), place.Post(request: 7u32))))
-    })?
-    let Committed(done) = result else { fail("transaction refused") }
-    store.durable(mut db, done.ticket)?
-    Ok(clone(done.value))
+pub fn fund_accounts(mut db: store.Db, t: place.Tables) -> Result[(), store.Error] waits {
+    let res = store.run(
+        mut db,
+        None,
+        clone(t),
+        fn(mut tx: store.Tx, t: place.Tables) -> Result[(), store.Error] {
+            store.put(mut tx, t.accounts, 1u32, 1000u64)?
+            store.put(mut tx, t.accounts, 2u32, 500u64)?
+            Ok(())
+        },
+    )?
+    let Committed(done) = res else { fail("fund refused") }
+    store.durable(mut db, done.ticket)
+}
+
+pub fn post_payment(
+    mut db: store.Db,
+    t: place.Tables,
+    take input: place.Post,
+) -> Result[Result[place.Receipt, place.PostError], store.Error] waits {
+    let res = store.run(
+        mut db,
+        None,
+        (clone(t), take input),
+        fn(
+            mut tx: store.Tx,
+            env: (place.Tables, place.Post),
+        ) -> Result[place.Receipt, place.PostError] {
+            place.post(
+                mut tx,
+                clone(env.0),
+                store.Caller(issuer: 2u8, subject: b"local"),
+                clone(env.1),
+            )
+        },
+    )?
+    match res {
+        Committed(done) => {
+            store.durable(mut db, done.ticket)?
+            Ok(Ok(clone(done.value)))
+        },
+        Aborted(undone) => Ok(Error(clone(undone.value))),
+        _ => fail("unexpected store outcome"),
+    }
 }

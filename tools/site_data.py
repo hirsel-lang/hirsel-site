@@ -843,8 +843,8 @@ HOME_STAGE_REL = "examples/home-stage"
 HOME_STAGE_ENTRY_NAMES = ("cut_byte", "metered_replay", "open", "query", "infinite_loop")
 HOME_STAGE_ENTRIES = tuple(f"local/home_stage@1/browser/{n}" for n in HOME_STAGE_ENTRY_NAMES)
 HOME_STAGE_CAP1 = f"{HOME_STAGE_REL}/cap1-refusal-fixture/consumer"
-HOME_STAGE_SERVICES = ("Postgres", "Redis", "Kafka", "Outbox", "Lock service", "Docker sandbox",
-                       "Nginx", "Cron", "MCP glue")
+HOME_STAGE_SERVICES = ("Postgres", "Redis", "Kafka", "Outbox", "Lock service",
+                       "Container sandbox", "API gateway", "MCP glue")
 HOME_STAGE_SOURCES = "https://github.com/hirsel-lang/hirsel-site/tree/main/examples/home-stage"
 
 
@@ -912,9 +912,9 @@ def check_home_stage_cap1(hirsel_bin: str, toolchain: str) -> dict:
         run = subprocess.run([hirsel_bin, *argv], cwd=root, env=env, capture_output=True, text=True)
     version = toolchain.splitlines()
     measured = {"command": ["hirsel", *argv], "toolchain_version": version[0], "compiler": version[1],
-                "rule": "CAP-1", "exit_code": run.returncode, "stdout": run.stdout, "stderr": run.stderr}
-    if run.returncode == 0 or ": CAP-1 no `Net` argument:" not in run.stderr:
-        sys.exit(f"site_data: the CAP-1 fixture was not refused:\n{run.stderr}")
+                "rule": "authority = []", "exit_code": run.returncode, "stdout": run.stdout, "stderr": run.stderr}
+    if run.returncode == 0 or "reaches Net, which authority = [] does not grant" not in run.stderr:
+        sys.exit(f"site_data: the authority = [] fixture was not refused:\n{run.stderr}")
     if measured != receipt:
         sys.exit(f"site_data: {path.relative_to(ROOT)} differs from what this toolchain prints; "
                  f"record it again from `hirsel {' '.join(argv)}`:\n{run.stderr}")
@@ -922,7 +922,7 @@ def check_home_stage_cap1(hirsel_bin: str, toolchain: str) -> dict:
 
 
 def check_home_stage_map() -> dict:
-    """The stack map's nine ranges, each snippet the exact lines of the displayed place.hirsel."""
+    """The stack map's eight ranges, each snippet the exact lines of the displayed place.hirsel."""
     path = HOME_STAGE / "receipts" / "stack-collapse.json"
     stack = json.loads(path.read_text(encoding="utf-8"))
     source = (HOME_STAGE / "src" / "place.hirsel").read_text(encoding="utf-8")
@@ -954,7 +954,8 @@ def check_home_stage_cuts() -> list[dict]:
     if [c.get("mode") for c in cuts] != ["naive", "hirsel"] or any(c.get("seed") != 42 for c in cuts):
         sys.exit(f"site_data: {path.relative_to(ROOT)} needs the naive and hirsel cuts at seed 42")
     for c in cuts:
-        held = c["posting_count"] == 1 and c["original"] == c["retry"]
+        bal_ok = c.get("from_balance") == 750 and c.get("to_balance") == 750
+        held = c["posting_count"] == 1 and c["original"] == c["retry"] and bal_ok
         if c["invariant_held"] != held or c["discrepancy"] != c["posting_count"] - 1:
             sys.exit(f"site_data: {path.relative_to(ROOT)}: the {c['mode']} cut misstates its invariant")
         if not 0 < c["frame_offset"] < c["frame_bytes"]:
@@ -1007,13 +1008,15 @@ def build_home_stage(out_dir: Path, cache_dir: Path, hirsel_bin: str, toolchain:
     card = make_code_card(source, "hirsel", parser, query, "home-stage/place")
     card["lang_label"] = "src/place.hirsel"
     fixture = (HOME_STAGE / "cap1-refusal-fixture" / "pure" / "quote.hirsel").read_text(encoding="utf-8").splitlines()
-    witness = re.match(r"(\S+?):(\d+):", cap1["stderr"])
-    if witness is None or not witness.group(1).endswith("/pure/quote.hirsel"):
-        sys.exit("site_data: the CAP-1 receipt does not name a line of pure/quote.hirsel")
+    if "local/pure@1/pure/attempt -> Connect" not in cap1["stderr"]:
+        sys.exit("site_data: the authority ceiling receipt does not name the pure/attempt -> Connect witness")
+    connect_line = next((i for i, line in enumerate(fixture) if "host.connect(" in line), None)
+    if connect_line is None:
+        sys.exit("site_data: pure/quote.hirsel does not contain host.connect(")
     cap_card = make_code_card(fixture, "hirsel", parser, query, "home-stage/cap1")
     cap_card["lang_label"] = "pure/quote.hirsel"
     cap_card["has_refusal"] = True
-    cap_card["lines"][int(witness.group(2)) - 1]["refused"] = True
+    cap_card["lines"][connect_line]["refused"] = True
     version = toolchain.splitlines()[0].removeprefix("hirsel ").strip()
     return {
         "js_href": versioned_href("/home-stage.js", ROOT / "site" / "home-stage.js"),

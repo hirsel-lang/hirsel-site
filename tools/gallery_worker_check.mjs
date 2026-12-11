@@ -261,20 +261,25 @@ async function homeStage() {
       check(ready.sha256 === digest, `${g.slug}: worker reports the served SHA-256 (${ready.sha256 && ready.sha256.slice(0, 12)})`);
       const fields = c => show({mode: c.mode, step_count: c.step_count, segment_offset: c.segment_offset,
         frame_offset: c.frame_offset, frame_bytes: c.frame_bytes, original: c.original, retry: c.retry,
-        posting_count: c.posting_count, discrepancy: c.discrepancy, invariant_held: c.invariant_held});
+        posting_count: c.posting_count, from_balance: c.from_balance, to_balance: c.to_balance,
+        discrepancy: c.discrepancy, invariant_held: c.invariant_held});
       const cuts = {};
       for (const mode of ['naive', 'hirsel']) {
         const c = (await send({kind: 'cut_power', seed: 42, mode})).result;
         cuts[mode] = c;
         const want = recorded.cuts.find(x => x.mode === mode);
         check(fields(c) === fields(want), `${g.slug}: the live ${mode} cut equals receipts/seed-42.json (${fields(c)})`);
-        check(c.segment_offset === 150 && c.frame_offset === 78 && c.frame_bytes === 106,
-          `${g.slug}: ${mode} power cut at byte 78 of 106 at offset 150`);
+        check(c.frame_offset > 0 && c.frame_offset < c.frame_bytes && c.segment_offset === 72 + c.frame_offset,
+          `${g.slug}: ${mode} power cut at byte ${c.frame_offset} of ${c.frame_bytes} at offset ${c.segment_offset}`);
       }
-      check(Number(cuts.naive.posting_count) === 2 && cuts.naive.retry.ordinal === '1' && cuts.naive.invariant_held === false,
-        `${g.slug}: naive posts the retried payment twice (invariant broken)`);
-      check(Number(cuts.hirsel.posting_count) === 1 && cuts.hirsel.retry.ordinal === cuts.hirsel.original.ordinal && cuts.hirsel.invariant_held === true,
-        `${g.slug}: Hirsel posts it once and the retry reads the original receipt (invariant held)`);
+      check(cuts.naive.frame_bytes !== cuts.hirsel.frame_bytes,
+        `${g.slug}: naive cuts its separate receipt frame (${cuts.naive.frame_bytes} B), Hirsel cuts its atomic post frame (${cuts.hirsel.frame_bytes} B)`);
+      check(Number(cuts.naive.posting_count) === 2 && cuts.naive.retry.ordinal === '1' &&
+        cuts.naive.from_balance === 500 && cuts.naive.to_balance === 1000 && cuts.naive.invariant_held === false,
+        `${g.slug}: naive posts the retried transfer twice and breaks balances (500 / 1,000, invariant broken)`);
+      check(Number(cuts.hirsel.posting_count) === 1 && cuts.hirsel.retry.ordinal === cuts.hirsel.original.ordinal &&
+        cuts.hirsel.from_balance === 750 && cuts.hirsel.to_balance === 750 && cuts.hirsel.invariant_held === true,
+        `${g.slug}: Hirsel discards the torn frame, commits once on retry (750 / 750, invariant held)`);
       const loop = (await send({kind: 'attack_fence', attack: 'infinite_loop'})).result;
       check(loop.fault === 'OutOfTime' && loop.step_count === 1000, `${g.slug}: the busy loop stops with OutOfTime at 1,000 steps (${loop.fault}, ${loop.step_count})`);
       check(Number(loop.query.posting_count) === 1 && loop.query.invariant_held === true,

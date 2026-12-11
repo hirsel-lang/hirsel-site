@@ -5,6 +5,8 @@ pub type Replay: codec {
     original: place.Receipt,
     retry: place.Receipt,
     posting_count: u32,
+    from_balance: u64,
+    to_balance: u64,
     discrepancy: i32,
     invariant_held: bool,
 }
@@ -17,15 +19,33 @@ pub type Session {
     frame_bytes: u32,
 }
 
-pub fn query(s: Session) -> Replay {
-    let count: u32 = int.narrow(journal.posting_count(s.rows))
-    let same = s.original.request == s.retry.request && s.original.ordinal == s.retry.ordinal
-    Replay(segment_offset: 72u32 + s.frame_offset, frame_offset: s.frame_offset, frame_bytes: s.frame_bytes,
-        original: clone(s.original), retry: clone(s.retry), posting_count: count,
-        discrepancy: int.narrow(count) - 1i32, invariant_held: count == 1 && same)
+pub fn payment() -> place.Post {
+    place.Post(request: 7u32, from: 1u32, to: 2u32, amount: 250u64)
 }
 
-pub fn infinite_loop(_s: Session) -> Result[(), (u64, u64)] { place.fence() }
+pub fn query(s: Session) -> Replay {
+    let count: u32 = int.narrow(journal.posting_count(s.rows))
+    let from_bal = journal.balance(s.rows, 1u32)
+    let to_bal = journal.balance(s.rows, 2u32)
+    let same = s.original.request == s.retry.request
+        && s.original.ordinal == s.retry.ordinal
+        && s.original.amount == s.retry.amount
+    let balanced = from_bal == 750u64 && to_bal == 750u64 && from_bal + to_bal == 1500u64
+    Replay(
+        segment_offset: 72u32 + s.frame_offset,
+        frame_offset: s.frame_offset,
+        frame_bytes: s.frame_bytes,
+        original: clone(s.original),
+        retry: clone(s.retry),
+        posting_count: count,
+        from_balance: from_bal,
+        to_balance: to_bal,
+        discrepancy: int.narrow(count) - 1i32,
+        invariant_held: count == 1u32 && same && balanced,
+    )
+}
+
+pub fn infinite_loop(_s: Session) -> Result[(), u64] { place.fence() }
 
 pub fn cut_byte(seed: u32, frame_bytes: u32) -> u32 {
     let mut plan = std.sim.world.plan(int.widen(seed))
@@ -33,11 +53,52 @@ pub fn cut_byte(seed: u32, frame_bytes: u32) -> u32 {
 }
 
 pub fn open(seed: u32, naive: bool, complete: bool) -> Session {
+    let p = payment()
     let mut live = journal.open_empty()
-    let durable = journal.post_frame(live, naive, 7u32, 2u64, 72u64)
-    assert(journal.apply(mut live, durable))
-    let original = journal.posting(live, 0)
-    let flush = journal.hint_frame(live, original, list.len(durable))
+    let funded = journal.fund_frame(live, 2u64, 72u64)
+    assert(journal.apply(mut live, funded))
+
+    if !naive {
+        // Hirsel: single atomic frame (accounts + posting + receipt + expiry).
+        // Cut power right inside post_frame itself — zero phantom frames.
+        let posted = journal.post_frame(live, false, p, 3u64, list.len(funded))
+        let frame_bytes: u32 = int.narrow(list.len(posted) - 72)
+        let frame_offset = if complete { frame_bytes } else { cut_byte(seed, frame_bytes) }
+        let segment_offset = 72u32 + frame_offset
+        let disk = clone(list.slice(posted, 0, int.widen(segment_offset)))
+        drop(take live)
+
+        let mut rows = journal.open_empty()
+        assert(journal.apply(mut rows, funded))
+        assert(journal.apply(mut rows, disk) == complete)
+        let original = match journal.lookup(rows, p.request) {
+            Some(take prev) => take prev,
+            None => {
+                // Torn post_frame rejected cleanly (0 postings, 1000/500 conserved); retry commits.
+                assert(journal.posting_count(rows) == 0u64)
+                assert(journal.balance(rows, 1u32) == 1000u64 && journal.balance(rows, 2u32) == 500u64)
+                let next = journal.post_frame(rows, false, p, 4u64, 72u64)
+                assert(journal.apply(mut rows, next))
+                option.unwrap(journal.lookup(rows, p.request))
+            },
+        }
+        // A duplicate retry after durable commit hits the same-tx receipt without double-posting.
+        let retry = option.unwrap(journal.lookup(rows, p.request))
+        return Session(
+            rows: take rows,
+            original: take original,
+            retry: take retry,
+            frame_offset: frame_offset,
+            frame_bytes: frame_bytes,
+        )
+    }
+
+    // Naive: frame 1 commits transfer without receipt; frame 2 writes receipt separately.
+    // Power cuts mid-frame-2 -> retry misses receipt, double-posts, and breaks balances.
+    let posted = journal.post_frame(live, true, p, 3u64, list.len(funded))
+    assert(journal.apply(mut live, posted))
+    let original = journal.posting_receipt(live, 0u64)
+    let flush = journal.receipt_frame(live, original, 4u64, list.len(posted))
     let frame_bytes: u32 = int.narrow(list.len(flush) - 72)
     let frame_offset = if complete { frame_bytes } else { cut_byte(seed, frame_bytes) }
     let segment_offset = 72u32 + frame_offset
@@ -45,19 +106,25 @@ pub fn open(seed: u32, naive: bool, complete: bool) -> Session {
     drop(take live)
 
     let mut rows = journal.open_empty()
-    assert(journal.apply(mut rows, durable))
+    assert(journal.apply(mut rows, funded))
+    assert(journal.apply(mut rows, posted))
     assert(journal.apply(mut rows, disk) == complete)
-    let retry = match journal.lookup(rows, naive, original.request) {
-        Some(take previous) => take previous,
+    let retry = match journal.lookup(rows, p.request) {
+        Some(take prev) => take prev,
         None => {
             let ordinal = journal.posting_count(rows)
-            let next = journal.post_frame(rows, naive, original.request, 4u64, 72u64)
+            let next = journal.post_frame(rows, true, p, 5u64, 72u64)
             assert(journal.apply(mut rows, next))
-            journal.posting(rows, ordinal)
+            journal.posting_receipt(rows, ordinal)
         },
     }
-    Session(rows: take rows, original: take original, retry: take retry,
-        frame_offset: frame_offset, frame_bytes: frame_bytes)
+    Session(
+        rows: take rows,
+        original: take original,
+        retry: take retry,
+        frame_offset: frame_offset,
+        frame_bytes: frame_bytes,
+    )
 }
 
 // The worker measures the least passing inner budget with this exact entry.

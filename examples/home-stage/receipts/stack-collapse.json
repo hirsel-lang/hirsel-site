@@ -1,72 +1,65 @@
 {
   "source": "examples/home-stage/src/place.hirsel",
-  "source_text": "pub fn schema(mut d: store.Declare) -> Result[Tables, store.Error] {\n    let journal = store.declare_seq_table(mut d, \"postings\", (std.codec.of() : std.codec.Codec[u32]))?\n    let receipts = store.declare_table(mut d, \"receipts\", std.codec.key_u32(), (std.codec.of() : std.codec.Codec[Receipt]))?\n    let mut hints = store.declare_table(mut d, \"hints\", std.codec.key_u32(), (std.codec.of() : std.codec.Codec[Receipt]))?\n    store.expire_rows(mut d, mut hints, code.describe(expires))?\n    Ok(Tables(postings: store.finish_seq(mut d, take journal)?, receipts: store.finish(mut d, take receipts)?,\n        hints: store.finish(mut d, take hints)?))\n}\n\npub fn post(mut tx: store.Tx, t: Tables, _who: runner.Caller, take input: Post) -> Result[Receipt, String] {\n    let request = input.request\n    if let Some(take previous) = result.unwrap(store.fetch(tx, t.receipts, request)) {\n        return Ok(take previous)\n    }\n    let ordinal = result.unwrap(store.put_next(mut tx, t.postings, request))\n    let receipt = Receipt(request: request, ordinal: ordinal)\n    result.unwrap(store.put(mut tx, t.receipts, request, receipt))\n    Ok(take receipt)\n}\n\nfn statement(_tx: store.Tx, t: Tables, take _input: ()) -> Result[runner.Answer[()], Capacity] {\n    let mut covers = runner.covers()\n    result.unwrap(runner.cover_seq(mut covers, \"postings\", t.postings, Unbounded, Unbounded))\n    Ok(runner.Answer(value: (), covers: take covers))\n}\n\npub fn register(mut reg: runner.Registry[(), Tables]) -> Result[(), runner.RegisterError] {\n    runner.transact_recovered(mut reg, code.describe(post), 65536u64, runner.DEFAULT_STEPS)?\n    let mut slots: runner.Slots[Tables] = runner.slots()\n    runner.slot_seq(mut slots, \"postings\", code.describe(journal))?\n    let view_key = runner.client.view_entry_key(runner.client.query_entry(code.describe(statement), slots))\n    runner.query(mut reg, code.describe(statement), take slots, 65536u64, runner.DEFAULT_STEPS)?\n    runner.bind(mut reg, runner.HttpBinding(op: \"postings\", method: Get, path: \"/postings\",\n        entry: take view_key, fields: list.new(), mode: Read, ok_status: 200, error_status: 409,\n        body_max: 16384, arg_max: 65536, deadline_ms: 1000, steps: runner.DEFAULT_STEPS))\n}\n\npub fn fence() -> Result[(), (u64, u64)] {\n    match (bound steps 1000 { isolate(fn() { loop {} }) }) {\n        Error(stop) => Error((stop.steps, site_word(stop.site))),\n        Ok(_) => Ok(()),\n    }\n}\n\npub fn post_input_schema(mut out: Bytes) -> Result[(), std.json.SchemaWriteError] {\n    let format: std.json.Format[Post] = result.unwrap(std.json.typed())\n    std.json.schema(mut out, format, list.new())\n}\n",
-  "source_sha256": "f7a320812c86b98eaaee50042161bc3140e7ad6f1356954a67ab848e76147117",
+  "source_text": "pub type Post: codec + send { request: u32, from: u32, to: u32, amount: u64 }\npub type Receipt: codec + send {\n    request: u32, ordinal: u64, amount: u64, expires_at_ms: u64,\n}\npub type PostError: codec + send =\n    InsufficientFunds | ConflictingRetry | Store\npub type Tables: shareable + send {\n    accounts: store.Table[u32, u64],\n    postings: store.SeqTable[Post],\n    receipts: store.Table[u32, Receipt],\n}\n\nfn expires(_req: u32, r: Receipt) -> Option[u64] { Some(r.expires_at_ms) }\nfn journal(t: Tables) -> store.SeqTable[Post] { clone(t.postings) }\n\npub fn schema(mut d: store.Declare) -> Result[Tables, store.Error] {\n    let post_c: std.codec.Codec[Post] = std.codec.of()\n    let receipt_c: std.codec.Codec[Receipt] = std.codec.of()\n    let accounts = store.declare_table(\n        mut d, \"accounts\", std.codec.key_u32(), std.codec.of_u64(),\n    )?\n    let postings = store.declare_seq_table(mut d, \"postings\", post_c)?\n    let mut receipts = store.declare_table(\n        mut d, \"receipts\", std.codec.key_u32(), receipt_c,\n    )?\n    store.expire_rows(mut d, mut receipts, code.describe(expires))?\n    Ok(Tables(\n        accounts: store.finish(mut d, take accounts)?,\n        postings: store.finish_seq(mut d, take postings)?,\n        receipts: store.finish(mut d, take receipts)?,\n    ))\n}\n\npub fn post(\n    mut tx: store.Tx, t: Tables, _who: runner.Caller, take input: Post,\n) -> Result[Receipt, PostError] {\n    let req = input.request\n    if let Some(take prev) = store.fetch(tx, t.receipts, req) ?=> |_| Store {\n        if prev.amount != input.amount { return Error(ConflictingRetry) }\n        return Ok(take prev)\n    }\n    let amt = input.amount\n    let bal = match store.fetch(tx, t.accounts, input.from) ?=> |_| Store {\n        Some(b) => b,\n        None => 0u64,\n    }\n    if bal < amt { return Error(InsufficientFunds) }\n    store.put(mut tx, t.accounts, input.from, bal - amt) ?=> |_| Store\n    let to_bal = match store.fetch(tx, t.accounts, input.to) ?=> |_| Store {\n        Some(b) => b,\n        None => 0u64,\n    }\n    store.put(mut tx, t.accounts, input.to, to_bal + amt) ?=> |_| Store\n    let ord = store.put_next(mut tx, t.postings, input) ?=> |_| Store\n    let ttl = store.info(mut tx).at + 86_400_000u64\n    let r = Receipt(\n        request: req, ordinal: ord, amount: amt, expires_at_ms: ttl,\n    )\n    store.put(mut tx, t.receipts, req, r) ?=> |_| Store\n    Ok(take r)\n}\n\nfn statement(\n    _tx: store.Tx, t: Tables, take _: (),\n) -> Result[runner.Answer[()], Capacity] {\n    let mut covers = runner.covers()\n    runner.cover_seq(\n        mut covers, \"postings\", t.postings, Unbounded, Unbounded,\n    ) ?=> |_| Capacity(requested: 1u64, available: 0u64)\n    Ok(runner.Answer(value: (), covers: take covers))\n}\n\npub fn register(\n    mut reg: runner.Registry[(), Tables],\n) -> Result[(), runner.RegisterError] {\n    runner.transact_recovered(\n        mut reg, code.describe(post), 65536u64, runner.DEFAULT_STEPS,\n    )?\n    let mut slots: runner.Slots[Tables] = runner.slots()\n    runner.slot_seq(mut slots, \"postings\", code.describe(journal))?\n    let view_key = runner.client.view_entry_key(\n        runner.client.query_entry(code.describe(statement), slots),\n    )\n    runner.query(\n        mut reg, code.describe(statement), take slots,\n        65536u64, runner.DEFAULT_STEPS,\n    )?\n    let post_key = runner.client.entry_key(\n        runner.client.transact_entry(code.describe(post)),\n    )\n    let fields: List[runner.FieldSource] = [\n        runner.FieldSource(field: \"request\", source: Body),\n        runner.FieldSource(field: \"from\", source: Body),\n        runner.FieldSource(field: \"to\", source: Body),\n        runner.FieldSource(field: \"amount\", source: Body),\n    ]\n    runner.bind(mut reg, runner.HttpBinding(\n        op: \"post\", method: Post, path: \"/postings\", entry: take post_key,\n        fields: take fields, mode: Stream, ok_status: 201, error_status: 409,\n        body_max: 16384, arg_max: 65536, deadline_ms: 1000,\n        steps: runner.DEFAULT_STEPS,\n    ))?\n    runner.bind(mut reg, runner.HttpBinding(\n        op: \"postings\", method: Get, path: \"/postings\", entry: take view_key,\n        fields: list.new(), mode: Read, ok_status: 200, error_status: 409,\n        body_max: 16384, arg_max: 65536, deadline_ms: 1000,\n        steps: runner.DEFAULT_STEPS,\n    ))\n}\n\npub fn fence() -> Result[(), u64] {\n    match (bound steps 1000 { isolate(fn() { loop {} }) }) {\n        Error(stop) => Error(stop.steps),\n        Ok(_) => Ok(()),\n    }\n}\n",
+  "source_sha256": "b682df677ca1b97cf7c7d8bedfb62557bd8da076fce6dafee7e72711ba910a29",
   "line_base": 1,
   "end_inclusive": true,
   "services": [
     {
       "service": "Postgres",
-      "start_line": 2,
-      "end_line": 3,
-      "snippet": "    let journal = store.declare_seq_table(mut d, \"postings\", (std.codec.of() : std.codec.Codec[u32]))?\n    let receipts = store.declare_table(mut d, \"receipts\", std.codec.key_u32(), (std.codec.of() : std.codec.Codec[Receipt]))?",
-      "seam_eliminated": "Postings and idempotency receipts use tables in the same Store."
+      "start_line": 19,
+      "end_line": 25,
+      "snippet": "    let accounts = store.declare_table(\n        mut d, \"accounts\", std.codec.key_u32(), std.codec.of_u64(),\n    )?\n    let postings = store.declare_seq_table(mut d, \"postings\", post_c)?\n    let mut receipts = store.declare_table(\n        mut d, \"receipts\", std.codec.key_u32(), receipt_c,\n    )?",
+      "seam_eliminated": "Accounts, postings, and receipts live in ACID tables inside one Store."
     },
     {
       "service": "Redis",
-      "start_line": 12,
-      "end_line": 13,
-      "snippet": "    if let Some(take previous) = result.unwrap(store.fetch(tx, t.receipts, request)) {\n        return Ok(take previous)",
-      "seam_eliminated": "A retry reads its receipt inside the posting transaction. No cache invalidation is required."
+      "start_line": 26,
+      "end_line": 26,
+      "snippet": "    store.expire_rows(mut d, mut receipts, code.describe(expires))?",
+      "seam_eliminated": "Store owns receipt TTL expiry (`store.expire_rows`), and `post` checks `t.receipts` inside the write transaction \u2014 no Redis cache or EXPIRE loop."
     },
     {
       "service": "Kafka",
-      "start_line": 30,
-      "end_line": 32,
-      "snippet": "    runner.slot_seq(mut slots, \"postings\", code.describe(journal))?\n    let view_key = runner.client.view_entry_key(runner.client.query_entry(code.describe(statement), slots))\n    runner.query(mut reg, code.describe(statement), take slots, 65536u64, runner.DEFAULT_STEPS)?",
-      "seam_eliminated": "A subscription reads the committed posting sequence without a broker copy."
+      "start_line": 80,
+      "end_line": 87,
+      "snippet": "    runner.slot_seq(mut slots, \"postings\", code.describe(journal))?\n    let view_key = runner.client.view_entry_key(\n        runner.client.query_entry(code.describe(statement), slots),\n    )\n    runner.query(\n        mut reg, code.describe(statement), take slots,\n        65536u64, runner.DEFAULT_STEPS,\n    )?",
+      "seam_eliminated": "Reactive queries subscribe directly to the committed SeqTable posting stream \u2014 no Kafka broker copy."
     },
     {
       "service": "Outbox",
-      "start_line": 15,
-      "end_line": 17,
-      "snippet": "    let ordinal = result.unwrap(store.put_next(mut tx, t.postings, request))\n    let receipt = Receipt(request: request, ordinal: ordinal)\n    result.unwrap(store.put(mut tx, t.receipts, request, receipt))",
-      "seam_eliminated": "The posting itself is the event. An outbox publisher does not need to relay it."
+      "start_line": 48,
+      "end_line": 60,
+      "snippet": "    store.put(mut tx, t.accounts, input.from, bal - amt) ?=> |_| Store\n    let to_bal = match store.fetch(tx, t.accounts, input.to) ?=> |_| Store {\n        Some(b) => b,\n        None => 0u64,\n    }\n    store.put(mut tx, t.accounts, input.to, to_bal + amt) ?=> |_| Store\n    let ord = store.put_next(mut tx, t.postings, input) ?=> |_| Store\n    let ttl = store.info(mut tx).at + 86_400_000u64\n    let r = Receipt(\n        request: req, ordinal: ord, amount: amt, expires_at_ms: ttl,\n    )\n    store.put(mut tx, t.receipts, req, r) ?=> |_| Store\n    Ok(take r)",
+      "seam_eliminated": "Account updates, the posting row, and the expiring receipt commit in one atomic Store transaction \u2014 no DB-to-broker outbox relay."
     },
     {
       "service": "Lock service",
-      "start_line": 27,
-      "end_line": 28,
-      "snippet": "pub fn register(mut reg: runner.Registry[(), Tables]) -> Result[(), runner.RegisterError] {\n    runner.transact_recovered(mut reg, code.describe(post), 65536u64, runner.DEFAULT_STEPS)?",
-      "seam_eliminated": "The Place serializes the Store write. Posting the request requires no external lock lease."
+      "start_line": 76,
+      "end_line": 78,
+      "snippet": "    runner.transact_recovered(\n        mut reg, code.describe(post), 65536u64, runner.DEFAULT_STEPS,\n    )?",
+      "seam_eliminated": "The Place serializes commits through one fenced writer with stream recovery \u2014 no external lock lease."
     },
     {
-      "service": "Docker sandbox",
-      "start_line": 39,
-      "end_line": 40,
-      "snippet": "    match (bound steps 1000 { isolate(fn() { loop {} }) }) {\n        Error(stop) => Error((stop.steps, site_word(stop.site))),",
-      "seam_eliminated": "An in-process step limit contains this loop without launching a container."
+      "service": "Container sandbox",
+      "start_line": 112,
+      "end_line": 114,
+      "snippet": "    match (bound steps 1000 { isolate(fn() { loop {} }) }) {\n        Error(stop) => Error(stop.steps),\n        Ok(_) => Ok(()),",
+      "seam_eliminated": "An in-process step fence stops a runaway loop at 1,000 steps without spinning up a container."
     },
     {
-      "service": "Nginx",
-      "start_line": 33,
-      "end_line": 35,
-      "snippet": "    runner.bind(mut reg, runner.HttpBinding(op: \"postings\", method: Get, path: \"/postings\",\n        entry: take view_key, fields: list.new(), mode: Read, ok_status: 200, error_status: 409,\n        body_max: 16384, arg_max: 65536, deadline_ms: 1000, steps: runner.DEFAULT_STEPS))",
-      "seam_eliminated": "Runner derives request routes from registered entries, removing the separate route table."
-    },
-    {
-      "service": "Cron",
-      "start_line": 4,
-      "end_line": 5,
-      "snippet": "    let mut hints = store.declare_table(mut d, \"hints\", std.codec.key_u32(), (std.codec.of() : std.codec.Codec[Receipt]))?\n    store.expire_rows(mut d, mut hints, code.describe(expires))?",
-      "seam_eliminated": "The Store owns the hint expiry index. A periodic external table scan is unnecessary."
+      "service": "API gateway",
+      "start_line": 97,
+      "end_line": 108,
+      "snippet": "    runner.bind(mut reg, runner.HttpBinding(\n        op: \"post\", method: Post, path: \"/postings\", entry: take post_key,\n        fields: take fields, mode: Stream, ok_status: 201, error_status: 409,\n        body_max: 16384, arg_max: 65536, deadline_ms: 1000,\n        steps: runner.DEFAULT_STEPS,\n    ))?\n    runner.bind(mut reg, runner.HttpBinding(\n        op: \"postings\", method: Get, path: \"/postings\", entry: take view_key,\n        fields: list.new(), mode: Read, ok_status: 200, error_status: 409,\n        body_max: 16384, arg_max: 65536, deadline_ms: 1000,\n        steps: runner.DEFAULT_STEPS,\n    ))",
+      "seam_eliminated": "Runner binds both POST /postings and GET /postings directly from registered entries \u2014 no separate gateway route table."
     },
     {
       "service": "MCP glue",
-      "start_line": 46,
-      "end_line": 47,
-      "snippet": "    let format: std.json.Format[Post] = result.unwrap(std.json.typed())\n    std.json.schema(mut out, format, list.new())",
-      "seam_eliminated": "The Post input type supplies the tool's JSON Schema without a handwritten schema copy."
+      "start_line": 76,
+      "end_line": 87,
+      "snippet": "    runner.transact_recovered(\n        mut reg, code.describe(post), 65536u64, runner.DEFAULT_STEPS,\n    )?\n    let mut slots: runner.Slots[Tables] = runner.slots()\n    runner.slot_seq(mut slots, \"postings\", code.describe(journal))?\n    let view_key = runner.client.view_entry_key(\n        runner.client.query_entry(code.describe(statement), slots),\n    )\n    runner.query(\n        mut reg, code.describe(statement), take slots,\n        65536u64, runner.DEFAULT_STEPS,\n    )?",
+      "seam_eliminated": "Zero schema glue: `hirsel mcp` derives MCP tools and JSON Schemas directly from these registered entries."
     }
   ]
 }

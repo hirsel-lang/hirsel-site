@@ -4,38 +4,46 @@
     {
       "seed": 42,
       "mode": "naive",
-      "step_count": 15257,
-      "segment_offset": 150,
-      "frame_offset": 78,
-      "frame_bytes": 106,
+      "step_count": 23636,
+      "segment_offset": 162,
+      "frame_offset": 90,
+      "frame_bytes": 122,
       "original": {
         "request": 7,
-        "ordinal": "0"
+        "ordinal": "0",
+        "amount": 250
       },
       "retry": {
         "request": 7,
-        "ordinal": "1"
+        "ordinal": "1",
+        "amount": 250
       },
       "posting_count": 2,
+      "from_balance": 500,
+      "to_balance": 1000,
       "discrepancy": 1,
       "invariant_held": false
     },
     {
       "seed": 42,
       "mode": "hirsel",
-      "step_count": 12589,
-      "segment_offset": 150,
-      "frame_offset": 78,
-      "frame_bytes": 106,
+      "step_count": 19100,
+      "segment_offset": 263,
+      "frame_offset": 191,
+      "frame_bytes": 258,
       "original": {
         "request": 7,
-        "ordinal": "0"
+        "ordinal": "0",
+        "amount": 250
       },
       "retry": {
         "request": 7,
-        "ordinal": "0"
+        "ordinal": "0",
+        "amount": 250
       },
       "posting_count": 1,
+      "from_balance": 750,
+      "to_balance": 750,
       "discrepancy": 0,
       "invariant_held": true
     }

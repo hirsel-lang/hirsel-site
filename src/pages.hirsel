@@ -1014,12 +1014,12 @@ fn render_stage_cut(mut h: html.Writer, stage: model.HomeStage) {
                 fn(mut a) {
                     html.class(mut a, "atk-label")
                 },
-                "Hirsel Store frame writer & recovery in browser Wasm",
+                "Real store@1 wire frames & recovery in 0-import Wasm (byte-verified against native Directory Store)",
             )
             html.p_text(
                 mut ar,
                 html.plain,
-                "A client posts a payment. Power goes at a seeded byte of the write, the Place reopens, and the client retries. The naive writer stores the posting before its receipt; Hirsel commits both in one frame.",
+                "A client sends a 250 transfer from 1,000 / 500. Naive commits the transfer before its receipt; power cuts mid-receipt and the retry double-charges (500 / 1,000). Hirsel commits accounts, posting, and receipt in one frame; power cuts mid-frame, recovery discards the torn bytes, and the retry commits once (750 / 750).",
             )
             html.div(
                 mut ar,
@@ -1121,7 +1121,7 @@ fn render_stage_cut(mut h: html.Writer, stage: model.HomeStage) {
                 fn(mut p) {
                     html.text(
                         mut p,
-                        "One payment, one retry. Naive posts it twice; Hirsel finds the receipt in the same frame and posts it once.",
+                        "One 250 transfer from 1,000 / 500, one retry. Naive posts it twice (500 / 1,000); Hirsel discards the torn frame, commits once on retry (750 / 750), and replays the same receipt.",
                     )
                 },
             )
@@ -1223,7 +1223,7 @@ fn render_stage_stack(mut h: html.Writer, stage: model.HomeStage) {
             html.p_text(
                 mut ar,
                 html.plain,
-                "Nine services a ledger like this usually runs beside it. Each one is a few lines of this Place.",
+                "Eight services a ledger like this usually runs beside it. Each one is a few lines of this Place.",
             )
             html.ul(
                 mut ar,
@@ -1422,7 +1422,7 @@ fn render_hero(mut h: html.Writer, hero: model.HomeHero) {
                         fn(mut a) {
                             html.class(mut a, "hero-intro")
                         },
-                        "This is a payment ledger written in Hirsel, built to WebAssembly and running in this tab. Cut its power mid-write, attack its fence, and collapse the stack it replaces.",
+                        "A payment ledger written in Hirsel, paired with its real Store wire frame encoder, recovery replay, and step fence compiled to 0-import WebAssembly in this tab. Cut power mid-write, attack the fence, and collapse the stack.",
                     )
                 },
             )

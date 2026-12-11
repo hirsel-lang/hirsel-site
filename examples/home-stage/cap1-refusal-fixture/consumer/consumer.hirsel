@@ -1,1 +1,7 @@
-pub fn probe() -> Result[Socket, NetError] waits { pure.attempt() }
+pub fn probe(
+    net: Net,
+    addr: Addr,
+    until: Until,
+) -> Result[Socket, NetError] waits {
+    pure.attempt(net, addr, until)
+}

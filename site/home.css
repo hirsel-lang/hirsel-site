@@ -105,17 +105,17 @@ header.top.home-top .strip button.on::after{transform:scaleX(1);opacity:1}
 .hero h2{margin:0;font:400 clamp(40px,5.4vw,64px)/.95 var(--display);font-synthesis:none;letter-spacing:-.03em;text-wrap:balance}
 .hero-intro{margin:22px 0 0;max-width:62ch;font-size:var(--fs-lead);line-height:1.55;color:var(--body);text-wrap:pretty}
 /* the stage: the Place on the left, the three attacks on the right, the module's receipt below */
-/* wider than the prose tracks: the Place's lines run to 124 columns, so the stage takes up to 1320px */
+/* wider than the prose tracks so the <=77-column Place never clips or scrolls on desktop */
 .hero-lede{width:min(1320px,calc(100vw - 96px));justify-self:center}
 .stage{margin-top:40px;width:min(1320px,calc(100vw - 96px));justify-self:center;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);column-gap:40px;align-items:start}
 .stage-src{min-width:0}
 .stage-src pre{font-size:var(--fs-meta)}
 .stage-src .code-block{margin:0}
-.stage-src pre code{counter-reset:ln}
-.stage-src .ln::before{counter-increment:ln;content:counter(ln);display:inline-block;width:2ch;margin-right:2ch;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
+.stage-src pre code{display:inline-block;box-sizing:border-box;min-width:100%;counter-reset:ln}
+.stage-src .ln::before{counter-increment:ln;content:counter(ln);display:inline-block;width:3ch;margin-right:2ch;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
 .stage-src .ln.hit{display:inline-block;box-sizing:border-box;width:calc(100% + 32px);margin:0 -16px;padding:0 16px 0 13px;background:rgb(var(--ink-rgb) / .07);border-left:3px solid var(--ink)}
 .stage-atk{min-width:0;display:grid;gap:28px}
-.atk{padding:0 0 0 16px;border-left:3px solid var(--red)}
+.atk{min-width:0;padding:0 0 0 16px;border-left:3px solid var(--red)}
 .atk h3{margin:0}
 .atk p{margin:8px 0 0;font-size:var(--fs-aside);line-height:1.6;color:var(--body);text-wrap:pretty}
 .atk .atk-label{margin-top:4px;font:500 var(--fs-small)/1.4 var(--mono);color:var(--mute)}
@@ -150,7 +150,7 @@ header.top.home-top .strip button.on::after{transform:scaleX(1);opacity:1}
 .fence-err{margin:8px 0 0;padding:12px 14px;overflow-x:auto;background:rgb(var(--red-rgb) / .06);border-left:3px solid var(--red);font:400 var(--fs-meta)/1.55 var(--mono);color:var(--ink);white-space:pre}
 .code-block .ln.no.struck{animation:struck 1.2s var(--ease)}
 @keyframes struck{0%{background:rgb(var(--red-rgb) / .3)}100%{background:rgb(var(--red-rgb) / .075)}}
-.stack-grid{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stack-grid{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .stack-box{width:100%;min-height:56px;padding:8px 10px;display:grid;gap:2px;text-align:left;border:1px solid var(--rule-strong);border-radius:8px;background:transparent;color:var(--ink);cursor:pointer;transition:border-color var(--t-state) var(--ease),background-color var(--t-state) var(--ease)}
 .stack-box:hover{border-color:var(--ink)}
 .stack-box .sv{font:600 var(--fs-ui)/1.25 var(--sans)}
@@ -398,6 +398,7 @@ header .strip button.done::before{content:"";position:absolute;right:-9px;top:50
   .hero{padding:56px max(16px,var(--sar)) 56px max(16px,var(--sal))}
   .hero-intro{font-size:var(--fs-body)}
   .stage{margin-top:28px}
+  .stage-src .ln.hit{width:calc(100% + 28px);margin:0 -14px;padding:0 14px 0 11px}
   .cut-table thead th:nth-child(4),.cut-table td[data-k=ordinals]{display:none}
   .stack-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .atk-go,.atk-sec,.rc-link{min-height:44px}
