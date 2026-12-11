@@ -115,6 +115,11 @@ jobs:
             --hirsel "$(command -v hirsel)" --installer "$RUNNER_TEMP/install.sh" --out "$RUNNER_TEMP/_site"
       - name: Run both gallery workers against the built Wasm
         run: node tools/gallery_worker_check.mjs --site "$RUNNER_TEMP/_site"
+      - name: Boot-smoke hirsel-site against the generated site-data.json
+        run: |
+          set -euo pipefail
+          hirsel build --locked --release -o "$RUNNER_TEMP/hirsel-site"
+          python3 tools/boot_smoke.py --binary "$RUNNER_TEMP/hirsel-site" --site "$RUNNER_TEMP/_site"
 
   deploy:
     needs: test
