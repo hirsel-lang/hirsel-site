@@ -62,9 +62,9 @@ hirsel inspect --std --interface
 hirsel explain OWN-7
 ```
 
-The `v0.5.0-pre` toolchain ships a signed offline documentation bundle. Run `hirsel docs search ownership` for matching guides, rule IDs and symbols. Use `hirsel docs show guide/primer` to read the language rules for that installation. In v2 JSON output, read diagnostics from the top-level `diagnostics` array.
+From `v0.5.0-pre`, the toolchain ships a signed offline documentation bundle. Run `hirsel docs search ownership` for matching guides, rule IDs and symbols. Use `hirsel docs show guide/primer` to read the language rules for that installation. In v2 JSON output, read diagnostics from the top-level `diagnostics` array.
 
-On compiler builds from main after that release, `hirsel search jwt` searches built-in libraries, locked dependencies and the registry together. Use `hirsel info std.jwt` to read the module card before adding a dependency. With an earlier compiler, you can still read the [live package catalog](https://pkg.hirsel.ai/llms.txt) or connect an MCP client to the [registry server](https://pkg.hirsel.ai/mcp).
+From `v0.5.1-pre`, `hirsel search jwt` searches built-in libraries, locked dependencies and the registry together. Use `hirsel info std.jwt` to read the module card before adding a dependency. With an earlier compiler, you can still read the [live package catalog](https://pkg.hirsel.ai/llms.txt) or connect an MCP client to the [registry server](https://pkg.hirsel.ai/mcp).
 
 ## Gate agent PRs with `hirsel audit --since`
 

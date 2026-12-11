@@ -23,7 +23,7 @@ const GITHUB_REPO: String = "https://github.com/hirsel-lang/hirsel"
 const X_URL: String = "https://x.com/hirselai"
 
 const AGENT_TXT: String =
-    "On v0.5.0-pre, read the installed primer with `hirsel docs show guide/primer`. On main after that release, use `hirsel search QUERY` to find libraries and `hirsel info TARGET` for exports and authority.\nDocs index: https://hirsel.ai/llms.txt\nPrimer, capability map and working reference: https://hirsel.ai/llms-full.txt\nInstall: https://hirsel.ai/docs/install/\nPackage catalog: https://pkg.hirsel.ai/llms.txt\nRegistry MCP server: https://pkg.hirsel.ai/mcp"
+    "On v0.5.1-pre, read the installed primer with `hirsel docs show guide/primer`, find libraries with `hirsel search QUERY`, and inspect exports and authority with `hirsel info TARGET`.\nDocs index: https://hirsel.ai/llms.txt\nPrimer, capability map and working reference: https://hirsel.ai/llms-full.txt\nInstall: https://hirsel.ai/docs/install/\nPackage catalog: https://pkg.hirsel.ai/llms.txt\nRegistry MCP server: https://pkg.hirsel.ai/mcp"
 
 // Single-line theme boot script run in <head> before stylesheets so dark theme never flashes.
 pub const THEME_BOOT_JS: FrozenBytes =
@@ -443,7 +443,7 @@ pub fn render_footer(mut h: html.Writer, ref_name: String, xray: model.Xray) {
                         html.text(mut s, "Aligned with ")
                         html.text(mut s, ref_name)
                     }
-                    html.text(mut s, " · On v0.5.0-pre, run ")
+                    html.text(mut s, " · On v0.5.1-pre, run ")
                     html.code_text(mut s, html.plain, "hirsel docs show guide/primer")
                     html.text(mut s, " for your installed language rules.")
                 },

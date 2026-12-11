@@ -293,7 +293,7 @@ fn sample_site_data() -> model.SiteData {
             css: "/tour.css?v=0123456789ab",
             js: "/tour.js?v=0123456789ab",
             eval_origin: "https://play.hirsel.ai",
-            toolchain: "v0.5.0-pre",
+            toolchain: "v0.5.1-pre",
             revision: "wave3-v1",
             verified_on: "2026-12-11",
             chapters: [

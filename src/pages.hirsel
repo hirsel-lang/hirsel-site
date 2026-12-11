@@ -1824,7 +1824,7 @@ fn render_home_agents(mut h: html.Writer) {
                     agent_row(
                         mut ul,
                         "hirsel search",
-                        "Find a library by what it does and the authority it needs, and read its exports before adding it. Ships on compiler main after v0.5.0-pre.",
+                        "Find a library by what it does and the authority it needs, and read its exports before adding it.",
                     )
                     agent_row(
                         mut ul,
@@ -2099,7 +2099,7 @@ fn render_home_about(mut h: html.Writer, stats: List[model.HomeStat]) {
                         fn(mut p) {
                             html.text(
                                 mut p,
-                                "Complete function signatures let a reader verify ownership and authority without chasing transitive call graphs. On v0.5.0-pre, run ",
+                                "Complete function signatures let a reader verify ownership and authority without chasing transitive call graphs. On v0.5.1-pre, run ",
                             )
                             html.code_text(mut p, html.plain, "hirsel docs show guide/primer")
                             html.text(

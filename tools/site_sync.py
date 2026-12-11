@@ -110,7 +110,7 @@ A Place serves typed calls and live queries over durable Store transactions. The
 | --- | --- |
 | Before v0.5.0-pre | Use `hirsel explain OWN-7` for a diagnostic and `hirsel inspect --std --interface` for installed signatures. |
 | v0.5.0-pre | Search the signed offline docs with `hirsel docs search ownership`. Read the installed language rules with `hirsel docs show guide/primer`. |
-| Main builds with library discovery, after v0.5.0-pre | `hirsel search jwt` searches built-ins, locked dependencies and the registry together. Use `hirsel search jwt --local` offline and `hirsel info std.jwt` or `hirsel info hirsel.ai/decimal@1` for a card. |
+| v0.5.1-pre and later | Also search built-ins, locked dependencies and the registry with `hirsel search jwt` (`--local` offline), and read cards with `hirsel info std.jwt` or `hirsel info hirsel.ai/decimal@1`. |
 
 ## Look up a package
 

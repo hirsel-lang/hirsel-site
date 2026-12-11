@@ -2220,7 +2220,7 @@ def build_docs(man: site_routes.Manifest, ref: str, install_sh: str, matrix: dic
         "**For coding agents.** Start from [`llms.txt`](/llms.txt), or read the primer and working reference in "
         "[`llms-full.txt`](/llms-full.txt). The language, the cookbook and the std index are plain Markdown at "
         "[`/primer.md`](/primer.md), [`/cookbook.md`](/cookbook.md) and [`/api-index.md`](/api-index.md), and "
-        "every docs page links its own Markdown under its title. On v0.5.0-pre, read the installed primer with `hirsel docs show guide/primer`."
+        "every docs page links its own Markdown under its title. On v0.5.1-pre, read the installed primer with `hirsel docs show guide/primer`."
     )
     hub_blocks.append(empty_block("callout", text="callout note", blocks=[empty_block("para", inlines=parse_inlines(agents_md, ref))]))
     pages["/docs/"] = page(
