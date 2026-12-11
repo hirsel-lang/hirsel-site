@@ -677,28 +677,31 @@ def prepare_wasm_checkout(checkout: Path, wasm_pkg: str, frozen: bool) -> None:
             needs_044_compat = True
             txt = re.sub(r'(version:\s*"[^"]*",)', r'\1\n    min_hirsel: "0.4.4",', txt, count=1)
             hcfg.write_text(txt, encoding="utf-8")
-    if not needs_044_compat:
-        return
     pkg_dir = checkout if wasm_pkg == "." else (checkout / wasm_pkg)
     for src in pkg_dir.rglob("*.hirsel"):
         txt = src.read_text(encoding="utf-8")
         new_txt = txt
-        # 0.4.4: std.codec.encode(codec, mut out, x)
-        new_txt = re.sub(
-            r"std\.codec\.encode\((\(std\.codec\.of\(\)\s*:\s*std\.codec\.Codec\[[^\]]+\]\)),\s*([^,]+),\s*(mut\s+[a-zA-Z0-9_]+)\)",
-            r"std.codec.encode(\1, \3, \2)",
-            new_txt,
-        )
-        # 0.4.4: std.codec.put_u64(mut out, x)
-        new_txt = re.sub(
-            r"std\.codec\.put_u64\((.+?),\s*(mut\s+[a-zA-Z0-9_]+)\)",
-            r"std.codec.put_u64(\2, \1)",
-            new_txt,
-            flags=re.S,
-        )
-        # 0.5.0 also takes the member's optional failure domain.
+        if needs_044_compat:
+            # 0.4.4: std.codec.encode(codec, mut out, x)
+            new_txt = re.sub(
+                r"std\.codec\.encode\((\(std\.codec\.of\(\)\s*:\s*std\.codec\.Codec\[[^\]]+\]\)),\s*([^,]+),\s*(mut\s+[a-zA-Z0-9_]+)\)",
+                r"std.codec.encode(\1, \3, \2)",
+                new_txt,
+            )
+            # 0.4.4: std.codec.put_u64(mut out, x)
+            new_txt = re.sub(
+                r"std\.codec\.put_u64\((.+?),\s*(mut\s+[a-zA-Z0-9_]+)\)",
+                r"std.codec.put_u64(\2, \1)",
+                new_txt,
+                flags=re.S,
+            )
+            new_txt = new_txt.replace(
+                "fleet_kernel.roster.enroll(mut members, node, pin, listen)",
+                "fleet_kernel.roster.enroll(mut members, 3u64, node, pin, listen, None, None, None)",
+            )
+        # 0.5.1 also takes the member's optional failure domain.
         new_txt = new_txt.replace(
-            "fleet_kernel.roster.enroll(mut members, node, pin, listen)",
+            "fleet_kernel.roster.enroll(mut members, 3u64, node, pin, listen, None, None)",
             "fleet_kernel.roster.enroll(mut members, 3u64, node, pin, listen, None, None, None)",
         )
         if new_txt != txt:

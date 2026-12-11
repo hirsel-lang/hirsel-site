@@ -4,7 +4,7 @@
     {
       "seed": 42,
       "mode": "naive",
-      "step_count": 23636,
+      "step_count": 23782,
       "segment_offset": 162,
       "frame_offset": 90,
       "frame_bytes": 122,
@@ -27,7 +27,7 @@
     {
       "seed": 42,
       "mode": "hirsel",
-      "step_count": 19100,
+      "step_count": 19223,
       "segment_offset": 263,
       "frame_offset": 191,
       "frame_bytes": 258,

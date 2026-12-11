@@ -5,8 +5,8 @@
     "examples/home-stage/cap1-refusal-fixture/consumer",
     "--frozen"
   ],
-  "toolchain_version": "hirsel 0.5.0-pre",
-  "compiler": "compiler 0f5e5a91f704ee3c05a42554256a71d77bca30f2a528e09905a2daab2dca0916",
+  "toolchain_version": "hirsel 0.5.1-pre",
+  "compiler": "compiler 8bf6f0b9cf0f365b36829468254d489bd9660d7741e22227b7327cdeed379150",
   "rule": "authority = []",
   "exit_code": 2,
   "stdout": "",

@@ -57,7 +57,7 @@ pub fn lookup(rows: Rows, request: u32) -> Option[place.Receipt] {
 
 pub fn apply(mut rows: Rows, segment: Bytes) -> bool {
     let head = result.unwrap(store.manifest.disk_read_header("stage", segment, 2u8, None, None))
-    let frame = match store.manifest.disk_read_frame("stage", head.context, segment, 72) {
+    let frame = match store.manifest.disk_read_frame("stage", head.context, segment, 72, 0u8) {
         Ok(f) => clone(f),
         Error(Corrupt(f)) if store.format.journal_torn(f.why) => return false,
         Error(_) => fail("invalid Store segment"),
@@ -105,7 +105,7 @@ fn segment(rows: Rows, mut ops: store.pages.DataRows, seq: u64, previous_end: u6
     // Identity of the fresh Directory in open_book (provide.random(7)).
     let id = store.types.StoreKey(hi: 0x63cbe1e459320dd7u64, lo: 0x044c3cd7f43c661cu64)
     let ctx = store.format.DiskContext(store: id, role: 2u8, seq: seq)
-    let mut out = result.unwrap(store.format.disk_header_bytes(ctx, previous_end, 0u8))
+    let mut out = result.unwrap(store.format.disk_header_bytes(ctx, previous_end, 0u8, 0u8))
     let mut buf: Bytes = list.new()
     let empty = store.pages.new_data_rows()
     let order = result.unwrap(store.pages.data_order(ops))
