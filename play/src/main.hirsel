@@ -1,0 +1,66 @@
+const CONNECTIONS: u64 = 16
+const CONNECTION_BYTES: u64 = 2097152
+
+pub fn main(n: Net, clock: Clock, tasks: Tasks, log: Stderr, compiler: Compiler) -> Result[(), Exit] waits {
+    let addr = if curriculum.LOCAL { std.net.localhost(8080) } else { std.net.unspecified(8080) }
+    let Ok((take bound, _)) = host.listen(n, addr, 32) else {
+        let _ = stderr.write(log, "play startup=listen_refused\n")
+        fail("play listener unavailable")
+    }
+    let mut listener = take bound
+    let ready = latest.new(arc.new(false))
+    let (take gate, take inbox): (Sender[admission.Message], Receiver[admission.Message]) = channel.new(CONNECTIONS + 1)
+    let (take to_engine, take jobs): (Sender[eval.Job], Receiver[eval.Job]) = channel.new(1)
+    let worker = task.spawn(tasks, bytes 33554432, eval.Engine(
+        compiler, clock, log, ready: latest.handle(ready), inbox: take jobs, admission: channel.sender(gate),
+    ), eval.engine)
+    let control = task.spawn(tasks, bytes 1048576, admission.Admission(
+        inbox: take inbox, engine: take to_engine, ready: latest.handle(ready), clock, log,
+    ), admission.serve)
+
+    let mut handlers: List[Option[Task[()]]] = list.with_capacity(CONNECTIONS)
+    let mut engine_task = Some(take worker)
+    let mut control_task = Some(take control)
+    for _ in 0u64 .. CONNECTIONS { list.push(mut handlers, None) }
+    loop {
+        if reap(mut engine_task) || reap(mut control_task) {
+            latest.publish(ready, arc.new(false))
+        }
+        match host.accept(mut listener, At(clock, host.mono_ns(clock) + 100000000)) {
+            Ok((take socket, peer)) => {
+                let Some(slot) = free_slot(mut handlers) else {
+                    ingress.full(take socket, clock)
+                    continue
+                }
+                let handler = task.spawn(tasks, bytes CONNECTION_BYTES, ingress.Connection(
+                    socket: take socket, peer: peer.ip, until: host.mono_ns(clock) + ingress.READ_NS,
+                    clock, ready: latest.handle(ready), admission: channel.sender(gate),
+                ), ingress.serve)
+                let _ = list.set(mut handlers, slot, Some(take handler))
+            },
+            Error(TimedOut) => {},
+            Error(_) => {
+                let _ = stderr.write(log, "play listener=failed\n")
+                fail("play listener failed")
+            },
+        }
+    }
+}
+
+fn reap(mut cell: Option[Task[()]]) -> bool {
+    if let Some(take handle) = replace(mut cell, None) {
+        match task.try_join(take handle) {
+            Ok(_) => return true,
+            Error(take running) => { cell = Some(take running) },
+        }
+    }
+    false
+}
+
+fn free_slot(mut slots: List[Option[Task[()]]]) -> Option[u64] {
+    for i in 0u64 .. list.len(slots) {
+        let _ = reap(mut slots[i])
+        if let None = slots[i] { return Some(i) }
+    }
+    None
+}

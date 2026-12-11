@@ -1,0 +1,119 @@
+const REFILL_NS: u64 = 5000000000
+const IDLE_NS: u64 = 600000000000
+const MAX_BUCKETS: u64 = 4096
+
+pub type Message: send =
+    Debit(Option[Ip], u64, Sender[u64])
+    | Evaluate(eval.Job)
+    | Finished
+    | HttpRefusal(u16)
+
+pub type Admission: send {
+    inbox: Receiver[Message],
+    engine: Sender[eval.Job],
+    ready: Latest[bool],
+    clock: Clock,
+    log: Stderr
+}
+
+type Bucket {
+    credit: u64,
+    last: u64
+}
+
+type Entry {
+    ip: Ip,
+    bucket: Bucket
+}
+
+fn new_bucket(now: u64) -> Bucket { Bucket(credit: 4 * REFILL_NS, last: now) }
+
+fn debit(mut bucket: Bucket, now: u64) -> u64 {
+    let at = order.max(now, bucket.last)
+    bucket.credit = order.min(4 * REFILL_NS, int.saturating_add(bucket.credit, at - bucket.last))
+    bucket.last = at
+    if bucket.credit < REFILL_NS {
+        return (REFILL_NS - bucket.credit + 999999999) / 1000000000
+    }
+    bucket.credit -= REFILL_NS
+    0
+}
+
+fn rate(mut entries: List[Entry], mut overflow: Bucket, identity: Option[Ip], now: u64) -> u64 {
+    let Some(ip) = identity else { return debit(mut overflow, now) }
+    let mut vacant: Option[u64] = None
+    for i in 0u64 .. list.len(entries) {
+        if entries[i].ip == ip {
+            return debit(mut entries[i].bucket, now)
+        }
+        if vacant == None && int.saturating_sub(now, entries[i].bucket.last) >= IDLE_NS {
+            vacant = Some(i)
+        }
+    }
+    let mut bucket = new_bucket(now)
+    let delay = debit(mut bucket, now)
+    if let Some(i) = vacant {
+        let _ = list.set(mut entries, i, Entry(ip, bucket))
+    } else if list.len(entries) < MAX_BUCKETS {
+        list.push(mut entries, Entry(ip, bucket))
+    } else {
+        return debit(mut overflow, now)
+    }
+    delay
+}
+
+pub fn serve(take args: Admission) waits {
+    let mut entries: List[Entry] = list.with_capacity(MAX_BUCKETS)
+    let mut overflow = new_bucket(host.mono_ns(args.clock))
+    let mut occupied = false
+    let mut refusals: Inline[u64, 200] = [0; 200]
+    let mut window = host.mono_ns(args.clock) + 60000000000
+    while let Ok(take message) = channel.receive(args.inbox) {
+        match take message {
+            Debit(identity, until, take reply) => {
+                let now = host.mono_ns(args.clock)
+                if now < until {
+                    let delay = rate(mut entries, mut overflow, identity, now)
+                    let _ = channel.try_send(reply, delay)
+                }
+            },
+            Evaluate(take job) => {
+                if !latest.read(args.ready) {
+                    let _ = channel.try_send(job.reply, eval.unavailable())
+                } else if occupied {
+                    let _ = channel.try_send(job.reply, eval.busy())
+                } else if host.mono_ns(args.clock) >= job.until {
+                    let _ = channel.try_send(job.reply, eval.deadline())
+                } else {
+                    match channel.try_send(args.engine, take job) {
+                        Ok(()) => { occupied = true },
+                        Error(Closed(take failed)) => {
+                            let _ = channel.try_send(failed.reply, eval.unavailable())
+                        },
+                        Error(Full(take failed)) => {
+                            let _ = channel.try_send(failed.reply, eval.busy())
+                        },
+                    }
+                }
+            },
+            Finished => { occupied = false },
+            HttpRefusal(status) => {
+                if status >= 400 && status < 600 {
+                    refusals[int.widen(status) - 400] += 1
+                }
+            },
+        }
+        let now = host.mono_ns(args.clock)
+        if now >= window {
+            for i in 0u64 .. 200 {
+                let count = refusals[i]
+                if count > 0 {
+                    let status = i + 400
+                    let _ = stderr.write(args.log, "play http_status=\(status) count=\(count)\n")
+                    refusals[i] = 0
+                }
+            }
+            window = now + 60000000000
+        }
+    }
+}

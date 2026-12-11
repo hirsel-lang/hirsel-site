@@ -1,0 +1,22 @@
+pkg_v1.Package(
+    name: "local/hirsel_play",
+    version: "1.0.0",
+    min_hirsel: "0.5.0",
+    charge: ChargeV1,
+    sources: [
+        ("src/main.hirsel", "main"),
+        ("src/ingress.hirsel", "ingress"),
+        ("src/admission.hirsel", "admission"),
+        ("src/eval.hirsel", "eval"),
+        ("src/curriculum.hirsel", "curriculum"),
+    ],
+    dependencies: [("std", Toolchain(package: "std", major: 1, authority: []))],
+    build: Some(Build(root_limit: Some(402653184))),
+    program: Some(Program(
+        module: Some("main"),
+        grants: Some([
+            Net(Listen(cidr: "0.0.0.0/0", first_port: 8080, last_port: 8080)),
+            Clock, Tasks, Stderr, Compiler,
+        ]),
+    )),
+)

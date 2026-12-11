@@ -1,0 +1,316 @@
+pub const BODY_MAX: u64 = 16384
+
+pub type Submission: send {
+    chapter: u64,
+    code: String
+}
+
+pub type Reply: send {
+    status: u16,
+    body: String,
+    retry: u64
+}
+
+pub type Job: send {
+    submission: Submission,
+    until: u64,
+    reply: Sender[Reply]
+}
+
+pub fn refusal(status: u16, error: String, retry: u64) -> Reply {
+    Reply(status, body: "{\"ok\":false,\"error\":\"\(error)\"}", retry)
+}
+
+pub fn busy() -> Reply { refusal(503, "busy", 1) }
+pub fn deadline() -> Reply { refusal(504, "eval_deadline", 0) }
+pub fn unavailable() -> Reply { refusal(503, "unavailable", 0) }
+
+pub fn parse(take body: Bytes) -> Result[Submission, Reply] {
+    let Ok(take source) = string.from_utf8(take body) else {
+        return Error(refusal(400, "bad_json", 0))
+    }
+    region r {
+        let doc = std.json.parse(r, source) ?=> |_| refusal(400, "bad_json", 0)
+        let Obj(fields) = doc else {
+            return Error(refusal(422, "invalid_submission", 0))
+        }
+        let index = std.json.index(fields)
+        if std.json.has_duplicates(index) {
+            return Error(refusal(400, "bad_json", 0))
+        }
+        if seq.len(fields) != 2 {
+            return Error(refusal(422, "invalid_submission", 0))
+        }
+        let Some(chapter) = std.json.get(index, "chapter") else {
+            return Error(refusal(422, "invalid_chapter", 0))
+        }
+        let Some(id) = std.json.as_u64(chapter) else {
+            return Error(refusal(422, "invalid_chapter", 0))
+        }
+        if id < 1 || id > 8 {
+            return Error(refusal(422, "invalid_chapter", 0))
+        }
+        let Some(value) = std.json.get(index, "code") else {
+            return Error(refusal(422, "invalid_source", 0))
+        }
+        let Some(code) = std.json.as_text(value) else {
+            return Error(refusal(422, "invalid_source", 0))
+        }
+        if string.is_empty(code) {
+            return Error(refusal(422, "invalid_source", 0))
+        }
+        if string.byte_len(code) > BODY_MAX {
+            return Error(refusal(413, "body_too_large", 0))
+        }
+        Ok(Submission(chapter: id, code: string.from(code)))
+    }
+}
+
+fn run(k: compiler.Closure, chapter: curriculum.Chapter, take code: String) -> Result[u64, compiler.EvaluateError] waits {
+    let abi: compiler.ExportAbi[fn(u64) -> u64] = compiler.export_abi()
+    let guest = compiler.Guest(
+        sources: [compiler.Source(path: "lesson.hirsel", text: take code)],
+        module: "lesson",
+        export: "solve",
+        source_limit: BODY_MAX,
+    )
+    std.guest.evaluate(k, guest, abi, chapter.input, chapter.steps, chapter.room)
+}
+
+pub type Engine: send {
+    compiler: Compiler,
+    clock: Clock,
+    log: Stderr,
+    ready: Latest[bool],
+    inbox: Receiver[Job],
+    admission: Sender[admission.Message]
+}
+
+type Timing {
+    count: u64,
+    total_ms: u64,
+    max_ms: u64
+}
+
+fn blank_timing() -> Timing {
+    Timing(count: 0, total_ms: 0, max_ms: 0)
+}
+
+pub fn engine(take args: Engine) waits {
+    let Ok(take closure) = compiler.closure(args.compiler, curriculum.archive()) else {
+        let _ = stderr.write(args.log, "play startup=closure_refused\n")
+        return
+    }
+    let first = option.unwrap(curriculum.chapter(1))
+    match run(closure, first, curriculum.self_test_source()) {
+        Ok(value) => {
+            if value != first.expected {
+                let _ = stderr.write(args.log, "play startup=unexpected_result\n")
+                return
+            }
+        },
+        Error(_) => {
+            let _ = stderr.write(args.log, "play startup=evaluation_refused\n")
+            return
+        },
+    }
+    latest.publish(args.ready, arc.new(true))
+    let mut timings: Inline[Timing, 6] = [blank_timing(); 6]
+    let mut window = host.mono_ns(args.clock) + 60000000000
+    while let Ok(take job) = channel.receive(args.inbox) {
+        let Job(submission: take submission, until, reply: take reply) = take job
+        let now = host.mono_ns(args.clock)
+        let (take response, stage, elapsed) = if now >= until {
+            (deadline(), 5u64, 0u64)
+        } else {
+            evaluate(closure, args.clock, take submission, until)
+        }
+        // The supervisor has reaped the worker before evaluate returns.
+        let _ = channel.send(args.admission, Finished)
+        let _ = channel.try_send(reply, take response)
+        timings[stage].count += 1
+        timings[stage].total_ms += elapsed
+        timings[stage].max_ms = order.max(timings[stage].max_ms, elapsed)
+        if host.mono_ns(args.clock) >= window {
+            let names: Inline[String, 6] = ["pass", "compile", "run", "limit", "engine_refusal", "deadline"]
+            for i in 0u64 .. 6 {
+                let t = timings[i]
+                if t.count > 0 {
+                    let _ = stderr.write(args.log, "play stage=\(names[i]) count=\(t.count) total_ms=\(t.total_ms) max_ms=\(t.max_ms)\n")
+                }
+                timings[i] = blank_timing()
+            }
+            window = host.mono_ns(args.clock) + 60000000000
+        }
+    }
+}
+
+type Diagnostic {
+    code: String,
+    message: String,
+    line: Option[u64],
+    col: Option[u64],
+    hint: Option[String]
+}
+
+type ResultBody {
+    stage: String,
+    output: Option[u64],
+    rows: List[Diagnostic],
+    dropped: u64
+}
+
+fn evaluate(
+    k: compiler.Closure, clock: Clock, take submission: Submission, until: u64,
+) -> (Reply, u64, u64) waits {
+    let Submission(chapter: id, code: take code) = take submission
+    let chapter = option.unwrap(curriculum.chapter(id))
+    let starter = code == chapter.starter
+    let start = host.mono_ns(clock)
+    let outcome = run(k, chapter, take code)
+    let elapsed = (host.mono_ns(clock) - start + 500000) / 1000000
+    if host.mono_ns(clock) >= until {
+        return (deadline(), 5, elapsed)
+    }
+    match project(take outcome, chapter, starter) {
+        Error(take reply) => (take reply, 4, elapsed),
+        Ok(take result) => {
+            let stage = if result.stage == "pass" { 0u64 }
+                else if result.stage == "compile" { 1u64 }
+                else if result.stage == "run" { 2u64 }
+                else { 3u64 }
+            let reply = encode(take result, id, chapter, elapsed)
+            if host.mono_ns(clock) >= until { (deadline(), 5, elapsed) } else { (take reply, stage, elapsed) }
+        },
+    }
+}
+
+fn hint(chapter: curriculum.Chapter, starter: bool, code: String) -> Option[String] {
+    if starter && code == chapter.starter_code { Some(string.from(chapter.hint)) } else { None }
+}
+
+fn single(
+    stage: String, code: String, take message: String, value: Option[u64],
+    chapter: curriculum.Chapter, starter: bool,
+) -> ResultBody {
+    ResultBody(stage: string.from(stage), output: value, rows: [
+        Diagnostic(code: string.from(code), message: take message, line: None, col: None,
+            hint: hint(chapter, starter, code)),
+    ], dropped: 0)
+}
+
+fn project(
+    take outcome: Result[u64, compiler.EvaluateError], chapter: curriculum.Chapter, starter: bool,
+) -> Result[ResultBody, Reply] {
+    let body = match take outcome {
+        Ok(value) => {
+            if value == chapter.expected {
+                ResultBody(stage: "pass", output: Some(value), rows: list.new(), dropped: 0)
+            } else {
+                single("run", "TOUR_EXPECTED", "Expected \(chapter.expected), received \(value)",
+                    Some(value), chapter, starter)
+            }
+        },
+        Error(Diagnostics(take report)) => {
+            let mut rows: List[Diagnostic] = list.new()
+            for row in report.rows {
+                let in_source = row.at.file == "lesson.hirsel" && row.at.line != 0 && row.at.column != 0
+                list.push(mut rows, Diagnostic(
+                    code: string.from(row.rule),
+                    message: string.from(row.message),
+                    line: if in_source { Some(row.at.line) } else { None },
+                    col: if in_source { Some(row.at.column) } else { None },
+                    hint: hint(chapter, starter, row.rule),
+                ))
+            }
+            ResultBody(stage: "compile", output: None, rows: take rows, dropped: report.dropped)
+        },
+        Error(Failed(take causes)) => {
+            let mut rows: List[Diagnostic] = list.new()
+            for cause in causes {
+                list.push(mut rows, Diagnostic(code: "GUEST_FAILED", message: string.from(cause),
+                    line: None, col: None, hint: hint(chapter, starter, "GUEST_FAILED")))
+            }
+            ResultBody(stage: "run", output: None, rows: take rows, dropped: 0)
+        },
+        Error(Compute(stop)) => single("limit", "GUEST_STEP_LIMIT", "Step limit reached at \(stop.steps)", None, chapter, starter),
+        Error(Memory(room)) => single("limit", "GUEST_BYTE_LIMIT", "Byte limit reached at \(room)", None, chapter, starter),
+        Error(Refused(Limit(limit))) => {
+            let (code, message) = match limit {
+                Cpu => ("WORKER_CPU_LIMIT", "Compiler worker reached its CPU limit"),
+                Wall => ("WORKER_WALL_LIMIT", "Compiler worker reached its wall time limit"),
+                Memory => ("WORKER_MEMORY_LIMIT", "Compiler worker reached its memory limit"),
+                Output => ("WORKER_OUTPUT_LIMIT", "Compiler worker reached its output limit"),
+                Input => return Error(unavailable()),
+            }
+            single("limit", code, string.from(message), None, chapter, starter)
+        },
+        Error(Refused(Busy)) => return Error(busy()),
+        Error(Refused(Unsupported(reason))) => {
+            if std.string.ends_with(reason, ", which has no value") {
+                single("compile", "ENGINE_UNSUPPORTED", "A constant used by this export has no value", None, chapter, starter)
+            } else {
+                return Error(unavailable())
+            }
+        },
+        Error(Refused(Internal(_))) => return Error(refusal(500, "engine_error", 0)),
+        Error(Refused(_)) => return Error(unavailable()),
+    }
+    Ok(take body)
+}
+
+fn nullable(mut out: String, n: Option[u64]) {
+    match n {
+        Some(value) => string.push_u64(mut out, value),
+        None => string.push(mut out, "null"),
+    }
+}
+
+fn diagnostic(row: Diagnostic) -> String {
+    // Limit source-derived text on a UTF-8 scalar boundary before escaping it.
+    let message_bytes = string.as_bytes(row.message)
+    let mut end = order.min(list.len(message_bytes), 1024)
+    while end < list.len(message_bytes) && message_bytes[end] >= 128 && message_bytes[end] < 192 {
+        end -= 1
+    }
+    let mut out = string.from("{\"code\":")
+    std.json.push_quoted(mut out, row.code)
+    string.push(mut out, ",\"message\":")
+    std.json.push_quoted(mut out, string.slice(row.message, 0, end))
+    string.push(mut out, ",\"line\":")
+    nullable(mut out, row.line)
+    string.push(mut out, ",\"col\":")
+    nullable(mut out, row.col)
+    string.push(mut out, ",\"hint\":")
+    match row.hint {
+        Some(h) => std.json.push_quoted(mut out, h),
+        None => string.push(mut out, "null"),
+    }
+    string.push(mut out, "}")
+    take out
+}
+
+fn encode(take result: ResultBody, id: u64, chapter: curriculum.Chapter, elapsed: u64) -> Reply {
+    let ok = if result.stage == "pass" { "true" } else { "false" }
+    let mut out = string.from("{\"ok\":\(ok),\"stage\":\"\(result.stage)\",\"diagnostics\":[")
+    let mut kept = 0u64
+    for row in result.rows {
+        let encoded = diagnostic(row)
+        // The rest of the response has a fixed schema and fits in 1024 bytes.
+        if string.byte_len(out) + string.byte_len(encoded) + 1 > 32768 - 1024 {
+            break
+        }
+        if kept > 0 { string.push(mut out, ",") }
+        string.push(mut out, encoded)
+        kept += 1
+    }
+    let dropped = result.dropped + list.len(result.rows) - kept
+    string.push(mut out, "],\"diagnostics_dropped\":\(dropped),\"output\":")
+    match result.output {
+        Some(value) => string.push(mut out, "\"\(value)\""),
+        None => string.push(mut out, "null"),
+    }
+    string.push(mut out, ",\"steps_used\":null,\"bytes_used\":null,\"duration_ms\":\(elapsed),\"engine_receipt\":{")
+    string.push(mut out, "\"engine\":\"compiler.evaluate\",\"toolchain\":\"\(curriculum.TOOLCHAIN)\",\"compiler_id\":\"\(curriculum.COMPILER_ID)\",\"archive_sha256\":\"\(curriculum.ARCHIVE_SHA256)\",\"curriculum\":\"\(curriculum.REVISION)\",\"chapter\":\(id),\"input\":\"\(chapter.input)\",\"step_limit\":\(chapter.steps),\"byte_limit\":\(chapter.room),\"guest_grants\":0,\"execution\":\"compiler-worker\"}}")
+    Reply(status: 200, body: take out, retry: 0)
+}

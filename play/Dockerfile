@@ -1,0 +1,44 @@
+FROM debian:bookworm-slim AS build
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl gcc libc6-dev python3 \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /download
+RUN set -eu; \
+    base="https://github.com/hirsel-lang/hirsel/releases/download/v0.5.0-pre"; \
+    archive="hirsel-v0.5.0-pre-x86_64-unknown-linux-gnu.tar.gz"; \
+    curl --proto '=https' --tlsv1.2 --retry 3 -fsSLO "$base/$archive"; \
+    echo "eda627f13d9bb66ce0e5259860417d7ba98df698ef327561aa5d0654db89bfeb  $archive" | sha256sum -c -; \
+    mkdir /opt/hirsel; \
+    tar -xzf "$archive" -C /opt/hirsel; \
+    test -x /opt/hirsel/hirsel
+WORKDIR /build
+COPY hirsel.hcfg curriculum.json build.sh ./
+COPY lesson/ lesson/
+COPY src/ src/
+RUN mkdir /out && ./build.sh /opt/hirsel/hirsel /out/hirsel-play && chmod a-w /opt/hirsel/hirsel
+
+FROM debian:bookworm-slim
+COPY --from=build /opt/hirsel /opt/hirsel
+COPY --from=build /out/hirsel-play /app/hirsel-play
+# Accepted images are capped at 64 MiB with one staged image capped at 16 MiB.
+RUN install -d -o nobody -g nogroup -m 0700 /tmp/hirsel-play
+ENV HIRSEL_LAUNCH_COMPILER=/opt/hirsel/hirsel \
+    TMPDIR=/tmp/hirsel-play \
+    XDG_CACHE_HOME=/tmp/hirsel-play/cache \
+    XDG_CONFIG_HOME=/tmp/hirsel-play/config \
+    XDG_DATA_HOME=/tmp/hirsel-play/data \
+    XDG_STATE_HOME=/tmp/hirsel-play/state
+USER nobody
+EXPOSE 8080
+ENTRYPOINT ["/app/hirsel-play", \
+    "--hirsel-compiler-set=host.compiler.workers=1", \
+    "--hirsel-compiler-set=host.compiler.queue=0", \
+    "--hirsel-compiler-set=host.compiler.evaluate_steps=20000", \
+    "--hirsel-compiler-set=host.compiler.evaluate_bytes=65536", \
+    "--hirsel-compiler-set=host.registry.check.memory_bytes=268435456", \
+    "--hirsel-compiler-set=host.registry.check.cpu_seconds=3", \
+    "--hirsel-compiler-set=host.registry.check.wall_ms=5000", \
+    "--hirsel-compiler-set=host.registry.check.raw_bytes=65536", \
+    "--hirsel-compiler-set=host.registry.check.total_bytes=1048576", \
+    "--hirsel-compiler-set=host.registry.check.output_bytes=16777216", \
+    "--hirsel-compiler-set=host.registry.check.diagnostics_bytes=8192", \
+    "--hirsel-compiler-set=host.registry.check.image_bytes=67108864"]

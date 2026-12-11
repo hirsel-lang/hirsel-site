@@ -1,0 +1,209 @@
+{
+  "toolchain": "v0.5.0-pre",
+  "revision": "wave3-v1",
+  "verified_on": "2026-12-11",
+  "compiler_id": "0f5e5a91f704ee3c05a42554256a71d77bca30f2a528e09905a2daab2dca0916",
+  "archive_sha256": "664246f47cfb5ddf109f98ca7a6b991df6b7e8380d909e22a5f0fbe0b523ec5c",
+  "chapters": [
+    {
+      "id": 1,
+      "slug": "pass-the-timestamp",
+      "title": "Pass the timestamp",
+      "prompt": "Return the timestamp supplied by the caller.",
+      "starter": "pub fn solve(timestamp: u64) -> u64 {\n    return host.mono_ns()\n}",
+      "hint": "The host already sampled the clock. Which argument carries that reading?",
+      "solution": "pub fn solve(timestamp: u64) -> u64 {\n    return timestamp\n}",
+      "input": 41,
+      "expected_output": 41,
+      "step_limit": 20000,
+      "byte_limit": 65536,
+      "what_you_just_felt": "Reading the clock requires an explicit Clock capability. Passing its reading as data keeps the guest deterministic.",
+      "starter_result": {
+        "stage": "compile",
+        "code": "CAP-1",
+        "message": "no `Clock` argument: authority comes only from a capability argument",
+        "line": 2,
+        "col": 25
+      },
+      "reference": {
+        "steps": 517,
+        "minimum_byte_limit": 3880
+      }
+    },
+    {
+      "id": 2,
+      "slug": "follow-the-owner",
+      "title": "Follow the owner",
+      "prompt": "Return the length of the queue after transferring its two labels.",
+      "starter": "pub fn solve(batch: u64) -> u64 {\n    let labels: List[u64] = [batch, batch + 1]\n    let queue = take labels\n    return list.len(labels)\n}",
+      "hint": "After take labels, which name owns the list?",
+      "solution": "pub fn solve(batch: u64) -> u64 {\n    let labels: List[u64] = [batch, batch + 1]\n    let queue = take labels\n    return list.len(queue)\n}",
+      "input": 41,
+      "expected_output": 2,
+      "step_limit": 20000,
+      "byte_limit": 65536,
+      "what_you_just_felt": "The compiler points to the use after the move. Reading through the new owner needs neither a copy nor a written lifetime.",
+      "starter_result": {
+        "stage": "compile",
+        "code": "OWN-5",
+        "message": "`labels` was moved",
+        "line": 4,
+        "col": 21
+      },
+      "reference": {
+        "steps": 601,
+        "minimum_byte_limit": 3880
+      }
+    },
+    {
+      "id": 3,
+      "slug": "fit-the-step-budget",
+      "title": "Fit the step budget",
+      "prompt": "Count the batch under 1,024 steps.",
+      "starter": "pub fn solve(items: u64) -> u64 {\n    let mut counted = 0u64\n    for _ in 0 .. items {\n        counted += 1\n    }\n    return counted\n}",
+      "hint": "The input already records the batch size.",
+      "solution": "pub fn solve(items: u64) -> u64 {\n    return items\n}",
+      "input": 300,
+      "expected_output": 300,
+      "step_limit": 1024,
+      "byte_limit": 65536,
+      "what_you_just_felt": "A finite loop can exceed a hard work allowance. The caller receives a typed stop and can evaluate the next submission.",
+      "starter_result": {
+        "stage": "limit",
+        "code": "GUEST_STEP_LIMIT",
+        "message": "Step limit reached at 1024",
+        "line": null,
+        "col": null
+      },
+      "reference": {
+        "steps": 517,
+        "minimum_byte_limit": 3880
+      }
+    },
+    {
+      "id": 4,
+      "slug": "replay-a-committed-reply",
+      "title": "Replay a committed reply",
+      "prompt": "A client retries an order that already committed. Give it the recorded reply.",
+      "starter": "pub fn solve(version: u64) -> u64 {\n    let mut log = std.sim.history.new(7)\n    std.sim.history.check(std.sim.history.committed(mut log, b\"order\", version, b\"paid\"))\n    std.sim.history.check(std.sim.history.committed(mut log, b\"order\", version + 1, b\"paid\"))\n    return version\n}",
+      "hint": "Look at committed and reply. Which observation can occur twice for the same key?",
+      "solution": "pub fn solve(version: u64) -> u64 {\n    let mut log = std.sim.history.new(7)\n    std.sim.history.check(std.sim.history.committed(mut log, b\"order\", version, b\"paid\"))\n    std.sim.history.check(std.sim.history.reply(mut log, 1, b\"order\", version, Some(b\"paid\")))\n    return version\n}",
+      "input": 41,
+      "expected_output": 41,
+      "step_limit": 20000,
+      "byte_limit": 65536,
+      "what_you_just_felt": "The history checker distinguishes a second commit from a second delivery of its reply. The order retains one committed version.",
+      "starter_result": {
+        "stage": "run",
+        "code": "GUEST_FAILED",
+        "message": "sim.history violation seed=7 class=retry-duplicate expected=41 observed=42",
+        "line": null,
+        "col": null
+      },
+      "reference": {
+        "steps": 2686,
+        "minimum_byte_limit": 11976
+      }
+    },
+    {
+      "id": 5,
+      "slug": "recover-an-acknowledged-version",
+      "title": "Recover an acknowledged version",
+      "prompt": "After a simulated restart, report a version that includes the acknowledged write.",
+      "starter": "pub fn solve(version: u64) -> u64 {\n    let mut log = std.sim.history.new(7)\n    std.sim.history.check(std.sim.history.committed(mut log, b\"k\", version, b\"ok\"))\n    std.sim.history.check(std.sim.history.reply(mut log, 1, b\"k\", version, Some(b\"ok\")))\n    let reopened = version - 1\n    std.sim.history.check(std.sim.history.recovered(log, reopened))\n    return reopened\n}",
+      "hint": "Track the version the caller has already seen.",
+      "solution": "pub fn solve(version: u64) -> u64 {\n    let mut log = std.sim.history.new(7)\n    std.sim.history.check(std.sim.history.committed(mut log, b\"k\", version, b\"ok\"))\n    std.sim.history.check(std.sim.history.reply(mut log, 1, b\"k\", version, Some(b\"ok\")))\n    let reopened = version\n    std.sim.history.check(std.sim.history.recovered(log, reopened))\n    return reopened\n}",
+      "input": 41,
+      "expected_output": 41,
+      "step_limit": 20000,
+      "byte_limit": 65536,
+      "what_you_just_felt": "The output-gate invariant relates recovery to what a client observed before the cut. This model checks that invariant against the supplied recovery point.",
+      "starter_result": {
+        "stage": "run",
+        "code": "GUEST_FAILED",
+        "message": "sim.history violation seed=7 class=output-gate expected=41 observed=40",
+        "line": null,
+        "col": null
+      },
+      "reference": {
+        "steps": 2712,
+        "minimum_byte_limit": 12072
+      }
+    },
+    {
+      "id": 6,
+      "slug": "fit-the-byte-budget",
+      "title": "Fit the byte budget",
+      "prompt": "Find the last version of a nonempty batch with 4,096 bytes of guest room.",
+      "starter": "pub fn solve(items: u64) -> u64 {\n    let mut versions: List[u64] = list.new()\n    for i in 0 .. items {\n        list.push(mut versions, i + 1)\n    }\n    return versions[items - 1]\n}",
+      "hint": "Keep the current version in one local as you scan.",
+      "solution": "pub fn solve(items: u64) -> u64 {\n    let mut last = 0u64\n    for i in 0 .. items {\n        last = i + 1\n    }\n    return last\n}",
+      "input": 128,
+      "expected_output": 128,
+      "step_limit": 20000,
+      "byte_limit": 4096,
+      "what_you_just_felt": "The list implementation hits the byte fence even with steps left. One scalar holds all the state this request needs.",
+      "starter_result": {
+        "stage": "limit",
+        "code": "GUEST_BYTE_LIMIT",
+        "message": "Byte limit reached at 4096",
+        "line": null,
+        "col": null
+      },
+      "reference": {
+        "steps": 2194,
+        "minimum_byte_limit": 3880
+      }
+    },
+    {
+      "id": 7,
+      "slug": "keep-an-export-pure",
+      "title": "Keep an export pure",
+      "prompt": "Issue the next number using only the supplied sequence.",
+      "starter": "pub fn solve(sequence: u64) -> u64 {\n    let _ = unique.new()\n    return sequence + 1\n}",
+      "hint": "The sequence determines the next number. Does the function need a fresh identity?",
+      "solution": "pub fn solve(sequence: u64) -> u64 {\n    return sequence + 1\n}",
+      "input": 41,
+      "expected_output": 42,
+      "step_limit": 20000,
+      "byte_limit": 65536,
+      "what_you_just_felt": "A call to a forbidden primitive makes the whole export inadmissible, even if its result is discarded. The diagnostic traces the call from the generated adapter.",
+      "starter_result": {
+        "stage": "compile",
+        "code": "PACK-3",
+        "message": "export lesson.solve cannot be evaluated: it reaches unique.new, on the closed list, in tour.hirsel.ai/lesson@1/lesson/solve called by tour.hirsel.ai/lesson@1/lesson/solve$callable[fn(u64) -> u64] called by tour.hirsel.ai/lesson@1/hirsel_evaluate/run",
+        "line": 1,
+        "col": 8
+      },
+      "reference": {
+        "steps": 519,
+        "minimum_byte_limit": 3880
+      }
+    },
+    {
+      "id": 8,
+      "slug": "replay-a-seeded-decision",
+      "title": "Replay a seeded decision",
+      "prompt": "Repeat a scheduling decision using two fresh simulation plans.",
+      "starter": "fn draw(seed: u64) -> u64 {\n    let mut plan = std.sim.world.plan(seed)\n    return std.sim.world.pick(mut plan, 1000)\n}\n\npub fn solve(seed: u64) -> u64 {\n    let first = draw(seed)\n    let replay = draw(seed + 1)\n    if replay != first {\n        fail(\"decision changed on replay\")\n    }\n    return replay\n}",
+      "hint": "Initialize both plans with the recorded seed.",
+      "solution": "fn draw(seed: u64) -> u64 {\n    let mut plan = std.sim.world.plan(seed)\n    return std.sim.world.pick(mut plan, 1000)\n}\n\npub fn solve(seed: u64) -> u64 {\n    let first = draw(seed)\n    let replay = draw(seed)\n    if replay != first {\n        fail(\"decision changed on replay\")\n    }\n    return replay\n}",
+      "input": 42,
+      "expected_output": 741,
+      "step_limit": 20000,
+      "byte_limit": 65536,
+      "what_you_just_felt": "The pure part of std.sim draws the same decision from the same seed. The two draws take place in the guest, independently of wall time.",
+      "starter_result": {
+        "stage": "run",
+        "code": "GUEST_FAILED",
+        "message": "decision changed on replay",
+        "line": null,
+        "col": null
+      },
+      "reference": {
+        "steps": 816,
+        "minimum_byte_limit": 3880
+      }
+    }
+  ]
+}
