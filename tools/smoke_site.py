@@ -65,6 +65,18 @@ def smoke(base):
     assert any(entry[:2] == [json_page, "op-parse"] for entry in index["e"])
     print(f"Docs hub serves CSP, navigation and search index v2 for {index['ref']}")
 
+    home_headers, _ = get("/")
+    home_csp = home_headers.get_all("Content-Security-Policy", ())
+    assert len(home_csp) == 1 and "connect-src 'self';" in home_csp[0], f"/ sends {len(home_csp)} CSP headers"
+    assert "http://" not in home_csp[0] and "https://" not in home_csp[0], "the global CSP names an external origin"
+    tour_csp = home_csp[0].replace("connect-src 'self';", "connect-src 'self' https://play.hirsel.ai;")
+    for path in ("/tour/", "/tour/1/", "/tour/8/"):
+        headers, page = get(path)
+        sent = headers.get_all("Content-Security-Policy", ())
+        assert sent == [tour_csp], f"{path} must send exactly the Tour CSP once, got {len(sent)}"
+        assert b'data-eval="https://play.hirsel.ai/eval"' in page or path == "/tour/", f"{path} lacks the evaluator URL"
+    print("Tour pages send one CSP that adds only https://play.hirsel.ai to connect-src")
+
     headers, guide = get("/docs/install/")
     assert 'rel="alternate"; type="text/markdown"' in headers.get("Link", "")
     assert f"HIRSEL_VERSION={bootstrap}".encode() in guide

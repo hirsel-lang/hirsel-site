@@ -1367,6 +1367,7 @@ def check_internal_hrefs(out_dir: Path, site_data: dict[str, Any]) -> list[str]:
     }
     for gp in site_data.get("gallery_pages", []):
         valid_paths.add(f"/gallery/{gp['slug']}/")
+    valid_paths.update(tour_routes())
     for bp in site_data.get("blog_posts", []):
         valid_paths.add(f"/blog/{bp['slug']}/")
     for row in site_data.get("releases", {}).get("rows", []):
@@ -1487,7 +1488,7 @@ GALLERY_HELD = re.compile(r"/gallery/(?:(?:glass|ramshoot)[a-z0-9-]*|js)(?:/|$)|
 def expected_sitemap(ref: str) -> set[str]:
     """The public URL set, from the route manifest and the content directories."""
     man = site_routes.manifest(ref)
-    urls = {"/", "/gallery/", "/blog/", "/releases/", "/llms.txt", "/llms-full.txt", "/install.sh"}
+    urls = {"/", "/gallery/", "/blog/", "/releases/", "/llms.txt", "/llms-full.txt", "/install.sh", *tour_routes()}
     urls |= {r.route for r in man.routes} | set(man.group_routes()) | {r.alt for r in man.alternates()}
     for post in (ROOT / "content" / "blog").glob("*.md"):
         urls |= {f"/blog/{post.stem}/", f"/blog/{post.stem}.md"}
@@ -1562,16 +1563,75 @@ def check_release_catalog_consistency() -> list[str]:
     return errs
 
 
+TOUR_ORIGIN = "https://play.hirsel.ai"
+CURRICULUM = ROOT / "play" / "curriculum.json"
+
+
+def tour_routes() -> list[str]:
+    chapters = json.loads(CURRICULUM.read_text(encoding="utf-8"))["chapters"]
+    return ["/tour/"] + [f"/tour/{ch['id']}/" for ch in chapters]
+
+
+def header_rules(text: str) -> list[tuple[str, list[tuple[str, str]]]]:
+    """A `_headers` file as src/site.hirsel parse_rules reads it: (pattern, [(name, value)])."""
+    rules: list[tuple[str, list[tuple[str, str]]]] = []
+    for line in text.splitlines():
+        trimmed = line.strip()
+        if not trimmed or trimmed.startswith("#"):
+            continue
+        if not line.startswith((" ", "\t")):
+            rules.append((trimmed, []))
+        elif rules and ":" in trimmed:
+            name, value = trimmed.split(":", 1)
+            rules[-1][1].append((name.strip(), value.strip()))
+    return rules
+
+
+def csp_rules(text: str) -> list[tuple[str, str]]:
+    return [(pattern, value) for pattern, fields in header_rules(text)
+            for name, value in fields if name.lower() == "content-security-policy"]
+
+
+def tour_policy(global_csp: str, origin: str) -> str:
+    """The Tour's policy: the global one with exactly `connect-src 'self';` widened to origin."""
+    return global_csp.replace("connect-src 'self';", f"connect-src 'self' {origin};")
+
+
+def check_tour_csp(where: str, text: str, origin: str, *, allow_editions: bool) -> list[str]:
+    """The global `/*` policy names no external origin; the Tour's pages, and only they, carry
+    one complete override that adds exactly the evaluator's origin to connect-src."""
+    rules = csp_rules(text)
+    global_csp = next((v for pattern, v in rules if pattern == "/*"), "")
+    if not global_csp:
+        return [f"{where}: the /* rule carries no Content-Security-Policy"]
+    errs: list[str] = []
+    if global_csp.count("connect-src 'self';") != 1:
+        errs.append(f"{where}: the global CSP must contain `connect-src 'self';` exactly once")
+    want = tour_policy(global_csp, origin)
+    tour = {pattern: v for pattern, v in rules if pattern.startswith("/tour")}
+    if sorted(tour) != sorted(tour_routes()):
+        errs.append(f"{where}: Tour CSP rules {sorted(tour)} != the Tour's pages {tour_routes()}")
+    for pattern, value in tour.items():
+        if value != want:
+            errs.append(f"{where}: {pattern} CSP is not the global policy with connect-src 'self' {origin}")
+    for pattern, value in rules:
+        if pattern == "/*" or pattern.startswith("/tour"):
+            continue
+        if allow_editions and re.fullmatch(r"/docs/v[^/]+/\*", pattern):
+            if "http://" in value or "https://" in value:
+                errs.append(f"{where}: {pattern} CSP must not allow external origins")
+            continue
+        errs.append(f"{where}: {pattern} carries a Content-Security-Policy of its own")
+    return errs
+
+
 def check_headers_csp() -> list[str]:
     errs: list[str] = []
     headers_path = ROOT / "site" / "_headers"
     if not headers_path.is_file():
         return ["missing site/_headers"]
-    csp_line = ""
-    for line in headers_path.read_text(encoding="utf-8").splitlines():
-        if line.strip().lower().startswith("content-security-policy:"):
-            csp_line = line.split(":", 1)[1].strip()
-            break
+    text = headers_path.read_text(encoding="utf-8")
+    csp_line = next((v for pattern, v in csp_rules(text) if pattern == "/*"), "")
     if not csp_line:
         return ["site/_headers missing Content-Security-Policy"]
     for required in ("default-src 'none'", "script-src 'self'", "worker-src 'self'", "frame-ancestors 'none'"):
@@ -1587,6 +1647,7 @@ def check_headers_csp() -> list[str]:
             want_hash = "'sha256-" + base64.b64encode(hashlib.sha256(raw).digest()).decode("ascii") + "'"
             if want_hash not in csp_line:
                 errs.append(f"site/_headers CSP missing THEME_BOOT_JS hash {want_hash}")
+    errs.extend(check_tour_csp("site/_headers", text, TOUR_ORIGIN, allow_editions=False))
     return errs
 
 
@@ -1770,6 +1831,8 @@ def check_built_site(out_dir: Path, hirsel_repo: Path, hirsel: str) -> list[str]
         if data_tag != boot_tag:
             errs.append(f"site-data.json releases.latest_tag={data_tag!r} != releases/bootstrap-tag={boot_tag!r}")
     errs.extend(check_headers_csp())
+    errs.extend(check_tour_csp(f"{out_dir}/_headers", (out_dir / "_headers").read_text(encoding="utf-8"),
+                               site_data["tour"]["eval_origin"], allow_editions=True))
     errs.extend(check_agent_budgets(out_dir))
     errs.extend(check_built_diagrams(out_dir))
     errs.extend(check_built_plates(out_dir, site_data))

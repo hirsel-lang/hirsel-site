@@ -147,7 +147,7 @@ header.top.home-top .strip button.on::after{transform:scaleX(1);opacity:1}
 .fence-net[hidden]{display:none}
 .fence-net .code-block{margin:0}
 .atk .fence-cmd{margin-top:10px;font-size:var(--fs-small)}
-.fence-err{margin:8px 0 0;padding:12px 14px;overflow-x:auto;background:rgb(var(--red-rgb) / .06);border-left:3px solid var(--red);font:400 var(--fs-meta)/1.55 var(--mono);color:var(--ink);white-space:pre}
+.fence-err{margin:8px 0 0;padding:12px 14px;background:rgb(var(--red-rgb) / .06);border-left:3px solid var(--red);font:400 var(--fs-meta)/1.55 var(--mono);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
 .code-block .ln.no.struck{animation:struck 1.2s var(--ease)}
 @keyframes struck{0%{background:rgb(var(--red-rgb) / .3)}100%{background:rgb(var(--red-rgb) / .075)}}
 .stack-grid{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}

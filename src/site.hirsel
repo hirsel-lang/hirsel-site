@@ -26,6 +26,33 @@ pub fn default_csp() -> String {
     take s
 }
 
+/// The one directive the Tour's policy changes. It occurs exactly once in `default_csp()`.
+pub const CONNECT_SELF: String = "connect-src 'self';"
+
+/// The Content-Security-Policy of the Tour's HTML pages (/tour/ and /tour/1/../tour/8/):
+/// `default_csp()` with `connect-src 'self';` widened to the one evaluator origin, so the theme-boot
+/// hash and every other directive keep their values.
+pub fn tour_csp(origin: String) -> String {
+    let base = default_csp()
+    let Some(at) = string.find(base, 0u64, CONNECT_SELF) else {
+        return base
+    }
+    let mut s = string.from(string.slice(base, 0u64, at))
+    string.push(mut s, "connect-src 'self' ")
+    string.push(mut s, origin)
+    string.push(mut s, ";")
+    string.push(
+        mut s,
+        string.slice(base, at + string.byte_len(CONNECT_SELF), string.byte_len(base)),
+    )
+    take s
+}
+
+/// Whether a served file key is one of the Tour's pre-rendered HTML pages.
+pub fn is_tour_page(key: String) -> bool {
+    string.starts_with(key, "tour/") && string.ends_with(key, "index.html")
+}
+
 /// The 404 body when the site has no typed data to render the styled page from.
 pub const FALLBACK_404: String =
     "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Page not found | Hirsel</title><h1>Page not found</h1><p><a href=\"/\">Hirsel home</a></p></html>\n"
@@ -329,6 +356,19 @@ fn prerender_all(mut files: Map[String, Asset], data: model.SiteData) -> Result[
         return Error(string.from("failed to render /gallery/"))
     }
     insert_html(mut files, "gallery/index.html", replace(mut buf, list.with_capacity(32768)))
+    if let Error(_) = pages.render_tour_index(mut buf, data) {
+        return Error(string.from("failed to render /tour/"))
+    }
+    insert_html(mut files, "tour/index.html", replace(mut buf, list.with_capacity(32768)))
+    for pos in 0u64 .. list.len(data.tour.chapters) {
+        let mut key = string.from("tour/")
+        string.push_u64(mut key, int.widen(data.tour.chapters[pos].id))
+        string.push(mut key, "/index.html")
+        if let Error(_) = pages.render_tour_chapter(mut buf, data, pos) {
+            return Error(failed("failed to render", key))
+        }
+        insert_html(mut files, key, replace(mut buf, list.with_capacity(32768)))
+    }
     for gp in data.gallery_pages {
         let mut key = string.from("gallery/")
         string.push(mut key, gp.slug)
@@ -680,6 +720,13 @@ pub fn respond(
             }
             let Some(asset) = map.get(s.files, chosen) else {
                 return not_found_reply(s, found)
+            }
+            // The Tour's pages may call its evaluator: one complete policy replaces the inherited
+            // field, so the reply still carries exactly one Content-Security-Policy.
+            if is_tour_page(chosen) {
+                if let Some(d) = s.data {
+                    replace_field(mut found, "Content-Security-Policy", tour_csp(d.tour.eval_origin))
+                }
             }
             let mut reply = std.http.response_shared(200, arc.share(asset.body), false)?
             let media = match field_value(found, "Content-Type") {

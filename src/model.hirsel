@@ -478,6 +478,46 @@ pub type HomeHero: codec + shareable + send {
     timings: HeroTimings,
 }
 
+/// One Tour chapter, read verbatim from play/curriculum.json by tools/site_data.py: the
+/// evaluator at play.hirsel.ai serves the same file.
+pub type TourChapter: codec + shareable + send {
+    id: u32,
+    slug: String,
+    title: String,
+    prompt: String,
+    starter: String,
+    hint: String,
+    solution: String,
+    solution_card: CodeCard,
+    // the u64 the host passes to `solve`, and the value a pass returns, in decimal
+    input: String,
+    expected: String,
+    step_limit: u32,
+    byte_limit: u32,
+    felt: String,
+    // the starter's recorded result: stage, code, message and its 1-based position (0 for none)
+    starter_stage: String,
+    starter_code: String,
+    starter_message: String,
+    starter_line: u32,
+    starter_col: u32,
+    // the verified reference solution's least passing step and byte limits
+    reference_steps: u32,
+    reference_bytes: u32,
+}
+
+/// The Tour of Hirsel at /tour/: its assets, its evaluator's origin and its eight chapters.
+pub type TourData: codec + shareable + send {
+    css: String,
+    js: String,
+    // "https://play.hirsel.ai", or the local play/ host in a local build
+    eval_origin: String,
+    toolchain: String,
+    revision: String,
+    verified_on: String,
+    chapters: List[TourChapter],
+}
+
 pub type SiteData: codec + shareable + send {
     ref_name: String,
     nav: List[NavGroup],
@@ -497,6 +537,7 @@ pub type SiteData: codec + shareable + send {
     releases: ReleasesData,
     home: HomeHero,
     xray: Xray,
+    tour: TourData,
 }
 
 /// One grant in the server's own `hirsel.hcfg` program block: its kind and what it reaches.

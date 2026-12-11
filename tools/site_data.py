@@ -2282,6 +2282,7 @@ QUICK_JUMPS = (
     ("Install", "/docs/install/", "One-line shell install, Homebrew or signed archives for each supported platform"),
     ("Gallery", "/gallery/", "Systems and live Wasm playgrounds built in Hirsel"),
     ("Releases", "/releases/", "Toolchain channels, signing keys and tagged releases"),
+    ("Tour", "/tour/", "Eight short chapters you edit and run on a live Hirsel evaluator"),
     ("Blog", "/blog/", "Notes on Hirsel's language, compiler and runtime"),
 )
 
@@ -2351,6 +2352,11 @@ def build_search_index(ref: str, docs: DocsBuild, content: "Content", blog_secs:
     for gp in PAGES:
         pi = add_page(f"/gallery/{gp.slug}/", gp.title, "gallery", "Gallery")
         e.append([pi, "", gp.title, excerpt(gp.description), "", FLAG_TOP, "", ""])
+    ti = add_page("/tour/", "Tour of Hirsel", "docs", "Tour")
+    e.append([ti, "", "Tour of Hirsel", "Eight short chapters you edit and run on a live Hirsel evaluator.", "tour learn playground", FLAG_TOP, "", ""])
+    for ch in json.loads(CURRICULUM.read_text(encoding="utf-8"))["chapters"]:
+        ci = add_page(f"/tour/{ch['id']}/", ch["title"], "docs", "Tour")
+        e.append([ci, "", ch["title"], excerpt(ch["prompt"]), "tour", 0, "", ""])
     ri = add_page("/releases/", "Releases", "docs", "Releases")
     e.append([ri, "", "Releases", "Toolchain channels, signing keys and tagged releases.", "download", FLAG_TOP, "", ""])
     return {"v": 2, "ref": ref, "n": len(e), "p": p, "e": e}
@@ -2404,9 +2410,76 @@ def versioned_href(href: str, source: Path) -> str:
     return f"{href}?v={asset_digest(source.read_bytes())}"
 
 
+# ---- Tour of Hirsel (/tour/) -----------------------------------------------------------------
+
+CURRICULUM = ROOT / "play" / "curriculum.json"
+# The evaluator origins the Tour pages may call: production and the local play/ host. The Tour
+# CSP adds exactly the chosen one to connect-src (src/site.hirsel tour_csp, site/_headers).
+PLAY_ORIGINS = ("https://play.hirsel.ai", "http://127.0.0.1:8080")
+
+
+def grouped(n: int) -> str:
+    return f"{n:,}"
+
+
+def tour_starter_text(chapter: dict) -> str:
+    """The starter's recorded result, in the words the evaluator itself reports."""
+    r = chapter["starter_result"]
+    if r["code"] == "GUEST_STEP_LIMIT":
+        return f"Step limit reached at {grouped(chapter['step_limit'])}"
+    if r["code"] == "GUEST_BYTE_LIMIT":
+        return f"Byte limit reached at {grouped(chapter['byte_limit'])}"
+    return r["message"]
+
+
+def build_tour(parser, query, play_origin: str) -> dict:
+    """The eight Tour chapters, read verbatim from play/curriculum.json: the evaluator serves the
+    same file, so the page and the engine never disagree about a starter, input or expected value."""
+    if play_origin not in PLAY_ORIGINS:
+        raise SystemExit(f"site_data: play origin {play_origin!r} is not one of {PLAY_ORIGINS}")
+    cur = json.loads(CURRICULUM.read_text(encoding="utf-8"))
+    chapters = []
+    for want, ch in enumerate(cur["chapters"], start=1):
+        if ch["id"] != want:
+            raise SystemExit(f"site_data: play/curriculum.json chapter {want} has id {ch['id']}")
+        r = ch["starter_result"]
+        chapters.append({
+            "id": ch["id"],
+            "slug": ch["slug"],
+            "title": ch["title"],
+            "prompt": ch["prompt"],
+            "starter": ch["starter"],
+            "hint": ch["hint"],
+            "solution": ch["solution"],
+            "solution_card": make_code_card(ch["solution"].split("\n"), "hirsel", parser, query, f"tour/{ch['id']}/solution"),
+            "input": str(ch["input"]),
+            "expected": str(ch["expected_output"]),
+            "step_limit": ch["step_limit"],
+            "byte_limit": ch["byte_limit"],
+            "felt": ch["what_you_just_felt"],
+            "starter_stage": r["stage"],
+            "starter_code": r["code"],
+            "starter_message": tour_starter_text(ch),
+            "starter_line": r["line"] or 0,
+            "starter_col": r["col"] or 0,
+            "reference_steps": ch["reference"]["steps"],
+            "reference_bytes": ch["reference"]["minimum_byte_limit"],
+        })
+    return {
+        "css": versioned_href("/tour.css", ROOT / "site" / "tour.css"),
+        "js": versioned_href("/tour.js", ROOT / "site" / "tour.js"),
+        "eval_origin": play_origin,
+        "toolchain": cur["toolchain"],
+        "revision": cur["revision"],
+        "verified_on": cur["verified_on"],
+        "chapters": chapters,
+    }
+
+
 # ---- Main builder ---------------------------------------------------------------------------
 
-def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Path, matrix: dict) -> None:
+def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Path, matrix: dict,
+                    play_origin: str = PLAY_ORIGINS[0]) -> None:
     from site_grammar import ensure_binding, load_grammar
 
     ensure_binding(__file__)
@@ -2750,6 +2823,7 @@ def build_site_data(out_dir: Path, ref: str, hirsel_bin: str, gallery_cache: Pat
             "releases": releases_data,
             "home": build_home_hero(ts_parser, ts_query, home_stage),
             "xray": site_xray.load(),
+            "tour": build_tour(ts_parser, ts_query, play_origin),
         }
         (out_dir / "data").mkdir(parents=True, exist_ok=True)
         (out_dir / "data" / "site-data.json").write_bytes(
@@ -2772,6 +2846,8 @@ def main() -> None:
     ap.add_argument("--release-tag", default="main")
     ap.add_argument("--hirsel", default=os.environ.get("HIRSEL", shutil.which("hirsel") or "hirsel"))
     ap.add_argument("--gallery-cache", type=Path, default=Path(os.environ.get("HIRSEL_GALLERY_CACHE", "/tmp/hirsel-gallery-cache")))
+    ap.add_argument("--play-origin", choices=PLAY_ORIGINS, default=PLAY_ORIGINS[0],
+                    help="the Tour evaluator origin (the local play/ host for a local build)")
     args = ap.parse_args()
     if args.check:
         content, errors, _, _ = load_content()
@@ -2787,7 +2863,7 @@ def main() -> None:
     if args.install_matrix is None:
         ap.error("--out-dir needs --install-matrix")
     matrix = json.loads(args.install_matrix.read_text(encoding="utf-8"))
-    build_site_data(args.out_dir, args.release_tag, args.hirsel, args.gallery_cache, matrix)
+    build_site_data(args.out_dir, args.release_tag, args.hirsel, args.gallery_cache, matrix, args.play_origin)
 
 
 if __name__ == "__main__":

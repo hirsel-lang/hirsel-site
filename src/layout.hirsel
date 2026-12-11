@@ -163,6 +163,7 @@ fn nav_link(mut h: html.Writer, key: String, active_key: String, href: String, l
 // mirrors it.
 pub fn site_nav_links(mut nv: html.Writer, active_key: String) {
     nav_link(mut nv, "why", active_key, "/why/", "Why")
+    nav_link(mut nv, "tour", active_key, "/tour/", "Tour")
     nav_link(mut nv, "docs", active_key, "/docs/", "Docs")
     nav_link(mut nv, "packages", active_key, "https://pkg.hirsel.ai", "Packages")
     nav_link(mut nv, "gallery", active_key, "/gallery/", "Gallery")
@@ -828,6 +829,7 @@ fn render_mobile_site_group(mut s: html.Writer, active_key: String) {
                 fn(mut ul) {
                     mobile_site_link(mut ul, "home", active_key, "/", "Home")
                     mobile_site_link(mut ul, "why", active_key, "/why/", "Why")
+                    mobile_site_link(mut ul, "tour", active_key, "/tour/", "Tour")
                     mobile_site_link(mut ul, "docs", active_key, "/docs/", "Docs")
                     mobile_site_link(
                         mut ul,

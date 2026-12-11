@@ -61,6 +61,7 @@ COPY site/ site/
 COPY src/ src/
 COPY content/ content/
 COPY editions/ editions/
+COPY play/curriculum.json play/curriculum.json
 COPY examples/hero/ examples/hero/
 COPY examples/home-stage/ examples/home-stage/
 COPY tests/test_site_search.py tests/test_site_cli.py tests/test_install_matrix.py tests/test_live_catalog.py tests/

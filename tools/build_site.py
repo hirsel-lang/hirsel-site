@@ -28,6 +28,7 @@ from pathlib import Path
 import docs_edition
 from install_matrix import build_matrix
 from release_channels import RECORDS, etag, installer_targets_of
+from site_data import PLAY_ORIGINS
 
 TOOLS = Path(__file__).resolve().parent
 SITE = TOOLS.parent / "site"
@@ -70,6 +71,8 @@ def main() -> None:
                         help="read the release catalog from DIR/catalog/ instead of hirsel.ai")
     parser.add_argument("--now", type=int, metavar="SECONDS", help="the Unix time the catalog is verified at")
     parser.add_argument("--gallery-cache", type=Path, default=Path(os.environ.get("HIRSEL_GALLERY_CACHE", "/tmp/hirsel-gallery-cache")))
+    parser.add_argument("--play-origin", choices=PLAY_ORIGINS, default=PLAY_ORIGINS[0],
+                        help="the Tour evaluator origin; pass the local play/ host for a local build")
     args = parser.parse_args()
     if args.hirsel_repo is None:
         parser.error("pass --hirsel-repo or set HIRSEL_REPO")
@@ -108,7 +111,13 @@ def main() -> None:
             "--release-tag", ref,
             "--hirsel", args.hirsel,
             "--gallery-cache", str(args.gallery_cache),
+            "--play-origin", args.play_origin,
         ], check=True)
+    if args.play_origin != PLAY_ORIGINS[0]:
+        # A local build's Tour rules name the local evaluator; the server sends the same value.
+        rules = (out / "_headers").read_text(encoding="utf-8")
+        (out / "_headers").write_text(rules.replace(f"connect-src 'self' {PLAY_ORIGINS[0]};",
+                                                    f"connect-src 'self' {args.play_origin};"), encoding="utf-8")
     edition_rules = docs_edition.install(out)
     with (out / "_headers").open("a", encoding="utf-8") as rules:
         rules.write(edition_rules)

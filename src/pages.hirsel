@@ -4545,3 +4545,824 @@ pub fn render_xray_probe(mut h: html.Writer, r: ProbeReceipt) {
         },
     )
 }
+
+// ---- 9. /tour/ & /tour/<n>/ ------------------------------------------------------------------
+// Every Tour page is complete as HTML: the task, the starter in the editor, its recorded result,
+// the hint, the verified solution and its reference receipt. site/tour.js only enables Run, which
+// sends the editor text to the evaluator named by `data-eval`.
+const ARIA_CURRENT_PAGE: html.Name = option.unwrap(html.name("current"))
+
+fn tour_href(id: u32) -> String {
+    let mut href = string.from("/tour/")
+    string.push_u64(mut href, int.widen(id))
+    string.push(mut href, "/")
+    take href
+}
+
+fn grouped(n: u64) -> String {
+    let mut out = string.new()
+    push_grouped(mut out, n)
+    take out
+}
+
+/// "20,000-step limit · 65,536-byte limit": the configured fences, never a measured use.
+fn tour_limits(ch: model.TourChapter) -> String {
+    let mut out = grouped(int.widen(ch.step_limit))
+    string.push(mut out, "-step limit · ")
+    string.push(mut out, grouped(int.widen(ch.byte_limit)))
+    string.push(mut out, "-byte limit")
+    take out
+}
+
+/// What stops the starter, in a few words for the roadmap.
+fn tour_fence(ch: model.TourChapter) -> String {
+    if ch.starter_code == "GUEST_STEP_LIMIT" {
+        return string.from("Step limit")
+    }
+    if ch.starter_code == "GUEST_BYTE_LIMIT" {
+        return string.from("Byte limit")
+    }
+    if ch.starter_stage == "compile" {
+        return string.from(ch.starter_code)
+    }
+    string.from("Fails when run")
+}
+
+fn tour_reference(data: model.SiteData, ch: model.TourChapter) -> String {
+    let mut out = string.from("Verified reference solution: minimum ")
+    string.push(mut out, grouped(int.widen(ch.reference_steps)))
+    string.push(mut out, " steps / ")
+    string.push(mut out, grouped(int.widen(ch.reference_bytes)))
+    string.push(mut out, " bytes on ")
+    string.push(mut out, data.tour.toolchain)
+    string.push(mut out, ", verified ")
+    string.push(mut out, data.tour.verified_on)
+    string.push(mut out, ".")
+    take out
+}
+
+fn tour_chrome(
+    data: model.SiteData,
+    take title: String,
+    take path: String,
+    take description: String,
+    take prev: Option[layout.PagerLink],
+    take next: Option[layout.PagerLink],
+) -> layout.PageChrome {
+    layout.PageChrome(
+        title: title,
+        path: path,
+        description: description,
+        nav_key: "tour",
+        shell_mode: "reading",
+        main_class: "tour-main",
+        ref_name: string.from(data.ref_name),
+        trail: list.new(),
+        crumb: "",
+        extra_css: string.from(data.tour.css),
+        extra_js: string.from(data.tour.js),
+        prev: prev,
+        next: next,
+    )
+}
+
+fn tour_done_mark(mut h: html.Writer) {
+    html.span(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "tour-done-mark")
+            html.toggle(mut a, AriaHidden, true)
+        },
+        fn(mut s) {
+            icons.check(mut s)
+        },
+    )
+}
+
+/// The chapter list: a rail on wide screens, a row of numbered stops on narrow ones.
+fn render_tour_rail(mut h: html.Writer, data: model.SiteData, current: u32) {
+    html.nav(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "tour-rail")
+            html.aria(mut a, ARIA_LABEL, "Tour chapters")
+        },
+        fn(mut nv) {
+            html.a_text(
+                mut nv,
+                fn(mut a) {
+                    html.class(mut a, "tour-rail-home")
+                    blocks.set_href_safe(mut a, "/tour/")
+                },
+                "Tour of Hirsel",
+            )
+            html.ol(
+                mut nv,
+                fn(mut a) {
+                    html.class(mut a, "tour-rail-list")
+                },
+                fn(mut ol) {
+                    for ch in data.tour.chapters {
+                        html.li(
+                            mut ol,
+                            html.plain,
+                            fn(mut li) {
+                                html.a(
+                                    mut li,
+                                    fn(mut a) {
+                                        html.class(mut a, "tour-stop")
+                                        blocks.set_href_safe(mut a, tour_href(ch.id))
+                                        html.data(
+                                            mut a,
+                                            option.unwrap(html.name("ch")),
+                                            u32_text(ch.id),
+                                        )
+                                        if ch.id == current {
+                                            html.aria(mut a, ARIA_CURRENT_PAGE, "page")
+                                        }
+                                    },
+                                    fn(mut s) {
+                                        html.span_text(
+                                            mut s,
+                                            fn(mut a) {
+                                                html.class(mut a, "tour-stop-n")
+                                            },
+                                            u32_text(ch.id),
+                                        )
+                                        html.span_text(
+                                            mut s,
+                                            fn(mut a) {
+                                                html.class(mut a, "tour-stop-t")
+                                            },
+                                            ch.title,
+                                        )
+                                        tour_done_mark(mut s)
+                                    },
+                                )
+                            },
+                        )
+                    }
+                },
+            )
+        },
+    )
+}
+
+fn tour_fact(mut h: html.Writer, label: String, value: String) {
+    html.div(
+        mut h,
+        html.plain,
+        fn(mut d) {
+            html.dt_text(mut d, html.plain, label)
+            html.dd_text(mut d, html.plain, value)
+        },
+    )
+}
+
+pub fn render_tour_index(mut out: Bytes, data: model.SiteData) -> Result[(), html.Error] {
+    let n = list.len(data.tour.chapters)
+    let first = if n > 0 {
+        Some(layout.PagerLink(href: tour_href(data.tour.chapters[0].id), title: string.from(data.tour.chapters[0].title)))
+    } else {
+        None
+    }
+    let chrome = tour_chrome(
+        data,
+        "Tour of Hirsel",
+        "/tour/",
+        "Eight short chapters. Fix a program a Hirsel fence refuses or stops, then run it on a live evaluator.",
+        None,
+        take first,
+    )
+    layout.render_shell(
+        mut out,
+        data,
+        chrome,
+        html.empty,
+        "",
+        "",
+        html.empty,
+        fn(mut m) {
+            html.div(
+                mut m,
+                fn(mut a) {
+                    html.class(mut a, "tour tour-index")
+                },
+                fn(mut t) {
+                    html.header(
+                        mut t,
+                        fn(mut a) {
+                            html.class(mut a, "tour-intro")
+                        },
+                        fn(mut hd) {
+                            html.p_text(
+                                mut hd,
+                                fn(mut a) {
+                                    html.class(mut a, "tour-kicker")
+                                },
+                                "Tour of Hirsel",
+                            )
+                            html.h1_text(mut hd, html.plain, "Feel each fence, then pass it.")
+                            html.p_text(
+                                mut hd,
+                                fn(mut a) {
+                                    html.class(mut a, "tour-lead")
+                                },
+                                "Eight short chapters. Each hands you a small program that Hirsel refuses or stops: a missing capability, a moved value, a step or byte limit, a history invariant. Edit it in the page and run it on a real Hirsel evaluator.",
+                            )
+                            html.div(
+                                mut hd,
+                                fn(mut a) {
+                                    html.class(mut a, "tour-intro-actions")
+                                },
+                                fn(mut ac) {
+                                    html.a(
+                                        mut ac,
+                                        fn(mut a) {
+                                            html.class(mut a, "go-link tour-start")
+                                            blocks.set_href_safe(mut a, "/tour/1/")
+                                        },
+                                        fn(mut b) {
+                                            html.text(mut b, "Start Chapter 1")
+                                            icons.arrow_right(mut b)
+                                        },
+                                    )
+                                    html.p_text(
+                                        mut ac,
+                                        fn(mut a) {
+                                            html.class(mut a, "tour-intro-meta")
+                                        },
+                                        "About 15 minutes · no install · progress stays in this browser",
+                                    )
+                                },
+                            )
+                        },
+                    )
+                    html.ol(
+                        mut t,
+                        fn(mut a) {
+                            html.class(mut a, "tour-map")
+                            html.aria(mut a, ARIA_LABEL, "Chapters")
+                        },
+                        fn(mut ol) {
+                            for ch in data.tour.chapters {
+                                html.li(
+                                    mut ol,
+                                    html.plain,
+                                    fn(mut li) {
+                                        html.a(
+                                            mut li,
+                                            fn(mut a) {
+                                                html.class(mut a, "tour-card")
+                                                blocks.set_href_safe(mut a, tour_href(ch.id))
+                                                html.data(
+                                                    mut a,
+                                                    option.unwrap(html.name("ch")),
+                                                    u32_text(ch.id),
+                                                )
+                                            },
+                                            fn(mut c) {
+                                                html.span(
+                                                    mut c,
+                                                    fn(mut a) {
+                                                        html.class(mut a, "tour-card-top")
+                                                    },
+                                                    fn(mut top) {
+                                                        html.span_text(
+                                                            mut top,
+                                                            fn(mut a) {
+                                                                html.class(mut a, "tour-card-n")
+                                                            },
+                                                            u32_text(ch.id),
+                                                        )
+                                                        html.span_text(
+                                                            mut top,
+                                                            fn(mut a) {
+                                                                html.class(mut a, "tour-card-fence")
+                                                            },
+                                                            tour_fence(ch),
+                                                        )
+                                                        tour_done_mark(mut top)
+                                                    },
+                                                )
+                                                html.span_text(
+                                                    mut c,
+                                                    fn(mut a) {
+                                                        html.class(mut a, "tour-card-t")
+                                                    },
+                                                    ch.title,
+                                                )
+                                                html.span_text(
+                                                    mut c,
+                                                    fn(mut a) {
+                                                        html.class(mut a, "tour-card-p")
+                                                    },
+                                                    ch.prompt,
+                                                )
+                                            },
+                                        )
+                                    },
+                                )
+                            }
+                        },
+                    )
+                    html.section(
+                        mut t,
+                        fn(mut a) {
+                            html.class(mut a, "tour-how")
+                            html.aria(mut a, ARIA_LABEL, "How Run works")
+                        },
+                        fn(mut s) {
+                            html.h2_text(mut s, html.plain, "What Run does")
+                            html.dl(
+                                mut s,
+                                fn(mut a) {
+                                    html.class(mut a, "tour-how-list")
+                                },
+                                fn(mut dl) {
+                                    tour_fact(
+                                        mut dl,
+                                        "Sends",
+                                        "The chapter number and your editor text, once, to play.hirsel.ai. Nothing is sent while you type.",
+                                    )
+                                    tour_fact(
+                                        mut dl,
+                                        "Checks",
+                                        "Hirsel's own checker reads the source first. A refusal comes back as structured diagnostics you can click.",
+                                    )
+                                    tour_fact(
+                                        mut dl,
+                                        "Runs",
+                                        "compiler.evaluate calls your solve with the chapter's input: 0 guest grants, a hard step limit and a hard byte limit, 0 containers per run.",
+                                    )
+                                    tour_fact(
+                                        mut dl,
+                                        "Keeps",
+                                        "Drafts and finished chapters stay in this browser's storage.",
+                                    )
+                                },
+                            )
+                            html.p_text(
+                                mut s,
+                                fn(mut a) {
+                                    html.class(mut a, "tour-how-note")
+                                },
+                                "A pass means this input returned the expected value under both limits. It does not prove the algorithm.",
+                            )
+                        },
+                    )
+                },
+            )
+        },
+    )
+}
+
+pub fn render_tour_chapter(mut out: Bytes, data: model.SiteData, pos: u64) -> Result[(), html.Error] {
+    let ch = data.tour.chapters[pos]
+    let total = list.len(data.tour.chapters)
+    let mut title = string.from(ch.title)
+    string.push(mut title, " · Tour of Hirsel")
+    let prev = if pos > 0 {
+        let p = data.tour.chapters[pos - 1]
+        Some(layout.PagerLink(href: tour_href(p.id), title: string.from(p.title)))
+    } else {
+        Some(layout.PagerLink(href: "/tour/", title: "Tour of Hirsel"))
+    }
+    let next = if pos + 1 < total {
+        let x = data.tour.chapters[pos + 1]
+        Some(layout.PagerLink(href: tour_href(x.id), title: string.from(x.title)))
+    } else {
+        None
+    }
+    let mut eval_url = string.from(data.tour.eval_origin)
+    string.push(mut eval_url, "/eval")
+    let mut total_text = string.new()
+    string.push_u64(mut total_text, total)
+    let mut kicker = string.from("Chapter ")
+    string.push_u64(mut kicker, int.widen(ch.id))
+    string.push(mut kicker, " of ")
+    string.push_u64(mut kicker, total)
+    let chrome = tour_chrome(data, take title, tour_href(ch.id), string.from(ch.prompt), take prev, take next)
+    layout.render_shell(
+        mut out,
+        data,
+        chrome,
+        html.empty,
+        "",
+        "",
+        html.empty,
+        fn(mut m) {
+            html.div(
+                mut m,
+                fn(mut a) {
+                    html.class(mut a, "tour tour-chapter")
+                    blocks.set_id_safe(mut a, "tour")
+                    html.data(mut a, option.unwrap(html.name("chapter")), u32_text(ch.id))
+                    html.data(mut a, option.unwrap(html.name("total")), total_text)
+                    html.data(mut a, option.unwrap(html.name("eval")), eval_url)
+                    html.data(mut a, option.unwrap(html.name("expected")), ch.expected)
+                },
+                fn(mut t) {
+                    render_tour_rail(mut t, data, ch.id)
+                    html.section(
+                        mut t,
+                        fn(mut a) {
+                            html.class(mut a, "tour-brief")
+                            html.idref(mut a, Labelledby, option.unwrap(html.id(string.from("tourTitle"))))
+                        },
+                        fn(mut b) {
+                            html.p_text(
+                                mut b,
+                                fn(mut a) {
+                                    html.class(mut a, "tour-kicker")
+                                },
+                                kicker,
+                            )
+                            html.h1_text(
+                                mut b,
+                                fn(mut a) {
+                                    blocks.set_id_safe(mut a, "tourTitle")
+                                },
+                                ch.title,
+                            )
+                            html.p_text(
+                                mut b,
+                                fn(mut a) {
+                                    html.class(mut a, "tour-task")
+                                },
+                                ch.prompt,
+                            )
+                            html.dl(
+                                mut b,
+                                fn(mut a) {
+                                    html.class(mut a, "tour-facts")
+                                },
+                                fn(mut dl) {
+                                    tour_fact(mut dl, "Input", ch.input)
+                                    tour_fact(mut dl, "Pass returns", ch.expected)
+                                    tour_fact(mut dl, "Limits", tour_limits(ch))
+                                },
+                            )
+                            html.details(
+                                mut b,
+                                fn(mut a) {
+                                    html.class(mut a, "tour-disclose tour-hint")
+                                },
+                                fn(mut d) {
+                                    html.summary_text(mut d, html.plain, "Hint")
+                                    html.p_text(mut d, html.plain, ch.hint)
+                                },
+                            )
+                            html.details(
+                                mut b,
+                                fn(mut a) {
+                                    html.class(mut a, "tour-disclose tour-solution")
+                                },
+                                fn(mut d) {
+                                    html.summary_text(mut d, html.plain, "Solution")
+                                    blocks.render_code_panel(mut d, ch.solution_card)
+                                    html.button_text(
+                                        mut d,
+                                        fn(mut a) {
+                                            html.class(mut a, "tour-btn tour-use")
+                                            blocks.set_id_safe(mut a, "tourUse")
+                                            html.button_type(mut a, Button)
+                                            html.data(mut a, option.unwrap(html.name("solution")), ch.solution)
+                                            html.flag(mut a, Hidden, true)
+                                        },
+                                        "Use solution",
+                                    )
+                                    html.p_text(
+                                        mut d,
+                                        fn(mut a) {
+                                            html.class(mut a, "tour-felt")
+                                        },
+                                        ch.felt,
+                                    )
+                                },
+                            )
+                        },
+                    )
+                    html.section(
+                        mut t,
+                        fn(mut a) {
+                            html.class(mut a, "tour-editor")
+                            html.aria(mut a, ARIA_LABEL, "Editor")
+                        },
+                        fn(mut e) {
+                            html.div(
+                                mut e,
+                                fn(mut a) {
+                                    html.class(mut a, "te-bar")
+                                },
+                                fn(mut bar) {
+                                    html.label(
+                                        mut bar,
+                                        fn(mut a) {
+                                            html.class(mut a, "te-file")
+                                            html.idref(mut a, For, option.unwrap(html.id(string.from("tourCode"))))
+                                        },
+                                        fn(mut l) {
+                                            html.text(mut l, "lesson.hirsel")
+                                        },
+                                    )
+                                    html.span(
+                                        mut bar,
+                                        fn(mut a) {
+                                            html.class(mut a, "te-state")
+                                            blocks.set_id_safe(mut a, "tourState")
+                                        },
+                                        html.empty,
+                                    )
+                                },
+                            )
+                            html.div(
+                                mut e,
+                                fn(mut a) {
+                                    html.class(mut a, "te-frame")
+                                },
+                                fn(mut fr) {
+                                    html.pre(
+                                        mut fr,
+                                        fn(mut a) {
+                                            html.class(mut a, "te-gutter")
+                                            blocks.set_id_safe(mut a, "tourGutter")
+                                            html.toggle(mut a, AriaHidden, true)
+                                        },
+                                        fn(mut g) {
+                                            let mut lines = 1u64
+                                            for b in string.as_bytes(ch.starter) {
+                                                if b == b'\n' {
+                                                    lines += 1
+                                                }
+                                            }
+                                            let mut nums = string.new()
+                                            for i in 1u64 ..= lines {
+                                                if i > 1 {
+                                                    string.push(mut nums, "\n")
+                                                }
+                                                string.push_u64(mut nums, i)
+                                            }
+                                            html.text(mut g, nums)
+                                        },
+                                    )
+                                    html.textarea(
+                                        mut fr,
+                                        fn(mut a) {
+                                            html.class(mut a, "te-code")
+                                            blocks.set_id_safe(mut a, "tourCode")
+                                            html.toggle(mut a, Spellcheck, false)
+                                            html.attr(mut a, Autocomplete, "off")
+                                            html.num(mut a, Rows, 12u64)
+                                            html.idref(mut a, Describedby, option.unwrap(html.id(string.from("tourKeys"))))
+                                        },
+                                        ch.starter,
+                                    )
+                                },
+                            )
+                            html.div(
+                                mut e,
+                                fn(mut a) {
+                                    html.class(mut a, "te-actions")
+                                },
+                                fn(mut ac) {
+                                    html.button_text(
+                                        mut ac,
+                                        fn(mut a) {
+                                            html.class(mut a, "tour-btn tour-run")
+                                            blocks.set_id_safe(mut a, "tourRun")
+                                            html.button_type(mut a, Button)
+                                            html.flag(mut a, Disabled, true)
+                                        },
+                                        "Run",
+                                    )
+                                    html.button_text(
+                                        mut ac,
+                                        fn(mut a) {
+                                            html.class(mut a, "tour-btn tour-reset")
+                                            blocks.set_id_safe(mut a, "tourReset")
+                                            html.button_type(mut a, Button)
+                                            html.flag(mut a, Disabled, true)
+                                        },
+                                        "Reset",
+                                    )
+                                    html.p_text(
+                                        mut ac,
+                                        fn(mut a) {
+                                            html.class(mut a, "te-keys")
+                                            blocks.set_id_safe(mut a, "tourKeys")
+                                        },
+                                        "Enable JavaScript to run your edits.",
+                                    )
+                                },
+                            )
+                        },
+                    )
+                    html.section(
+                        mut t,
+                        fn(mut a) {
+                            html.class(mut a, "tour-result")
+                            html.idref(mut a, Labelledby, option.unwrap(html.id(string.from("tourResultTitle"))))
+                        },
+                        fn(mut r) {
+                            html.h2_text(
+                                mut r,
+                                fn(mut a) {
+                                    blocks.set_id_safe(mut a, "tourResultTitle")
+                                },
+                                "Result",
+                            )
+                            html.div(
+                                mut r,
+                                fn(mut a) {
+                                    html.class(mut a, "tour-out")
+                                    blocks.set_id_safe(mut a, "tourOut")
+                                    html.aria(mut a, ARIA_LIVE, "polite")
+                                },
+                                fn(mut o) {
+                                    html.div(
+                                        mut o,
+                                        fn(mut a) {
+                                            html.class(mut a, "to-card is-recorded")
+                                        },
+                                        fn(mut c) {
+                                            html.p_text(
+                                                mut c,
+                                                fn(mut a) {
+                                                    html.class(mut a, "to-head")
+                                                },
+                                                "The starter, as recorded",
+                                            )
+                                            html.ol(
+                                                mut c,
+                                                fn(mut a) {
+                                                    html.class(mut a, "to-diags")
+                                                },
+                                                fn(mut ol) {
+                                                    html.li(
+                                                        mut ol,
+                                                        fn(mut a) {
+                                                            html.class(mut a, "to-diag")
+                                                        },
+                                                        fn(mut li) {
+                                                            html.span_text(
+                                                                mut li,
+                                                                fn(mut a) {
+                                                                    html.class(mut a, "to-code")
+                                                                },
+                                                                ch.starter_code,
+                                                            )
+                                                            if ch.starter_line > 0 {
+                                                                let mut at = u32_text(ch.starter_line)
+                                                                string.push(mut at, ":")
+                                                                string.push(mut at, u32_text(ch.starter_col))
+                                                                html.span_text(
+                                                                    mut li,
+                                                                    fn(mut a) {
+                                                                        html.class(mut a, "to-at")
+                                                                    },
+                                                                    at,
+                                                                )
+                                                            }
+                                                            html.span_text(
+                                                                mut li,
+                                                                fn(mut a) {
+                                                                    html.class(mut a, "to-msg")
+                                                                },
+                                                                ch.starter_message,
+                                                            )
+                                                        },
+                                                    )
+                                                },
+                                            )
+                                            let mut expect = string.from("A pass returns ")
+                                            string.push(mut expect, ch.expected)
+                                            string.push(mut expect, " for input ")
+                                            string.push(mut expect, ch.input)
+                                            string.push(mut expect, ".")
+                                            html.p_text(
+                                                mut c,
+                                                fn(mut a) {
+                                                    html.class(mut a, "to-note")
+                                                },
+                                                expect,
+                                            )
+                                        },
+                                    )
+                                },
+                            )
+                            html.p(
+                                mut r,
+                                fn(mut a) {
+                                    html.class(mut a, "tour-receipt")
+                                    blocks.set_id_safe(mut a, "tourReceipt")
+                                },
+                                fn(mut p) {
+                                    html.text(mut p, tour_limits(ch))
+                                },
+                            )
+                            html.div(
+                                mut r,
+                                fn(mut a) {
+                                    html.class(mut a, "tour-pass")
+                                    blocks.set_id_safe(mut a, "tourPass")
+                                    html.flag(mut a, Hidden, true)
+                                },
+                                fn(mut ps) {
+                                    if pos + 1 < total {
+                                        let x = data.tour.chapters[pos + 1]
+                                        html.a(
+                                            mut ps,
+                                            fn(mut a) {
+                                                html.class(mut a, "go-link tour-next")
+                                                blocks.set_id_safe(mut a, "tourNext")
+                                                blocks.set_href_safe(mut a, tour_href(x.id))
+                                            },
+                                            fn(mut b) {
+                                                html.text(mut b, "Next chapter")
+                                                icons.arrow_right(mut b)
+                                            },
+                                        )
+                                        html.span_text(
+                                            mut ps,
+                                            fn(mut a) {
+                                                html.class(mut a, "tour-next-t")
+                                            },
+                                            x.title,
+                                        )
+                                    } else {
+                                        html.div(
+                                            mut ps,
+                                            fn(mut a) {
+                                                html.class(mut a, "tour-complete")
+                                            },
+                                            fn(mut cc) {
+                                                html.p_text(
+                                                    mut cc,
+                                                    fn(mut a) {
+                                                        html.class(mut a, "tour-complete-t")
+                                                    },
+                                                    "Tour complete",
+                                                )
+                                                html.p_text(
+                                                    mut cc,
+                                                    fn(mut a) {
+                                                        html.class(mut a, "tour-complete-p")
+                                                    },
+                                                    "You met capabilities, ownership, both run-time limits, history checks, pure exports and seeded replay. Build something with them next.",
+                                                )
+                                                html.div(
+                                                    mut cc,
+                                                    fn(mut a) {
+                                                        html.class(mut a, "tour-complete-links")
+                                                    },
+                                                    fn(mut ls) {
+                                                        html.a(
+                                                            mut ls,
+                                                            fn(mut a) {
+                                                                html.class(mut a, "go-link tour-next")
+                                                                blocks.set_id_safe(mut a, "tourNext")
+                                                                blocks.set_href_safe(mut a, "/docs/install/")
+                                                            },
+                                                            fn(mut b) {
+                                                                html.text(mut b, "Install Hirsel")
+                                                                icons.arrow_right(mut b)
+                                                            },
+                                                        )
+                                                        html.a_text(
+                                                            mut ls,
+                                                            fn(mut a) {
+                                                                html.class(mut a, "tour-sec-link")
+                                                                blocks.set_href_safe(mut a, "/docs/")
+                                                            },
+                                                            "Read the docs",
+                                                        )
+                                                        html.a_text(
+                                                            mut ls,
+                                                            fn(mut a) {
+                                                                html.class(mut a, "tour-sec-link")
+                                                                blocks.set_href_safe(mut a, "/gallery/")
+                                                            },
+                                                            "See the gallery",
+                                                        )
+                                                    },
+                                                )
+                                            },
+                                        )
+                                    }
+                                },
+                            )
+                            html.p_text(
+                                mut r,
+                                fn(mut a) {
+                                    html.class(mut a, "tour-ref")
+                                },
+                                tour_reference(data, ch),
+                            )
+                        },
+                    )
+                },
+            )
+        },
+    )
+}

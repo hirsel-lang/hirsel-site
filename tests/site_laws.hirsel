@@ -289,6 +289,43 @@ fn sample_site_data() -> model.SiteData {
             ],
             build: "0123456789ab",
         ),
+        tour: model.TourData(
+            css: "/tour.css?v=0123456789ab",
+            js: "/tour.js?v=0123456789ab",
+            eval_origin: "https://play.hirsel.ai",
+            toolchain: "v0.5.0-pre",
+            revision: "wave3-v1",
+            verified_on: "2026-12-11",
+            chapters: [
+                model.TourChapter(
+                    id: 1u32,
+                    slug: "capabilities",
+                    title: "Pass the timestamp",
+                    prompt: "Return the stamp.",
+                    starter: "pub fn solve(n: u64) -> u64 { n }",
+                    hint: "Pass it in.",
+                    solution: "pub fn solve(n: u64) -> u64 { n }",
+                    solution_card: model.CodeCard(
+                        lang_label: "hirsel",
+                        is_output: false,
+                        has_refusal: false,
+                        lines: list.new(),
+                    ),
+                    input: "1",
+                    expected: "1",
+                    step_limit: 20000u32,
+                    byte_limit: 65536u32,
+                    felt: "",
+                    starter_stage: "compile",
+                    starter_code: "CAP-1",
+                    starter_message: "needs a capability",
+                    starter_line: 2u32,
+                    starter_col: 25u32,
+                    reference_steps: 10u32,
+                    reference_bytes: 64u32,
+                ),
+            ],
+        ),
     )
 }
 
@@ -1016,7 +1053,28 @@ fn law_csp_headers(
             fail("parsed _headers CSP drifted from default_csp()")
         }
     }
-    let mut loaded = fixture(files)
+    // The Tour policy widens connect-src by the play origin and nothing else.
+    let origin = "https://play.hirsel.ai"
+    let want_tour = tour_csp(origin)
+    let mut derived = string.from(string.slice(want_csp, 0u64, option.unwrap(string.find(want_csp, 0u64, CONNECT_SELF))))
+    string.push(mut derived, "connect-src 'self' https://play.hirsel.ai;")
+    let tail_at = option.unwrap(string.find(want_csp, 0u64, CONNECT_SELF)) + string.byte_len(CONNECT_SELF)
+    string.push(mut derived, string.slice(want_csp, tail_at, string.byte_len(want_csp)))
+    if want_tour != derived || want_tour == want_csp {
+        fail("tour_csp is not default_csp() with only the play origin added to connect-src")
+    }
+    // Production _headers also names the Tour policy per route; the server must still send one.
+    let _ = fixture(files)
+    result.unwrap(std.dir.create_dir(files, "tour"))
+    result.unwrap(std.dir.create_dir(files, "tour/1"))
+    put(files, "tour/index.html", "<h1>tour</h1>\n")
+    put(files, "tour/1/index.html", "<h1>chapter</h1>\n")
+    let mut tour_rules = string.from(RULES)
+    string.push(mut tour_rules, "\n/tour/1/\n  Content-Security-Policy: ")
+    string.push(mut tour_rules, want_tour)
+    string.push(mut tour_rules, "\n")
+    put(files, "_headers", tour_rules)
+    let mut loaded = result.unwrap(load(files))
     loaded.data = Some(sample_site_data())
     let (take listener, addr) = result.unwrap(host.listen(n, std.net.localhost(0u16), 8))
     let server = task.spawn(
@@ -1027,6 +1085,20 @@ fn law_csp_headers(
     )
     let mut want_header = string.from("content-security-policy: ")
     string.push(mut want_header, want_csp)
+    let mut want_tour_header = string.from("content-security-policy: ")
+    string.push(mut want_tour_header, want_tour)
+    for path in ["/tour/", "/tour/1/"] {
+        let resp = ask(n, addr, c, "GET", string.from(path))
+        let mut csp_fields = 0u64
+        for f in resp.fields {
+            if string.starts_with(f, "content-security-policy:") {
+                csp_fields += 1
+            }
+        }
+        if resp.status != 200 || csp_fields != 1 || !has(resp, want_tour_header) {
+            fail("Tour page must carry exactly one CSP, the Tour policy")
+        }
+    }
     let mut want_api_header = string.from("content-security-policy: ")
     string.push(mut want_api_header, API_CSP)
     for path in ["/", "/docs/", "/gallery/"] {

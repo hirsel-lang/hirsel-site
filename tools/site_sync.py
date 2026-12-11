@@ -180,6 +180,9 @@ def sitemap_entries(man: Manifest, lastmod: str, content: site_data.Content) -> 
     for page in site_data.PAGES:
         entries.append((f"{ORIGIN}/gallery/{page.slug}/", "monthly", "0.8", lastmod))
     entries.append((f"{ORIGIN}/releases/", "daily", "0.7", lastmod))
+    entries.append((f"{ORIGIN}/tour/", "monthly", "0.85", lastmod))
+    for ch in json.loads(site_data.CURRICULUM.read_text(encoding="utf-8"))["chapters"]:
+        entries.append((f"{ORIGIN}/tour/{ch['id']}/", "monthly", "0.7", lastmod))
     return entries
 
 

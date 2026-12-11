@@ -3,6 +3,27 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-zF0MuxT4pku91fq0DXge0hhuvpAea2b7J2rWNCHzUJ8=' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
 
+# The Tour's HTML pages, and only they, may call its evaluator. Each value is the policy above
+# with connect-src widened to that one origin (src/site.hirsel tour_csp); it replaces the field above.
+/tour/
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-zF0MuxT4pku91fq0DXge0hhuvpAea2b7J2rWNCHzUJ8=' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://play.hirsel.ai; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+/tour/1/
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-zF0MuxT4pku91fq0DXge0hhuvpAea2b7J2rWNCHzUJ8=' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://play.hirsel.ai; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+/tour/2/
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-zF0MuxT4pku91fq0DXge0hhuvpAea2b7J2rWNCHzUJ8=' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://play.hirsel.ai; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+/tour/3/
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-zF0MuxT4pku91fq0DXge0hhuvpAea2b7J2rWNCHzUJ8=' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://play.hirsel.ai; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+/tour/4/
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-zF0MuxT4pku91fq0DXge0hhuvpAea2b7J2rWNCHzUJ8=' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://play.hirsel.ai; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+/tour/5/
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-zF0MuxT4pku91fq0DXge0hhuvpAea2b7J2rWNCHzUJ8=' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://play.hirsel.ai; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+/tour/6/
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-zF0MuxT4pku91fq0DXge0hhuvpAea2b7J2rWNCHzUJ8=' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://play.hirsel.ai; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+/tour/7/
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-zF0MuxT4pku91fq0DXge0hhuvpAea2b7J2rWNCHzUJ8=' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://play.hirsel.ai; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+/tour/8/
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-zF0MuxT4pku91fq0DXge0hhuvpAea2b7J2rWNCHzUJ8=' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://play.hirsel.ai; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+
 /fonts/*
   Cache-Control: public, max-age=2592000, stale-while-revalidate=86400
 
