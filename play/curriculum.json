@@ -1,8 +1,8 @@
 {
-  "toolchain": "v0.5.0-pre",
+  "toolchain": "v0.5.1-pre",
   "revision": "wave3-v1",
   "verified_on": "2026-12-11",
-  "compiler_id": "0f5e5a91f704ee3c05a42554256a71d77bca30f2a528e09905a2daab2dca0916",
+  "compiler_id": "8bf6f0b9cf0f365b36829468254d489bd9660d7741e22227b7327cdeed379150",
   "archive_sha256": "664246f47cfb5ddf109f98ca7a6b991df6b7e8380d909e22a5f0fbe0b523ec5c",
   "chapters": [
     {
@@ -26,7 +26,7 @@
         "col": 25
       },
       "reference": {
-        "steps": 517,
+        "steps": 520,
         "minimum_byte_limit": 3880
       }
     },
@@ -51,7 +51,7 @@
         "col": 21
       },
       "reference": {
-        "steps": 601,
+        "steps": 604,
         "minimum_byte_limit": 3880
       }
     },
@@ -76,7 +76,7 @@
         "col": null
       },
       "reference": {
-        "steps": 517,
+        "steps": 520,
         "minimum_byte_limit": 3880
       }
     },
@@ -101,8 +101,8 @@
         "col": null
       },
       "reference": {
-        "steps": 2686,
-        "minimum_byte_limit": 11976
+        "steps": 2557,
+        "minimum_byte_limit": 12064
       }
     },
     {
@@ -126,8 +126,8 @@
         "col": null
       },
       "reference": {
-        "steps": 2712,
-        "minimum_byte_limit": 12072
+        "steps": 2583,
+        "minimum_byte_limit": 12160
       }
     },
     {
@@ -151,7 +151,7 @@
         "col": null
       },
       "reference": {
-        "steps": 2194,
+        "steps": 2197,
         "minimum_byte_limit": 3880
       }
     },
@@ -176,7 +176,7 @@
         "col": 8
       },
       "reference": {
-        "steps": 519,
+        "steps": 522,
         "minimum_byte_limit": 3880
       }
     },
@@ -201,7 +201,7 @@
         "col": null
       },
       "reference": {
-        "steps": 816,
+        "steps": 819,
         "minimum_byte_limit": 3880
       }
     }

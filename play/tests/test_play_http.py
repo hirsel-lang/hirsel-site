@@ -50,12 +50,14 @@ def evaluate(chapter, code, peer):
     return request("POST", "/eval", payload(chapter, code), POST, peer)
 
 
-def error(result, status, code, *, origin=ORIGIN):
+def error(result, status, code, *, origin=ORIGIN, preflight=False):
     actual, headers, body = result
     assert (actual, body) == (status, {"ok": False, "error": code}), (actual, body)
     assert headers["Cache-Control"] == "no-store"
     assert headers["X-Content-Type-Options"] == "nosniff"
     assert headers["Access-Control-Allow-Origin"] == origin
+    expected_expose = "Retry-After" if origin is not None and not preflight else None
+    assert headers["Access-Control-Expose-Headers"] == expected_expose, headers
     return headers
 
 
@@ -90,6 +92,7 @@ def check_curriculum():
         for key in ("starter", "solution"):
             status, headers, reply = evaluate(ident, chapter[key], peer=10 + ident)
             assert status == 200 and headers["Access-Control-Allow-Origin"] == ORIGIN, (ident, key, status, reply)
+            assert headers["Access-Control-Expose-Headers"] == "Retry-After", (ident, key, headers)
             assert reply["steps_used"] is None and reply["bytes_used"] is None
             assert reply["diagnostics_dropped"] == 0 and reply["duration_ms"] >= 0
             assert reply["engine_receipt"] == {
@@ -111,16 +114,19 @@ def check_curriculum():
 
 
 def check_admission(pid):
-    assert request("GET", "/health")[::2] == (200, HEALTH)
+    health_status, health_headers, health_body = request("GET", "/health")
+    assert (health_status, health_body) == (200, HEALTH)
+    assert health_headers["Access-Control-Expose-Headers"] is None
     status, headers, body = request("OPTIONS", "/eval", headers=PREFLIGHT)
     assert status == 204 and body is None and headers["Access-Control-Allow-Origin"] == ORIGIN
+    assert headers["Access-Control-Expose-Headers"] is None
     assert set(headers["Vary"].split(", ")) == {"Origin", "Access-Control-Request-Method", "Access-Control-Request-Headers"}
     assert headers["Access-Control-Max-Age"] == "600"
     assert request("OPTIONS", "/eval", headers=PREFLIGHT | {"Origin": "http://127.0.0.1:8000"})[0] == 204
     denied = request("OPTIONS", "/eval", headers=PREFLIGHT | {"Origin": "https://hirsel.ai.evil.invalid"})
-    error(denied, 403, "origin_denied", origin=None)
+    error(denied, 403, "origin_denied", origin=None, preflight=True)
     error(request("OPTIONS", "/eval", headers=PREFLIGHT | {"Access-Control-Request-Headers": "Content-Type, X-Test"}),
-          403, "preflight_denied")
+          403, "preflight_denied", preflight=True)
     error(request("POST", "/eval", b"{", POST, 30), 400, "bad_json")
     error(request("POST", "/eval", b'{"chapter":1,"code":"x","c\\u006fde":"y"}', POST, 30), 400, "bad_json")
     error(request("POST", "/eval", b'{"chapter":1.0,"code":"x"}', POST, 30), 422, "invalid_chapter")
@@ -142,6 +148,7 @@ def check_admission(pid):
         error(request("POST", "/eval", b"{", headers, 33), 400, "bad_json")
     headers = error(request("POST", "/eval", b"{", POST | {"Fly-Client-IP": "192.0.2.99"}, 33),
                     429, "rate_limited")
+    assert headers["Access-Control-Expose-Headers"] == "Retry-After"
     assert 1 <= int(headers["Retry-After"]) <= 5
     with socket.create_connection((HOST, PORT)) as sock:
         sock.sendall(b"POST /eval HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: 4\r\n\r\n{")

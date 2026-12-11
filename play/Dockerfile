@@ -3,10 +3,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /download
 RUN set -eu; \
-    base="https://github.com/hirsel-lang/hirsel/releases/download/v0.5.0-pre"; \
-    archive="hirsel-v0.5.0-pre-x86_64-unknown-linux-gnu.tar.gz"; \
+    base="https://github.com/hirsel-lang/hirsel/releases/download/v0.5.1-pre"; \
+    archive="hirsel-v0.5.1-pre-x86_64-unknown-linux-gnu.tar.gz"; \
     curl --proto '=https' --tlsv1.2 --retry 3 -fsSLO "$base/$archive"; \
-    echo "eda627f13d9bb66ce0e5259860417d7ba98df698ef327561aa5d0654db89bfeb  $archive" | sha256sum -c -; \
+    echo "daf78a2eb74c90d255b58dfbf0cb1f1761d00c62d6f5cd25438d67de869bc164  $archive" | sha256sum -c -; \
     mkdir /opt/hirsel; \
     tar -xzf "$archive" -C /opt/hirsel; \
     test -x /opt/hirsel/hirsel

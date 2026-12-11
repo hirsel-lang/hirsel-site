@@ -354,6 +354,9 @@ fn send(
     }
     if let Some(value) = origin {
         list.append(mut head, string.as_bytes("Access-Control-Allow-Origin: \(value)\r\n"))
+        if !preflight {
+            list.append(mut head, b"Access-Control-Expose-Headers: Retry-After\r\n")
+        }
     }
     if preflight {
         list.append(mut head, b"Vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers\r\n")
