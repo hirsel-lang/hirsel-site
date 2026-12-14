@@ -63,7 +63,7 @@ Video and audio codecs are a separate layer. The AV1, Opus, and H.264 bindings i
 
 ## Tested over a simulated network
 
-Each protocol endpoint is a sans-IO state machine driven by its own task over [`std.sim.udp`](/docs/testing-and-simulation/#deterministic-simulation-stdsim). A seed fixes packet ordering and drops, so a failing run replays step for step. The DTLS invariant tests (laws) add an on-path attacker: for every honest datagram, the receiving task also injects field-mutated copies of both the current packet and an earlier one.[^sim]
+Each protocol endpoint is a sans-IO state machine driven by its own task over [`std.sim.udp`](/docs/testing-and-simulation/#deterministic-simulation-hirsel-test---sim-stdsim). A seed fixes packet ordering and drops, so a failing run replays step for step. The DTLS invariant tests (laws) add an on-path attacker: for every honest datagram, the receiving task also injects field-mutated copies of both the current packet and an earlier one.[^sim]
 
 [^sim]: From `dtls/vopr_laws.hirsel` and `rtp/net_laws.hirsel` in the repository. QUIC's path, amplification and recovery laws use the same simulated network.
 

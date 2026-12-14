@@ -261,7 +261,7 @@ fn project(
 
 fn nullable(mut out: String, n: Option[u64]) {
     match n {
-        Some(value) => string.push_u64(mut out, value),
+        Some(value) => string.push(mut out, "\(value)"),
         None => string.push(mut out, "null"),
     }
 }

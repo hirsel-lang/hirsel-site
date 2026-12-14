@@ -1,15 +1,34 @@
-FROM debian:bookworm-slim AS build
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl gcc libc6-dev python3 \
+# syntax=docker/dockerfile:1.7
+
+ARG HIRSEL_VERSION=0.5.2-pre
+ARG HIRSEL_ARCHIVE_SHA256=3bdfd6aced7f121c259199efb7ca9ed4bca1fdc0d4c52568e412e76272d48103
+
+FROM debian:bookworm-slim AS toolchain-download
+ARG HIRSEL_VERSION
+ARG HIRSEL_ARCHIVE_SHA256
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /download
 RUN set -eu; \
-    base="https://github.com/hirsel-lang/hirsel/releases/download/v0.5.1-pre"; \
-    archive="hirsel-v0.5.1-pre-x86_64-unknown-linux-gnu.tar.gz"; \
+    base="https://github.com/hirsel-lang/hirsel/releases/download/v${HIRSEL_VERSION}"; \
+    archive="hirsel-v${HIRSEL_VERSION}-x86_64-unknown-linux-gnu.tar.gz"; \
+    curl --proto '=https' --tlsv1.2 --retry 3 -fsSLO "$base/SHA256SUMS"; \
     curl --proto '=https' --tlsv1.2 --retry 3 -fsSLO "$base/$archive"; \
-    echo "daf78a2eb74c90d255b58dfbf0cb1f1761d00c62d6f5cd25438d67de869bc164  $archive" | sha256sum -c -; \
-    mkdir /opt/hirsel; \
+    grep " $archive\$" SHA256SUMS | sha256sum -c -; \
+    echo "${HIRSEL_ARCHIVE_SHA256}  ${archive}" | sha256sum -c -; \
+    mkdir -p /opt/hirsel; \
     tar -xzf "$archive" -C /opt/hirsel; \
     test -x /opt/hirsel/hirsel
+
+# Replaced wholesale by `--build-context hirsel-toolchain=DIR`.
+FROM scratch AS hirsel-toolchain
+COPY --from=toolchain-download /opt/hirsel/ /
+
+FROM debian:bookworm-slim AS build
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev python3 \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=hirsel-toolchain / /opt/hirsel/
+RUN test -x /opt/hirsel/hirsel
 WORKDIR /build
 COPY hirsel.hcfg curriculum.json build.sh ./
 COPY lesson/ lesson/

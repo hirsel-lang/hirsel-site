@@ -964,7 +964,7 @@ fn law_xray(files: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> Result[(
     let probe = ask(n, addr, c, "GET", "/_xray/probe")
     let probe_text = result.unwrap(string.from_utf8(std.http.copy_bytes(probe.body)))
     let mut steps_attr = string.from("data-steps=\"")
-    string.push_u64(mut steps_attr, fence_steps)
+    string.push(mut steps_attr, "\(fence_steps)")
     string.push(mut steps_attr, "\"")
     if probe.status != 200
         || !has(probe, "content-type: text/event-stream")
@@ -1170,7 +1170,7 @@ fn law_live_release(
                 mut issue,
                 ": release must use the live tag and its exact host set, status ",
             )
-            string.push_u64(mut issue, int.widen(reply.status))
+            string.push(mut issue, "\(reply.status)")
             if string.contains(markup, "No verified release is available") {
                 string.push(mut issue, ", rendered as unavailable")
             }

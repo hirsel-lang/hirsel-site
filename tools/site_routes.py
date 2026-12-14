@@ -349,6 +349,18 @@ def github_url(ref: str, path: str, frag: str = "") -> str:
     return f"{GITHUB_REPO}/{kind}/{ref}/{path}{frag}"
 
 
+FRAGMENT_ALIASES = {
+    "#deterministic-simulation-stdsim": "#deterministic-simulation-hirsel-test---sim-stdsim",
+    "#the-dev-supervisor": "#the-dev-loop",
+    "#pack-14-typed-loader-and-code-slots": "#pack-14-loading-and-calling-an-entry",
+    "#pack-15-resident-switch": "#pack-15-the-typed-export-adapter",
+    "#flt-4-placement-and-drain": "#flt-4-scoped-takeover-barrier-membership-routing-and-drain",
+    "#flt-6-place-data-transport": "#flt-6-code-trust-revocation-clearance-transport-and-bucket-boundaries",
+    "#net-16-udp-groups": "#net-16-udp-sockets-and-batches",
+    "#cap-7-monotonic-narrowing": "#cap-7-attenuation",
+}
+
+
 def resolve_doc_link(man: Manifest, source_path: str, href: str, *, absolute: bool = False,
                      origin: str = "hirsel") -> str:
     """Resolve `href` as written in `source_path` (a repo path).
@@ -359,10 +371,12 @@ def resolve_doc_link(man: Manifest, source_path: str, href: str, *, absolute: bo
     pass through, except hirsel.ai alternates and GitHub links to manifest sources, which
     resolve like relative links.
     """
-    if not href or href.startswith("#"):
+    if not href:
         return href
+    if href.startswith("#"):
+        return FRAGMENT_ALIASES.get(href, href)
     base, hash_sep, frag_text = href.partition("#")
-    frag = f"#{frag_text}" if hash_sep else ""
+    frag = FRAGMENT_ALIASES.get(f"#{frag_text}", f"#{frag_text}") if hash_sep else ""
     target: str | None = None
     if gh := GITHUB_FILE_RE.match(href):
         if man.by_source(gh.group(1)) is None:

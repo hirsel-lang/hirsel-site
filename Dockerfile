@@ -5,7 +5,8 @@
 # time instead of committing prebuilt .wasm binaries.
 
 # The GitHub toolchain pin can advance independently of both the hosted bootstrap and the docs ref.
-ARG HIRSEL_VERSION=0.5.1-pre
+ARG HIRSEL_VERSION=0.5.2-pre
+ARG HIRSEL_ARCHIVE_SHA256=3bdfd6aced7f121c259199efb7ca9ed4bca1fdc0d4c52568e412e76272d48103
 ARG HIRSEL_DOCS_REF=main
 ARG HIRSEL_DOCS_SHA=""
 # The hirsel-site commit, shown on the footer's "Inspect this server" card.
@@ -22,6 +23,7 @@ RUN python3 release_channels.py fetch-installer "$(cat bootstrap-tag)" install.s
 # ---- The Hirsel toolchain, from its GitHub release -------------------------------------
 FROM debian:bookworm-slim AS toolchain-download
 ARG HIRSEL_VERSION
+ARG HIRSEL_ARCHIVE_SHA256
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /download
@@ -31,6 +33,7 @@ RUN set -eu; \
     curl --proto '=https' --tlsv1.2 --retry 3 -fsSLO "$base/SHA256SUMS"; \
     curl --proto '=https' --tlsv1.2 --retry 3 -fsSLO "$base/$archive"; \
     grep " $archive\$" SHA256SUMS | sha256sum -c -; \
+    echo "${HIRSEL_ARCHIVE_SHA256}  ${archive}" | sha256sum -c -; \
     mkdir -p /opt/hirsel; \
     tar -xzf "$archive" -C /opt/hirsel; \
     test -x /opt/hirsel/hirsel
@@ -83,7 +86,7 @@ COPY src/ src/
 COPY tests/ tests/
 RUN hirsel test --locked --rerun -j 2 \
     && mkdir -p /out \
-    && hirsel build --release -o /out/hirsel-site
+    && hirsel build --locked --release -o /out/hirsel-site
 # The examples the homepage quotes: the hero packages its Verification Loop timings were
 # measured on (check and test both, and re-run the Decimal audit against the saved output the page
 # quotes, all but the registry's log-status line), and the stage's home-stage package, whose

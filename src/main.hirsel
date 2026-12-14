@@ -95,14 +95,14 @@ pub fn main(
         Ok(take pair) => take pair,
         Error(_) => {
             let mut line = string.from("cannot listen on port ")
-            string.push_u64(mut line, int.widen(cfg.port))
+            string.push(mut line, "\(cfg.port)")
             return quit(errors, line)
         },
     }
     let mut line = string.from("serving ")
-    string.push_u64(mut line, map.len(loaded.files))
+    string.push(mut line, "\(map.len(loaded.files))")
     string.push(mut line, " files on 0.0.0.0:")
-    string.push_u64(mut line, int.widen(addr.port))
+    string.push(mut line, "\(addr.port)")
     match cfg.storage {
         Tigris(bucket, endpoint) => {
             string.push(mut line, ", storage: Tigris bucket ")

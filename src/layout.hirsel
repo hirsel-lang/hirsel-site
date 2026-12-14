@@ -577,9 +577,9 @@ fn render_xray(mut h: html.Writer, x: model.Xray) {
                 "●",
             )
             let mut line = string.from(" served by hirsel · ")
-            string.push_u64(mut line, list.len(x.grants))
+            string.push(mut line, "\(list.len(x.grants))")
             string.push(mut line, " grants · ")
-            string.push_u64(mut line, int.widen(x.outbound))
+            string.push(mut line, "\(x.outbound)")
             string.push(mut line, " outbound net · inspect ↗")
             html.text(mut b, line)
         },

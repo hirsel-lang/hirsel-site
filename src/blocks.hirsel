@@ -563,7 +563,7 @@ pub fn render_proof(mut h: html.Writer, proof: model.ProofStrip) {
     }
     let numbered = list.len(proof.sources) > 1
     let mut cls = string.from("proof n")
-    string.push_u64(mut cls, n)
+    string.push(mut cls, "\(n)")
     html.dl(
         mut h,
         fn(mut a) {

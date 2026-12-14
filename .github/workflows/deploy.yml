@@ -12,26 +12,32 @@ concurrency:
   group: site-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
-  # The site's toolchain (Dockerfile HIRSEL_VERSION) and latest Hirsel docs ref.
-  HIRSEL_RELEASE: v0.5.1-pre
+  # Single aligned published toolchain pin for both hirsel-site and hirsel-play.
+  HIRSEL_RELEASE: v0.5.2-pre
+  HIRSEL_RELEASE_SHA256: 3bdfd6aced7f121c259199efb7ca9ed4bca1fdc0d4c52568e412e76272d48103
   HIRSEL_DOCS_REF: main
 jobs:
-  test:
+  build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
+    outputs:
+      site_image: ${{ steps.images.outputs.site_image }}
+      play_image: ${{ steps.images.outputs.play_image }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Set up Hirsel v0.5.1-pre
+      - name: Set up Hirsel v0.5.2-pre
         run: |
           set -euo pipefail
           base="https://github.com/hirsel-lang/hirsel/releases/download/${HIRSEL_RELEASE}"
           archive="hirsel-${HIRSEL_RELEASE}-x86_64-unknown-linux-gnu.tar.gz"
           download=$(mktemp -d "$RUNNER_TEMP/hirsel-download.XXXXXXXX")
           trap 'rm -rf "$download"' EXIT
+          curl --proto '=https' --tlsv1.2 --retry 3 --retry-all-errors -fsSL "$base/SHA256SUMS" -o "$download/SHA256SUMS"
           curl --proto '=https' --tlsv1.2 --retry 3 --retry-all-errors -fsSL "$base/$archive" -o "$download/$archive"
-          echo "daf78a2eb74c90d255b58dfbf0cb1f1761d00c62d6f5cd25438d67de869bc164  $download/$archive" | sha256sum --check --strict
+          (cd "$download" && grep " ${archive}\$" SHA256SUMS | sha256sum --check --strict)
+          echo "${HIRSEL_RELEASE_SHA256}  $download/$archive" | sha256sum --check --strict
           root=$(mktemp -d "$RUNNER_TEMP/hirsel-release.XXXXXXXX")
           tar -xzf "$download/$archive" -C "$root"
           "$root/hirsel" --version | sed -n '1p'
@@ -115,14 +121,15 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends python3-cryptography
+          sudo apt-get install -y --no-install-recommends python3-cryptography zstd
           /usr/bin/python3 -m unittest tests/test_live_catalog.py tests/test_install_matrix.py
+          python3 tools/docs_edition.py guard
           pip3 install --break-system-packages --no-cache-dir 'tree-sitter==0.25.2'
-          git clone --quiet --depth 1 --branch "$HIRSEL_DOCS_REF" https://github.com/hirsel-lang/hirsel "$RUNNER_TEMP/hirsel"
+          git clone --quiet --depth 1 --branch "$HIRSEL_DOCS_REF" https://github.com/hirsel-lang/hirsel "$RUNNER_TEMP/hirsel-docs"
           python3 tools/release_channels.py fetch-installer "$(cat releases/bootstrap-tag)" "$RUNNER_TEMP/install.sh"
           sh -n "$RUNNER_TEMP/install.sh"
           # build_site.py runs `site_checks.py --check` first and `site_checks.py --check-built` last.
-          python3 tools/build_site.py --release-tag "$HIRSEL_DOCS_REF" --hirsel-repo "$RUNNER_TEMP/hirsel" \
+          python3 tools/build_site.py --release-tag "$HIRSEL_DOCS_REF" --hirsel-repo "$RUNNER_TEMP/hirsel-docs" \
             --hirsel "$(command -v hirsel)" --installer "$RUNNER_TEMP/install.sh" --out "$RUNNER_TEMP/_site"
       - name: Run both gallery workers against the built Wasm
         run: node tools/gallery_worker_check.mjs --site "$RUNNER_TEMP/_site"
@@ -131,11 +138,47 @@ jobs:
           set -euo pipefail
           hirsel build --locked --release -o "$RUNNER_TEMP/hirsel-site"
           python3 tools/boot_smoke.py --binary "$RUNNER_TEMP/hirsel-site" --site "$RUNNER_TEMP/_site"
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build tested site and Tour images locally with verified toolchain
+        id: images
+        run: |
+          set -euo pipefail
+          DOCS_SHA=$(git ls-remote https://github.com/hirsel-lang/hirsel "refs/heads/$HIRSEL_DOCS_REF" | awk 'NR==1 {print $1}')
+          test -n "$DOCS_SHA"
+          TAG="rel-${HIRSEL_RELEASE}-${GITHUB_SHA:0:7}"
+          SITE_IMAGE="registry.fly.io/hirsel-site:${TAG}"
+          PLAY_IMAGE="registry.fly.io/hirsel-play:${TAG}"
+          docker buildx build \
+            --platform linux/amd64 \
+            --build-context "hirsel-toolchain=${HIRSEL_HOME}" \
+            --build-arg HIRSEL_DOCS_REF="$HIRSEL_DOCS_REF" \
+            --build-arg HIRSEL_DOCS_SHA="$DOCS_SHA" \
+            --build-arg SITE_SHA="$GITHUB_SHA" \
+            -t "$SITE_IMAGE" --load .
+          docker buildx build \
+            --platform linux/amd64 \
+            --build-context "hirsel-toolchain=${HIRSEL_HOME}" \
+            -t "$PLAY_IMAGE" --load play
+          mkdir -p "$RUNNER_TEMP/images"
+          if [[ "${{ github.event_name }}" != "pull_request" && "${{ github.ref }}" == "refs/heads/main" ]]; then
+            docker save "$SITE_IMAGE" | zstd -q -T0 -o "$RUNNER_TEMP/images/hirsel-site.tar.zst"
+            docker save "$PLAY_IMAGE" | zstd -q -T0 -o "$RUNNER_TEMP/images/hirsel-play.tar.zst"
+          fi
+          printf 'site_image=%s\nplay_image=%s\n' "$SITE_IMAGE" "$PLAY_IMAGE" >> "$GITHUB_OUTPUT"
+      - name: Upload tested images for trusted deploy job
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tested-images
+          path: ${{ runner.temp }}/images/*.tar.zst
+          retention-days: 1
 
   deploy:
-    needs: test
-    runs-on: ubuntu-latest
+    needs: build
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     concurrency:
       group: deploy
       cancel-in-progress: false
@@ -144,21 +187,63 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: superfly/flyctl-actions/setup-flyctl@v1
-      - name: Build, deploy and verify the site
-        env:
-          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      - name: Download tested images
+        uses: actions/download-artifact@v4
+        with:
+          name: tested-images
+          path: ${{ runner.temp }}/images
+      - name: Install post-deploy verification dependencies
         run: |
           set -euo pipefail
-          python3 tools/docs_edition.py guard
-          DOCS_SHA=$(git ls-remote https://github.com/hirsel-lang/hirsel "refs/heads/$HIRSEL_DOCS_REF" | awk 'NR==1 {print $1}')
-          test -n "$DOCS_SHA"
-          flyctl deploy --remote-only --strategy bluegreen \
-            --build-arg HIRSEL_DOCS_REF="$HIRSEL_DOCS_REF" \
-            --build-arg HIRSEL_DOCS_SHA="$DOCS_SHA" \
-            --build-arg SITE_SHA="$GITHUB_SHA"
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends python3-cryptography
+          sudo apt-get install -y --no-install-recommends python3-cryptography zstd
+      - name: Set up flyctl
+        uses: superfly/flyctl-actions/setup-flyctl@v1
+      - name: Deploy and verify hirsel-site and hirsel-play from tested images
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          SITE_IMAGE: ${{ needs.build.outputs.site_image }}
+          PLAY_IMAGE: ${{ needs.build.outputs.play_image }}
+        run: |
+          set -euo pipefail
+          zstd -dc "$RUNNER_TEMP/images/hirsel-site.tar.zst" | docker load
+          zstd -dc "$RUNNER_TEMP/images/hirsel-play.tar.zst" | docker load
+          flyctl auth docker
+          docker push "$SITE_IMAGE"
+          flyctl deploy -c fly.toml --image "$SITE_IMAGE" --strategy rolling --smoke-checks
           /usr/bin/python3 tools/release_channels.py verify-live "$(cat releases/bootstrap-tag)"
           /usr/bin/python3 tools/smoke_site.py
           python3 tools/docs_edition.py verify
+          docker push "$PLAY_IMAGE"
+          flyctl deploy -c play/fly.toml --image "$PLAY_IMAGE" --strategy rolling --smoke-checks
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+
+          curriculum = json.loads(Path("play/curriculum.json").read_text())
+          ch = curriculum["chapters"][0]
+          with urlopen("https://play.hirsel.ai/health", timeout=30) as resp:
+              assert resp.status == 200, resp.status
+              body = json.loads(resp.read(4096))
+              assert body == {
+                  "ok": True,
+                  "toolchain": curriculum["toolchain"],
+                  "curriculum": curriculum["revision"],
+              }, body
+          req = Request(
+              "https://play.hirsel.ai/eval",
+              data=json.dumps({"chapter": ch["id"], "code": ch["solution"]}).encode(),
+              headers={
+                  "Content-Type": "application/json; charset=utf-8",
+                  "Origin": "https://hirsel.ai",
+              },
+              method="POST",
+          )
+          with urlopen(req, timeout=30) as resp:
+              assert resp.status == 200, resp.status
+              body = json.loads(resp.read(8192))
+              assert body.get("ok") is True and body.get("stage") == "pass", body
+              assert body.get("output") == str(ch["expected_output"]) and body.get("diagnostics") == [], body
+              assert body.get("engine_receipt", {}).get("toolchain") == curriculum["toolchain"], body
+          PY

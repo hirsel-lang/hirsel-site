@@ -76,7 +76,7 @@ The invariant tests (package laws) run without a real socket:
 - RFC 7541 Appendix C, transcribed verbatim.
 - A twin of h2spec's 147 cases at `af83a65f` driven straight into `engine`, plus fragmentation invariance across that corpus.
 - A [`std.model`](/docs/testing-and-simulation/#built-in-model-checking-stdmodel) reference of the RFC 9113 §5.1 stream state machine, paired with shadow accounting of flow control in both directions.
-- `conn` over [`std.sim`](/docs/testing-and-simulation/#deterministic-simulation-stdsim) sockets: a missed SETTINGS ACK closes at exactly 10 s, and a peer that stops reading while a handler writes 8 MiB is calmed inside the session's byte cap.
+- `conn` over [`std.sim`](/docs/testing-and-simulation/#deterministic-simulation-hirsel-test---sim-stdsim) sockets: a missed SETTINGS ACK closes at exactly 10 s, and a peer that stops reading while a handler writes 8 MiB is calmed inside the session's byte cap.
 
 After the simulated suite passes, `tools/interop` drives real external tools over live sockets: strict h2spec at `af83a65f` (all 147 cases) on `serve` over TLS and cleartext, h2load at 2,000 requests across 10 connections of 10 streams each on both transports, and the `h2` client speaking to `nghttpd` over cleartext and TLS.[^interop]
 

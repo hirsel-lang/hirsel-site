@@ -202,7 +202,7 @@ pub fn parse_rules(source: String) -> Result[List[Rule], String] {
 
 fn problem(line: u64, what: String) -> String {
     let mut message = string.from("_headers line ")
-    string.push_u64(mut message, line)
+    string.push(mut message, "\(line)")
     string.push(mut message, ": ")
     string.push(mut message, what)
     message
@@ -362,7 +362,7 @@ fn prerender_all(mut files: Map[String, Asset], data: model.SiteData) -> Result[
     insert_html(mut files, "tour/index.html", replace(mut buf, list.with_capacity(32768)))
     for pos in 0u64 .. list.len(data.tour.chapters) {
         let mut key = string.from("tour/")
-        string.push_u64(mut key, int.widen(data.tour.chapters[pos].id))
+        string.push(mut key, "\(data.tour.chapters[pos].id)")
         string.push(mut key, "/index.html")
         if let Error(_) = pages.render_tour_chapter(mut buf, data, pos) {
             return Error(failed("failed to render", key))
@@ -878,7 +878,7 @@ fn catalog_body(catalog: Option[CatalogConnection], target: String) -> Option[By
         return None
     }
     let mut authority = string.from("127.0.0.1:")
-    string.push_u64(mut authority, int.widen(connection.port))
+    string.push(mut authority, "\(connection.port)")
     let catalog_request = std.http_client.Request(
         method: "GET",
         target: string.from(target),

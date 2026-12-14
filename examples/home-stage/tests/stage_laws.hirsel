@@ -20,6 +20,17 @@ fn read_segment(d: Dir, seg: String, end_file: String) -> Bytes waits {
     clone(list.slice(raw, 0, end_pos))
 }
 
+// Read a single-frame committed Directory journal segment using its own native record headers.
+fn read_committed_single_frame(d: Dir, seg: String) -> Bytes waits {
+    let raw = read_image(d, seg)
+    let header_end = 16u64 + store.format.read_le(raw, 4, 4)
+    assert(header_end == 72u64)
+    let frame_len = 16u64 + store.format.read_le(raw, header_end + 4, 4)
+    let end_pos = header_end + frame_len
+    assert(end_pos <= list.len(raw))
+    clone(list.slice(raw, 0, end_pos))
+}
+
 fn naive_post(mut db: store.Db, t: place.Tables, take input: place.Post) -> Result[place.Receipt, store.Error] waits {
     let res = store.run(
         mut db,
@@ -90,8 +101,8 @@ fn count_postings(db: store.Db, t: place.Tables, expected: place.Post) -> Result
 fn header_only_end(tasks: Tasks, clock: Clock, take base_disk: std.sim.fs.Fs, end_name: String) -> Bytes waits {
     let (d, server) = sim_disk.mount(tasks, clock, take base_disk)
     let (take opened, _tables) = result.unwrap(open_book(tasks, d, clock, Open))
-    result.unwrap(store.close(take opened))
     let raw = read_image(d, end_name)
+    result.unwrap(store.close(take opened))
     drop(take d)
     let _ = result.unwrap(task.join(take server))
     take raw
@@ -102,41 +113,41 @@ fn hirsel_power_cut_at_seed_42(tasks: Tasks) -> Result[(), store.Error] waits {
     let p = browser.payment()
     let (clock, _hand) = provide.clock(0u64, 1000u64)
 
-    // 1. Capture native Directory segments (j-2 funded, j-3 atomic post_frame, j-3.end) dynamically.
+    // 1. Capture native Directory segments (j-1 funded, j-2 atomic post_frame, j-2.end) dynamically.
     let (d0, disk0) = sim_disk.mount(tasks, clock, std.sim.fs.new())
     let (take db0, t0) = open_book(tasks, d0, clock, Migrate)?
     let mut db0 = take db0
     fund_accounts(mut db0, t0)?
-    store.close(take db0)?
-    let native_funded = read_segment(d0, "j-2", "j-2.end")
+    store.park(take db0)?
+    let native_funded = read_segment(d0, "j-1", "j-1.end")
     drop(take d0)
     let funded_img = result.unwrap(task.join(take disk0))
 
-    let end_j3 = header_only_end(tasks, clock, clone(funded_img), "j-3.end")
+    let end_j2 = header_only_end(tasks, clock, clone(funded_img), "j-2.end")
 
     let (d1, disk1) = sim_disk.mount(tasks, clock, clone(funded_img))
     let (take db1, t1) = open_book(tasks, d1, clock, Open)?
     let mut db1 = take db1
     let Ok(native_first) = post_payment(mut db1, t1, clone(p))? else { fail("post refused") }
+    let native_post = read_committed_single_frame(d1, "j-2")
     store.close(take db1)?
-    let native_post = read_segment(d1, "j-3", "j-3.end")
     drop(take d1)
     let _ = result.unwrap(task.join(take disk1))
 
     // Verify byte-for-byte parity between Wasm journal encoder and native Directory Store.
     let mut rows = journal.open_empty()
-    let wasm_funded = journal.fund_frame(rows, 2u64, 72u64)
+    let wasm_funded = journal.fund_frame(rows, 1u64, 0u64)
     assert(wasm_funded == native_funded)
     assert(journal.apply(mut rows, wasm_funded))
-    let wasm_post = journal.post_frame(rows, false, clone(p), 3u64, list.len(wasm_funded))
+    let wasm_post = journal.post_frame(rows, false, clone(p), 2u64, list.len(wasm_funded))
     assert(wasm_post == native_post)
 
-    // 2. Cut power mid-write of Hirsel's actual post_frame (j-3) at seed 42.
+    // 2. Cut power mid-write of Hirsel's actual post_frame (j-2) at seed 42.
     let size: u32 = int.narrow(list.len(native_post) - 72)
     let cut = browser.cut_byte(42u32, size)
     let (d2, disk2) = sim_disk.mount(tasks, clock, take funded_img)
-    write_image(d2, "j-3", list.slice(native_post, 0, 72 + int.widen(cut)))
-    write_image(d2, "j-3.end", end_j3)
+    write_image(d2, "j-2", list.slice(native_post, 0, 72 + int.widen(cut)))
+    write_image(d2, "j-2.end", end_j2)
     let torn = sim_disk.power_cut(take d2, take disk2, 42u64)
 
     // 3. Reopen: torn post_frame is discarded cleanly -> 0 postings, balances 1000/500 conserved.
@@ -171,13 +182,13 @@ fn naive_power_cut_at_seed_42(tasks: Tasks) -> Result[(), store.Error] waits {
     let p = browser.payment()
     let (clock, _hand) = provide.clock(0u64, 1000u64)
 
-    // 1. Capture native Directory segments: j-2 funded, j-3 transfer-only, j-4 separate receipt.
+    // 1. Capture native Directory segments: j-1 funded, j-2 transfer-only, j-4 separate receipt.
     let (d0, disk0) = sim_disk.mount(tasks, clock, std.sim.fs.new())
     let (take db0, t0) = open_book(tasks, d0, clock, Migrate)?
     let mut db0 = take db0
     fund_accounts(mut db0, t0)?
-    store.close(take db0)?
-    let native_funded = read_segment(d0, "j-2", "j-2.end")
+    store.park(take db0)?
+    let native_funded = read_segment(d0, "j-1", "j-1.end")
     drop(take d0)
     let funded_img = result.unwrap(task.join(take disk0))
 
@@ -185,8 +196,8 @@ fn naive_power_cut_at_seed_42(tasks: Tasks) -> Result[(), store.Error] waits {
     let (take db1, t1) = open_book(tasks, d1, clock, Open)?
     let mut db1 = take db1
     let original = naive_post(mut db1, t1, clone(p))?
+    let native_post = read_committed_single_frame(d1, "j-2")
     store.close(take db1)?
-    let native_post = read_segment(d1, "j-3", "j-3.end")
     drop(take d1)
     let posted_img = result.unwrap(task.join(take disk1))
 
@@ -196,20 +207,20 @@ fn naive_power_cut_at_seed_42(tasks: Tasks) -> Result[(), store.Error] waits {
     let (take db2, t2) = open_book(tasks, d2, clock, Open)?
     let mut db2 = take db2
     naive_receipt(mut db2, t2, clone(original))?
+    let native_receipt = read_committed_single_frame(d2, "j-4")
     store.close(take db2)?
-    let native_receipt = read_segment(d2, "j-4", "j-4.end")
     drop(take d2)
     let _ = result.unwrap(task.join(take disk2))
 
     // Verify byte-for-byte parity between Wasm journal encoder and native Directory Store.
     let mut rows = journal.open_empty()
-    let wasm_funded = journal.fund_frame(rows, 2u64, 72u64)
+    let wasm_funded = journal.fund_frame(rows, 1u64, 0u64)
     assert(wasm_funded == native_funded)
     assert(journal.apply(mut rows, wasm_funded))
-    let wasm_post = journal.post_frame(rows, true, clone(p), 3u64, list.len(wasm_funded))
+    let wasm_post = journal.post_frame(rows, true, clone(p), 2u64, list.len(wasm_funded))
     assert(wasm_post == native_post)
     assert(journal.apply(mut rows, wasm_post))
-    let wasm_receipt = journal.receipt_frame(rows, clone(original), 4u64, list.len(wasm_post))
+    let wasm_receipt = journal.receipt_frame(rows, clone(original), 4u64, 72u64)
     assert(wasm_receipt == native_receipt)
 
     // 2. Cut power mid-write of the separate receipt frame (j-4) at seed 42.

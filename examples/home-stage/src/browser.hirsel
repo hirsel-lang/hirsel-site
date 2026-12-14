@@ -55,13 +55,13 @@ pub fn cut_byte(seed: u32, frame_bytes: u32) -> u32 {
 pub fn open(seed: u32, naive: bool, complete: bool) -> Session {
     let p = payment()
     let mut live = journal.open_empty()
-    let funded = journal.fund_frame(live, 2u64, 72u64)
+    let funded = journal.fund_frame(live, 1u64, 0u64)
     assert(journal.apply(mut live, funded))
 
     if !naive {
         // Hirsel: single atomic frame (accounts + posting + receipt + expiry).
         // Cut power right inside post_frame itself — zero phantom frames.
-        let posted = journal.post_frame(live, false, p, 3u64, list.len(funded))
+        let posted = journal.post_frame(live, false, p, 2u64, list.len(funded))
         let frame_bytes: u32 = int.narrow(list.len(posted) - 72)
         let frame_offset = if complete { frame_bytes } else { cut_byte(seed, frame_bytes) }
         let segment_offset = 72u32 + frame_offset
@@ -77,7 +77,7 @@ pub fn open(seed: u32, naive: bool, complete: bool) -> Session {
                 // Torn post_frame rejected cleanly (0 postings, 1000/500 conserved); retry commits.
                 assert(journal.posting_count(rows) == 0u64)
                 assert(journal.balance(rows, 1u32) == 1000u64 && journal.balance(rows, 2u32) == 500u64)
-                let next = journal.post_frame(rows, false, p, 4u64, 72u64)
+                let next = journal.post_frame(rows, false, p, 3u64, 72u64)
                 assert(journal.apply(mut rows, next))
                 option.unwrap(journal.lookup(rows, p.request))
             },
@@ -95,10 +95,10 @@ pub fn open(seed: u32, naive: bool, complete: bool) -> Session {
 
     // Naive: frame 1 commits transfer without receipt; frame 2 writes receipt separately.
     // Power cuts mid-frame-2 -> retry misses receipt, double-posts, and breaks balances.
-    let posted = journal.post_frame(live, true, p, 3u64, list.len(funded))
+    let posted = journal.post_frame(live, true, p, 2u64, list.len(funded))
     assert(journal.apply(mut live, posted))
     let original = journal.posting_receipt(live, 0u64)
-    let flush = journal.receipt_frame(live, original, 4u64, list.len(posted))
+    let flush = journal.receipt_frame(live, original, 4u64, 72u64)
     let frame_bytes: u32 = int.narrow(list.len(flush) - 72)
     let frame_offset = if complete { frame_bytes } else { cut_byte(seed, frame_bytes) }
     let segment_offset = 72u32 + frame_offset

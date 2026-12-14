@@ -35,7 +35,7 @@ fn push_two_digits(mut out: String, n: u32) {
     if n < 10 {
         string.push(mut out, "0")
     }
-    string.push_u64(mut out, int.widen(n))
+    string.push(mut out, "\(n)")
 }
 
 // ---- 1. Homepage (/) ------------------------------------------------------------------------
@@ -897,7 +897,7 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
 // The audit and loop timings come from examples/hero/ and its measured.json.
 fn u32_text(n: u32) -> String {
     let mut out = string.new()
-    string.push_u64(mut out, int.widen(n))
+    string.push(mut out, "\(n)")
     take out
 }
 
@@ -2339,9 +2339,9 @@ fn render_std_index(mut h: html.Writer, std_data: model.StdPageData) {
         },
         fn(mut ctrl) {
             let mut ph = string.from("Filter ")
-            string.push_u64(mut ph, int.widen(std_data.total_modules))
+            string.push(mut ph, "\(std_data.total_modules)")
             string.push(mut ph, " modules or ")
-            string.push_u64(mut ph, int.widen(std_data.total_ops))
+            string.push(mut ph, "\(std_data.total_ops)")
             string.push(mut ph, " operations")
             html.input(
                 mut ctrl,
@@ -2484,7 +2484,7 @@ fn render_std_index(mut h: html.Writer, std_data: model.StdPageData) {
                                                     let mut more_href = string.from(m.href)
                                                     string.push(mut more_href, "#operations")
                                                     let mut more = string.from("+")
-                                                    string.push_u64(mut more, int.widen(m.ops_more))
+                                                    string.push(mut more, "\(m.ops_more)")
                                                     string.push(mut more, " more")
                                                     html.text(mut td, " ")
                                                     html.a_text(
@@ -4409,7 +4409,7 @@ pub type ProbeReceipt {
 /// `n` with a comma between each group of three digits.
 pub fn push_grouped(mut out: String, n: u64) {
     let mut digits = string.new()
-    string.push_u64(mut digits, n)
+    string.push(mut digits, "\(n)")
     let len = string.byte_len(digits)
     for i in 0u64 .. len {
         if i > 0 && (len - i) % 3 == 0 {
@@ -4428,18 +4428,18 @@ pub fn uptime_text(ns: u64) -> String {
     let seconds = total % 60u64
     let mut out = string.new()
     if days > 0 {
-        string.push_u64(mut out, days)
+        string.push(mut out, "\(days)")
         string.push(mut out, " d ")
     }
     if days > 0 || hours > 0 {
-        string.push_u64(mut out, hours)
+        string.push(mut out, "\(hours)")
         string.push(mut out, " h ")
     }
     if days > 0 || hours > 0 || minutes > 0 {
-        string.push_u64(mut out, minutes)
+        string.push(mut out, "\(minutes)")
         string.push(mut out, " min ")
     }
-    string.push_u64(mut out, seconds)
+    string.push(mut out, "\(seconds)")
     string.push(mut out, " s")
     take out
 }
@@ -4499,7 +4499,7 @@ pub fn render_xray_probe(mut h: html.Writer, r: ProbeReceipt) {
             html.role(mut a, ROLE_STATUS)
             html.aria(mut a, ARIA_LIVE, "polite")
             let mut steps = string.new()
-            string.push_u64(mut steps, r.steps)
+            string.push(mut steps, "\(r.steps)")
             html.data(mut a, option.unwrap(html.name("steps")), steps)
         },
         fn(mut d) {
@@ -4554,7 +4554,7 @@ const ARIA_CURRENT_PAGE: html.Name = option.unwrap(html.name("current"))
 
 fn tour_href(id: u32) -> String {
     let mut href = string.from("/tour/")
-    string.push_u64(mut href, int.widen(id))
+    string.push(mut href, "\(id)")
     string.push(mut href, "/")
     take href
 }
@@ -4937,11 +4937,11 @@ pub fn render_tour_chapter(mut out: Bytes, data: model.SiteData, pos: u64) -> Re
     let mut eval_url = string.from(data.tour.eval_origin)
     string.push(mut eval_url, "/eval")
     let mut total_text = string.new()
-    string.push_u64(mut total_text, total)
+    string.push(mut total_text, "\(total)")
     let mut kicker = string.from("Chapter ")
-    string.push_u64(mut kicker, int.widen(ch.id))
+    string.push(mut kicker, "\(ch.id)")
     string.push(mut kicker, " of ")
-    string.push_u64(mut kicker, total)
+    string.push(mut kicker, "\(total)")
     let chrome = tour_chrome(data, take title, tour_href(ch.id), string.from(ch.prompt), take prev, take next)
     layout.render_shell(
         mut out,
@@ -5101,7 +5101,7 @@ pub fn render_tour_chapter(mut out: Bytes, data: model.SiteData, pos: u64) -> Re
                                                 if i > 1 {
                                                     string.push(mut nums, "\n")
                                                 }
-                                                string.push_u64(mut nums, i)
+                                                string.push(mut nums, "\(i)")
                                             }
                                             html.text(mut g, nums)
                                         },

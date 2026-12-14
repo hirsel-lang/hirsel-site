@@ -407,7 +407,7 @@ fn cat_pill(mut h: html.Writer, key: String, label: String) {
 
 fn option_id(n: u64) -> html.Id {
     let mut raw = string.from("cmdk-o-")
-    string.push_u64(mut raw, n)
+    string.push(mut raw, "\(n)")
     option.unwrap(html.id(take raw))
 }
 

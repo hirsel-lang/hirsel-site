@@ -1,8 +1,8 @@
 {
-  "toolchain": "v0.5.1-pre",
+  "toolchain": "v0.5.2-pre",
   "revision": "wave3-v1",
-  "verified_on": "2026-12-11",
-  "compiler_id": "8bf6f0b9cf0f365b36829468254d489bd9660d7741e22227b7327cdeed379150",
+  "verified_on": "2026-12-14",
+  "compiler_id": "1d7434d2a870d17c60b5e1a71cbfe35da0b4f7174f7c8ffe05b1cc34dacb4040",
   "archive_sha256": "664246f47cfb5ddf109f98ca7a6b991df6b7e8380d909e22a5f0fbe0b523ec5c",
   "chapters": [
     {

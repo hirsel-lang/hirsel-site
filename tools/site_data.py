@@ -203,7 +203,7 @@ PAGES = (
             "across merchants and fleet failover, live in the browser as a Wasm module."
         ),
         repo="hirsel-lang/systems",
-        commit="a200ad771bd113935a887fd4e7313864b7272e1e",
+        commit="d9943f8cc7df0b72a7d1f0426244ca4ebc3bc5c4",
         source_paths={
             "ledger": "packages/payment-ledger-core/ledger.hirsel",
             "split": "packages/payment-ledger-core/split.hirsel",
@@ -227,7 +227,7 @@ PAGES = (
             "versioned status outbox in one Hirsel Place, live in the browser as a Wasm module."
         ),
         repo="hirsel-lang/systems",
-        commit="dfb2e88387083e1339db084359c5d4e77c61b123",
+        commit="d9943f8cc7df0b72a7d1f0426244ca4ebc3bc5c4",
         source_paths={
             "worker": "packages/workflow-engine-place/worker.hirsel",
             "place": "packages/workflow-engine-place/place.hirsel",
