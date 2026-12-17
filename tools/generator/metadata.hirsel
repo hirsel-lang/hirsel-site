@@ -1,0 +1,94 @@
+pub type Metadata {
+    fields: Map[String, String],
+    facts: u64,
+    links: u64,
+    tags: List[String],
+}
+
+fn field(mut m: Metadata, key: String, item: toml.Value) {
+    if map.contains(m.fields, key) {
+        fail("duplicate field \(key)")
+    }
+    let mut s = string.new()
+    if key == "published" || key == "updated" {
+        let Date(date) = item else {
+            fail("expected date for \(key)")
+        }
+        std.time.push_date(mut s, date)
+    } else if key == "order" {
+        let Integer(rank) = item else {
+            fail("expected integer order")
+        }
+        s = "\(rank)"
+    } else if key == "enter" || string.ends_with(key, ".live") {
+        let Boolean(on) = item else {
+            fail("expected boolean for \(key)")
+        }
+        s = if on {
+            "true"
+        } else {
+            "false"
+        }
+    } else {
+        let Text(text) = item else {
+            fail("expected text for \(key)")
+        }
+        s = clone(text)
+    }
+    map.insert(mut m.fields, clone(key), take s)
+}
+
+fn section(mut m: Metadata, doc: toml.Document, prefix: String, id: u64) {
+    let Some(Table(fields)) = toml.value(doc, id) else {
+        fail("expected table \(prefix)")
+    }
+    for f in fields {
+        let item = option.unwrap(toml.value(doc, f.child))
+        field(mut m, "\(prefix).\(f.key)", item)
+    }
+}
+
+pub fn parse(source: String, gallery: bool) -> Metadata {
+    let Ok(take doc) = toml.parse(string.as_bytes(source), toml.limits()) else {
+        fail("invalid TOML front matter")
+    }
+    let Some(Table(fields)) = toml.value(doc, 0) else {
+        fail("missing front matter")
+    }
+    let mut m = Metadata(fields: map.new(), facts: 0, links: 0, tags: list.new())
+    for f in fields {
+        let key = view f.key
+        let v = option.unwrap(toml.value(doc, f.child))
+        if (gallery && key == "visual") || (!gallery && (key == "hero" || key == "demo")) {
+            section(mut m, doc, key, f.child)
+        } else if !gallery && key == "tags" {
+            let Array(indices) = v else {
+                fail("expected a list of tags")
+            }
+            for id in indices {
+                let Some(Text(tag)) = toml.value(doc, id) else {
+                    fail("expected a tag string")
+                }
+                list.push(mut m.tags, clone(tag))
+            }
+        } else if key == "proof" || (gallery && key == "links") || (!gallery && key == "next") {
+            let Array(indices) = v else {
+                fail("expected an array of \(key) tables")
+            }
+            if key == "proof" {
+                m.facts = list.len(indices)
+            } else {
+                m.links = list.len(indices)
+            }
+            for i in 0u64 .. list.len(indices) {
+                section(mut m, doc, "\(key).\(i)", indices[i])
+            }
+        } else {
+            field(mut m, key, v)
+        }
+    }
+    if !gallery && toml.child(doc, 0, "tags") == None {
+        fail("missing tags")
+    }
+    take m
+}

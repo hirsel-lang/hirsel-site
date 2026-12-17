@@ -1,0 +1,767 @@
+const TABLE: String = "crates/hirsel-cli-args/src/lib.rs"
+
+type Table {
+    paths: Names,
+    spaces: Names
+}
+
+type Cli {
+    table: Table,
+    current: bool,
+    calls: Map[String, String],
+    errors: List[String],
+    rendered: Names
+}
+
+fn digit(b: u8) -> bool {
+    b >= b'0' && b <= b'9'
+}
+
+fn small(b: u8) -> bool {
+    b >= b'a' && b <= b'z'
+}
+
+fn capital(b: u8) -> bool {
+    b >= b'A' && b <= b'Z'
+}
+
+fn alpha(b: u8) -> bool {
+    small(b) || capital(b)
+}
+
+fn word(b: u8) -> bool {
+    alpha(b) || digit(b) || b == b'_'
+}
+
+fn space(b: u8) -> bool {
+    b == 32 || (b >= 9 && b <= 13)
+}
+
+fn bounded(s: String, i: u64, n: u64) -> bool {
+    let b = string.as_bytes(s)
+    (i == 0 || !word(b[i - 1])) && (i + n == size(s) || !word(b[i + n]))
+}
+
+fn phrase(s: String, needle: String) -> bool {
+    let mut i = 0u64
+    while let Some(at) = std.string.find(s, i, needle) {
+        if bounded(s, at, size(needle)) {
+            return true
+        }
+        i = at + size(needle)
+    }
+    false
+}
+
+fn number(s: String) -> bool {
+    for b in string.as_bytes(s) {
+        if !digit(b) {
+            return false
+        }
+    }
+    size(s) > 0
+}
+
+fn command_word(s: String) -> bool {
+    for b in string.as_bytes(s) {
+        if !small(b) && !digit(b) && b != b'-' {
+            return false
+        }
+    }
+    s != "" && !starts(s, "-")
+}
+
+fn env_name(s: String) -> bool {
+    for b in string.as_bytes(s) {
+        if !word(b) {
+            return false
+        }
+    }
+    size(s) > 0 && !digit(string.as_bytes(s)[0])
+}
+
+fn placeholder(s: String) -> bool {
+    if starts(s, "<") && ends(s, ">") || s == "..." || s == "…" {
+        return true
+    }
+    if starts(s, "$") {
+        return env_name(tail(s, 1))
+    }
+    if s == "" || !capital(string.as_bytes(s)[0]) {
+        return false
+    }
+    for b in string.as_bytes(s) {
+        if !capital(b) && !digit(b) && b != b'_' && b != b'-' {
+            return false
+        }
+    }
+    true
+}
+
+fn table(s: String) -> Table {
+    let body = after(s, "commands! {")
+    if !has(body, "\n}") {
+        fail("missing or unterminated CLI commands block")
+    }
+    let block = head(body, "\n}")
+    let mut t = Table(paths: std.set.new(), spaces: std.set.new())
+    let b = string.as_bytes(block)
+    let mut i = 0u64
+    while let Some(q) = std.string.find(block, i, "\"") {
+        let start = q + 1
+        let end = option.unwrap(std.string.find(block, start, "\""))
+        let path = join(words(string.slice(block, start, end)), " ")
+        for part in words(path) {
+            if !command_word(part) {
+                fail("invalid command \(path)")
+            }
+        }
+        i = end + 1
+        let mut quoted = false
+        while i < size(block) {
+            if quoted && b[i] == 92 {
+                i += 2;
+                continue
+            }
+            if b[i] == 34 {
+                quoted = !quoted
+            }
+            if !quoted && b[i] == 59 {
+                break
+            }
+            i += 1
+        }
+        let finish = option.unwrap(std.string.find(block, i + 1, ";"))
+        let attrs = join(words(string.slice(block, i + 1, finish)), "")
+        unique(mut t.paths, path)
+        if has(attrs, "Namespace:") {
+            add(mut t.spaces, path)
+        }
+        i = finish + 1
+    }
+    if std.set.len(t.paths) <= std.set.len(t.spaces) {
+        fail("no CLI commands parsed")
+    }
+    take t
+}
+
+fn cli(take t: Table, current: bool) -> Cli {
+    Cli(
+        table: take t,
+        current: current,
+        calls: map.new(),
+        errors: list.new(),
+        rendered: std.set.new(),
+    )
+}
+
+fn stale(mut c: Cli, path: String, s: String) {
+    for key in ["hirsel laws check", "result.diagnostics", "hirsel explain primer"] {
+        if !has(s, key) {
+            continue
+        }
+        let rest = replace(
+            replace(s, "or `hirsel explain primer` without the bundle", ""),
+            "On earlier releases without `hirsel docs`, run `hirsel explain primer` offline",
+            "",
+        )
+        if phrase(rest, key) {
+            list.push(mut c.errors, "\(path): stale agent instruction '\(key)'")
+        }
+    }
+    if has(s, "places.ensure_from(")
+        && has(join(words(s), ""), "places.ensure_from(p,child_key,fork_at,seed)") {
+        list.push(mut c.errors, "\(path): stale places.ensure_from instruction")
+    }
+}
+
+fn retired(mut c: Cli, path: String, s: String) -> bool {
+    let mut hit = false
+    let mut i = 0u64
+    while let Some(at) = std.string.find(s, i, "hirsel") {
+        i = at + 6
+        if at > 0 && word(string.as_bytes(s)[at - 1]) {
+            continue
+        }
+        let rest = tail(s, i)
+        let mut label = string.new()
+        if starts(rest, ".toml") && bounded(rest, 0, 5) {
+            label = "hirsel.toml"
+        }
+        if starts(rest, " ") || starts(rest, "\t") {
+            let cmd = trim(rest)
+            if starts(cmd, "primer") && bounded(cmd, 0, 6) {
+                label = "hirsel primer"
+            }
+            if starts(cmd, "replay") && bounded(cmd, 0, 6) {
+                let more = tail(cmd, 6)
+                if !known(c.table.paths, "replay")
+                    || ((starts(more, " ") || starts(more, "\t")) && has(head(more, "`"), ".hrt")) {
+                    label = "hirsel replay"
+                }
+            }
+        }
+        if label != "" {
+            list.push(mut c.errors, "\(path): retired Hirsel spelling '\(label)'")
+            hit = true
+        }
+    }
+    hit
+}
+
+fn record(mut c: Cli, path: String, cmd: String, planned: bool, raw: String) {
+    if planned {
+        if !known(c.table.spaces, cmd) {
+            list.push(mut c.errors, "\(path): shipped command marked planned: '\(raw)'")
+        }
+    } else {
+        std.map.put(mut c.calls, string.from(cmd), string.from(path))
+    }
+}
+
+fn invocation(mut c: Cli, path: String, args: List[String], inline: bool, planned: bool) {
+    let mut i = 0u64
+    let n = list.len(args)
+    while i < n
+        && (
+            args[i] == "$"
+                || args[i] == "env"
+                || (has(args[i], "=") && env_name(head(args[i], "=")))
+        ) {
+        i += 1
+    }
+    if i + 1 >= n || args[i] != "hirsel" {
+        return
+    }
+    let raw = join(args, " ")
+    i += 1
+    if starts(args[i], "-") || placeholder(args[i]) || (inline && !command_word(args[i])) {
+        return
+    }
+    let mut cmd = string.new()
+    while i < n {
+        let token = args[i]
+        let next = if cmd == "" {
+            string.from(token)
+        } else {
+            "\(cmd) \(token)"
+        }
+        if !known(c.table.paths, next) {
+            break
+        }
+        cmd = take next
+        i += 1
+    }
+    if cmd == "" {
+        if !planned {
+            list.push(mut c.errors, "\(path): unknown hirsel command '\(raw)'")
+        }
+        return
+    }
+    if i < n && known(c.table.spaces, cmd) {
+        let extra = args[i]
+        let choices = split(extra, "|")
+        let mut valid = list.len(choices) > 1
+        for opt in choices {
+            if !known(c.table.paths, "\(cmd) \(opt)") {
+                valid = false
+            }
+        }
+        if valid {
+            for opt in choices {
+                record(mut c, path, "\(cmd) \(opt)", planned, raw)
+            }
+            return
+        }
+        if !starts(extra, "-")
+            && !starts(extra, "[")
+            && !placeholder(extra)
+            && !(inline && number(extra)) {
+            if !planned {
+                list.push(mut c.errors, "\(path): invalid subcommand '\(cmd) \(extra)' in '\(raw)'")
+            }
+            return
+        }
+    }
+    record(mut c, path, cmd, planned, raw)
+}
+
+fn shell(mut c: Cli, path: String, source: String, inline: bool, planned: bool) {
+    if !has(source, "hirsel") || (inline && starts(trim(source), "hirsel:")) {
+        return
+    }
+    let mode = if inline {
+        shlex.Words(false)
+    } else {
+        shlex.Commands
+    }
+    let limits = shlex.Limits(input_bytes: 1048576, tokens: 65536)
+    let tokens = match shlex.lex(source, mode, limits) {
+        Ok(take ts) => take ts,
+        Error(e) => {
+            let message = match e.kind {
+                UnclosedQuote(q) => "unclosed \(q) quote",
+                MissingEscape => "trailing backslash",
+                InputLimit => "input exceeds \(limits.input_bytes) bytes",
+                TokenLimit => "more than \(limits.tokens) tokens",
+            }
+            list.push(mut c.errors, "\(path): shell input at byte \(e.offset): \(message)")
+            return
+        },
+    }
+    let mut args: List[String] = list.new()
+    for take token in take tokens {
+        let shlex.Token(text: take text, boundary, ..) = take token
+        if boundary {
+            invocation(mut c, path, args, inline, planned)
+            args = list.new()
+        } else {
+            list.push(mut args, take text)
+        }
+    }
+    invocation(mut c, path, args, inline, planned)
+}
+
+fn examples(mut c: Cli, path: String, lines: List[String], first_line: u64) {
+    let mut i = 0u64
+    while i < list.len(lines) {
+        let location = if first_line == 0 {
+            string.from(path)
+        } else {
+            "\(path):\(first_line + i)"
+        }
+        let mut source = string.from(lines[i])
+        i += 1
+        while i < list.len(lines) && ends(lines[i - 1], "\\") {
+            string.push_char(mut source, '\n')
+            string.push(mut source, lines[i])
+            i += 1
+        }
+        shell(mut c, location, source, false, false)
+    }
+}
+
+fn status(s: String) -> String {
+    for tag in ["planned", "historical"] {
+        let marker = " (\(tag))"
+        if starts(s, marker) && bounded(s, 0, size(marker)) {
+            return string.from(tag)
+        }
+        let t = trim(s)
+        if starts(t, "<!--")
+            && has(t, "-->")
+            && join(words(head(t, "-->")), "") == "<!--doc-ref:\(tag)" {
+            return string.from(tag)
+        }
+    }
+    string.new()
+}
+
+fn code(mut c: Cli, path: String, s: String, tag: String) {
+    if tag != "" {
+        if c.current && tag == "planned" {
+            shell(mut c, path, s, true, true)
+        }
+    } else if !retired(mut c, path, s) {
+        shell(mut c, path, s, true, false)
+    }
+}
+
+fn ticks(s: String, start: u64) -> u64 {
+    let mut i = start
+    let b = string.as_bytes(s)
+    while i < size(s) && b[i] == b[start] {
+        i += 1
+    }
+    i
+}
+
+fn prose_line(mut c: Cli, path: String, line: String, template: bool) {
+    if !has(line, "hirsel") {
+        return
+    }
+    let mut i = 0u64
+    let mut start = 0u64
+    let mut rest = string.new()
+    while let Some(at) = std.string.find(line, i, "`") {
+        let end = ticks(line, at)
+        i = end
+        while let Some(j) = std.string.find(line, i, "`") {
+            let next = ticks(line, j)
+            i = next
+            if next - j == end - at && j > end {
+                let following = tail(line, next)
+                let marker = status(following)
+                let span = string.slice(line, end, j)
+                if !template
+                    && marker != ""
+                    && (starts(trim(span), "hirsel ") || span == "hirsel.toml") {
+                    if !starts(following, " (\(marker))") {
+                        list.push(mut c.errors, "\(path): hidden CLI status for \(span)")
+                    }
+                }
+                if !template || marker != "" {
+                    code(mut c, path, span, marker)
+                }
+                string.push(mut rest, string.slice(line, start, at))
+                start = next
+                break
+            }
+        }
+        if start <= at {
+            i = end
+        }
+    }
+    if !template {
+        string.push(mut rest, tail(line, start))
+        let _ = retired(mut c, path, rest)
+    }
+}
+
+fn shell_lang(s: String) -> bool {
+    contains(["sh", "bash", "shell", "zsh", "console", ""], lower(s))
+}
+
+fn markdown(mut c: Cli, path: String, s: String, template: bool) {
+    let mut fence = string.new()
+    let mut commands = false
+    let mut block: List[String] = list.new()
+    let mut first_line = 0u64
+    let mut i = 0u64
+    let mut line_no = 0u64
+    while let Some((line, next)) = std.string.next_line(s, i) {
+        i = next
+        line_no += 1
+        let location = "\(path):\(line_no)"
+        if c.current {
+            stale(mut c, location, line)
+        }
+        if template {
+            prose_line(mut c, location, line, true);
+            continue
+        }
+        let t = trim(line)
+        if starts(t, "```") || starts(t, "~~~") {
+            let end = ticks(t, 0)
+            let info = words(tail(t, end))
+            if fence == "" {
+                fence = string.from(string.slice(t, 0, end))
+                commands = list.len(info) == 0 || (shell_lang(info[0]) && !contains(info, "output"))
+                first_line = line_no + 1
+            } else if starts(t, fence) && list.len(info) == 0 {
+                examples(mut c, path, block, first_line)
+                block = list.new()
+                fence = ""
+            }
+            continue
+        }
+        if fence != "" {
+            let _ = retired(mut c, location, line)
+            if commands {
+                list.push(mut block, string.from(line))
+            }
+        } else {
+            prose_line(mut c, location, line, false)
+        }
+    }
+    examples(mut c, path, block, first_line)
+}
+
+fn walk_cli(mut c: Cli, j: Json, path: String, tag: String) {
+    match j {
+        Obj(ms) => {
+            if let Some(Arr(lines)) = field(j, "lines") {
+                if let Some(_) = field(j, "lang_label") {
+                    let commands = shell_lang(value(j, "lang_label")) && !yes(j, "is_output")
+                    let mut block: List[String] = list.new()
+                    for line in lines {
+                        let mut raw = string.new()
+                        let spans = get(line, "spans")
+                        for i in 0u64 .. count(spans) {
+                            string.push(mut raw, str(get(item(spans, i), "text")))
+                        }
+                        let _ = retired(mut c, path, raw)
+                        if commands {
+                            list.push(mut block, take raw)
+                        }
+                    }
+                    examples(mut c, path, block, 0)
+                    return
+                }
+            }
+            let kind = value(j, "kind")
+            if kind == "code" || kind == "code_w" {
+                let span = value(j, "text")
+                if tag != "" {
+                    add(mut c.rendered, "\(span) (\(tag))")
+                }
+                code(mut c, path, span, tag)
+            }
+            if kind == "text" {
+                let _ = retired(mut c, path, value(j, "text"))
+            }
+            let route = value(j, "route")
+            for m in ms {
+                walk_cli(
+                    mut c,
+                    m.value,
+                    if route != "" {
+                        route
+                    } else {
+                        view path
+                    },
+                    "",
+                )
+            }
+        },
+        Arr(xs) => {
+            for i in 0u64 .. seq.len(xs) {
+                let mut marker = string.new()
+                if let Some(next) = indexed.get(xs, i + 1) {
+                    if value(next, "kind") == "text" {
+                        marker = status(value(next, "text"))
+                    }
+                }
+                walk_cli(mut c, item(j, i), path, marker)
+            }
+        },
+        _ => {},
+    }
+}
+
+fn help(h: Host, cmd: String) -> u8 waits {
+    let mut args = words(cmd)
+    list.push(mut args, "--help")
+    let (rc, _) = run(h, "hirsel", args)
+    rc
+}
+
+fn frozen(path: String, editions: List[String]) -> bool {
+    for name in editions {
+        if starts(path, "docs/\(name)/") {
+            return true
+        }
+    }
+    false
+}
+
+fn budget(name: String, body: String) -> bool {
+    if name == "llms.txt" {
+        size(body) <= 7000
+    } else {
+        size(body) <= 45000
+    }
+}
+
+fn cli_cases(h: Host, s: String) waits {
+    let mut bad = cli(table(s), true)
+    markdown(
+        mut bad,
+        "commands.md",
+        "```sh\nprintf 'é'|hirsel ta\"pe\" bad-pipe\ntrue&&hirsel tape \\\n bad-continuation\n```\nUse `hirsel tape \"open`.\n```sh\nhirsel tape replay\\\n```",
+        false,
+    )
+    markdown(
+        mut bad,
+        "bad.md",
+        "```sh\n$ HIRSEL_MODE=sample hirsel tape no-such-subcommand capture.hrt\nhirsel primer\n```\nUse `hirsel replay capture.hrt`.\n```text\nhirsel.toml\n```\nUse `hirsel explain primer` and `hirsel laws check`.\nTry `hirsel docs search OWN-7` (planned).",
+        false,
+    )
+    region r {
+        let generated = parse(
+            r,
+            "{\"lang_label\":\"shell\",\"lines\":[{\"spans\":[{\"text\":\"echo ok && \"},{\"text\":\"hirsel tape bad-rendered\"}]}]}",
+        )
+        walk_cli(mut bad, generated, "rendered", "")
+    }
+    let messages = join(bad.errors, "\n")
+    for problem in [
+        "rendered: invalid subcommand 'tape bad-rendered'",
+        "commands.md:2: invalid subcommand 'tape bad-pipe'",
+        "commands.md:3: invalid subcommand 'tape bad-continuation'",
+        "commands.md:6: shell input at byte 12: unclosed \" quote",
+        "commands.md:8: shell input at byte 18: trailing backslash",
+        "invalid subcommand 'tape no-such-subcommand'",
+        "retired Hirsel spelling 'hirsel primer'",
+        "retired Hirsel spelling 'hirsel replay'",
+        "retired Hirsel spelling 'hirsel.toml'",
+        "stale agent instruction 'hirsel laws check'",
+        "stale agent instruction 'hirsel explain primer'",
+        "shipped command marked planned: 'hirsel docs search OWN-7'",
+    ] {
+        require(messages, problem, "CLI refusal")
+    }
+    let mut examples_ok = cli(table(s), false)
+    markdown(
+        mut examples_ok,
+        "output.md",
+        "Error `hirsel: the package's root is missing`.\n```sh\nprintf '%s' \"$(printf \"it's ready\")\"\nhirsel docs show guide/primer\n```",
+        false,
+    )
+    assert(std.map.contains(examples_ok.calls, "docs show"))
+    markdown(
+        mut examples_ok,
+        "commands.md",
+        "```sh\nprintf '%s' 'x;hirsel fake' \"||hirsel fake\" \\|hirsel fake # ; hirsel fake\nfalse||env SAMPLE='a b' hirsel ta\\\npe re'play' \"\"; echo done\n```",
+        false,
+    )
+    assert(std.map.contains(examples_ok.calls, "tape replay"))
+    assert(list.len(examples_ok.errors) == 0)
+    let mut good = cli(table(s), false)
+    markdown(
+        mut good,
+        "guide.md",
+        "For `TAPE`, the spec describes `hirsel replay --candidate` (planned)<!-- doc-ref: planned -->.\nOld `app` projects used `hirsel.toml` (historical)<!-- doc-ref: historical -->.\nUse `hirsel explain primer` with `hirsel.hcfg`.\nA fence labeled `` ```hirsel unbuilt `` contains Hirsel source.\n```sh\nhirsel tape replay --never-forward-this FILE && touch marker\n```",
+        false,
+    )
+    region r {
+        let generated = parse(
+            r,
+            "[{\"kind\":\"code\",\"text\":\"hirsel replay --candidate\"},{\"kind\":\"text\",\"text\":\" (planned).\"},{\"kind\":\"code_w\",\"text\":\"hirsel.toml\"},{\"kind\":\"text\",\"text\":\" (historical).\"},{\"kind\":\"code\",\"text\":\"hirsel tape replay capture.hrt\"}]",
+        )
+        walk_cli(mut good, generated, "inlines", "")
+        assert(known(good.rendered, "hirsel replay --candidate (planned)"))
+        assert(known(good.rendered, "hirsel.toml (historical)"))
+    }
+    good.current = true
+    markdown(
+        mut good,
+        "current",
+        "On earlier releases without `hirsel docs`, run `hirsel explain primer` offline.\nRead `hirsel docs show guide/primer`.",
+        false,
+    )
+    if list.len(good.errors) != 0
+        || !std.map.contains(good.calls, "tape replay")
+        || !frozen("docs/v0.4.4-pre/old.md", ["v0.4.4-pre"]) {
+        fail("marked or frozen CLI copy")
+    }
+    for (cmd, _) in good.calls {
+        if help(h, cmd) != 0 {
+            fail("current CLI rejected \(cmd)")
+        }
+    }
+    for name in ["llms.txt", "llms-full.txt"] {
+        let mut sample = string.new()
+        std.string.push_repeat(
+            mut sample,
+            "é",
+            if name == "llms.txt" {
+                3500u64
+            } else {
+                22500u64
+            },
+        )
+        assert(budget(name, sample))
+        string.push(mut sample, "x")
+        assert(!budget(name, sample))
+        let actual = read(h.out, name)
+        if !budget(name, actual) {
+            fail("agent byte budget exceeded: \(name)")
+        }
+    }
+    let mut fake = cli(
+        table(
+            "commands! {\n\"tape\", \"tape <no-such-subcommand>\", \"Tape\"; Namespace: ();\n\"tape no-such-subcommand\", \"tape no-such-subcommand\", \"Fake\"; Test: ();\n}",
+        ),
+        false,
+    )
+    markdown(
+        mut fake,
+        "guide.md",
+        "```sh\nhirsel tape no-such-subcommand --ignored FILE\n```",
+        false,
+    )
+    assert(map.len(fake.calls) == 1)
+    for (cmd, _) in fake.calls {
+        assert(cmd == "tape no-such-subcommand" && help(h, cmd) == 2)
+    }
+}
+
+fn check_cli(h: Host, data: Json, paths: List[String], editions: List[String]) waits {
+    let current = value(data, "ref_name") == "main"
+    let s = read(h.repo, TABLE)
+    cli_cases(h, s)
+    let mut c = cli(table(s), current)
+    if current {
+        for name in names(h.root, "src") {
+            if ends(name, ".hirsel") {
+                markdown(mut c, name, read(h.root, "src/\(name)"), true)
+            }
+        }
+    }
+    walk_cli(mut c, data, "site-data.json", "")
+    let ref = str(get(data, "ref_name"))
+    let spec = at_ref(h, ref, "docs/spec/cli.md")
+    let published = read(h.out, "docs/spec/cli.md")
+    for line in split(spec, "\n") {
+        if !has(line, "doc-ref:") || has(line, "\\|") {
+            continue
+        }
+        let parts = split(line, "`")
+        let mut i = 1u64
+        while i + 1 < list.len(parts) {
+            let span = parts[i]
+            let marker = status(parts[i + 1])
+            if marker != ""
+                && (starts(span, "hirsel ") || span == "hirsel.toml")
+                && !has(span, "|") {
+                require(published, "`\(span)` (\(marker))", "docs/spec/cli.md")
+                if !known(c.rendered, "\(span) (\(marker))") {
+                    fail("missing inline CLI status for \(span)")
+                }
+            }
+            i += 2
+        }
+    }
+    for path in paths {
+        if frozen(path, editions) {
+            continue
+        }
+        if ends(path, ".md") || (starts(path, "llms") && ends(path, ".txt") && !has(path, "/")) {
+            markdown(mut c, path, read(h.out, path), false)
+        }
+    }
+    for message in c.errors {
+        say(h, message)
+    }
+    if list.len(c.errors) > 0 || map.len(c.calls) == 0 {
+        fail("CLI copy failed or no commands found")
+    }
+    let mut release = Table(paths: std.set.new(), spaces: std.set.new())
+    let tracking = current && exists(h.repo, ".git")
+    if tracking {
+        let (rc, version) = run(h, "hirsel", ["--version"])
+        if rc != 0 || !starts(version, "hirsel ") {
+            fail("cannot identify release")
+        }
+        let tag = words(version)[1]
+        let (show, text) = run(h, "git", ["show", "v\(tag):\(TABLE)"])
+        if show == 0 {
+            release = table(text)
+        }
+    }
+    let mut passed = 0u64
+    let mut newer = 0u64
+    let mut unconfirmed = 0u64
+    for (cmd, path) in c.calls {
+        let rc = help(h, cmd)
+        if rc == 0 {
+            passed += 1
+        } else if tracking && std.set.len(release.paths) == 0 {
+            unconfirmed += 1
+        } else if tracking && !known(release.paths, cmd) {
+            newer += 1
+        } else {
+            fail("\(path): hirsel \(cmd) --help exited \(rc)")
+        }
+    }
+    if passed == 0 {
+        fail("no release CLI paths passed")
+    }
+    if unconfirmed > 0 {
+        say(
+            h, "release tag unavailable: \(unconfirmed) paths verified against the source table only",
+        )
+    }
+    say(h, "\(passed) release CLI paths passed, \(newer) main-only")
+}

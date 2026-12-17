@@ -1,0 +1,56 @@
+fn origin(argv: Args) -> String {
+    if args.len(argv) == 0 { return string.from("https://play.hirsel.ai") }
+    if args.len(argv) != 2 || option.unwrap(args.get(argv, 0)) != "--origin" {
+        fail("usage: smoke-tour [--origin URL]")
+    }
+    let url = option.unwrap(args.get(argv, 1))
+    let mut end = string.byte_len(url)
+    while end > 0 && string.as_bytes(url)[end - 1] == b'/' { end -= 1 }
+    string.from(string.slice(url, 0, end))
+}
+
+fn fetch(client: std.http_client.Client, clock: Clock, take req: std.http_client.Fetch, cap: u64) -> String waits {
+    let mut bytes_out: Bytes = list.with_capacity(cap)
+    let deadline = host.mono_ns(clock) + 30000000000
+    let Ok(head) = std.http_client.fetch_all(client, mut bytes_out, req, deadline) else {
+        fail("Tour request failed: \(req.url)")
+    }
+    let status = std.http_client.status(head)
+    if status != 200 { fail("\(req.url) returned HTTP \(status)") }
+    assert(list.len(bytes_out) <= cap)
+    let decoded = option.unwrap(string.view_utf8(bytes_out))
+    string.from(decoded)
+}
+
+pub fn main(argv: Args, root: Dir, out: Stdout, clock: Clock, tasks: Tasks, n: Net) -> Result[(), Exit] waits {
+    let base = origin(argv)
+    let raw = contract.read(root, "curriculum.json")
+    let mut limits = std.http_client.limits(8192)
+    limits.conns_max = 1
+    let pool = result.unwrap(std.http_client.pool(n, clock, tasks, System, limits))
+    let client = std.http_client.handle(pool)
+    region r {
+        let curriculum = result.unwrap(std.json.parse(r, raw))
+        let chapter = contract.field(curriculum, "/chapters/0")
+        let id = contract.count(chapter, "/id")
+        let code = contract.text(chapter, "/solution")
+        let revision = contract.text(curriculum, "/revision")
+        let health = fetch(client, clock, std.http_client.Fetch(
+            method: "GET", url: "\(base)/health", headers: list.new(), body: list.new(),
+        ), 4096)
+        contract.health(health, curriculum)
+        let payload = contract.payload(id, code)
+        let reply = fetch(client, clock, std.http_client.Fetch(
+            method: "POST", url: "\(base)/eval",
+            headers: [
+                std.http_client.Header(name: "Content-Type", value: Public(b"application/json; charset=utf-8")),
+                std.http_client.Header(name: "Origin", value: Public(b"https://hirsel.ai")),
+            ],
+            body: [Plain(clone(string.as_bytes(payload)))],
+        ), 8192)
+        let doc = result.unwrap(std.json.parse(r, reply))
+        contract.solution(doc, chapter, curriculum)
+        result.unwrap(stdout.write_line(out, "\(base): health and chapter \(id) evaluation match curriculum \(revision)"))
+    }
+    Ok(())
+}

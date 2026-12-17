@@ -1,0 +1,165 @@
+fn launch(programs: Exec, root: Dir) -> Spawned waits {
+    let docker = contract.read(root, "play/Dockerfile")
+    let (_, entry) = option.unwrap(std.string.split_once(docker, "ENTRYPOINT "))
+    let mut raw = string.new()
+    std.string.push_replaced(mut raw, entry, "\\\n", "")
+    let mut flags: List[Bytes] = list.new()
+    region r {
+        let Arr(items) = result.unwrap(std.json.parse(r, raw)) else { fail("missing ENTRYPOINT") }
+        assert(seq.len(items) > 1)
+        let mut first = true
+        for item in items {
+            let flag = option.unwrap(std.json.as_text(item))
+            if first {
+                assert(flag == "/app/hirsel-play")
+                first = false
+            } else {
+                list.push(mut flags, clone(string.as_bytes(flag)))
+            }
+        }
+    }
+    result.unwrap(exec.spawn(programs, Launch(
+        program: "play", args: take flags, env: list.new(), dir: "work", path: "",
+        io: Streams(stdin: Discard, stdout: Discard, stderr: Piped),
+    )))
+}
+
+fn child(procfs: Dir, pid: String, marker: String) -> Option[String] waits {
+    let dir = "\(pid)/task"
+    let mut tasks: List[std.dir.Entry] = list.new()
+    result.unwrap(std.dir.list(procfs, mut tasks, Some(string.from(dir))))
+    for thread in tasks {
+        let mut children = string.new()
+        if let Error(_) = std.file.read_string_bounded(procfs, mut children, "\(dir)/\(thread.name)/children", 65536) {
+            continue
+        }
+        let mut at = 0u64
+        while let Some((id, next)) = std.string.next_split(children, at, " ") {
+            at = next
+            if string.is_empty(id) { continue }
+            let mut cmd: Bytes = list.new()
+            if let Ok(()) = std.file.read_bounded(procfs, mut cmd, "\(id)/cmdline", 65536) {
+                if option.is_some(std.list.find_slice(cmd, string.as_bytes(marker))) { return Some(string.from(id)) }
+            }
+        }
+    }
+    None
+}
+
+fn pause(clock: Clock, ms: u64) waits {
+    result.unwrap(host.wait_until(clock, host.mono_ns(clock) + ms * 1000000))
+}
+
+fn startup(client: wire.Client, mut server: Proc, curriculum: std.json.Json, out: Stdout) waits {
+    let start = host.mono_ns(client.clock)
+    let mut starting = false
+    while host.mono_ns(client.clock) - start < 15000000000 {
+        if let Ok(_) = exec.wait(mut server, At(client.clock, host.mono_ns(client.clock))) { fail("Tour server exited") }
+        if let Some(take reply) = wire.receive(wire.start(client, 1, wire.HEALTH)) {
+            if reply.status == 200 {
+                assert(starting)
+                contract.health(reply.body, curriculum)
+                let ms = (host.mono_ns(client.clock) - start) / 1000000
+                result.unwrap(stdout.write_line(out, "Local startup readiness took \(ms) ms"))
+                return
+            }
+            assert(reply.status == 503)
+            starting = true
+            region r {
+                let body = result.unwrap(std.json.parse(r, reply.body))
+                contract.exact_object(body, 2)
+                let False = contract.field(body, "/ok") else { fail("unexpected startup reply") }
+                assert(contract.text(body, "/error") == "starting")
+            }
+        }
+        pause(client.clock, 20)
+    }
+    fail("startup self-test did not complete")
+}
+
+pub fn main(argv: Args, root: Dir, procfs: Dir, clock: Clock, out: Stdout, programs: Exec, err: Stderr, tasks: Tasks) -> Result[(), Exit] waits {
+    let raw = contract.read(root, "play/curriculum.json")
+    let client = wire.Client(clock, programs)
+    let Spawned(take process, _, _, take logs) = launch(programs, root)
+    let mut server = take process
+    let logger = task.spawn(tasks, bytes 16384, (option.unwrap(take logs), err), drain)
+    region r {
+        let course = result.unwrap(std.json.parse(r, raw))
+        startup(client, mut server, course, out)
+        let parent = option.unwrap(args.get(argv, 0))
+        let pid = option.unwrap(child(procfs, parent, "hirsel-play\x00"))
+        curriculum.check(client, course, out)
+        let solution = contract.text(course, "/chapters/0/solution")
+        admission.check(client, course, solution)
+        occupied(client, procfs, pid, course, solution)
+        result.unwrap(stdout.write_line(out, "HTTP gates passed, including startup, CORS, body and header caps, rate limit, deadline, busy seat and disconnect"))
+    }
+    result.unwrap(exec.signal(mut server, SigTerm))
+    let _ = result.unwrap(exec.wait(mut server, At(clock, host.mono_ns(clock) + 10000000000)))
+    result.unwrap(task.join(take logger))
+    Ok(())
+}
+
+fn worker_active(procfs: Dir, pid: String) -> bool waits {
+    option.is_some(child(procfs, pid, "\x00__evaluate-guest\x00"))
+}
+
+fn wait_worker(procfs: Dir, pid: String, clock: Clock) waits {
+    let end = host.mono_ns(clock) + 2000000000
+    while host.mono_ns(clock) < end {
+        if worker_active(procfs, pid) { return }
+        pause(clock, 5)
+    }
+    fail("occupied-seat request never started its compiler worker")
+}
+
+fn passed(reply: wire.Reply) {
+    region r {
+        let doc = result.unwrap(std.json.parse(r, reply.body))
+        contract.passed(doc)
+    }
+}
+
+fn occupied(client: wire.Client, procfs: Dir, pid: String, course: std.json.Json, solution: String) waits {
+    let first = wire.start(client, 40, wire.post(contract.payload(1, "\(solution)\n// Occupied seat check\n"), "", false))
+    wait_worker(procfs, pid, client.clock)
+    let health = wire.request(client, 1, wire.HEALTH)
+    assert(health.status == 200)
+    contract.health(health.body, course)
+    let refused = wire.evaluate(client, 41, 1, solution)
+    admission.busy(refused)
+    assert(wire.header(refused, "Retry-After") == Some("1"))
+    passed(wire.finish(take first))
+
+    let abandoned = wire.start(client, 42, wire.post(contract.payload(1, "\(solution)\n// Disconnect check\n"), "", false))
+    wait_worker(procfs, pid, client.clock)
+    // Releasing the nc process closes the connection while its worker is still running.
+    drop(take abandoned)
+    admission.busy(wire.evaluate(client, 43, 1, solution))
+    let end = host.mono_ns(client.clock) + 6000000000
+    while worker_active(procfs, pid) && host.mono_ns(client.clock) < end { pause(client.clock, 10) }
+    assert(!worker_active(procfs, pid))
+    // Only an explicit busy refusal allows a new attempt while the supervisor collects its reply.
+    for peer in 44u64 .. 64 {
+        let reply = wire.evaluate(client, peer, 1, solution)
+        if reply.status == 200 {
+            passed(reply)
+            return
+        }
+        admission.busy(reply)
+        pause(client.clock, 50)
+    }
+    fail("the supervisor did not release its seat after reaping the worker")
+}
+
+// Drain the server's diagnostic stream while it runs, including startup failures.
+fn drain(take log: (ReadHalf, Stderr)) waits {
+    let (take pipe, err) = take log
+    let mut input = take pipe
+    let mut buffer: Bytes = list.with_capacity(8192)
+    while let Ok(n) = host.recv_bounded(mut input, mut buffer, 8192, Never) {
+        if n == 0 { return }
+        let _ = stderr.write_bytes(err, buffer)
+        list.clear(mut buffer)
+    }
+}

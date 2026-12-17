@@ -1,0 +1,113 @@
+fn limits() -> shlex.Limits {
+    shlex.Limits(input_bytes: 4096, tokens: 512)
+}
+
+fn expect(input: String, comments: bool, expected: List[String]) {
+    let words = result.unwrap(shlex.split(input, comments, limits()))
+    assert(list.len(words) == list.len(expected))
+    for i in 0u64 .. list.len(expected) {
+        assert(words[i] == expected[i])
+    }
+}
+
+@test
+fn fragments_and_empty_words() {
+    expect("", false, [])
+    expect("\r\n\t ", true, [])
+    expect("\t'' a''b\" c\" \"\"'' \"\" '\t'  ", false, ["", "ab c", "", "", "\t"])
+    expect("l'été' 'rock'\\''n'\\''roll' \\' \\\"", false, ["lété", "rock'n'roll", "'", "\""])
+    expect(
+        "á\rβ\n\\猫 🐝 $HOME *.txt ~$USER a;b|c &&",
+        false,
+        ["á", "β", "猫 🐝", "$HOME", "*.txt", "~$USER", "a;b|c", "&&"],
+    )
+}
+
+@test
+fn escape_contexts() {
+    expect("a\\ b\\\tc\\\nd", false, ["a b\tc\nd"])
+    expect("'a\\b\\' \"a\\b\\$\\ \\`\\\n\"", false, ["a\\b\\", "a\\b\\$\\ \\`\\\n"])
+    expect("\"left\\\"\\\\right\"\\ tail", false, ["left\"\\right tail"])
+    for ch in ["a", "#", " ", "猫", "|", "$", ";", "\n", "'"] {
+        expect("\\\(ch)", false, [string.from(ch)])
+        expect("\"\\\(ch)\"", false, ["\\\(ch)"])
+    }
+}
+
+@test
+fn comments_are_optional() {
+    expect("a#b # 'hidden' \n c", false, ["a#b", "#", "hidden", "c"])
+    expect("a#b # 'ignored\nc#\rd\n''#x\n\\# '#' \"#\" #\\", true, ["a", "c", "", "#", "#", "#"])
+    expect("#\"unfinished", true, [])
+}
+
+fn check_token(t: shlex.Token, text: String, start: u64, end: u64, boundary: bool) {
+    assert(t.text == text && t.start == start && t.end == end && t.boundary == boundary)
+}
+
+@test
+fn source_ranges_and_operators() {
+    let tokens = result
+        .unwrap(shlex.lex(" é''\\ 猫||'|'\\;#z # skip\n\"\"", shlex.Commands, limits()))
+    assert(list.len(tokens) == 5)
+    check_token(tokens[0], "é 猫", 1, 10, false)
+    check_token(tokens[1], "||", 10, 12, true)
+    check_token(tokens[2], "|;#z", 12, 19, false)
+    check_token(tokens[3], "\n", 26, 27, true)
+    check_token(tokens[4], "", 27, 29, false)
+    for op in [";", "|", "||", "&", "&&", "\n"] {
+        for gap in ["", " "] {
+            let input = "''\(gap)\(op)\(gap)\"\(op)\""
+            let ts = result.unwrap(shlex.lex(input, shlex.Commands, limits()))
+            assert(list.len(ts) == 3 && ts[0].text == "" && !ts[0].boundary)
+            assert(ts[1].boundary && ts[1].text == op && !ts[2].boundary && ts[2].text == op)
+        }
+    }
+}
+
+@test
+fn command_continuations_and_comments() {
+    let ts = result
+        .unwrap(shlex.lex(
+        "\\\na\\\nb \\\n # ignored; z\n'\\\n' \"\\$\\`\\\n\" \\#x",
+        shlex.Commands,
+        limits(),
+    ))
+    assert(list.len(ts) == 5)
+    check_token(ts[0], "ab", 2, 6, false)
+    assert(ts[1].boundary && ts[1].text == "\n")
+    assert(ts[2].text == "\\\n" && ts[3].text == "$`" && ts[4].text == "#x")
+}
+
+fn refused(input: String, mode: shlex.Mode, cap: shlex.Limits, kind: shlex.Kind, offset: u64) {
+    let Error(reason) = shlex.lex(input, mode, cap) else {
+        fail("unexpected success")
+    }
+    assert(reason.kind == kind && reason.offset == offset)
+}
+
+@test
+fn syntax_refusals() {
+    for mode in [shlex.Words(false), shlex.Commands] {
+        refused("é\\", mode, limits(), shlex.MissingEscape, 2)
+        refused("x \"\\", mode, limits(), shlex.MissingEscape, 3)
+        refused("猫\"a\\\"", mode, limits(), shlex.UnclosedQuote('"'), 3)
+        refused("ok; a'\\", mode, limits(), shlex.UnclosedQuote('\''), 5)
+    }
+}
+
+@test
+fn byte_and_token_limits() {
+    let zero = shlex.Limits(input_bytes: 0, tokens: 0)
+    assert(list.len(result.unwrap(shlex.split("", false, zero))) == 0)
+    let cap = shlex.Limits(input_bytes: 4, tokens: 2)
+    expect("a ''", false, ["a", ""])
+    let exact = result.unwrap(shlex.split("a ''", false, cap))
+    assert(exact[0] == "a" && exact[1] == "")
+    refused("ab猫", shlex.Words(false), cap, shlex.InputLimit, 4)
+    refused("a||b", shlex.Commands, cap, shlex.TokenLimit, 3)
+    let mut many = string.new()
+    std.string.push_repeat(mut many, "'' ", 512)
+    string.push(mut many, "x")
+    refused(many, shlex.Words(true), limits(), shlex.TokenLimit, 1536)
+}

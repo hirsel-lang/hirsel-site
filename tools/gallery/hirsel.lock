@@ -1,0 +1,32 @@
+// hirsel.lock: written by hirsel; do not edit.
+pkg_v1.Lock(
+    packages: [
+        ("hirsel.ai/markdown@1", LockRow(
+            kind: Published(
+                version: "1.0.2",
+                root: "sha256:cf69d0b308d4261df6b84a48660fa2e31d12e9e450c076fb4b34ea3678d54a11",
+                source: Git(url: "https://github.com/hirsel-lang/markdown", rev: "fb5408f83c48e6fec9c2f3910902fad04efee5f4"),
+            ),
+            edges: ["std@1"],
+        )),
+        ("hirsel.ai/toml@1", LockRow(
+            kind: Published(
+                version: "1.0.2",
+                root: "sha256:3fc05edf936d37bcf20ada502d60e21dc9d7a55fa9ff723f6ec79c693c88b10b",
+                source: Registry("https://pkg.hirsel.ai"),
+            ),
+            edges: ["std@1"],
+        )),
+        ("local/site_gallery@1", LockRow(
+            kind: Member(
+                version: "1.0.0",
+                dir: ".",
+            ),
+            edges: ["hirsel.ai/markdown@1", "hirsel.ai/toml@1", "std@1"],
+        )),
+        ("std@1", LockRow(
+            kind: Toolchain,
+            edges: [],
+        )),
+    ],
+)

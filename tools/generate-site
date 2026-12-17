@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+repo='' out='' matrix='' ref=main play=https://play.hirsel.ai
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --hirsel-repo) repo=$2 ;;
+        --out-dir) out=$2 ;;
+        --install-matrix) matrix=$2 ;;
+        --release-tag) ref=$2 ;;
+        --play-origin) play=$2 ;;
+        *) echo "generate-site: unknown option $1" >&2; exit 2 ;;
+    esac
+    shift 2
+done
+: "${repo:?missing --hirsel-repo}" "${out:?missing --out-dir}" "${matrix:?missing --install-matrix}"
+pkg=$(mktemp -d)
+trap 'rm -rf "$pkg"' EXIT
+mkdir "$pkg/samples"
+cp tools/lib/hirsel_highlight/src/*.hirsel tools/generator/*.hirsel tools/generator/hirsel.hcfg tools/generator/hirsel.lock src/model.hirsel "$pkg/"
+"${HIRSEL:-hirsel}" run "$pkg" --locked --rebind-dir "site=$PWD" \
+    --rebind-dir "repo=$(cd "$repo" && pwd -P)" --rebind-dir "dest=$(cd "$out" && pwd -P)" \
+    --rebind-dir "matrix_dir=$(cd "$(dirname "$matrix")" && pwd -P)" \
+    --rebind-dir "samples=$pkg/samples" \
+    -- "$ref" "$(basename "$matrix")" "$play"
+"${HIRSEL:-hirsel}" fmt "$pkg/samples" >/dev/null

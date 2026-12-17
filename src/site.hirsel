@@ -60,7 +60,7 @@ pub const FALLBACK_404: String =
 /// The rules file. It configures the server and is never served.
 pub const HEADERS_FILE: String = "_headers"
 
-/// Typed JSON content bundle produced by tools/site_data.py. Never served directly.
+/// Typed JSON content bundle produced by tools/generate-site. Never served directly.
 pub const DATA_FILE: String = "data/site-data.json"
 
 /// One file of the site.

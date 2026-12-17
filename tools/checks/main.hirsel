@@ -1,0 +1,285 @@
+type Json = std.json.Json
+
+type Names = std.set.Set[String]
+
+type Host {
+    root: Dir,
+    repo: Dir,
+    out: Dir,
+    tasks: Tasks,
+    run: Exec,
+    clock: Clock,
+    log: Stderr
+}
+
+fn read(d: Dir, path: String) -> String waits {
+    let mut s = string.new()
+    if let Error(_) = std.file.read_string(d, mut s, path) {
+        fail("cannot read \(path)")
+    }
+    take s
+}
+
+fn exists(d: Dir, path: String) -> bool waits {
+    match std.dir.stat(d, path) {
+        Ok(_) => true,
+        Error(NotFound) => false,
+        Error(_) => fail("cannot stat \(path)"),
+    }
+}
+
+fn files(d: Dir, path: Option[String]) -> List[String] waits {
+    let mut w = std.dir.walk(d, clone(path))
+    let mut paths: List[String] = list.new()
+    while let Some(entry) = result.unwrap(std.dir.next(mut w)) {
+        if let File = entry.kind {
+            list.push(mut paths, string.from(entry.name))
+        }
+    }
+    take paths
+}
+
+fn names(d: Dir, path: String) -> List[String] waits {
+    let mut entries: List[std.dir.Entry] = list.new()
+    if let Error(_) = std.dir.list(d, mut entries, Some(string.from(path))) {
+        fail("cannot list \(path)")
+    }
+    let mut items: List[String] = list.new()
+    for entry in entries {
+        list.push(mut items, string.from(entry.name))
+    }
+    take items
+}
+
+fn has(s: String, key: String) -> bool {
+    std.string.contains(s, key)
+}
+
+fn starts(s: String, key: String) -> bool {
+    std.string.starts_with(s, key)
+}
+
+fn ends(s: String, key: String) -> bool {
+    std.string.ends_with(s, key)
+}
+
+fn trim(s: String) -> View[String] in s {
+    std.string.trim(s)
+}
+
+fn size(s: String) -> u64 {
+    string.byte_len(s)
+}
+
+fn tail(s: String, n: u64) -> View[String] in s {
+    string.slice(s, n, size(s))
+}
+
+fn head(s: String, sep: String) -> View[String] in s {
+    if let Some((a, _)) = std.string.split_once(s, sep) {
+        return a
+    }
+    view s
+}
+
+fn after(s: String, sep: String) -> View[String] in s {
+    if let Some((_, b)) = std.string.split_once(s, sep) {
+        return b
+    }
+    string.slice(s, 0, 0)
+}
+
+fn lower(s: String) -> String {
+    let mut t = string.new()
+    std.string.push_lower(mut t, s)
+    take t
+}
+
+fn replace(s: String, a: String, b: String) -> String {
+    let mut t = string.new()
+    std.string.push_replaced(mut t, s, a, b)
+    take t
+}
+
+fn split(s: String, sep: String) -> List[String] {
+    let mut parts: List[String] = list.new()
+    let mut i = 0u64
+    while let Some((part, next)) = std.string.next_split(s, i, sep) {
+        list.push(mut parts, string.from(part))
+        i = next
+    }
+    take parts
+}
+
+fn words(s: String) -> List[String] {
+    let mut parts: List[String] = list.new()
+    let mut i = 0u64
+    let mut start = i
+    while let Some((c, next)) = string.next_scalar(s, i) {
+        if std.char.is_whitespace(c) {
+            if i > start {
+                list.push(mut parts, string.from(string.slice(s, start, i)))
+            }
+            start = next
+        }
+        i = next
+    }
+    if i > start {
+        list.push(mut parts, string.from(tail(s, start)))
+    }
+    take parts
+}
+
+fn join(parts: List[String], sep: String) -> String {
+    let mut s = string.new()
+    std.string.join(mut s, parts, sep)
+    take s
+}
+
+fn contains(items: List[String], s: String) -> bool {
+    for v in items {
+        if v == s {
+            return true
+        }
+    }
+    false
+}
+
+fn field(j: Json, k: String) -> Option[View[Json]] in j {
+    if let Obj(ms) = j {
+        return std.json.find(ms, k)
+    }
+    None
+}
+
+fn get(j: Json, k: String) -> View[Json] in j {
+    let Some(x) = field(j, k) else {
+        fail("missing JSON field \(k)")
+    }
+    x
+}
+
+fn str(j: Json) -> View[String] in j {
+    option.unwrap(std.json.as_text(j))
+}
+
+fn value(j: Json, k: String) -> View[String] in j {
+    if let Some(x) = field(j, k) {
+        if let Some(s) = std.json.as_text(x) {
+            return s
+        }
+    }
+    ""
+}
+
+fn yes(j: Json, k: String) -> bool {
+    if let Some(True) = field(j, k) {
+        return true
+    }
+    false
+}
+
+fn count(j: Json) -> u64 {
+    let Arr(xs) = j else {
+        fail("expected array")
+    };
+    seq.len(xs)
+}
+
+fn item(j: Json, i: u64) -> View[Json] in j {
+    let Arr(xs) = j else {
+        fail("expected array")
+    };
+    option.unwrap(indexed.get(xs, i))
+}
+
+fn hash(s: String) -> String {
+    let digest = sha256.hash(string.as_bytes(s))
+    let mut t = string.new()
+    for i in 0u64 .. 32 {
+        std.string.push_uint(mut t, int.widen(digest[i]), 16, 2, '0')
+    }
+    take t
+}
+
+fn run(h: Host, program: String, args: List[String]) -> (u8, String) waits {
+    let mut argv: List[Bytes] = list.new()
+    for arg in args {
+        list.push(mut argv, string.into_bytes(string.from(arg)))
+    }
+    let spec = Launch(
+        program: string.from(program),
+        args: take argv,
+        env: list.new(),
+        dir: "repo",
+        path: "",
+        io: Streams(stdin: Discard, stdout: Piped, stderr: Piped),
+    )
+    let output = result
+        .unwrap(std.exec.output(h.tasks, h.run, spec, bytes 4194304, bytes 65536, Never))
+    if output.stdout.truncated || output.stderr.truncated {
+        fail("\(program) response truncated")
+    }
+    let Exited(status) = output.termination else {
+        fail("\(program) did not exit normally")
+    }
+    if status != 0 {
+        return (status, result.unwrap(string.from_utf8(clone(output.stderr.data))))
+    }
+    (status, result.unwrap(string.from_utf8(clone(output.stdout.data))))
+}
+
+fn say(h: Host, message: String) waits {
+    result.unwrap(stderr.write(h.log, "check-site: \(message)\n"))
+}
+
+pub fn main(
+    root: Dir,
+    repo: Dir,
+    out: Dir,
+    tasks: Tasks,
+    e: Exec,
+    c: Clock,
+    log: Stderr,
+    argv: Args,
+    n: Net,
+) -> Result[(), Exit] waits {
+    let h = Host(root: root, repo: repo, out: out, tasks: tasks, run: e, clock: c, log: log)
+    region data {
+        let guides = parse(data, read(root, "tools/checks/guides.json"))
+        let routes = tours(parse(data, read(root, "play/curriculum.json")))
+        let groups = parse(data, read(root, "tools/checks/questions.json"))
+        source(h, guides, groups, routes)
+        say(h, "source checks passed")
+        if option.unwrap(args.get(argv, 0)) != "" {
+            let site = parse(data, read(out, "data/site-data.json"))
+            let paths = files(out, None)
+            let editions = names(root, "editions")
+            let search = parse(data, read(out, "search-index.json"))
+            let ref = str(get(search, "ref"))
+            let requested = option.unwrap(args.get(argv, 1))
+            if ref != value(site, "ref_name") || (requested != "" && ref != requested) {
+                fail("mismatched documentation refs")
+            }
+            built_html(h, site, ref, routes, paths, editions)
+            question_output(groups, site)
+            let idx = search_laws(h, ref, guides, routes, site, search)
+            let mut targets = links(site, paths, routes)
+            check_placements(h, site, mut targets, idx)
+            say(h, "internal links verified")
+            let pool = result
+                .unwrap(std.http_client.pool(n, c, tasks, System, std.http_client.limits(16777216)))
+            let client = std.http_client.handle(pool)
+            let base = option.unwrap(args.get(argv, 2))
+            served(h, client, idx, base)
+            registry(h, client, paths)
+            check_cli(h, site, paths, editions)
+        }
+    }
+    Ok(())
+}
+
+fn parse(r: Region, s: String) -> Json in r {
+    let j = result.unwrap(std.json.parse(r, s))
+    j
+}

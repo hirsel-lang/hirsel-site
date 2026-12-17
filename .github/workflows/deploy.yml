@@ -32,106 +32,31 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-hirsel
       - name: Run the site's laws and require every listed law to execute
-        run: |
-          set +e -uo pipefail
-          out="$RUNNER_TEMP/laws"
-          mkdir -p "$out"
-          hirsel fetch . --locked || exit 1
-          hirsel test . --locked --list --json > "$out/list.json"
-          list_status=$?
-          hirsel test . --locked --rerun -j 2 --json > "$out/run.json"
-          run_status=$?
-          python3 -I - "$out/list.json" "$list_status" "$out/run.json" "$run_status" <<'PY'
-          import json
-          import sys
-
-          list_path, list_status, run_path, run_status = sys.argv[1:]
-
-          def load(path):
-              try:
-                  with open(path) as f:
-                      return json.load(f)
-              except (OSError, ValueError) as error:
-                  return {"unreadable": str(error)}
-
-          list_envelope, run_envelope = load(list_path), load(run_path)
-          for envelope, what in ((list_envelope, "the test list"), (run_envelope, "the law run")):
-              result = envelope.get("result")
-              if not isinstance(result, dict) or not isinstance(result.get("tests"), list):
-                  print(f"::error::{what} was refused")
-                  print(json.dumps(envelope, indent=2))
-                  sys.exit(1)
-          listed, ran = list_envelope["result"], run_envelope["result"]
-
-          def key(test):
-              return (test["definition"], test.get("seed"))
-
-          expected = [key(t) for t in listed["tests"]]
-          results = {}
-          for test in ran["tests"]:
-              results.setdefault(key(test), []).append(test)
-          executed = 0
-          problems = []
-          for k in expected:
-              name = k[0] if k[1] is None else f"{k[0]} seed {k[1]}"
-              runs = results.pop(k, [])
-              if len(runs) != 1:
-                  problems.append(f"{name}: {len(runs)} results")
-                  continue
-              test = runs[0]
-              if test.get("source") != "executed":
-                  problems.append(f"{name}: {test.get('source')}, not executed")
-                  continue
-              if not test.get("passed"):
-                  failure = test.get("failure") or {}
-                  detail = failure.get("detail") or ("timed out" if test.get("timed_out") else f"exit {test.get('status')}")
-                  problems.append(f"{name}: {failure.get('kind', 'failed')} {detail} at {failure.get('site', '?')}")
-                  if test.get("stdout"):
-                      problems.append("  stdout: " + test["stdout"].rstrip().replace("\n", "\n          "))
-                  continue
-              executed += 1
-          for k in results:
-              problems.append(f"{k[0]}: ran but was not listed")
-
-          print(f"hirsel test .: {executed} executed of {len(expected)} expected")
-          print(f"summary: {json.dumps(ran.get('summary'))}")
-          for problem in problems:
-              print(problem)
-          ok = (expected and executed == len(expected) and not problems
-                and list_status == "0" and run_status == "0")
-          if not expected:
-              print("::error::hirsel test . lists no laws")
-          elif not ok:
-              print(f"::error::hirsel test .: {executed} executed of {len(expected)} expected")
-          sys.exit(0 if ok else 1)
-          PY
-      - name: Build the site and run site_checks.py on the source and the built site
+        run: tools/test-site
+      - name: Build and verify the site with the pinned Hirsel toolchain
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends python3-cryptography zstd
-          /usr/bin/python3 -m unittest tests/test_live_catalog.py tests/test_install_matrix.py tests/test_deploy_pins.py
-          python3 tools/docs_edition.py guard
-          pip3 install --break-system-packages --no-cache-dir 'tree-sitter==0.25.2'
+          sudo apt-get install -y --no-install-recommends zstd
+          tools/check-deploy-pins
+          tools/test-tools
+          tools/docs-exporter guard
           # One docs checkout, at the commit HIRSEL_DOCS_REF resolved to, is what the site is built from.
           docs="$RUNNER_TEMP/hirsel-docs"
           DOCS_SHA=$(git ls-remote https://github.com/hirsel-lang/hirsel "refs/heads/$HIRSEL_DOCS_REF" | awk 'NR==1 {print $1}')
           test -n "$DOCS_SHA"
           git init --quiet "$docs"
           git -C "$docs" fetch --quiet --depth 1 https://github.com/hirsel-lang/hirsel "$DOCS_SHA"
+          release=$(sed -n "s/^HIRSEL_RELEASE=//p" releases/hirsel-toolchain)
+          git -C "$docs" fetch --quiet --depth 1 --no-write-fetch-head https://github.com/hirsel-lang/hirsel "refs/tags/$release:refs/tags/$release"
           git -C "$docs" checkout --quiet --detach FETCH_HEAD
           test "$(git -C "$docs" rev-parse HEAD)" = "$DOCS_SHA"
           printf 'DOCS_SHA=%s\nHIRSEL_REPO=%s\n' "$DOCS_SHA" "$docs" >> "$GITHUB_ENV"
           echo "docs-ref=$HIRSEL_DOCS_REF docs-sha=$DOCS_SHA"
-          python3 tools/release_channels.py fetch-installer "$(cat releases/bootstrap-tag)" "$RUNNER_TEMP/install.sh"
+          tools/catalog-tool fetch-installer "$(cat releases/bootstrap-tag)" "$RUNNER_TEMP/install.sh"
           sh -n "$RUNNER_TEMP/install.sh"
-          # build_site.py runs `site_checks.py --check` first and `site_checks.py --check-built` last.
-          SITE_SHA="$GITHUB_SHA" python3 tools/build_site.py --release-tag "$HIRSEL_DOCS_REF" --hirsel-repo "$docs" \
+          SITE_SHA="$GITHUB_SHA" tools/build-site --release-tag "$HIRSEL_DOCS_REF" --hirsel-repo "$docs" \
             --hirsel "$(command -v hirsel)" --installer "$RUNNER_TEMP/install.sh" --out "$RUNNER_TEMP/site-outputs/_site"
-      - name: Run the built-site Python tests
-        run: |
-          SITE_DIR="$RUNNER_TEMP/site-outputs/_site" RELEASE_TAG="$HIRSEL_DOCS_REF" HIRSEL="$(command -v hirsel)" \
-            python3 -m unittest tests/test_site_search.py tests/test_site_cli.py
       - name: Run both gallery workers against the built Wasm
         run: node tools/gallery_worker_check.mjs --site "$RUNNER_TEMP/site-outputs/_site"
       - name: Boot-smoke hirsel-site against the generated site-data.json
@@ -145,7 +70,9 @@ jobs:
             echo "::error::hirsel-site is dynamically linked; the bookworm image cannot run a binary built against Ubuntu 24.04's libraries"
             exit 1
           fi
-          python3 tools/boot_smoke.py --binary "$RUNNER_TEMP/site-outputs/hirsel-site" --site "$RUNNER_TEMP/site-outputs/_site"
+          tools/boot-smoke --binary "$RUNNER_TEMP/site-outputs/hirsel-site" --site "$RUNNER_TEMP/site-outputs/_site"
+          tools/catalog-tool build "$RUNNER_TEMP/site-outputs/catalog"
+          cp "$HIRSEL_HOME/hirsel" "$RUNNER_TEMP/site-outputs/hirsel"
       - name: Check and audit the examples the homepage quotes
         run: tools/check_examples.sh
       - name: Package the tested outputs into the site image and boot it
@@ -163,6 +90,7 @@ jobs:
           trap 'docker rm -f "$id" >/dev/null' EXIT
           curl --retry 20 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:18080/healthz > /dev/null \
             || { docker logs "$id"; exit 1; }
+          SITE_URL=http://127.0.0.1:18080 RELEASE_TAG="$HIRSEL_DOCS_REF" tools/check-site --check --out-dir "$RUNNER_TEMP/site-outputs/_site"
           if [[ "${{ github.event_name }}" != "pull_request" && "${{ github.ref }}" == "refs/heads/main" ]]; then
             mkdir -p "$RUNNER_TEMP/images"
             docker save "$SITE_IMAGE" | zstd -q -T0 -o "$RUNNER_TEMP/images/hirsel-site.tar.zst"
@@ -198,10 +126,11 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends python3-cryptography zstd
+          sudo apt-get install -y --no-install-recommends zstd
+      - uses: ./.github/actions/setup-hirsel
       - name: Set up flyctl
         uses: superfly/flyctl-actions/setup-flyctl@v1
-      - name: Deploy and verify hirsel-site from the tested image
+      - name: Deploy hirsel-site from the tested image
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
           SITE_IMAGE: ${{ needs.build.outputs.site_image }}
@@ -211,6 +140,8 @@ jobs:
           flyctl auth docker
           docker push "$SITE_IMAGE"
           flyctl deploy -c fly.toml --image "$SITE_IMAGE" --strategy rolling --smoke-checks
-          /usr/bin/python3 tools/release_channels.py verify-live "$(cat releases/bootstrap-tag)"
-          /usr/bin/python3 tools/smoke_site.py
-          python3 tools/docs_edition.py verify
+      - name: Check the signed catalog, served pages and immutable editions
+        run: |
+          tools/catalog-tool verify-live "$(cat releases/bootstrap-tag)"
+          tools/smoke-site
+          tools/docs-exporter verify

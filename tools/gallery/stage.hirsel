@@ -1,0 +1,293 @@
+type CapReceipt: codec {
+    command: List[String],
+    toolchain_version: String,
+    compiler: String,
+    rule: String,
+    exit_code: u32,
+    stdout: String,
+    stderr: String,
+}
+
+type Service: codec {
+    service: String,
+    start_line: u32,
+    end_line: u32,
+    snippet: String,
+    seam_eliminated: String,
+}
+
+type Stack: codec {
+    source: String,
+    source_text: String,
+    source_sha256: String,
+    services: List[Service],
+    line_base: u32,
+    end_inclusive: bool,
+}
+
+type Posting: codec {
+    request: u32,
+    ordinal: String,
+    amount: u64
+}
+
+type Cut: codec {
+    mode: String,
+    seed: u32,
+    step_count: u32,
+    segment_offset: u32,
+    frame_offset: u32,
+    frame_bytes: u32,
+    posting_count: u32,
+    discrepancy: u32,
+    original: Posting,
+    retry: Posting,
+    invariant_held: bool,
+    from_balance: u64,
+    to_balance: u64,
+}
+
+type Fence: codec {
+    fault: String,
+    step_count: u32
+}
+
+type Reports: codec {
+    recorded_by: String,
+    cuts: List[Cut],
+    fence: Fence
+}
+
+fn receipt[T: codec](site: Dir, name: String) -> T waits {
+    let path = "examples/home-stage/receipts/\(name).json"
+    let fmt: Result[std.json.Format[T], std.json.TypedError] = std.json.interop(RejectUnknown)
+    match std.json.from_string_in_scope(result.unwrap(take fmt), read(site, path)) {
+        Ok(take v) => take v,
+        Error(
+            Input(offset, field, _),
+        ) => fail("invalid receipt \(path) field \(field) at \(offset)"),
+        Error(_) => fail("invalid receipt \(path)"),
+    }
+}
+
+fn verify_cap(site: Dir, build: Dir, version: String) -> CapReceipt waits {
+    let cap: CapReceipt = receipt(site, "cap1-refusal")
+    let report = lines(version)
+    let command: List[
+        String,
+    ] = ["hirsel", "check", "examples/home-stage/cap1-refusal-fixture/consumer", "--frozen"]
+    if cap.command != command
+        || cap.rule != "authority = []"
+        || cap.toolchain_version != report[0]
+        || cap.compiler != report[1]
+        || cap.exit_code == 0
+        || cap.exit_code != number(trim(read(build, "cap.exit")))
+        || cap.stdout != read(build, "cap.out")
+        || cap.stderr != read(build, "cap.err")
+        || !string.contains(cap.stderr, "reaches Net, which authority = [] does not grant")
+        || !string.contains(cap.stderr, "local/pure@1/pure/attempt -> Connect") {
+        fail("authority = [] refusal differs from cap1-refusal.json")
+    }
+    take cap
+}
+
+fn services(stack: Stack, source: String) -> List[model.StageService] {
+    let names: List[
+        String,
+    ] = [
+        "Postgres",
+        "Redis",
+        "Kafka",
+        "Outbox",
+        "Lock service",
+        "Container sandbox",
+        "API gateway",
+        "MCP glue",
+    ]
+    if stack.source != "examples/home-stage/src/place.hirsel"
+        || stack.source_text != source
+        || stack.source_sha256 != hex(sha256.hash(string.as_bytes(source)))
+        || stack.line_base != 1
+        || !stack.end_inclusive
+        || list.len(stack.services) != list.len(names) {
+        fail("stack-collapse.json does not match place.hirsel")
+    }
+    let text = lines(source)
+    let mut items: List[model.StageService] = list.new()
+    for s in stack.services {
+        let start: u64 = int.widen(s.start_line)
+        let end: u64 = int.widen(s.end_line)
+        if s.service != names[list.len(items)]
+            || start < 1
+            || start > end
+            || end > list.len(text)
+            || s.snippet != join(list.slice(text, start - 1, end), "\n")
+            || s.seam_eliminated == "" {
+            fail("incorrect stack range or snippet for \(s.service)")
+        }
+        list.push(
+            mut items,
+            model.StageService(
+                service: clone(s.service),
+                start_line: s.start_line,
+                end_line: s.end_line,
+                seam: clone(s.seam_eliminated),
+            ),
+        )
+    }
+    take items
+}
+
+fn cuts(site: Dir) -> List[model.StageCut] waits {
+    let reports: Reports = receipt(site, "seed-42")
+    if list.len(reports.cuts) != 2
+        || reports.cuts[0].mode != "naive"
+        || reports.cuts[1].mode != "hirsel"
+        || reports.fence.fault != "OutOfTime"
+        || reports.fence.step_count != 1000 {
+        fail("seed-42.json needs both cuts and the 1,000 step fence")
+    }
+    let mut result: List[model.StageCut] = list.new()
+    for c in reports.cuts {
+        let held = c.posting_count == 1
+            && c.original.request == c.retry.request
+            && c.original.amount == c.retry.amount
+            && c.original.ordinal == c.retry.ordinal
+            && c.from_balance == 750
+            && c.to_balance == 750
+        if c.seed != 42
+            || c.invariant_held != held
+            || c.posting_count == 0
+            || c.discrepancy != c.posting_count - 1
+            || c.frame_offset == 0
+            || c.frame_offset >= c.frame_bytes {
+            fail("seed-42.json: \(c.mode) cut misstates its invariant or offset")
+        }
+        list.push(
+            mut result,
+            model.StageCut(
+                mode: clone(c.mode),
+                step_count: c.step_count,
+                segment_offset: c.segment_offset,
+                frame_offset: c.frame_offset,
+                frame_bytes: c.frame_bytes,
+                posting_count: c.posting_count,
+                discrepancy: c.discrepancy,
+                original_ordinal: clone(c.original.ordinal),
+                retry_ordinal: clone(c.retry.ordinal),
+                held,
+            ),
+        )
+    }
+    take result
+}
+
+fn metadata(m: Module, version: String, names: List[String]) -> String {
+    let mut text = string.new()
+    std.json.write(
+        mut text,
+        true,
+        fn(w: std.json.Writer, mut s: String) {
+            std.json.object(
+                w,
+                mut s,
+                0,
+                fn(j: std.json.Writer, mut out: String, mut fields: std.json.Items) {
+                    std.json.field_u64(j, mut out, mut fields, "bytes", m.size)
+                    std.json.field_string(j, mut out, mut fields, "sha256", m.sha)
+                    std.json.field_u64(
+                        j,
+                        mut out,
+                        mut fields,
+                        "wasm_import_count",
+                        int.widen(m.imports),
+                    )
+                    std.json.field_u64(
+                        j,
+                        mut out,
+                        mut fields,
+                        "sdk_entry_count",
+                        int.widen(m.entries),
+                    )
+                    std.json.write_member(j, mut out, mut fields, "entries")
+                    std.json.array(
+                        j,
+                        mut out,
+                        1,
+                        fn(a: std.json.Writer, mut dest: String, mut items: std.json.Items) {
+                            for name in names {
+                                std.json.element(a, mut dest, mut items)
+                                std.json.write_string_value(a, mut dest, name)
+                            }
+                        },
+                    )
+                    std.json.field_string(j, mut out, mut fields, "toolchain_version", version)
+                    std.json.field_string(
+                        j,
+                        mut out,
+                        mut fields,
+                        "target",
+                        "wasm32-unknown-unknown",
+                    )
+                },
+            )
+        },
+    )
+    string.push(mut text, "\n")
+    take text
+}
+
+fn home_stage(site: Dir, build: Dir, dest: Dir, version: String) -> model.HomeStage waits {
+    let cap = verify_cap(site, build, version)
+    let stack: Stack = receipt(site, "stack-collapse")
+    let source = read(site, "examples/home-stage/src/place.hirsel")
+    let ranges = services(stack, source)
+    let reports = cuts(site)
+    let fixture = read(site, "examples/home-stage/cap1-refusal-fixture/pure/quote.hirsel")
+    if !string.contains(fixture, "host.connect(") {
+        fail("missing host.connect witness")
+    }
+    let names: List[String] = ["cut_byte", "metered_replay", "open", "query", "infinite_loop"]
+    let m = inspect(build, "home-stage")
+    if int.widen(m.entries) != list.len(names) {
+        fail("home-stage: wrong SDK entry count")
+    }
+    directory(dest, "home-stage")
+    for path in ["home-stage/compute.wasm", "home-stage/index.js", "home-stage/codec.js"] {
+        copy_file(build, path, dest, path)
+    }
+    for file in ["cap1-refusal.json", "stack-collapse.json"] {
+        copy_file(site, "examples/home-stage/receipts/\(file)", dest, "home-stage/\(file)")
+    }
+    copy_file(
+        site,
+        "content/home-stage/home-stage-worker.js",
+        dest,
+        "home-stage/home-stage-worker.js",
+    )
+    save(dest, "home-stage/metadata.json", metadata(m, version, names))
+    let key = chain(
+        dest,
+        "home-stage",
+        "home-stage-worker.js",
+        "",
+        ["metadata.json", "cap1-refusal.json", "stack-collapse.json"],
+    )
+    model.HomeStage(
+        js_href: asset(site, "/home-stage.js"),
+        worker_href: "/home-stage/home-stage-worker.js?v=\(key)",
+        wasm_bytes: grouped(m.size),
+        wasm_digest: clone(m.sha),
+        wasm_digest_short: cut(m.sha, 0, 12),
+        imports: m.imports,
+        entries: m.entries,
+        hirsel_version: after(before(version, "\n"), "hirsel "),
+        source: card(source, "src/place.hirsel"),
+        source_href: "https://github.com/hirsel-lang/hirsel-site/tree/main/examples/home-stage",
+        services: take ranges,
+        cuts: take reports,
+        cap1_command: join(cap.command, " "),
+        cap1_stderr: clone(cap.stderr),
+        cap1_source: card(fixture, "pure/quote.hirsel"),
+    )
+}

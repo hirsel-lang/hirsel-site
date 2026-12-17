@@ -1,0 +1,198 @@
+type Manifest: codec {
+    schema: u32,
+    tag: String,
+    csp: String,
+    files: Map[String, String],
+    pages: List[String],
+}
+
+type Edition {
+    manifest: Manifest,
+    raw: String,
+    contents: Map[String, Bytes],
+    names: List[String],
+}
+
+fn sha(data: Bytes) -> String {
+    let digest = std.sha256.hash(data)
+    let mut out = string.from("sha256:")
+    for i in 0u64 .. 32 {
+        std.string.push_uint(mut out, int.widen(digest[i]), 16, 2, '0')
+    }
+    out
+}
+
+fn version(tag: String) -> (List[u64], bool, String) {
+    if !string.starts_with(tag, "v") {
+        fail("invalid edition tag \(tag)")
+    }
+    let mut i = 1u64
+    let mut parts: List[u64] = list.new()
+    for part in 0u64 .. 3 {
+        if part > 0 {
+            if at(tag, i) != b'.' {
+                fail("invalid edition tag \(tag)")
+            }
+            i += 1
+        }
+        let start = i
+        while digit(at(tag, i)) {
+            i += 1
+        }
+        let number: Result[u64, ParseError] = int.parse(string.slice(tag, start, i))
+        let Ok(num) = number else {
+            fail("invalid edition tag \(tag)")
+        }
+        list.push(mut parts, num)
+    }
+    if i == n(tag) {
+        return (take parts, true, string.new())
+    }
+    if at(tag, i) != b'-' || i + 1 == n(tag) {
+        fail("invalid edition tag \(tag)")
+    }
+    for j in i + 1 .. n(tag) {
+        let b = at(tag, j)
+        if !(digit(b) || letter(b) || b == b'.') {
+            fail("invalid edition tag \(tag)")
+        }
+    }
+    (take parts, false, string.from(tail(tag, i + 1)))
+}
+
+fn editions(root: Dir) -> List[Edition] waits {
+    let mut result: List[Edition] = list.new()
+    let mut dirs: List[std.dir.Entry] = list.new()
+    match std.dir.stat(root, "editions") {
+        Error(NotFound) => return take result,
+        Ok(Stat(kind: Directory, ..)) => {},
+        _ => fail("cannot access editions"),
+    }
+    if let Error(_) = std.dir.list(root, mut dirs, Some("editions")) {
+        fail("cannot list editions")
+    }
+    for dir in dirs {
+        match dir.kind {
+            File => continue,
+            Directory => {},
+            _ => fail("invalid edition directory")
+        }
+        let tag = view dir.name
+        let key = version(tag)
+        let base = "editions/\(tag)"
+        let Ok(d) = std.dir.narrow(root, base) else {
+            fail("cannot open \(base)")
+        }
+        let raw = read(d, "manifest.json")
+        let m: Manifest = decode(raw, "\(base)/manifest.json")
+        if m.tag != tag
+            || m.schema != 1
+            || string.contains(m.csp, "\n")
+            || string.contains(m.csp, "\r") {
+            fail("invalid schema-1 manifest for \(tag)")
+        }
+        let mut files: Map[String, Bytes] = map.new()
+        let mut names: List[String] = list.new()
+        let mut walker = std.dir.walk(d, None)
+        loop {
+            let item = match std.dir.next(mut walker) {
+                Ok(Some(take item)) => take item,
+                Ok(None) => break,
+                Error(e) => fail("cannot list \(base)/\(e.path)"),
+            }
+            match item.kind {
+                Directory => continue,
+                File => {},
+                _ => fail("not a file \(base)/\(item.name)")
+            }
+            if item.name == "manifest.json" {
+                continue
+            }
+            let Some(digest) = map.get(m.files, item.name) else {
+                fail("extra file \(base)/\(item.name)")
+            }
+            let mut data: Bytes = list.new()
+            if let Error(_) = std.file.read(d, mut data, item.name) {
+                fail("cannot read \(base)/\(item.name)")
+            }
+            if sha(data) != digest {
+                fail("\(base)/\(item.name) does not match its manifest digest")
+            }
+            map.insert(mut files, string.from(item.name), take data)
+            list.push(mut names, string.from(item.name))
+        }
+        if map.len(files) != map.len(m.files) {
+            fail("missing files in \(base)")
+        }
+        for page in m.pages {
+            if !string.ends_with(page, "index.html") || map.get(m.files, page) == None {
+                fail("invalid edition page \(page)")
+            }
+        }
+        let mut i = 0u64
+        while i < list.len(result) && version(result[i].manifest.tag) < key {
+            i += 1
+        }
+        std.list.insert(
+            mut result,
+            i,
+            Edition(manifest: take m, raw: take raw, contents: take files, names: take names),
+        )
+    }
+    take result
+}
+
+fn url_path(name: String) -> String {
+    if name == "index.html" || string.ends_with(name, "/index.html") {
+        return string.from(string.slice(name, 0, n(name) - 10))
+    }
+    string.from(name)
+}
+
+fn install_editions(root: Dir, out: Dir, mut headers: String) waits {
+    let all = editions(root)
+    let mut listing = string.from("{\n \"schema\": 1,\n \"editions\": [")
+    let mut sep = string.from("\n")
+    for edition in all {
+        let m = view edition.manifest
+        let prefix = "/docs/\(m.tag)/"
+        let target = "docs/\(m.tag)"
+        if let Error(_) = std.dir.create_dir(out, target) {
+            fail("cannot create new edition \(target)")
+        }
+        for name in edition.names {
+            let Some(data) = map.get(edition.contents, name) else {
+                fail("missing file \(name)")
+            }
+            write(out, "\(target)/\(name)", data)
+        }
+        save(out, "\(target)/manifest.json", edition.raw)
+        let digest = sha(string.as_bytes(edition.raw))
+        string.push(
+            mut listing, "\(sep)  {\n   \"tag\": \"\(m.tag)\",\n   \"manifest\": \"\(digest)\",\n   \"llms\": \"\(prefix)llms.txt\",\n   \"search\": \"\(prefix)search.json\"\n  }",
+        )
+        sep = ",\n"
+        string.push(
+            mut headers, "\n\(prefix)*\n  Content-Security-Policy: \(m.csp)\n  X-Robots-Tag: noindex\n",
+        )
+        for ext in ["md", "json", "txt"] {
+            string.push(
+                mut headers, "\n\(prefix)*.\(ext)\n  Cache-Control: public, max-age=31536000, immutable\n",
+            )
+        }
+        for page in m.pages {
+            let path = url_path(page)
+            if let Some(stem) = string.strip_suffix(path, "/") {
+                let md = "\(stem).md"
+                if map.get(m.files, md) != None {
+                    alternate(mut headers, "\(prefix)\(path)", "\(prefix)\(md)")
+                }
+            }
+        }
+    }
+    if list.len(all) > 0 {
+        string.push(mut listing, "\n ")
+    }
+    string.push(mut listing, "]\n}\n")
+    save(out, "docs/editions.json", listing)
+}

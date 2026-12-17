@@ -1,0 +1,88 @@
+fn page_ids(page: String) -> Names {
+    let mut ids: Names = std.set.new()
+    for event in viewer.events(page) {
+        if let Open(tag) = event.token {
+            for attr in tag.attrs {
+                if attr.name == "id" {
+                    if let Some(id) = attr.value {
+                        if id != "" {
+                            add(mut ids, id)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    take ids
+}
+
+fn built_html(
+    h: Host,
+    site: Json,
+    ref: String,
+    routes: List[String],
+    paths: List[String],
+    editions: List[String],
+) waits {
+    let bootstrap = read(h.root, "releases/bootstrap-tag")
+    if trim(bootstrap) != value(get(site, "releases"), "latest_tag") {
+        fail("latest release differs from bootstrap tag")
+    }
+    let page = read(h.out, "profiler/index.html")
+    if at_ref(h, ref, "crates/hirsel-prof/src/viewer.html") != page {
+        fail("profiler viewer differs from checkout")
+    }
+    let policy = viewer.policy(page)
+    headers(read(h.out, "_headers"), routes, str(get(get(site, "tour"), "eval_origin")), "", policy)
+    let mut allowed: Names = std.set.new()
+    add(mut allowed, "profiler/index.html")
+    for tag in editions {
+        region r {
+            let manifest = parse(r, read(h.root, "editions/\(tag)/manifest.json"))
+            let Obj(entries) = get(manifest, "files") else {
+                fail("missing edition files")
+            }
+            for m in entries {
+                let name = text.as_string(m.key)
+                if ends(name, ".html") {
+                    let path = "docs/\(tag)/\(name)"
+                    unique(mut allowed, path)
+                    let actual = hash(read(h.out, path))
+                    if str(m.value) != "sha256:\(actual)" {
+                        fail("frozen HTML changed: \(path)")
+                    }
+                }
+            }
+        }
+    }
+    for path in paths {
+        if ends(path, ".html") && !known(allowed, path) {
+            fail("unexpected static HTML \(path)")
+        }
+    }
+}
+
+fn served(h: Host, client: Client, idx: Index, base: String) waits {
+    if base == "" {
+        return
+    }
+    let mut end = size(base)
+    while end > 0 && string.as_bytes(base)[end - 1] == 47 {
+        end -= 1
+    }
+    let origin = string.slice(base, 0, end)
+    let mut checked = 0u64
+    for (url, anchors) in idx.anchors {
+        let ids = page_ids(fetch(h, client, "\(origin)\(url)"))
+        for (id, _) in std.set.entries(anchors) {
+            if !known(ids, id) {
+                fail("missing served anchor \(url)#\(id)")
+            }
+            checked += 1
+        }
+    }
+    if checked == 0 {
+        fail("no anchors checked")
+    }
+    say(h, "\(checked) served anchors")
+}

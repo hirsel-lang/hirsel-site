@@ -1,0 +1,44 @@
+fn snippet(samples: Dir, label: String, c: model.CodeCard) waits {
+    let mut source = string.new()
+    for line in c.lines {
+        for span in line.spans {
+            for b in string.as_bytes(span.text) {
+                if b >= 128 {
+                    fail("non-ASCII Hirsel source in \(label)")
+                }
+            }
+            string.push(mut source, span.text)
+        }
+        string.push(mut source, "\n")
+    }
+    save(samples, "\(label).hirsel", source)
+}
+
+fn guide_samples(samples: Dir, label: String, bs: List[model.Block]) waits {
+    for i in 0u64 .. list.len(bs) {
+        let b = bs[i]
+        let name = "\(label)-\(i)"
+        if let Some(c) = b.code {
+            if c.lang_label == "hirsel" {
+                snippet(samples, name, c)
+            }
+        }
+        guide_samples(samples, name, b.blocks)
+        for j in 0u64 .. list.len(b.items) {
+            guide_samples(samples, "\(name)-item-\(j)", b.items[j].blocks)
+        }
+    }
+}
+
+fn strict_samples(samples: Dir, data: model.SiteData) waits {
+    for p in data.doc_pages {
+        if p.kind == "guide" {
+            guide_samples(samples, replace(p.source_path, "/", "-"), p.blocks)
+        }
+    }
+    for c in data.tour.chapters {
+        snippet(samples, "tour-\(c.id)", c.solution_card)
+    }
+    snippet(samples, "stage-place", data.home.stage.source)
+    snippet(samples, "stage-quote", data.home.stage.cap1_source)
+}

@@ -1,0 +1,207 @@
+fn lower(s: String) -> String {
+    let mut out = string.new()
+    std.string.push_lower(mut out, s)
+    out
+}
+
+fn n(s: String) -> u64 {
+    string.byte_len(s)
+}
+
+fn at(s: String, i: u64) -> u8 {
+    if i < n(s) {
+        string.as_bytes(s)[i]
+    } else {
+        0u8
+    }
+}
+
+fn space(b: u8) -> bool {
+    b == b' ' || (b >= 9 && b <= 13)
+}
+
+fn rtrim(s: String) -> String {
+    let mut end = n(s)
+    while end > 0 && space(at(s, end - 1)) {
+        end -= 1
+    }
+    string.from(string.slice(s, 0, end))
+}
+
+type Viewer {
+    policy: String,
+    scripts: List[String],
+    styles: List[String],
+    placeholder: bool,
+}
+
+fn inline_hash(body: String) -> String {
+    let digest = std.sha256.hash(string.as_bytes(body))
+    let mut raw: Bytes = list.new()
+    for i in 0u64 .. 32 {
+        list.push(mut raw, digest[i])
+    }
+    let mut token = string.from("'sha256-")
+    std.base64.encode(mut token, raw)
+    string.push(mut token, "'")
+    take token
+}
+
+pub fn events(page: String) -> List[html_fragment.Event] {
+    let source = if let Some(rest) = std.string.strip_prefix(page, "<!doctype html>") {
+        string.from(rest)
+    } else if let Some(rest) = std.string.strip_prefix(page, "<!DOCTYPE html>") {
+        string.from(rest)
+    } else {
+        clone(page)
+    }
+    let mut limits = html_fragment.defaults()
+    limits.bytes = 16777216
+    limits.events = 524288
+    match html_fragment.parse_with(source, limits) {
+        Ok(take parsed) => take parsed,
+        Error(e) => fail("HTML byte \(e.offset): \(e.message)"),
+    }
+}
+
+pub fn policy(page: String) -> String {
+    let mut v = Viewer(policy: "", scripts: list.new(), styles: list.new(), placeholder: false)
+    let stream = events(page)
+    for i in 0u64 .. list.len(stream) {
+        let Open(el) = view stream[i].token else {
+            continue
+        }
+        let tag = view el.name
+        if tag == "link" {
+            fail("profiler viewer contains a link element")
+        }
+        let mut attrs: Map[String, String] = map.new()
+        for attr in el.attrs {
+            let name = view attr.name
+            let value = match attr.value {
+                Some(s) => clone(s),
+                None => ""
+            }
+            if map.contains(attrs, name) {
+                fail("duplicate viewer attribute \(name)")
+            }
+            if list.contains(
+                ["src", "srcset", "action", "formaction", "data", "poster", "background", "ping"],
+                name,
+            )
+                || (name == "href" && !std.string.starts_with(value, "#")) {
+                fail("profiler viewer loads a resource through \(name)")
+            }
+            map.insert(mut attrs, clone(name), take value)
+        }
+        if tag == "meta" {
+            if let Some(equiv) = map.get(attrs, "http-equiv") {
+                if lower(equiv) == "content-security-policy" {
+                    if v.policy != "" {
+                        fail("duplicate profiler policy")
+                    }
+                    let Some(csp) = map.get(attrs, "content") else {
+                        fail("missing profiler policy")
+                    }
+                    if csp == "" {
+                        fail("empty profiler policy")
+                    }
+                    v.policy = clone(csp)
+                }
+            }
+        }
+        if tag != "style" && tag != "script" {
+            continue
+        }
+        if el.empty || i + 1 >= list.len(stream) {
+            fail("unterminated viewer \(tag)")
+        }
+        let body = match stream[i + 1].token {
+            RawText(t) => clone(t),
+            Close(_) => "",
+            _ => fail("invalid raw text in \(tag)"),
+        }
+        if tag == "script" && map.get(attrs, "type") == Some("application/json") {
+            if v.placeholder || body != "__HIRSEL_TIMELINE_JSON__" {
+                fail("invalid embedded timeline")
+            }
+            v.placeholder = true
+        } else {
+            let hash = inline_hash(body)
+            if tag == "script" {
+                if !list.contains(v.scripts, hash) {
+                    list.push(mut v.scripts, take hash)
+                }
+            } else if !list.contains(v.styles, hash) {
+                list.push(mut v.styles, take hash)
+            }
+        }
+    }
+    if !v.placeholder || list.len(v.scripts) == 0 || list.len(v.styles) == 0 || v.policy == "" {
+        fail("profiler viewer needs a CSP, timeline placeholder, script and style")
+    }
+    validate_policy(v)
+}
+
+fn validate_policy(v: Viewer) -> String {
+    if string.contains(v.policy, "\r") || string.contains(v.policy, "\n") {
+        fail("invalid profiler policy")
+    }
+    let mut seen: List[String] = list.new()
+    let mut i = 0u64
+    while let Some((part, next)) = string.next_split(v.policy, i, ";") {
+        i = next
+        let mut words: List[String] = list.new()
+        let mut j = 0u64
+        while j < n(part) {
+            if space(at(part, j)) {
+                j += 1;
+                continue
+            }
+            let start = j
+            while j < n(part) && !space(at(part, j)) {
+                j += 1
+            }
+            list.push(mut words, string.from(string.slice(part, start, j)))
+        }
+        if list.len(words) == 0 {
+            continue
+        }
+        let name = lower(words[0])
+        if list.contains(seen, name) {
+            fail("duplicate profiler directive \(name)")
+        }
+        if name == "script-src" || name == "style-src" {
+            let expected = if name == "script-src" {
+                view v.scripts
+            } else {
+                view v.styles
+            }
+            if list.len(words) != list.len(expected) + 1 {
+                fail("unexpected viewer \(name) policy")
+            }
+            for hash in expected {
+                if !list.contains(words, hash) {
+                    fail("viewer \(name) inline hash mismatch")
+                }
+            }
+        } else if !list.contains(
+            ["default-src", "connect-src", "img-src", "base-uri", "form-action"],
+            name,
+        )
+            || list.len(words) != 2
+            || words[1] != "'none'" {
+            fail("unexpected viewer \(name) directive")
+        }
+        list.push(mut seen, take name)
+    }
+    if list.len(seen) != 7 {
+        fail("incomplete profiler policy")
+    }
+    let policy = rtrim(v.policy)
+    let mut end = n(policy)
+    while end > 0 && at(policy, end - 1) == b';' {
+        end -= 1
+    }
+    "\(string.slice(policy, 0, end)); frame-ancestors 'none'"
+}

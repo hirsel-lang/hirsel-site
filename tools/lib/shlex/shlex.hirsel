@@ -1,0 +1,127 @@
+pub type Limits {
+    input_bytes: u64,
+    tokens: u64
+}
+
+pub type Mode: key = Words(bool) | Commands
+
+pub type Kind: key = InputLimit | TokenLimit | UnclosedQuote(char) | MissingEscape
+
+pub type Problem: key {
+    kind: Kind,
+    offset: u64
+}
+
+pub type Token: key {
+    text: String,
+    start: u64,
+    end: u64,
+    boundary: bool
+}
+
+fn separator(c: char) -> bool {
+    c == ' ' || c == '\t' || c == '\r' || c == '\n'
+}
+
+fn operator(c: char) -> bool {
+    c == ';' || c == '|' || c == '&' || c == '\n'
+}
+
+fn emit(
+    mut out: List[Token],
+    limits: Limits,
+    take word: String,
+    start: u64,
+    end: u64,
+    boundary: bool,
+) -> Result[(), Problem] {
+    if list.len(out) == limits.tokens {
+        return Error(Problem(kind: TokenLimit, offset: start))
+    }
+    list.push(mut out, Token(text: take word, start: start, end: end, boundary: boundary))
+    Ok(())
+}
+
+pub fn lex(input: String, mode: Mode, limits: Limits) -> Result[List[Token], Problem] {
+    let n = string.byte_len(input)
+    if n > limits.input_bytes {
+        return Error(Problem(kind: InputLimit, offset: limits.input_bytes))
+    }
+    let commands = mode == Commands
+    let mut out: List[Token] = list.new()
+    let mut word = string.new()
+    let mut active = false
+    let mut start = 0u64
+    let mut quote = ' '
+    let mut opened = 0u64
+    let mut i = 0u64
+    while let Some((c, next)) = string.next_scalar(input, i) {
+        let at = i
+        i = next
+        if quote == ' ' {
+            let comment = c == '#' && (mode == Words(true) || (commands && !active))
+            let boundary = commands && operator(c)
+            if comment || boundary || separator(c) {
+                if active {
+                    emit(mut out, limits, take word, start, at, false)?
+                    word = string.new()
+                    active = false
+                }
+                if comment {
+                    i = option.unwrap_or(std.string.find(input, i, "\n"), n)
+                } else if boundary {
+                    if (c == '|' || c == '&')
+                        && i < n
+                        && string.as_bytes(input)[i] == string.as_bytes(input)[at] {
+                        i += 1
+                    }
+                    emit(mut out, limits, string.from(string.slice(input, at, i)), at, i, true)?
+                }
+                continue
+            }
+        }
+        if !active {
+            start = at
+        }
+        if c == '\\' && quote != '\'' {
+            let Some((escaped, end)) = string.next_scalar(input, i) else {
+                return Error(Problem(kind: MissingEscape, offset: at))
+            }
+            i = end
+            if commands && escaped == '\n' {
+                continue
+            }
+            if quote == '"'
+                && escaped != '"'
+                && escaped != '\\'
+                && !(commands && (escaped == '$' || escaped == '`')) {
+                string.push_char(mut word, '\\')
+            }
+            string.push_char(mut word, escaped)
+        } else if quote == ' ' && (c == '\'' || c == '"') {
+            quote = c
+            opened = at
+        } else if c == quote {
+            quote = ' '
+        } else {
+            string.push_char(mut word, c)
+        }
+        active = true
+    }
+    if quote != ' ' {
+        return Error(Problem(kind: UnclosedQuote(quote), offset: opened))
+    }
+    if active {
+        emit(mut out, limits, take word, start, n, false)?
+    }
+    Ok(take out)
+}
+
+pub fn split(input: String, comments: bool, limits: Limits) -> Result[List[String], Problem] {
+    let mut words: List[String] = list.new()
+    for take token in lex(input, Words(comments), limits)? {
+        let Token(text: take word, ..) = take token
+        list.push(mut words, take word)
+    }
+    Ok(take words)
+}

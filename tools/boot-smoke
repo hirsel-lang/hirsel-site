@@ -1,0 +1,35 @@
+#!/bin/sh
+set -eu
+binary=''
+site=''
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --binary) binary=$2 ;;
+        --site) site=$2 ;;
+        *) echo "usage: tools/boot-smoke --binary PATH --site DIR" >&2; exit 2 ;;
+    esac
+    shift 2
+done
+binary=$(realpath "${binary:?missing --binary}")
+site=$(cd "${site:?missing --site}" && pwd -P)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+if [ "$(basename "$site")" = _site ]; then
+    root=$(dirname "$site")
+else
+    root=$work
+    cp -R "$site" "$root/_site"
+fi
+mkdir "$work/pkg"
+cp tools/smoke/boot.hcfg "$work/pkg/hirsel.hcfg"
+cp tools/smoke/boot.hirsel tools/smoke/http.hirsel tools/viewer.hirsel tools/lib/html_fragment/src/*.hirsel "$work/pkg/"
+quote_path() { printf '%s' "$1" | sed 's/[\\"]/\\&/g'; }
+cat >"$work/launch" <<POLICY
+exec_v1.Policy(profiles: [
+    ("site", Profile(image: "$(quote_path "$binary")", sha256: "$(sha256sum "$binary" | cut -d ' ' -f1)",
+        argv0: "hirsel-site", args: [[]], env: [("PORT", Caller)], dirs: [("work", "$(quote_path "$root")")])),
+])
+POLICY
+"${HIRSEL:-hirsel}" run "$work/pkg" --offline --grant "ReadOnlyDir=$site" --grant "Exec=$work/launch site" \
+    --grant 'Net=Listen 127.0.0.1/32 0-65535;Connect 127.0.0.1/32 1-65535' \
+    --grant Clock --grant Tasks --grant Stdout --grant Stderr

@@ -1,0 +1,240 @@
+type Page: codec {
+    route: String,
+    kind: String,
+    source_path: String,
+    alt_url: String
+}
+
+type NavItem: codec {
+    href: String,
+    label: String
+}
+
+type NavGroup: codec {
+    items: List[NavItem]
+}
+
+type Post: codec {
+    slug: String,
+    updated: String,
+    gallery_slug: String
+}
+
+type GalleryPage: codec {
+    slug: String
+}
+
+type Chapter: codec {
+    id: u32
+}
+
+type Tour: codec {
+    chapters: List[Chapter]
+}
+
+type Site: codec {
+    ref_name: String,
+    doc_pages: List[Page],
+    nav: List[NavGroup],
+    blog_posts: List[Post],
+    gallery_pages: List[GalleryPage],
+    tour: Tour,
+}
+
+type Matrix: codec {
+    markdown: String,
+    prose: Map[String, String]
+}
+
+fn label(site: Site, route: String) -> String {
+    for group in site.nav {
+        for item in group.items {
+            if item.href == route {
+                return clone(item.label)
+            }
+        }
+    }
+    fail("missing nav label \(route)")
+}
+
+fn row(mut xml: String, url: String, date: String, freq: String, priority: String) {
+    string.push(
+        mut xml, "  <url>\n    <loc>\(ORIGIN)\(url)</loc>\n    <lastmod>\(date)</lastmod>\n    <changefreq>\(freq)</changefreq>\n    <priority>\(priority)</priority>\n  </url>\n",
+    )
+}
+
+fn guide(p: Page) -> bool {
+    p.kind == "guide" || p.route == "/docs/std/" || p.route == "/docs/spec/"
+}
+
+fn sitemap(site: Site, date: String) -> String {
+    let mut xml = string.from(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
+    )
+    row(mut xml, "/", date, "weekly", "1.0")
+    for p in site.doc_pages {
+        let priority = if p.route == "/docs/" {
+            "0.95"
+        } else if guide(p) || p.kind == "site" {
+            "0.85"
+        } else if p.source_path == "" {
+            "0.5"
+        } else {
+            "0.6"
+        }
+        row(mut xml, p.route, date, "weekly", priority)
+    }
+    for p in site.doc_pages {
+        if p.alt_url != "" {
+            row(mut xml, p.alt_url, date, "weekly", "0.4")
+        }
+    }
+    for name in ["/llms.txt", "/llms-full.txt", "/install.sh"] {
+        row(mut xml, name, date, "weekly", "0.5")
+    }
+    let mut newest = string.new()
+    let mut gallery = string.new()
+    for post in site.blog_posts {
+        if post.updated > newest {
+            newest = clone(post.updated)
+        }
+        if post.gallery_slug != "" && post.updated > gallery {
+            gallery = clone(post.updated)
+        }
+    }
+    if newest != "" {
+        row(mut xml, "/blog/", newest, "weekly", "0.8")
+    }
+    for post in site.blog_posts {
+        row(mut xml, "/blog/\(post.slug)/", post.updated, "monthly", "0.7")
+        row(mut xml, "/blog/\(post.slug).md", post.updated, "monthly", "0.4")
+    }
+    if gallery == "" {
+        gallery = clone(date)
+    }
+    row(mut xml, "/gallery/", gallery, "weekly", "0.9")
+    for page in site.gallery_pages {
+        row(mut xml, "/gallery/\(page.slug)/", date, "monthly", "0.8")
+    }
+    row(mut xml, "/releases/", date, "daily", "0.7")
+    row(mut xml, "/profiler/", date, "monthly", "0.5")
+    row(mut xml, "/tour/", date, "monthly", "0.85")
+    for ch in site.tour.chapters {
+        row(mut xml, "/tour/\(ch.id)/", date, "monthly", "0.7")
+    }
+    string.push(mut xml, "</urlset>\n")
+    take xml
+}
+
+fn excerpt(site: Site, docs: Map[String, String], route: String, heading: String) -> String {
+    let body = required(docs, route)
+    let mut start = n(body)
+    let mut cursor = 0u64
+    let mut fence = string.new()
+    while let Some((line, next)) = string.next_line(body, cursor) {
+        if start == n(body) {
+            if line == heading {
+                start = cursor
+            }
+        } else if !fenced(line, mut fence) {
+            let mut k = 0u64
+            while at(line, k) == b'#' {
+                k += 1
+            }
+            if k >= 1 && k <= 6 && at(line, k) == b' ' {
+                break
+            }
+        }
+        cursor = next
+    }
+    if start == n(body) {
+        fail("\(route) missing bundle heading \(heading)")
+    }
+    let section = rtrim(string.slice(body, start, cursor))
+    for p in site.doc_pages {
+        if p.route == route {
+            return "\(section)\n\n[\(label(site, route))](\(ORIGIN)\(p.alt_url))"
+        }
+    }
+    fail("missing route \(route)")
+}
+
+fn bundles(root: Dir, out: Dir, site: Site, docs: Map[String, String]) waits {
+    let mut guides: List[String] = list.new()
+    let mut start = string.new()
+    for p in site.doc_pages {
+        if p.source_path == "docs/index.md" {
+            start = " If listed, run `hirsel explain index` for the [task map](\(ORIGIN)\(p.alt_url))."
+        }
+        if guide(p) && p.route != "/docs/std/capabilities/" && p.alt_url != "" {
+            list.push(mut guides, "- [\(label(site, p.route))](\(ORIGIN)\(p.alt_url))")
+        }
+    }
+    let mut links = string.new()
+    string.join(mut links, guides, "\n")
+    let template = read(root, "tools/docs-export/llms.md")
+    let intro = replace(
+        replace(replace(template, "{ref}", site.ref_name), "{start}", start),
+        "{guides}",
+        links,
+    )
+    let caps = required(docs, "/docs/std/capabilities/")
+    let llms = "\(intro)\n\(caps)"
+    save(out, "llms.txt", llms)
+    let primer = required(docs, "/docs/language/")
+    let mut full = "\(rtrim(llms))\n\n---\n\n\(rtrim(primer))\n\n---\n\n"
+    let sections = [
+        ("/docs/places/", "# Places in ten minutes"),
+        ("/docs/place-store/", "## Transactions, isolation and boundaries"),
+        ("/docs/testing-and-simulation/", "## Unit and Place tests (`hirsel test`)"),
+        ("/docs/quickstart/", "## Run an application"),
+    ]
+    for (route, heading) in sections {
+        if route != "/docs/places/" {
+            string.push(mut full, "\n\n")
+        }
+        string.push(mut full, excerpt(site, docs, route, heading))
+    }
+    string.push(mut full, "\n")
+    save(out, "llms-full.txt", full)
+}
+
+fn export_docs(
+    root: Dir,
+    repo: Dir,
+    out: Dir,
+    tag: String,
+    date: String,
+    installer: String,
+    matrix: String,
+    mut headers: String,
+) waits {
+    let site: Site = decode(read(out, "data/site-data.json"), "site-data.json")
+    if site.ref_name != tag {
+        fail("site data for \(site.ref_name) does not match \(tag)")
+    }
+    let selector: Matrix = decode(matrix, "install matrix")
+    let index = links(root, repo, site)
+    let plates: Map[String, String] = decode(read(root, "tools/docs-export/plates.json"), "plates")
+    let mut docs: Map[String, String] = map.new()
+    for p in site.doc_pages {
+        if p.alt_url == "" {
+            continue
+        }
+        let Some(name) = string.strip_prefix(p.alt_url, "/") else {
+            fail("invalid alternate \(p.alt_url)")
+        }
+        if !string.ends_with(name, ".md") {
+            fail("invalid alternate \(p.alt_url)")
+        }
+        let md = render(root, index, p, installer, selector, plates)
+        save(out, name, md)
+        alternate(mut headers, p.route, p.alt_url)
+        map.insert(mut docs, clone(p.route), take md)
+    }
+    for post in site.blog_posts {
+        alternate(mut headers, "/blog/\(post.slug)/", "/blog/\(post.slug).md")
+    }
+    bundles(root, out, site, docs)
+    save(out, "sitemap.xml", sitemap(site, date))
+}

@@ -1,0 +1,256 @@
+type Front = metadata.Metadata
+
+type Blog {
+    posts: List[model.BlogPost],
+    sections: List[List[Section]],
+}
+
+fn value(f: Front, key: String) -> String {
+    if let Some(v) = map.get(f.fields, key) {
+        return clone(v)
+    }
+    ""
+}
+
+fn required(f: Front, key: String) -> String {
+    let v = value(f, key)
+    if trim(v) == "" {
+        fail("missing post field \(key)")
+    }
+    take v
+}
+
+fn proof(m: Manifest, f: Front) -> Option[model.ProofStrip] {
+    if f.facts == 0 {
+        return None
+    }
+    let mut strip = model.ProofStrip(facts: list.new(), sources: list.new())
+    let mut ids: Map[String, u32] = map.new()
+    for i in 0u64 .. f.facts {
+        let src = required(f, "proof.\(i).source")
+        if !map.contains(ids, src) {
+            list.push(mut strip.sources, inlines(m, src))
+            map.insert(mut ids, clone(src), int.narrow(list.len(strip.sources)))
+        }
+        let Some(k) = map.get(ids, src) else {
+            fail("proof source missing")
+        }
+        list.push(
+            mut strip.facts,
+            model.ProofFact(
+                value: required(f, "proof.\(i).value"),
+                label: inlines(m, required(f, "proof.\(i).label")),
+                source_index: k,
+            ),
+        )
+    }
+    Some(take strip)
+}
+
+fn reading_time(s: String) -> u32 {
+    let mut words = 0u32
+    let mut fenced = false
+    for line in lines(s) {
+        if fence(trim(line)) > 0 {
+            fenced = !fenced;
+            continue
+        }
+        if fenced || (string.starts_with(line, "[^") && string.contains(line, "]:")) {
+            continue
+        }
+        let mut in_word = false
+        let mut i = 0u64
+        while let Some((c, next)) = string.next_scalar(line, i) {
+            i = next
+            if char.is_ascii_digit(c) || char.is_ascii_alpha(c) {
+                if !in_word {
+                    words += 1
+                }
+                in_word = true
+            } else if c != '\'' && c != '’' && c != '.' && c != '-' {
+                in_word = false
+            }
+        }
+    }
+    if words == 0 {
+        1u32
+    } else {
+        (words + 229) / 230
+    }
+}
+
+fn alternate(site: Dir, body: String) -> String waits {
+    let mut result = string.new()
+    let mut fenced = false
+    let mut started = false
+    for line in lines(body) {
+        let s = trim(line)
+        if !started && s == "" {
+            continue
+        }
+        if started {
+            string.push(mut result, "\n")
+        }
+        started = true
+        if fence(s) > 0 {
+            fenced = !fenced
+        }
+        if !fenced && string.starts_with(s, "@plate(") {
+            let name = before(before(after(s, "("), ")"), " ")
+            let (_, take prose) = plate_copy(name)
+            let mut title = trim(before(after(s, "\""), "\""))
+            if title == "" {
+                title = diagram_title(read(site, "content/diagrams/plate-\(name).svg"))
+            }
+            string.push(mut result, "![\(title)](/diagrams/plate-\(name).svg)\n\n\(prose)")
+        } else {
+            string.push(mut result, line)
+        }
+    }
+    if string.ends_with(body, "\n") {
+        string.push(mut result, "\n")
+    }
+    take result
+}
+
+fn post(site: Dir, dest: Dir, m: Manifest, slug: String) -> (model.BlogPost, List[Section]) waits {
+    let raw = read(site, "content/blog/\(slug).md")
+    if !string.starts_with(raw, "+++\n") || !string.contains(raw, "\n+++\n") {
+        fail("missing post metadata \(slug)")
+    }
+    let content = tail(raw, 4)
+    let f = metadata.parse(before(content, "\n+++\n"), false)
+    let body = after(content, "\n+++\n")
+    let published = required(f, "published")
+    let updated = if map.contains(f.fields, "updated") {
+        required(f, "updated")
+    } else {
+        clone(published)
+    }
+    let mut hero = 0u32
+    let mut img: Option[model.FigureData] = None
+    let mut dg: Option[model.DiagramData] = None
+    if map.contains(f.fields, "hero.diagram") {
+        hero = 1
+        dg = Some(diagram(
+            site,
+            m,
+            required(f, "hero.diagram"),
+            hero,
+            required(f, "hero.caption"),
+            true,
+        ))
+    } else if map.contains(f.fields, "hero.src") {
+        hero = 1
+        img = Some(figure(
+            site,
+            m,
+            hero,
+            required(f, "hero.src"),
+            value(f, "hero.src_dark"),
+            required(f, "hero.alt"),
+            required(f, "hero.caption"),
+            value(f, "hero.source"),
+            true,
+            true,
+        ))
+    }
+    let mut next: List[model.GalleryLink] = list.new()
+    for i in 0u64 .. f.links {
+        list.push(
+            mut next,
+            model.GalleryLink(
+                label: required(f, "next.\(i).label"),
+                href: required(f, "next.\(i).href"),
+                live: false,
+                post: false,
+            ),
+        )
+    }
+    let title = required(f, "title")
+    let lede = required(f, "lede")
+    save(dest, "blog/\(slug).md", "# \(title)\n\n> \(lede)\n\n\(alternate(site,body))")
+    let Article(
+        blocks: take bs,
+        sections: take secs,
+        lead: _,
+        banner: _,
+        used: _,
+        fig: _,
+        toc: _,
+    ) = article(site, m, "", true, body, false, hero, list.new())
+    let row = model.BlogPost(
+        slug: clone(slug),
+        title: take title,
+        lede: clone(lede),
+        lede_inlines: inlines(m, lede),
+        published: take published,
+        updated: take updated,
+        kind: required(f, "kind"),
+        tags: clone(f.tags),
+        minutes: reading_time(body),
+        gallery_slug: value(f, "gallery"),
+        gallery_title: "",
+        gallery_live_label: "",
+        gallery_live_href: "",
+        demo_label: value(f, "demo.label"),
+        demo_href: value(f, "demo.href"),
+        hero_figure: take img,
+        hero_diagram: take dg,
+        proof: proof(m, f),
+        blocks: take bs,
+        next_links: take next,
+    )
+    (take row, take secs)
+}
+
+fn xml(s: String) -> String {
+    replace(
+        replace(
+            replace(replace(replace(s, "&", "&amp;"), "<", "&lt;"), ">", "&gt;"),
+            "\"",
+            "&quot;",
+        ),
+        "'",
+        "&#x27;",
+    )
+}
+
+fn blog(site: Dir, dest: Dir, m: Manifest) -> Blog waits {
+    match std.dir.create_dir(dest, "blog") {
+        Ok(()) => {},
+        Error(Exists) => {},
+        Error(_) => fail("cannot create blog directory")
+    }
+    let mut out = Blog(posts: list.new(), sections: list.new())
+    let mut updated = string.new()
+    for slug in files(site, "content/blog") {
+        let (take p, take secs) = post(site, dest, m, slug)
+        if p.updated > updated {
+            updated = clone(p.updated)
+        }
+        let mut k = 0u64
+        for other in out.posts {
+            if p.published > other.published
+                || (p.published == other.published && lower(p.title) < lower(other.title)) {
+                break
+            }
+            k += 1
+        }
+        list.insert(mut out.posts, k, take p)
+        list.insert(mut out.sections, k, take secs)
+    }
+    if updated == "" {
+        fail("empty blog")
+    }
+    let mut feed = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\">\n  <title>Hirsel Blog</title>\n  <id>https://hirsel.ai/blog/</id>\n  <updated>\(updated)T00:00:00Z</updated>\n  <link href=\"https://hirsel.ai/blog/feed.xml\" rel=\"self\"/>\n  <link href=\"https://hirsel.ai/blog/\"/>\n"
+    for p in out.posts {
+        let url = "https://hirsel.ai/blog/\(p.slug)/"
+        string.push(
+            mut feed, "  <entry><title>\(xml(p.title))</title><id>\(url)</id><link href=\"\(url)\"/><updated>\(p.updated)T00:00:00Z</updated><summary>\(xml(p.lede))</summary></entry>\n",
+        )
+    }
+    string.push(mut feed, "</feed>\n")
+    save(dest, "blog/feed.xml", feed)
+    take out
+}

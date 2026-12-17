@@ -1,0 +1,164 @@
+const GITHUB: String = "https://github.com/hirsel-lang/hirsel"
+
+type Links {
+    repo: Dir,
+    tag: String,
+    urls: Map[String, String],
+    ids: Map[String, String],
+    aliases: Map[String, String],
+}
+
+fn links(root: Dir, repo: Dir, site: Site) -> Links waits {
+    let mut urls: Map[String, String] = map.new()
+    let mut ids: Map[String, String] = map.new()
+    for p in site.doc_pages {
+        let alt = if p.alt_url != "" {
+            clone(p.alt_url)
+        } else {
+            clone(p.route)
+        }
+        map.insert(mut urls, clone(p.route), clone(alt))
+        if p.alt_url != "" {
+            map.insert(mut urls, clone(alt), clone(alt))
+        }
+        if p.source_path != "" {
+            map.insert(mut urls, clone(p.source_path), clone(alt))
+        }
+        if p.kind == "guide" && !string.starts_with(p.source_path, "content/") {
+            let name = lower(basename(p.source_path))
+            if let Some(stem) = string.strip_suffix(name, ".md") {
+                map.insert(mut ids, string.from(stem), clone(p.source_path))
+            }
+        }
+    }
+    map.insert(mut ids, "std-api", "core/std/API.md")
+    map.insert(mut ids, "debug-bundle", "docs/debug-bundle.md")
+    map.insert(mut ids, "coverage", "docs/coverage.md")
+    map.insert(mut ids, "store-spec", "core/programs/store/STORE-SPEC.md")
+    map.insert(mut ids, "runner-spec", "core/programs/runner/RUNNER-SPEC.md")
+    Links(
+        repo,
+        tag: clone(site.ref_name),
+        urls: take urls,
+        ids: take ids,
+        aliases: decode(read(root, "tools/docs-export/fragments.json"), "fragments"),
+    )
+}
+
+fn normalize(source: String, rel: String) -> String {
+    let Some((parent, _)) = string.rsplit_once(source, "/") else {
+        return clone(rel)
+    }
+    let path = "\(parent)/\(rel)"
+    let mut parts: List[String] = list.new()
+    let mut i = 0u64
+    while let Some((part, next)) = string.next_split(path, i, "/") {
+        i = next
+        if part == "" || part == "." {
+            continue
+        }
+        if part == ".." {
+            if list.len(parts) == 0 {
+                return ""
+            }
+            let _ = list.pop(mut parts)
+        } else {
+            list.push(mut parts, string.from(part))
+        }
+    }
+    if string.ends_with(rel, "/") {
+        list.push(mut parts, "")
+    }
+    let mut out = string.new()
+    string.join(mut out, parts, "/")
+    out
+}
+
+fn source_url(index: Links, path: String, frag: String) -> String waits {
+    if let Some(alt) = map.get(index.urls, path) {
+        return "\(ORIGIN)\(alt)\(frag)"
+    }
+    let mut tree = string.ends_with(path, "/")
+    if !tree && !string.contains(basename(path), ".") {
+        if let Ok(Stat(kind: Directory, ..)) = std.dir.stat(index.repo, path) {
+            tree = true
+        }
+    }
+    let kind = if tree {
+        "tree"
+    } else {
+        "blob"
+    }
+    "\(GITHUB)/\(kind)/\(index.tag)/\(path)\(frag)"
+}
+
+fn resolve(index: Links, source: String, href: String) -> String waits {
+    let hash = find(href, 0, "#")
+    let base = string.slice(href, 0, hash)
+    let raw = tail(href, hash)
+    let frag = if let Some(alias) = map.get(index.aliases, raw) {
+        string.from(alias)
+    } else {
+        string.from(raw)
+    }
+    if base == "" {
+        return take frag
+    }
+    if string.starts_with(base, "\(GITHUB)/tree/") || string.starts_with(base, "\(GITHUB)/blob/") {
+        let suffix = tail(base, n(GITHUB) + 6)
+        if let Some((_, path)) = string.split_once(suffix, "/") {
+            if let Some(url) = map.get(index.urls, path) {
+                return "\(ORIGIN)\(url)\(raw)"
+            }
+        }
+        return clone(href)
+    }
+    if string.starts_with(base, "//") {
+        return clone(href)
+    }
+    if string.starts_with(base, "/") || string.starts_with(base, "\(ORIGIN)/") {
+        let path = if string.starts_with(base, "/") {
+            string.from(base)
+        } else {
+            string.from(tail(base, n(ORIGIN)))
+        }
+        if let Some(url) = map.get(index.urls, path) {
+            return "\(ORIGIN)\(url)\(frag)"
+        }
+        return "\(ORIGIN)\(path)\(frag)"
+    }
+    if string.starts_with(source, "content/") || find(base, 0, ":") < find(base, 0, "/") {
+        return clone(href)
+    }
+    let target = normalize(source, base)
+    if target == "" {
+        return clone(href)
+    }
+    source_url(index, target, frag)
+}
+
+fn task_url(index: Links, code: String) -> String waits {
+    let Some((kind, id)) = string.split_once(code, "/") else {
+        return ""
+    }
+    if kind != "guide" && kind != "spec" {
+        return ""
+    }
+    let hash = find(id, 0, "#")
+    let name = string.slice(id, 0, hash)
+    if name == "" {
+        return ""
+    }
+    for b in string.as_bytes(id) {
+        if !((b >= b'a' && b <= b'z') || digit(b) || b == b'-' || b == b'#') {
+            return ""
+        }
+    }
+    let path = if kind == "spec" {
+        "docs/spec/\(name).md"
+    } else {
+        required(index.ids, name)
+    }
+    let frag = replace(tail(id, hash), "#12-6-claimed-work", "#126-claimed-work")
+    source_url(index, path, frag)
+}

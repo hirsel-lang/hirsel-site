@@ -1,0 +1,9 @@
+#!/bin/sh
+# Usage from the checkout root: tools/smoke-tour [--origin URL]
+set -eu
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cp -R play/tests/smoke "$work/src"
+cp play/tests/contract.hirsel "$work/src/"
+hirsel build "$work/src" --offline -o "$work/smoke-tour"
+hirsel launcher run "$work/smoke-tour" -- "$@"

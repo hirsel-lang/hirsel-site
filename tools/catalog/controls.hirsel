@@ -1,0 +1,249 @@
+// Run from the checkout with tools/catalog-tool test. Every signature control
+// uses the captured release envelopes. No signing material or network required.
+const PRE_TAG: String = "v0.4.2-pre"
+
+const PRE_PATH: String = "tags/v0.4.2-pre.json"
+
+const START: u64 = 1796045756
+
+const ROLL_START: u64 = 1796315899
+
+const ORIGINAL: String = "\"original\""
+
+fn refused[T](take outcome: Result[T, String], contains: String) {
+    match outcome {
+        Error(reason) => if !string.contains(reason, contains) {
+            fail("unexpected refusal: \(reason)")
+        },
+        Ok(_) => fail("expected refusal: \(contains)"),
+    }
+}
+
+fn verifier_controls(
+    d: Dir,
+    root: String,
+    channels: String,
+    pre_data: String,
+) -> Result[(), String] waits {
+    let keys = verify_keys(root)?
+    let tagged: Channels = parse(channels)?
+    let Some(Some(env)) = map.get(tagged, "pre") else {
+        return Error("no pre pointer")
+    }
+    let p = verify_pointer(env, keys, "pre", START + 1)?
+    let record = verify_record(pre_data, keys, p)?
+    assert(p.tag == PRE_TAG && record.tag == p.tag)
+    let rolling = read_file(d, "tests/release-catalog/rolling/canary.json")?
+    let canary = envelope(rolling)?
+    let pointer = verify_pointer(canary, keys, "canary", ROLL_START + 1)?
+    let raw = read_file(d, "tests/release-catalog/tags/\(pointer.tag).json")?
+    let canary_record = verify_record(raw, keys, pointer)?
+    assert(list.len(canary_record.hosts) == 2)
+    assert(canary_record.hosts[0].host == ARM && canary_record.hosts[1].host == X64)
+    refused(verify_pointer(canary, keys, "canary", pointer.expires), "expired")
+    refused(verify_pointer(env, keys, "pre", p.valid_from - 1), "not yet valid")
+    let mut broken = clone(env)
+    let mut sig = decoded(env.signature, 64)?
+    sig[17] = sig[17] ^ 16u8
+    broken.signature = base64_of(sig)
+    refused(verify_pointer(broken, keys, "pre", START), "signature")
+    let payload = result.unwrap(string.from_utf8(decoded(env.payload, 0)?))
+    let mut changed = string.new()
+    let later = p.expires + 31536000
+    string.push_replaced(mut changed, payload, "\(p.expires)", "\(later)")
+    assert(changed != payload)
+    broken.signature = string.from(env.signature)
+    broken.payload = base64_of(string.as_bytes(changed))
+    refused(verify_pointer(broken, keys, "pre", START), "signature")
+    refused(verify_pointer(env, keys, "stable", START), "selector")
+    refused(verify_pointer(env, keys, "canary", START), "grant")
+    refused(verify_pointer(env, map.new(), "pre", START), "not authorized")
+    let mut bad_root = envelope(root)?
+    bad_root.key_id = string.from(env.key_id)
+    refused(verify_keys(encode(bad_root)), "root")
+    let mut wrong = clone(p)
+    wrong.record_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+    refused(verify_record(pre_data, keys, wrong), "digest")
+    wrong.record_sha256 = string.from(pointer.record_sha256)
+    refused(verify_record(raw, keys, wrong), "grant")
+    refused(validate_record(canary_record, p.tag), "tag")
+    let mut huge = string.new()
+    string.push_repeat(mut huge, "x", ENVELOPE_LIMIT + 1)
+    refused(envelope(huge), "exceeds")
+    let mut unknown = string.new()
+    string.push_replaced(mut unknown, rolling, "{", "{\"extra\":true,")
+    refused(envelope(unknown), "fields")
+    let mut dup = string
+        .from(string.slice(
+        string.trim_ascii(rolling),
+        0,
+        string.byte_len(string.trim_ascii(rolling)) - 1,
+    ))
+    string.push(mut dup, ",\"key_id\":\"\(env.key_id)\"}")
+    refused(envelope(dup), "duplicate")
+    refused(decoded("AB==", 1), "base64")
+    let mut bad_host = clone(record)
+    bad_host.hosts[0].targets = list.new()
+    refused(validate_record(bad_host, p.tag), "target")
+    let mut bad_canary = clone(canary_record)
+    bad_canary.hosts[0].assets[0].host = string.from(X64)
+    refused(validate_record(bad_canary, pointer.tag), "asset")
+    list.truncate(mut bad_canary.hosts, 0)
+    list.push(mut bad_canary.hosts, clone(canary_record.hosts[1]))
+    refused(validate_record(bad_canary, pointer.tag), "two Linux hosts")
+    refused(check_sums("truncated", record), "differs")
+    let inventory = "\(record.hosts[0].sha256) *\(record.hosts[0].name)\n"
+    let mut partial = clone(record)
+    partial.sums_sha256 = sha(string.as_bytes(inventory))
+    refused(check_sums(inventory, partial), "does not list")
+    refused(parse_sums("\(inventory)\(inventory)"), "duplicate")
+    refused(parse_sums("truncated"), "truncated")
+    Ok(())
+}
+
+fn no_record(ch: Channel) -> bool {
+    if let None = ch.record {
+        true
+    } else {
+        false
+    }
+}
+
+fn pre_only(mut r: Reader) -> Channel waits {
+    let (keys, tagged) = result.unwrap(statements(mut r))
+    observe(mut r, keys, tagged, "pre")
+}
+
+fn load_control(mut r: Reader, root: String, channels: String, record: String) {
+    r.origin = Control
+    r.when = Some(START)
+    r.cached = map.new()
+    r.accepted = map.new()
+    r.docs = map.new()
+    r.calls = list.new()
+    map.insert(mut r.docs, "keys.json", response(200, root, ORIGINAL))
+    map.insert(mut r.docs, "channels.json", response(200, channels, ORIGINAL))
+    map.insert(mut r.docs, PRE_PATH, response(200, record, ORIGINAL))
+}
+
+fn called(r: Reader, i: u64, path: String, validator: String) -> bool {
+    r.calls[i].0 == "\(CATALOG)/\(path)" && r.calls[i].1 == validator
+}
+
+fn live_controls(mut r: Reader, root: String, channels: String, record: String) waits {
+    load_control(mut r, root, channels, record)
+    let first = pre_only(mut r)
+    assert(first.tag == PRE_TAG && host_digest(first, MAC) != "" && host_digest(first, X64) != "")
+    assert(host_digest(first, ARM) == "")
+    let second = pre_only(mut r)
+    assert(encode(first.record) == encode(second.record))
+    assert(called(r, 3, "keys.json", ORIGINAL) && called(r, 4, "channels.json", ORIGINAL))
+    assert(called(r, 5, PRE_PATH, ORIGINAL))
+    r.when = Some(first.expires)
+    let expired = pre_only(mut r)
+    assert(no_record(expired) && string.contains(expired.reason, "expired"))
+    r.when = Some(START)
+    let tagged: Channels = result.unwrap(parse(channels))
+    let Some(Some(env)) = map.get(tagged, "pre") else {
+        fail("missing signed pre")
+    }
+
+    let mut signature: Bytes = list.new()
+    list.fill(mut signature, 64, 0u8)
+    let mut forged = string.new()
+    string.push_replaced(mut forged, channels, env.signature, base64_of(signature))
+    map.insert(mut r.docs, "channels.json", response(200, forged, "\"forged\""))
+    let invalid = pre_only(mut r)
+    assert(no_record(invalid) && string.contains(invalid.reason, "signature"))
+
+    load_control(mut r, root, channels, record)
+    assert(pre_only(mut r).tag == PRE_TAG)
+    let mut redirect = response(302, "", "")
+    redirect.location = "https://dl.hirsel.ai/releases/v2/channels.json"
+    map.insert(mut r.docs, "channels.json", take redirect)
+    let (a, b) = read_pair(mut r, "pre", "latest")
+    assert(no_record(a) && no_record(b) && string.contains(a.reason, "302"))
+    assert(list.len(r.calls) == 5 && called(r, 4, "channels.json", ORIGINAL))
+
+    load_control(mut r, root, channels, record)
+    assert(pre_only(mut r).tag == PRE_TAG)
+    let _ = map.remove(mut r.docs, PRE_PATH)
+    let withdrawn = pre_only(mut r)
+    assert(no_record(withdrawn) && string.contains(withdrawn.reason, "withdrawn"))
+    assert(called(r, 4, "channels.json", ORIGINAL) && called(r, 5, PRE_PATH, ORIGINAL))
+    map.insert(mut r.docs, PRE_PATH, response(304, "", ORIGINAL))
+    let absent = pre_only(mut r)
+    assert(no_record(absent) && called(r, 8, PRE_PATH, ""))
+
+    load_control(mut r, root, channels, record)
+    assert(pre_only(mut r).tag == PRE_TAG)
+    let mut old = option.unwrap(map.remove(mut r.accepted, "pre"))
+    old.sequence += 1
+    map.insert(mut r.accepted, "pre", clone(old))
+    assert(string.contains(pre_only(mut r).reason, "sequence"))
+    old.sequence -= 1
+    old.expires += 1
+    map.insert(mut r.accepted, "pre", take old)
+    assert(string.contains(pre_only(mut r).reason, "sequence"))
+    let _ = result.unwrap(refresh(mut r, "tags/elsewhere.json", "record:pre"))
+    assert(called(r, list.len(r.calls) - 1, "tags/elsewhere.json", ""))
+    assert(valid_etag("W/\"weak\"") && !valid_etag("\"a\", \"b\""))
+    refused(redirect_url(DOWNLOAD, "http://example.org/"), "HTTPS")
+    load_control(mut r, root, channels, record)
+    assert(pre_only(mut r).tag == PRE_TAG)
+    map.insert(mut r.docs, PRE_PATH, response(304, "", "\"mismatch\""))
+    let stale = pre_only(mut r)
+    assert(no_record(stale) && string.contains(stale.reason, "304"))
+    map.insert(mut r.docs, PRE_PATH, response(410, "", ""))
+    assert(string.contains(pre_only(mut r).reason, "withdrawn"))
+    map.insert(mut r.docs, "keys.json", response(404, "", ""))
+    let (missing, latest) = read_pair(mut r, "pre", "latest")
+    assert(no_record(missing) && no_record(latest))
+    load_control(mut r, root, channels, record)
+    let v1 = compatibility(mut r)
+    assert(v1.stable == None && v1.latest != None)
+    assert(string.contains(encode(v1), "\"stable\":null"))
+    let data = selection(mut r, "pre")
+    let Some(row) = view data.row else {
+        fail("missing release row")
+    }
+    assert(data.latest_tag == PRE_TAG && row.tag == PRE_TAG && row.commit_short == "5be3f16")
+    assert(string.contains(row.install_command, "inventory.sha256"))
+    assert(row.published_iso == "2026-11-30T03:58:04Z")
+}
+
+fn matrix_controls(mut r: Reader, root: String, channels: String, record: String) waits {
+    load_control(mut r, root, channels, record)
+    let pre = pre_only(mut r)
+    let hash = host_digest(pre, X64)
+    let name = "hirsel-\(PRE_TAG)-\(X64).tar.gz"
+    let mut archives: Checksums = map.new()
+    map.insert(mut archives, X64, string.from(hash))
+    let spec = Spec(tag: PRE_TAG, archives: take archives, homebrew: [X64])
+    let sums = result.unwrap(parse_sums("\(hash)  \(name)\n"))
+    let formula = "  version \"0.4.2-pre\"\n  url \"\(DOWNLOAD)/\(PRE_TAG)/\(name)\"\n  sha256 \"\(hash)\"\n"
+    let q = qualify(spec, sums, formula)
+    assert(listed(q.brew, X64, hash))
+    assert(map.is_empty(qualify(spec, sums, "").brew))
+    assert(map.is_empty(qualify(spec, map.new(), formula).archives))
+    let canary = unavailable("canary", "", "no canary release is published")
+    let data = matrix(pre, canary, q, PRE_TAG, "  target=\(X64)\n", iso(START), "main")
+    assert(list.len(data.cells) == 36 && list.len(data.choices) == 10)
+    assert(!data.cells[0].available && data.cells[2].available)
+    assert(data.cells[9].available && data.cells[10].available && data.cells[11].available)
+    assert(!data.cells[29].available && data.prose.shell_note == "")
+    assert(string.contains(data.markdown, data.cells[9].command))
+    assert(!selects("# target=\(X64)\ntarget=\(X64) # comment", X64))
+    assert(!tag_valid("v01.0.0", true) && !tag_valid("v1.0.0-dispatch.1", true))
+    assert(!tag_valid("v1.0.0-pre.01", true) && tag_valid("v1.0.0-pre.1+02", true))
+}
+
+fn controls(d: Dir, mut r: Reader) -> Result[(), String] waits {
+    let root = read_file(d, "tests/release-catalog/keys.json")?
+    let channels = read_file(d, "tests/release-catalog/channels.json")?
+    let record = read_file(d, "tests/release-catalog/tags/v0.4.2-pre.json")?
+    verifier_controls(d, root, channels, record)?
+    live_controls(mut r, root, channels, record)
+    matrix_controls(mut r, root, channels, record)
+    Ok(())
+}

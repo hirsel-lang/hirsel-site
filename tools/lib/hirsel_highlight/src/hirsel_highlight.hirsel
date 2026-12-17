@@ -1,0 +1,368 @@
+pub type Kind: plain + key = Keyword | Definition | TypeName | Value | Operator | Comment
+
+pub type Range: plain + key {
+    start: u64,
+    end: u64,
+    kind: Kind,
+}
+
+pub type Limits: plain {
+    max_bytes: u64,
+    max_tokens: u64,
+    max_depth: u64,
+}
+
+pub type Error: plain + key = ByteLimit | TokenLimit | DepthLimit
+
+pub fn css(kind: Kind) -> String {
+    match kind {
+        Keyword => "k",
+        Definition => "d",
+        TypeName => "t",
+        Value => "v",
+        Operator => "o",
+        Comment => "c",
+    }
+}
+
+type Group: plain + key =
+    Root
+    | Block
+    | Fields
+    | Arguments
+    | Parameters
+    | Generics
+    | Types
+    | Pattern
+    | Expression
+
+type Context: plain {
+    group: Group,
+    closed: Group,
+    declaration: bool,
+    variants: bool,
+    looping: bool,
+    iterating: bool,
+    callable: bool,
+    previous: Option[Kind],
+    earlier: Option[Kind],
+}
+
+fn spelling(source: String, tokens: List[Token], i: u64) -> View[String] in source {
+    if i >= list.len(tokens) {
+        return string.slice(source, 0, 0)
+    }
+    string.slice(source, tokens[i].start, tokens[i].end)
+}
+
+fn significant(tokens: List[Token], start: u64) -> u64 {
+    let mut i = start
+    while i < list.len(tokens) && tokens[i].role == Note {
+        i += 1
+    }
+    i
+}
+
+fn attribute_end(source: String, tokens: List[Token], i: u64) -> u64 {
+    if i + 1 >= list.len(tokens)
+        || tokens[i + 1].role != Name
+        || tokens[i].end != tokens[i + 1].start {
+        return i
+    }
+    let name = spelling(source, tokens, i + 1)
+    if list.contains(["compact", "wire", "validate", "json"], name)
+        && spelling(source, tokens, i + 2) == "("
+        && tokens[i + 2].close == i + 4 {
+        let span = string.slice(source, tokens[i].start, tokens[i + 4].end)
+        if !string.contains(span, "\n") && !string.contains(span, "\r") {
+            return i + 4
+        }
+    }
+    i + 1
+}
+
+fn contextual(word: String, prev: String, next: String, after: String, ctx: Context) -> bool {
+    if word == "cold" {
+        return next == "fn"
+    }
+    if word == "pkg" {
+        return list.contains(
+            ["fn", "cold", "type", "opaque", "resource", "scoped", "const", "bound"],
+            next,
+        )
+    }
+    if word == "own" {
+        return next == "fn" || next == "["
+    }
+    if word == "bound" {
+        return next == "steps" || next == "bytes" || (ctx.group == Root && after == "=")
+    }
+    if word == "steps" {
+        let head = at(string.as_bytes(next), 0)
+        return prev == "bound"
+            || ((prev == "(" || prev == ",") && (initial(head) || int.is_ascii_digit(head)))
+    }
+    if word == "limit" || word == "forever" {
+        return ctx.looping
+            && prev != "while"
+            && prev != "let"
+            && (ctx.previous != Some(Operator) || prev == ")" || prev == "]")
+    }
+    if word == "clone" || word == "drop" {
+        return ctx.group == Root
+            && (
+                next == "["
+                    || (next == "(" && (after == "{" || after == "noalloc" || after == "->"))
+            )
+    }
+    if word == "with" {
+        return next == "{"
+    }
+    if word == "grant" {
+        return next == "bytes"
+    }
+    if word == "via" || word == "was" || word == "removed" {
+        return ctx.declaration || ctx.group == Fields
+    }
+    word == "waits" && (prev == ")" || prev == "]" || ctx.previous == Some(TypeName))
+}
+
+fn name_kind(
+    word: String,
+    prev: String,
+    next: String,
+    after: String,
+    ctx: Context,
+) -> Option[Kind] {
+    if list.contains(
+        ["u8", "u16", "u32", "u64", "i8", "i16", "i32", "i64", "f32", "f64", "bool"],
+        word,
+    ) {
+        return Some(TypeName)
+    }
+    if prev == "." {
+        return if ctx.earlier == Some(TypeName) {
+            Some(TypeName)
+        } else {
+            None
+        }
+    }
+    if (prev == "fn" || prev == "type") && ctx.previous == Some(Keyword) {
+        return Some(Definition)
+    }
+    if next == ":" && prev != "where" {
+        return None
+    }
+    if word == "true" || word == "false" {
+        return Some(Value)
+    }
+    if std.ident.is_keyword(word) || contextual(word, prev, next, after, ctx) {
+        return Some(Keyword)
+    }
+    if word == "_" {
+        return None
+    }
+    if prev == "->"
+        || (prev == "via" && ctx.previous == Some(Keyword))
+        || prev == "where"
+        || (prev == ":" && ctx.group != Arguments && ctx.group != Pattern)
+        || (prev == "+" && ctx.previous == Some(Operator) && ctx.earlier == Some(TypeName))
+        || (prev == "in" && ctx.group != Generics && !ctx.iterating)
+        || (
+            ctx.variants
+                && (
+                    prev == "=" || prev == "|" || prev == "removed" || string.starts_with(prev, "@")
+                )
+        )
+        || (
+            ctx.group == Types
+                && list.contains(["(", "[", ",", "take", "mut", "bytes", "steps"], prev)
+        ) {
+        return Some(TypeName)
+    }
+    if next == "("
+        && (
+            prev == "let"
+                || prev == "mut"
+                || ctx.group == Pattern
+                || (after == "=>" && prev != "if")
+                || (after == "if" && (prev == "{" || prev == "," || prev == "|"))
+        ) {
+        return Some(TypeName)
+    }
+    None
+}
+
+fn group_for(mark: String, prev: String, ctx: Context) -> Group {
+    if mark == "{" {
+        if prev == "with" && ctx.previous == Some(Keyword) {
+            return Arguments
+        }
+        return if ctx.declaration {
+            Fields
+        } else {
+            Block
+        }
+    }
+    if mark == "[" {
+        if ctx.previous == Some(Definition) || prev == "clone" {
+            return Generics
+        }
+        if ctx.previous == Some(TypeName)
+            || prev == "::"
+            || prev == "bytes"
+            || prev == "own"
+            || prev == "scoped" {
+            return Types
+        }
+        return Expression
+    }
+    if prev == "]" {
+        return if ctx.closed == Generics {
+            Parameters
+        } else {
+            Arguments
+        }
+    }
+    if ctx.previous == Some(Definition) || (prev == "clone" && ctx.previous == Some(Keyword)) {
+        return Parameters
+    }
+    if ctx.previous == Some(TypeName) {
+        return if ctx.variants {
+            Types
+        } else {
+            Pattern
+        }
+    }
+    if prev == "fn" {
+        return if ctx.callable {
+            Types
+        } else {
+            Parameters
+        }
+    }
+    if prev == "->"
+        || (prev == ":" && ctx.group != Arguments)
+        || (ctx.group == Types && (prev == "(" || prev == "," || prev == "[")) {
+        return Types
+    }
+    if initial(at(string.as_bytes(prev), 0)) && ctx.previous == None {
+        return Arguments
+    }
+    Expression
+}
+
+fn classify(source: String, tokens: List[Token]) -> List[Range] {
+    let mut out: List[Range] = list.new()
+    let mut groups: List[(u64, Group)] = list.new()
+    let mut ctx = Context(
+        group: Root,
+        closed: Root,
+        declaration: false,
+        variants: false,
+        looping: false,
+        iterating: false,
+        callable: false,
+        previous: None,
+        earlier: None,
+    )
+    let mut previous = list.len(tokens)
+    let mut i = 0u64
+    while i < list.len(tokens) {
+        let token = tokens[i]
+        if token.role == Note {
+            list.push(mut out, Range(start: token.start, end: token.end, kind: Comment))
+            i += 1
+            continue
+        }
+        let word = spelling(source, tokens, i)
+        let prev = spelling(source, tokens, previous)
+        let next_index = significant(tokens, i + 1)
+        let next = spelling(source, tokens, next_index)
+        let mut last = i
+        let mut kind: Option[Kind] = None
+        if token.role == Name {
+            let after_index = if next_index < list.len(tokens) {
+                significant(tokens, tokens[next_index].close + 1)
+            } else {
+                next_index
+            }
+            kind = name_kind(word, prev, next, spelling(source, tokens, after_index), ctx)
+            if kind == Some(Keyword) {
+                if word == "for" {
+                    ctx.iterating = true
+                }
+                if word == "fn" {
+                    ctx
+                        .callable = (prev == ":" && ctx.group != Arguments)
+                        || prev == "->"
+                        || prev == "own"
+                        || prev == "scoped"
+                        || prev == "]"
+                        || ctx.group == Types
+                        || ctx.variants
+                }
+                if word == "type" {
+                    ctx.declaration = true
+                    ctx.variants = false
+                }
+                if word == "fn" && next != "(" || word == "const" {
+                    ctx.declaration = false
+                    ctx.variants = false
+                }
+                if word == "loop" || word == "while" {
+                    ctx.looping = true
+                }
+            }
+        } else if token.role == Mark {
+            kind = Some(Operator)
+            if word == "@" {
+                last = attribute_end(source, tokens, i)
+                kind = if last == i {
+                    None
+                } else {
+                    Some(TypeName)
+                }
+            }
+            if token.close > i {
+                let group = group_for(word, prev, ctx)
+                list.push(mut groups, (token.close, ctx.group))
+                ctx.group = group
+            }
+            if word == "{" || word == ";" {
+                ctx.declaration = false
+                ctx.variants = false
+                ctx.looping = false
+            }
+            if word == "=" && ctx.declaration {
+                ctx.variants = true
+            }
+            if list.len(groups) > 0 && groups[list.len(groups) - 1].0 == i {
+                let (_, outer) = option.unwrap(list.pop(mut groups))
+                ctx.closed = ctx.group
+                ctx.group = outer
+            }
+        } else if token.role == Literal {
+            kind = Some(Value)
+        }
+        if let Some(k) = kind {
+            list.push(mut out, Range(start: token.start, end: tokens[last].end, kind: k))
+        }
+        if prev == "in" {
+            ctx.iterating = false
+        }
+        previous = i
+        ctx.earlier = ctx.previous
+        ctx.previous = kind
+        i = last + 1
+    }
+    take out
+}
+
+pub fn ranges(source: String, limits: Limits) -> Result[List[Range], Error] {
+    if string.byte_len(source) > limits.max_bytes {
+        return Error(ByteLimit)
+    }
+    let tokens = lex(string.as_bytes(source), limits)?
+    Ok(classify(source, tokens))
+}

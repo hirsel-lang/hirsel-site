@@ -1,0 +1,15 @@
+pkg_v1.Package(
+    name: "local/smoke_tour",
+    version: "1.0.0",
+    min_hirsel: "0.5.2",
+    charge: ChargeV1,
+    sources: [("main.hirsel", "main"), ("contract.hirsel", "contract")],
+    dependencies: [("std", Toolchain(package: "std", major: 1, authority: []))],
+    build: Some(Build(root_limit: Some(134217728))),
+    program: Some(Program(module: Some("main"), grants: Some([
+        ReadOnlyDir("play"), Stdout, Clock, Tasks, Net(Resolve("*")),
+        Net(Connect(cidr: "0.0.0.0/0", first_port: 1, last_port: 65535)),
+        Net(Connect(cidr: "::/0", first_port: 1, last_port: 65535)),
+        Net(Tls("* 1-65535 System")),
+    ]))),
+)

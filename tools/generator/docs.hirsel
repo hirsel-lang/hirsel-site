@@ -1,0 +1,368 @@
+type Docs {
+    pages: List[model.DocPage],
+    sections: List[List[Section]],
+    nav: List[model.NavGroup],
+    index: model.StdPageData,
+}
+
+fn card(title: String, sub: String, url: String, extra: String) -> model.CardLink {
+    model.CardLink(title: clone(title), subtitle: clone(sub), href: clone(url), extra: clone(extra))
+}
+
+fn nav_item(url: String, label: String) -> model.NavItem {
+    model.NavItem(href: clone(url), label: clone(label), tag: "", count: 0, children: list.new())
+}
+
+fn trail(r: Route) -> List[model.CrumbLink] {
+    let mut xs: List[
+        model.CrumbLink,
+    ] = [model.CrumbLink(label: clone(r.group), href: "/docs/#\(lower(r.group))")]
+    if r.sub && r.kind == "std" {
+        list.push(mut xs, model.CrumbLink(label: "Standard library", href: "/docs/std/"))
+        let p = parent(r.slug)
+        if p != "" {
+            list.push(mut xs, model.CrumbLink(label: clone(p), href: "/docs/std/\(p)/"))
+        }
+    }
+    if r.sub && r.kind == "spec" {
+        list.push(mut xs, model.CrumbLink(label: "Specification", href: "/docs/spec/"))
+    }
+    take xs
+}
+
+fn shell_page(m: Manifest, r: Route) -> model.DocPage {
+    let base = if r.local {
+        "\(GH)-site"
+    } else {
+        string.from(GH)
+    }
+    let tag = if r.local {
+        "main"
+    } else {
+        clone(m.tag)
+    }
+    let cat = if string.starts_with(r.url, "/docs/std/") {
+        "std"
+    } else if string.starts_with(r.url, "/docs/spec/") {
+        "spec"
+    } else {
+        "docs"
+    }
+    model.DocPage(
+        route: clone(r.url),
+        kind: clone(r.kind),
+        section: take cat,
+        trail: trail(r),
+        title: clone(r.label),
+        lead: list.new(),
+        banner: list.new(),
+        meta_links: list.new(),
+        blocks: list.new(),
+        toc: list.new(),
+        source_path: clone(r.path),
+        source_url: if r.path == "" {
+            ""
+        } else {
+            "\(base)/blob/\(tag)/\(r.path)"
+        },
+        edit_url: if r.path == "" {
+            ""
+        } else {
+            "\(base)/edit/main/\(r.path)"
+        },
+        alt_url: clone(r.alt),
+        ops: list.new(),
+        extends_core: false,
+        check: None,
+        prev: None,
+        next: None,
+    )
+}
+
+fn pager(m: Manifest, r: Route, mut page: model.DocPage) {
+    if r.sub && r.path == "" {
+        return
+    }
+    let mut seen = false
+    for other in m.routes {
+        if r.sub {
+            if other.kind != r.kind || other.path == "" {
+                continue
+            }
+        } else if other.sub {
+            continue
+        }
+        if other.url == r.url {
+            seen = true;
+            continue
+        }
+        if seen {
+            page.next = Some(card(other.label, "", other.url, ""));
+            break
+        }
+        page.prev = Some(card(other.label, "", other.url, ""))
+    }
+}
+
+fn chapter_cards(m: Manifest) -> List[model.CardLink] {
+    let mut xs: List[model.CardLink] = list.new()
+    for r in m.routes {
+        if r.kind == "spec" && r.sub {
+            list.push(mut xs, card(r.label, r.path, r.url, ""))
+        }
+    }
+    take xs
+}
+
+fn overview(m: Manifest, index: model.StdPageData, mut page: model.DocPage) {
+    page
+        .lead = [
+        text_node(
+            "Every std module and its operations: \(index.total_modules) modules, \(index.total_extends) of them extending core, and \(index.total_ops) operations. Run ",
+        ),
+        node("code_w", "hirsel inspect --std --interface"),
+        text_node(" for the exact signatures your installed binary compiles against."),
+    ]
+    list.insert(mut page.blocks, 0, heading("contracts", "Contracts"))
+    list.insert(mut page.toc, 0, toc("contracts", "Contracts"))
+    list.insert(mut page.toc, 0, toc("inspect", "Exact signatures"))
+    list.insert(mut page.toc, 0, toc("related", "Related contracts"))
+    list.insert(mut page.toc, 0, toc("modules", "Modules"))
+}
+
+fn split_contract(body: String) -> (String, String) {
+    let xs = lines(body)
+    let mut i = 0u64
+    while i < list.len(xs) && !string.starts_with(xs[i], "# ") {
+        i += 1
+    }
+    i += 1
+    while i < list.len(xs) && trim(xs[i]) == "" {
+        i += 1
+    }
+    if i >= list.len(xs) || !string.starts_with(trim(xs[i]), "[API overview](") {
+        return (clone(body), "")
+    }
+    let mut rest: List[String] = list.new()
+    for j in 0u64 .. i {
+        list.push(mut rest, clone(xs[j]))
+    }
+    let mut meta: List[String] = list.new()
+    while i < list.len(xs) && trim(xs[i]) != "" {
+        list.push(mut meta, trim(xs[i]));
+        i += 1
+    }
+    while i < list.len(xs) {
+        list.push(mut rest, clone(xs[i]));
+        i += 1
+    }
+    (join(rest, "\n"), join(meta, " "))
+}
+
+fn doc(
+    site: Dir,
+    repo: Dir,
+    m: Manifest,
+    r: Route,
+    v: Inputs,
+    config: List[String],
+    index: model.StdPageData,
+    mut page: model.DocPage,
+) -> List[Section] waits {
+    pager(m, r, mut page)
+    if r.path == "" {
+        if r.kind == "std" {
+            group_page(m, r.slug, mut page)
+        }
+        return list.new()
+    }
+    let mut path = clone(r.path)
+    let mut body = clone(r.body)
+    let mut ops: List[String] = list.new()
+    let overview_page = r.url == "/docs/std/"
+    if r.kind == "guide" {
+        if r.local {
+            body = expand(r.body, v)
+        }
+        if r.slug == "tasks" {
+            body = task_links(m, r.body)
+        }
+        page.title = title(body, r.label)
+        page.check = check_for(m, v.checks, "docs", r.slug)
+    } else if overview_page {
+        path = "core/std/API.md"
+        let mut ps: List[String] = list.new()
+        let mut removed = false
+        for line in lines(read(repo, path)) {
+            if !removed && string.starts_with(line, "# ") {
+                removed = true;
+                continue
+            }
+            list.push(mut ps, clone(line))
+        }
+        body = join(ps, "\n")
+        page.check = check_for(m, v.checks, "std", "std")
+    } else if r.kind == "std" {
+        let (take article_body, take meta) = split_contract(r.body)
+        body = take article_body
+        page
+            .meta_links = inline_nodes(
+            m,
+            Context(path: clone(path), local: false, notes: list.new()),
+            meta,
+        )
+        for row in m.rows {
+            if row.name == r.slug {
+                ops = clone(row.ops)
+                page.ops = operations(repo, config, row)
+                page.extends_core = row.ext
+                break
+            }
+        }
+    } else if r.sub {
+        page.check = check_for(m, v.checks, "spec", r.slug)
+    } else {
+        page.check = check_for(m, v.checks, "spec-index", "spec-index")
+    }
+    let mut a = article(site, m, path, r.local, body, !overview_page, 0, ops)
+    if r.kind == "guide" {
+        replace_installer(m, v, mut a.blocks)
+        route_plates(site, m, r.url, mut a.blocks)
+    }
+    if list.len(page.ops) > 0 {
+        annotate(r.slug, mut a, mut page.ops)
+        list.insert(mut a.toc, 0, toc("operations", "Operations"))
+    }
+    if r.url == "/docs/spec/" {
+        let mut grid = block("spec_grid")
+        grid.cards = chapter_cards(m)
+        let label = "All chapters (\(list.len(grid.cards)))"
+        list.insert(mut a.blocks, 0, take grid)
+        list.insert(mut a.blocks, 0, heading("chapters", label))
+        list.insert(mut a.toc, 0, toc("chapters", label))
+    }
+    let Article(
+        lead: take lead,
+        banner: take banner,
+        blocks: take bs,
+        toc: take ts,
+        sections: take secs,
+        used: _,
+        fig: _,
+    ) = take a
+    page.lead = take lead
+    page.banner = take banner
+    page.blocks = take bs
+    page.toc = take ts
+    if overview_page {
+        overview(m, index, mut page)
+    }
+    if list.len(page.banner) == 0 && m.tag != "main" && !r.local {
+        page
+            .banner = inlines(
+            m, "Documentation for Hirsel `\(m.tag)`. Use your installed toolchain for its exact language rules.",
+        )
+    }
+    take secs
+}
+
+fn nav_tree(m: Manifest, r: Route) -> model.NavItem {
+    let mut item = nav_item(r.url, r.label)
+    if r.kind != "std" && r.kind != "spec" {
+        return take item
+    }
+    for sub in m.routes {
+        if sub.kind == r.kind && sub.sub {
+            list.push(mut item.children, nav_item(sub.url, sub.label))
+            if sub.path != "" {
+                item.count += 1
+            }
+        }
+    }
+    if r.kind == "std" {
+        list.sort(
+            mut item.children,
+            fn(a: model.NavItem, b: model.NavItem) -> Order {
+                order.compare(a.label, b.label)
+            },
+        )
+    }
+    list.insert(mut item.children, 0, nav_item(r.url, "Overview"))
+    take item
+}
+
+fn first_sentence(s: String) -> String {
+    let text = compact(s)
+    for i in 1u64 .. n(text) {
+        if at(text, i) == 32
+            && (at(text, i - 1) == 46 || at(text, i - 1) == 33 || at(text, i - 1) == 63) {
+            return excerpt(cut(text, 0, i))
+        }
+    }
+    excerpt(text)
+}
+
+fn hub(m: Manifest, mut d: Docs) {
+    let chapter_count = list.len(chapter_cards(m))
+    let mut start = string.new()
+    d.pages[0].title = "Documentation"
+    d.pages[0]
+        .lead = [
+        text_node("Install Hirsel, learn the language, and look up any std module or spec rule."),
+    ]
+    for group in ["Start", "Build", "Tools", "Reference"] {
+        let mut nav = model.NavGroup(label: clone(group), items: list.new())
+        let mut grid = block("nav_cards")
+        for i in 0u64 .. list.len(m.routes) {
+            let r = m.routes[i]
+            if r.sub || r.group != group {
+                continue
+            }
+            list.push(mut nav.items, nav_tree(m, r))
+            if r.kind == "site" {
+                continue
+            }
+            if r.slug == "tasks" {
+                start = " Open the [task map](\(r.url)) or run `hirsel explain index` if listed."
+            }
+            let sub = if r.kind == "std" {
+                "Contracts and operations for all \(d.index.total_modules) modules."
+            } else if r.kind == "spec" {
+                "The normative rules, in \(chapter_count) chapters."
+            } else {
+                first_sentence(plain(d.pages[i].lead))
+            }
+            list.push(mut grid.cards, card(r.label, sub, r.url, r.slug))
+        }
+        if list.len(nav.items) > 0 {
+            list.push(mut d.nav, take nav)
+        }
+        if list.len(grid.cards) > 0 {
+            list.push(mut d.pages[0].blocks, heading(lower(group), group))
+            list.push(mut d.pages[0].blocks, take grid)
+            list.push(mut d.pages[0].toc, toc(lower(group), group))
+        }
+    }
+    let mut note = block("callout")
+    note.text = "callout note"
+    let mut para = block("para")
+    para
+        .inlines = inlines(
+        m, "**For coding agents.** Start with `hirsel help`.\(start) On current releases, run `hirsel docs search QUERY` and open a result with `hirsel docs show ID`. For language rules, run `hirsel docs show guide/primer`. Browse the [guide index](/llms.txt) or read the [primer and examples](/llms-full.txt). Each docs page links its Markdown under the title.",
+    )
+    list.push(mut note.blocks, take para)
+    list.push(mut d.pages[0].blocks, take note)
+}
+
+fn docs(site: Dir, repo: Dir, m: Manifest, v: Inputs) -> Docs waits {
+    let config = lines(optional(repo, "core/std/hirsel.hcfg"))
+    let mut d = Docs(pages: list.new(), sections: list.new(), nav: list.new(), index: std_index(m))
+    for r in m.routes {
+        let mut page = shell_page(m, r)
+        let secs = doc(site, repo, m, r, v, config, d.index, mut page)
+        list.push(mut d.pages, take page)
+        list.push(mut d.sections, take secs)
+    }
+    hub(m, mut d)
+    take d
+}

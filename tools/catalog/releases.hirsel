@@ -1,0 +1,349 @@
+type Checksums = Map[String, String]
+
+fn parse_sums(data: String) -> Result[Checksums, String] {
+    if !string.ends_with(data, "\n") {
+        return Error("SHA256SUMS is truncated")
+    }
+    let mut at = 0u64
+    let mut rows: Checksums = map.new()
+    while let Some((line, next)) = string.next_line(data, at) {
+        at = next
+        let b = string.as_bytes(line)
+        if list.len(b) < 67 || b[64] != b' ' || (b[65] != b' ' && b[65] != b'*') {
+            return Error("invalid SHA256SUMS row")
+        }
+        let digest = string.slice(line, 0, 64)
+        let name = string.slice(line, 66, list.len(b))
+        for c in string.as_bytes(name) {
+            if !alnum(c) && c != b'.' && c != b'+' && c != b'_' && c != b'-' {
+                return Error("invalid SHA256SUMS name")
+            }
+        }
+        if !hex(digest, 64) || map.get(rows, name) != None {
+            return Error("invalid or duplicate SHA256SUMS row")
+        }
+        map.insert(mut rows, string.from(name), lower(digest))
+    }
+    Ok(take rows)
+}
+
+fn listed(rows: Checksums, name: String, digest: String) -> bool {
+    if let Some(value) = map.get(rows, name) {
+        return value == digest
+    }
+    false
+}
+
+fn verified_installer(r: Reader, tag: String) -> Result[String, String] waits {
+    if !tag_valid(tag, true) {
+        return Error("invalid bootstrap tag")
+    }
+    let base = "\(DOWNLOAD)/\(quoted(tag))"
+    let rows = parse_sums(fetch(r, "\(base)/SHA256SUMS")?.body)?
+    let script = fetch(r, "\(base)/install.sh")?
+    if !listed(rows, "install.sh", sha(string.as_bytes(script.body))) {
+        return Error("\(tag) installer differs from its checksum")
+    }
+    Ok(string.from(script.body))
+}
+
+fn check_sums(data: String, record: Record) -> Result[(), String] {
+    if sha(string.as_bytes(data)) != lower(record.sums_sha256) {
+        return Error("published SHA256SUMS differs from the record")
+    }
+    let rows = parse_sums(data)?
+    for h in record.hosts {
+        if !listed(rows, h.name, lower(h.sha256)) {
+            return Error("SHA256SUMS does not list \(h.name) at the record's digest")
+        }
+    }
+    Ok(())
+}
+
+fn published(r: Reader, take channel: Channel) -> Channel waits {
+    if let Some(record) = channel.record {
+        let checked = match fetch(r, "\(asset_base(channel.tag))/SHA256SUMS") {
+            Ok(doc) => check_sums(doc.body, record),
+            Error(take reason) => Error(take reason),
+        }
+        if let Error(reason) = checked {
+            return unavailable(
+                channel.selector,
+                channel.tag, "the signed \(channel.tag) record failed verification (\(reason))",
+            )
+        }
+    }
+    take channel
+}
+
+fn label(host: String) -> String {
+    if host == MAC {
+        return "macOS on Apple Silicon"
+    }
+    if host == ARM {
+        return "Linux ARM64"
+    }
+    if host == X64 {
+        return "Linux x86-64"
+    }
+    string.from(host)
+}
+
+fn platform(host: String) -> String {
+    if host == MAC {
+        return "Darwin:arm64"
+    }
+    if host == ARM {
+        return "Linux:aarch64|Linux:arm64"
+    }
+    if host == X64 {
+        return "Linux:x86_64"
+    }
+    ""
+}
+
+// The release row pins the inventory itself. The matrix commands use the
+// inventory at the qualified release URL, verified when the matrix is built.
+fn archive_command(tag: String, hosts: List[String], base: String, sums: String) -> String {
+    let mut cmd = "tag=\(tag)\ninstall_dir=\"$HOME/.local/opt/hirsel-$tag\"\n\n(\n    set -eu\n    case \"$(uname -s):$(uname -m)\" in\n"
+    for host in hosts {
+        string.push(mut cmd, "        \(platform(host))) target=\(host) ;;\n")
+    }
+    string.push(
+        mut cmd,
+        "        *) printf 'No archive for this platform\\n' >&2; exit 1 ;;\n    esac\n",
+    )
+    string.push(mut cmd, "    archive=\"hirsel-$tag-$target.tar.gz\"\n    base=\"")
+    string.push_replaced(mut cmd, base, tag, "$tag")
+    string.push(
+        mut cmd,
+        "\"\n    downloads=$(mktemp -d)\n    trap 'rm -rf \"$downloads\"' 0\n    cd \"$downloads\"\n    curl -fsSLO \"$base/SHA256SUMS\"\n",
+    )
+    if sums != "" {
+        string.push(mut cmd, "    printf '%s  SHA256SUMS\\n' '\(sums)' > inventory.sha256\n")
+        verify_command(mut cmd, "inventory")
+    }
+    string.push(
+        mut cmd,
+        "    curl -fsSLO \"$base/$archive\"\n    awk -v file=\"$archive\" '$2 == file { print; count++ } END { if (count != 1) exit 1 }' \\\n        SHA256SUMS > archive.sha256\n",
+    )
+    verify_command(mut cmd, "archive")
+    string.push(
+        mut cmd,
+        "    mkdir -p \"$(dirname \"$install_dir\")\"\n    mkdir \"$install_dir\"\n    tar -xzf \"$archive\" -C \"$install_dir\"\n) && export PATH=\"$install_dir:$PATH\"",
+    )
+    take cmd
+}
+
+fn verify_command(mut cmd: String, file: String) {
+    string.push(
+        mut cmd, "    if command -v sha256sum >/dev/null 2>&1; then\n        sha256sum --strict -c \(file).sha256\n    else\n        shasum -a 256 -c \(file).sha256\n    fi\n",
+    )
+}
+
+fn iso(seconds: u64) -> String {
+    if seconds > 253402300799 {
+        return ""
+    }
+    let Some(t) = std.time.from_unix_ms(seconds * 1000) else {
+        return ""
+    }
+    let mut out = string.new()
+    result.unwrap(std.time.push_rfc3339(mut out, t, 0, 0))
+    take out
+}
+
+fn day(stamp: String) -> String {
+    if stamp == "" {
+        return ""
+    }
+    "\(string.slice(stamp, 0, 10)) \(string.slice(stamp, 11, 16)) UTC"
+}
+
+type Entry: codec + key {
+    tag: String,
+    sums_sha256: String
+}
+
+type V1: codec + key {
+    v: u32,
+    stable: Option[Entry],
+    latest: Option[Entry]
+}
+
+type ReleaseRow: codec {
+    tag: String,
+    commit: String,
+    commit_short: String,
+    published_iso: String,
+    published_date: String,
+    published_time: String,
+    hosts: List[String],
+    host_labels: List[String],
+    has_record: bool,
+    install_command: String,
+    homebrew: bool
+}
+
+type Selection: codec {
+    latest_tag: String,
+    row: Option[ReleaseRow]
+}
+
+fn entry(channel: Channel) -> Option[Entry] {
+    let Some(r) = channel.record else {
+        return None
+    }
+    Some(Entry(tag: string.from(r.tag), sums_sha256: lower(r.sums_sha256)))
+}
+
+fn compatibility(mut reader: Reader) -> V1 waits {
+    let (stable, latest) = read_pair(mut reader, "stable", "latest")
+    V1(v: 1, stable: entry(stable), latest: entry(latest))
+}
+
+fn release_row(channel: Channel) -> Option[ReleaseRow] {
+    let Some(r) = channel.record else {
+        return None
+    }
+    let stamp = iso(r.published_at)
+    if stamp == "" {
+        return None
+    }
+    let mut hosts: List[String] = list.new()
+    let mut labels: List[String] = list.new()
+    let mut supported: List[String] = list.new()
+    for h in r.hosts {
+        list.push(mut hosts, string.from(h.host))
+        list.push(mut labels, label(h.host))
+        if platform(h.host) != "" {
+            list.push(mut supported, string.from(h.host))
+        }
+    }
+    let command = if list.len(supported) == 0 {
+        ""
+    } else {
+        archive_command(r.tag, supported, "\(DOWNLOAD)/$tag", lower(r.sums_sha256))
+    }
+    Some(ReleaseRow(
+        tag: string.from(r.tag),
+        commit: string.from(r.commit),
+        commit_short: string.from(string.slice(r.commit, 0, 7)),
+        published_date: string.from(string.slice(stamp, 0, 10)),
+        published_time: "\(string.slice(stamp, 11, 16)) UTC",
+        published_iso: string.from(stamp),
+        hosts: take hosts,
+        host_labels: take labels,
+        has_record: true,
+        install_command: take command,
+        homebrew: false,
+    ))
+}
+
+fn selection(mut r: Reader, selector: String) -> Selection waits {
+    let (latest, selected) = read_pair(mut r, "latest", selector)
+    let tag = if let Some(_) = latest.record {
+        string.from(latest.tag)
+    } else {
+        ""
+    }
+    Selection(latest_tag: take tag, row: release_row(selected))
+}
+
+fn verify_live(mut r: Reader, tag: String, out: Stdout) -> Result[(), String] waits {
+    let installed = fetch(r, "https://hirsel.ai/install.sh")?
+    if installed.bootstrap != tag || installed.body != verified_installer(r, tag)? {
+        return Error("served installer differs from its pinned bootstrap release")
+    }
+    let _ = stdout.write_line(out, "HTTPS verified /install.sh (\(tag))")
+    let expected = compatibility(mut r)
+    let doc = fetch(r, "https://hirsel.ai/releases/v1/channels.json")?
+    let format: std.json.Format[V1] = result.unwrap(std.json.typed())
+    // The codec treats omitted optional fields as None. The v1 endpoint must
+    // publish both keys explicitly even when no stable release exists.
+    region scratch {
+        let Ok(Obj(fields)) = std.json.parse(scratch, doc.body) else {
+            return Error("malformed v1 release catalog")
+        }
+        if seq.len(fields) != 3 {
+            return Error("incomplete v1 release catalog")
+        }
+    }
+    let Ok(actual) = std.json.from_string(format, doc.body, 16777216) else {
+        return Error("malformed v1 release catalog")
+    }
+    let Some(latest) = view expected.latest else {
+        return Error("no verified latest release")
+    }
+    if actual != expected {
+        return Error("release catalog mismatch: v1 differs from verified v2")
+    }
+    let _ = stdout.write_line(
+        out, "HTTPS verified /releases/v2/ catalog (\(latest.tag), v1/v2 aligned)",
+    )
+    Ok(())
+}
+
+fn handle(mut reader: Reader, take socket: Socket) waits {
+    let (take input, take output) = std.net.split(take socket)
+    let mut rx = take input
+    let mut tx = take output
+    let c = reader.clock
+    let until = At(c, clock.deadline_after_ms(host.mono_ns(c), 5000))
+    let mut wire: Bytes = list.with_capacity(8192)
+    let mut h = std.http1.head()
+    let mut cursor = std.http1.cursor()
+    loop {
+        if list.len(wire) >= 8192 {
+            return
+        }
+        let room = 8192u64 - list.len(wire)
+        let Ok(n) = host.recv_bounded(mut rx, mut wire, room, until) else {
+            return
+        }
+        if n == 0 {
+            return
+        }
+        match std.http1.resume(wire, mut h, mut cursor) {
+            Complete => break,
+            Partial => {},
+            _ => return,
+        }
+    }
+    let method = list.slice(wire, h.method.start, h.method.end)
+    let target = list.slice(wire, h.target.start, h.target.end)
+    let body = if method != b"GET" {
+        ""
+    } else if target == b"/v1" {
+        encode(compatibility(mut reader))
+    } else if target == b"/pre" {
+        encode(selection(mut reader, "pre"))
+    } else if target == b"/stable" {
+        encode(selection(mut reader, "stable"))
+    } else {
+        ""
+    }
+    let status = if body == "" {
+        "404 Not Found"
+    } else {
+        "200 OK"
+    }
+    let header = "HTTP/1.1 \(status)\r\nContent-Type: application/json\r\nContent-Length: \(string.byte_len(body))\r\nConnection: close\r\n\r\n"
+    let _ = std.net.send_all(mut tx, string.as_bytes(header), string.as_bytes(body), until)
+}
+
+fn serve(mut r: Reader, n: Net, out: Stdout) -> Result[(), String] waits {
+    let (
+        take listener,
+        addr,
+    ) = host.listen(n, std.net.localhost(0), 64) ?=> |_| string.from("cannot listen on loopback")
+    let mut socket = take listener
+    stdout.write_line(out, "\(addr.port)") ?=> |_| string.from("cannot announce catalog port")
+    loop {
+        let (
+            take incoming,
+            _,
+        ) = host.accept(mut socket, Never) ?=> |_| string.from("catalog accept failed")
+        handle(mut r, take incoming)
+    }
+}

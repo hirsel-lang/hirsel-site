@@ -1,0 +1,206 @@
+/// Byte offsets are zero-based. The end of an event is exclusive.
+pub type Event {
+    start: u64,
+    end: u64,
+    token: Token
+}
+
+/// Text and Rcdata are decoded. RawText and Comment preserve their bodies.
+pub type Token =
+    Open(Tag)
+    | Close(String)
+    | Text(String)
+    | RawText(String)
+    | Rcdata(String)
+    | Comment(String)
+
+/// Empty tags (void or explicitly self-closing) never produce a Close.
+pub type Tag {
+    name: String,
+    attrs: List[Attribute],
+    empty: bool
+}
+
+/// None denotes a bare attribute. Some("") denotes an explicit empty value.
+pub type Attribute {
+    name: String,
+    value: Option[String]
+}
+
+pub type Problem {
+    offset: u64,
+    message: String
+}
+
+pub type Limits {
+    bytes: u64,
+    events: u64,
+    depth: u64,
+    attributes: u64
+}
+
+pub fn defaults() -> Limits {
+    Limits(bytes: 1048576, events: 65536, depth: 128, attributes: 128)
+}
+
+fn problem(offset: u64, take message: String) -> Problem {
+    Problem(offset, message: take message)
+}
+
+fn byte(s: String, i: u64) -> u8 {
+    if i < string.byte_len(s) {
+        string.as_bytes(s)[i]
+    } else {
+        0u8
+    }
+}
+
+fn data_end(s: String, start: u64) -> u64 {
+    let mut pos = start
+    while let Some(i) = string.find(s, pos, "<") {
+        let c = byte(s, i + 1)
+        if int.is_ascii_alpha(c) || c == b'/' || c == b'!' || c == b'?' {
+            return i
+        }
+        pos = i + 1
+    }
+    string.byte_len(s)
+}
+
+fn raw_text(tag: String) -> bool {
+    tag == "script"
+        || tag == "style"
+        || tag == "xmp"
+        || tag == "iframe"
+        || tag == "noembed"
+        || tag == "noframes"
+}
+
+fn special_end(s: String, start: u64, tag: String) -> u64 {
+    let mut pos = start
+    while let Some(i) = string.find(s, pos, "</") {
+        pos = i + 2
+        let mut j = 0u64
+        while j < string.byte_len(tag) && int.to_ascii_lower(byte(s, pos + j)) == byte(tag, j) {
+            j += 1
+        }
+        let c = byte(s, pos + j)
+        if j == string.byte_len(tag) && (space(c) || c == b'>' || c == b'/') {
+            return i
+        }
+    }
+    string.byte_len(s)
+}
+
+fn comment(s: String, mut i: u64) -> Result[Token, Problem] {
+    if !string.starts_with(string.slice(s, i, string.byte_len(s)), "<!--") {
+        return Error(problem(i, "unsupported markup declaration"))
+    }
+    let Some(end) = string.find(s, i + 4, "-->") else {
+        return Error(problem(i, "unclosed comment"))
+    }
+    let body = string.slice(s, i + 4, end)
+    if string.contains(body, "<!--")
+        || string.contains(body, "--!>")
+        || string.starts_with(body, ">")
+        || string.starts_with(body, "->") {
+        return Error(problem(i, "malformed comment"))
+    }
+    i = end + 3
+    Ok(Comment(string.from(body)))
+}
+
+fn next_token(
+    s: String,
+    mut i: u64,
+    mut stack: List[String],
+    limits: Limits,
+) -> Result[Token, Problem] {
+    let depth = list.len(stack)
+    let mut end = i
+    let mut raw = false
+    let mut rcdata = false
+    if depth > 0 {
+        let parent = stack[depth - 1]
+        raw = raw_text(parent)
+        rcdata = parent == "textarea" || parent == "title"
+        if raw || rcdata {
+            end = special_end(s, i, parent)
+        } else {
+            end = data_end(s, i)
+        }
+    } else {
+        end = data_end(s, i)
+    }
+    if end > i {
+        let start = i
+        i = end
+        let body = string.slice(s, start, end)
+        if raw {
+            return Ok(RawText(string.from(body)))
+        }
+        if rcdata {
+            return Ok(Rcdata(decode(body, start)?))
+        }
+        return Ok(Text(decode(body, start)?))
+    }
+    let start = i
+    let kind = byte(s, i + 1)
+    if kind == b'!' || kind == b'?' {
+        return comment(s, mut i)
+    }
+    if kind == b'/' {
+        i += 2
+        let closing = name(s, mut i, true)?
+        spaces(s, mut i)
+        if byte(s, i) != b'>' {
+            return Error(problem(i, "expected > after closing name"))
+        }
+        i += 1
+        let Some(expected) = list.pop(mut stack) else {
+            return Error(problem(start, "unexpected </\(closing)>"))
+        }
+        if closing != expected {
+            return Error(problem(start, "expected </\(expected)>, found </\(closing)>"))
+        }
+        return Ok(Close(take closing))
+    }
+    i += 1
+    let tag = open_tag(s, mut i, limits.attributes)?
+    if !tag.empty {
+        if depth >= limits.depth {
+            return Error(problem(start, "open element depth limit exceeded"))
+        }
+        list.push(mut stack, clone(tag.name))
+    }
+    Ok(Open(take tag))
+}
+
+/// Parse the complete fragment or return the first error without partial events.
+pub fn parse_with(s: String, limits: Limits) -> Result[List[Event], Problem] {
+    if string.byte_len(s) > limits.bytes {
+        return Error(problem(limits.bytes, "fragment byte limit exceeded"))
+    }
+    if let Some(i) = string.find(s, 0, "\u{0}") {
+        return Error(problem(i, "NUL in fragment"))
+    }
+    let mut events: List[Event] = list.new()
+    let mut stack: List[String] = list.new()
+    let mut i = 0u64
+    while i < string.byte_len(s) {
+        if list.len(events) >= limits.events {
+            return Error(problem(i, "event limit exceeded"))
+        }
+        let start = i
+        let token = next_token(s, mut i, mut stack, limits)?
+        list.push(mut events, Event(start, end: i, token: take token))
+    }
+    if let Some(tag) = list.pop(mut stack) {
+        return Error(problem(i, "unclosed <\(tag)>"))
+    }
+    Ok(take events)
+}
+
+pub fn parse(s: String) -> Result[List[Event], Problem] {
+    parse_with(s, defaults())
+}

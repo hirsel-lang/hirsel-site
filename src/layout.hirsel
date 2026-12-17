@@ -558,7 +558,7 @@ const ARIA_LIVE: html.Name = option.unwrap(html.name("live"))
 const ROLE_STATUS: html.Name = option.unwrap(html.name("status"))
 
 /// The X-Ray chip and drawer: the authority this server was granted, read from hirsel.hcfg at
-/// build time (tools/site_xray.py), with live receipts and a step-fence probe streamed over SSE.
+/// build time (tools/site-art), with live receipts and a step-fence probe streamed over SSE.
 fn render_xray(mut h: html.Writer, x: model.Xray) {
     html.button(
         mut h,

@@ -1,0 +1,258 @@
+const CSP: String = "content-security-policy"
+
+const CACHE: String = "cache-control"
+
+const VIEWER_CACHE: String = "public, max-age=0, must-revalidate, no-transform"
+
+const MARKDOWN: String = "text/markdown"
+
+const LANGUAGE: String = "/docs/language/"
+
+const PATCH: String = "datastar-patch-elements"
+
+type Site: send {
+    client: std.http_client.Client,
+    clock: Clock,
+    base: String,
+    boot: bool,
+}
+
+type Reply {
+    path: String,
+    status: u16,
+    head: std.http_client.ResponseHead,
+    body: Bytes,
+}
+
+fn read(root: Dir, path: String) -> String waits {
+    let mut s = string.new()
+    if let Error(_) = std.file.read_string(root, mut s, path) {
+        fail("cannot read \(path)")
+    }
+    take s
+}
+
+fn pool(n: Net, c: Clock, tasks: Tasks, follow: bool, max: u64) -> std.http_client.Pool {
+    let mut limits = std.http_client.limits(max)
+    limits.decode = false
+    limits.conns_max = 4
+    if !follow {
+        limits.redirects = Return
+    }
+    result.unwrap(std.http_client.pool(n, c, tasks, System, limits))
+}
+
+fn deadline(c: Clock, ms: u64) -> u64 {
+    std.clock.deadline_after_ms(host.mono_ns(c), ms)
+}
+
+fn header(name: String, value: String) -> std.http_client.Header {
+    std.http_client.Header(
+        name: string.from(name),
+        value: Public(std.http.copy_bytes(string.as_bytes(value))),
+    )
+}
+
+fn fetch(
+    client: std.http_client.Client,
+    url: String,
+    take headers: List[std.http_client.Header],
+    end: u64,
+) -> Result[Reply, String] waits {
+    let request = std.http_client.Fetch(
+        method: "GET",
+        url: string.from(url),
+        headers: take headers,
+        body: list.new(),
+    )
+    let mut body: Bytes = list.new()
+    let head = match std.http_client.fetch_all(client, mut body, request, end) {
+        Ok(take h) => take h,
+        Error(Http(e)) => return Error("GET \(url) failed (\(std.show.text(e)))"),
+        Error(Resolve(_)) => return Error("GET \(url) failed during name resolution"),
+        Error(_) => return Error("GET failed for \(url)"),
+    }
+    let status = std.http_client.status(head)
+    Ok(Reply(path: string.from(url), status, head: take head, body: take body))
+}
+
+fn get_as(site: Site, path: String, status: u16, accept: String) -> Reply waits {
+    let mut headers: List[std.http_client.Header] = list.new()
+    if !site.boot {
+        list.push(mut headers, header("User-Agent", "Hirsel-Site-Deploy/1"))
+        if accept == "" {
+            list.push(mut headers, header("Cache-Control", "no-cache"))
+        }
+    }
+    if accept != "" {
+        list.push(mut headers, header("Accept", accept))
+    }
+    let end = deadline(
+        site.clock,
+        if site.boot {
+            10000
+        } else {
+            30000
+        },
+    )
+    match fetch(site.client, "\(site.base)\(path)", take headers, end) {
+        Error(take msg) => fail(take msg),
+        Ok(take r) => {
+            if r.status != status {
+                fail("\(r.path) returned \(r.status), expected \(status)")
+            }
+            take r
+        },
+    }
+}
+
+fn get(site: Site, path: String) -> Reply waits {
+    get_as(site, path, 200, "")
+}
+
+fn text_body(r: Reply) -> View[String] in r {
+    let Some(s) = string.view_utf8(r.body) else {
+        fail("\(r.path) is not UTF-8")
+    }
+    view s
+}
+
+fn fold(s: String) -> String {
+    let mut out = string.new()
+    std.string.push_lower(mut out, s)
+    take out
+}
+
+fn substitute(s: String, key: String, value: String) -> String {
+    let mut out = string.new()
+    std.string.push_replaced(mut out, s, key, value)
+    take out
+}
+
+fn fields(r: Reply, name: String) -> List[String] {
+    let mut values: List[String] = list.new()
+    for i in 0u64 .. std.http_client.field_count(r.head) {
+        let Some((k, v)) = std.http_client.field_at(r.head, i) else {
+            fail("bad field")
+        }
+        if std.http1.equal_ascii(k, string.as_bytes(name)) {
+            let Some(s) = string.view_utf8(v) else {
+                fail("non-UTF8 field")
+            }
+            list.push(mut values, string.from(s))
+        }
+    }
+    take values
+}
+
+fn single(r: Reply, name: String) -> String {
+    let values = fields(r, name)
+    if list.len(values) != 1 {
+        fail("\(r.path) expected exactly one \(name) field")
+    }
+    string.from(values[0])
+}
+
+fn exact(r: Reply, name: String, expected: String) {
+    let value = single(r, name)
+    if value != expected {
+        fail("\(r.path) sent \(name) '\(value)', expected '\(expected)'")
+    }
+}
+
+fn token(r: Reply, name: String, expected: String) {
+    for value in fields(r, name) {
+        let mut i = 0u64
+        while let Some((part, next)) = std.string.next_split(value, i, ",") {
+            if std.string.trim_ascii(part) == expected {
+                return
+            }
+            i = next
+        }
+        if name == "vary" {
+            break
+        }
+    }
+    fail("\(r.path) missing \(name) token \(expected)")
+}
+
+fn media(r: Reply, expected: String) {
+    let raw = single(r, "content-type")
+    let kind = if let Some((s, _)) = std.string.split_once(raw, ";") {
+        string.from(s)
+    } else {
+        string.from(raw)
+    }
+    if fold(std.string.trim_ascii(kind)) != expected {
+        fail("\(r.path) expected \(expected), got \(raw)")
+    }
+}
+
+fn includes(r: Reply, value: String) {
+    if !std.string.contains(text_body(r), value) {
+        fail("\(r.path) missing \(value)")
+    }
+}
+
+fn html(r: Reply) {
+    media(r, "text/html")
+    let mark = b"<!doctype html>"
+    for end in list.len(mark) .. std.order.min(64u64, list.len(r.body)) + 1 {
+        if std.http1.equal_ascii(list.slice(r.body, end - list.len(mark), end), mark) {
+            return
+        }
+    }
+    fail("\(r.path) missing doctype in first 64 bytes")
+}
+
+fn tour_policy(home: Reply, origin: String) -> String {
+    let policy = single(home, CSP)
+    if !std.string.contains(policy, "connect-src 'self';")
+        || std.string.contains(policy, "http://")
+        || std.string.contains(policy, "https://") {
+        fail("unexpected global CSP \(policy)")
+    }
+    substitute(policy, "connect-src 'self';", "connect-src 'self' \(origin);")
+}
+
+fn markdown(r: Reply) {
+    media(r, MARKDOWN)
+    if list.len(r.body) == 0 {
+        fail("empty Markdown")
+    }
+    exact(r, "content-location", "/primer.md")
+    token(r, "vary", "Accept")
+}
+
+fn not_found(site: Site, path: String) -> Reply waits {
+    let r = get_as(site, path, 404, "")
+    media(r, "text/html")
+    exact(r, CACHE, "no-store")
+    includes(r, "<title>Page not found | Hirsel</title>")
+    take r
+}
+
+fn between(s: String, left: String, right: String) -> View[String] in s {
+    let Some((_, rest)) = std.string.split_once(s, left) else {
+        fail("missing \(left)")
+    }
+    let Some((value, _)) = std.string.split_once(rest, right) else {
+        fail("missing \(right) after \(left)")
+    }
+    view value
+}
+
+fn viewer_headers(r: Reply, policy: String) {
+    exact(r, CSP, policy)
+    exact(r, CACHE, VIEWER_CACHE)
+}
+
+fn json_text(doc: std.json.Json, path: String) -> String {
+    let Some(node) = std.json.pointer(doc, path) else {
+        fail("missing \(path)")
+    }
+    let Some(s) = std.json.as_text(node) else {
+        fail("expected string at \(path)")
+    }
+    string.from(s)
+}

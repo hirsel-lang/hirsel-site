@@ -1,0 +1,419 @@
+// Release statements are signed over the original decoded bytes, including whitespace.
+// Only the authorization document may be signed directly by the offline release root.
+const ROOT_KEY: String = "126w/PQiYqK7XBpaJFpTdOKMxgDNhS/2z5m7/QHRi1M="
+
+const ROOT_ID: String = "d729020554d216a9dfe97c453f186219a44b92a70a1f55c1d982d44a95154a0f"
+
+const ENVELOPE_LIMIT: u64 = 131072
+
+const X64: String = "x86_64-unknown-linux-gnu"
+
+const ARM: String = "aarch64-unknown-linux-gnu"
+
+const MAC: String = "aarch64-apple-darwin"
+
+type Envelope: codec {
+    key_id: String,
+    payload: String,
+    signature: String
+}
+
+type Grant: codec {
+    public_key: String,
+    role: String,
+    scope: String
+}
+
+type Authorization: codec {
+    schema: u64,
+    sequence: u64,
+    keys: List[Grant]
+}
+
+type Pointer: codec + key {
+    schema: u64,
+    sequence: u64,
+    valid_from: u64,
+    expires: u64,
+    selector: String,
+    tag: String,
+    record_sha256: String
+}
+
+type Asset: codec {
+    role: String,
+    name: String,
+    host: String,
+    sha256: String
+}
+
+type Archive: codec {
+    host: String,
+    name: String,
+    size: u64,
+    sha256: String,
+    targets: List[String],
+    assets: List[Asset]
+}
+
+type Record: codec {
+    schema: u64,
+    tag: String,
+    commit: String,
+    class: String,
+    published_at: u64,
+    sums_sha256: String,
+    hosts: List[Archive]
+}
+
+type Keys = Map[String, List[Grant]]
+
+type Channels = Map[String, Option[Envelope]]
+
+fn parse[T: codec](data: String) -> Result[T, String] {
+    let format: std.json.Format[T] = result.unwrap(std.json.interop(RejectUnknown))
+    match std.json.from_string(format, data, 16777216) {
+        Ok(take value) => Ok(take value),
+        Error(Input(_, _, DuplicateMember)) => Error("duplicate field"),
+        Error(_) => Error("invalid JSON or unexpected statement fields"),
+    }
+}
+
+fn encode[T: codec](value: T) -> String {
+    let format: std.json.Format[T] = result.unwrap(std.json.typed())
+    let mut scratch: Bytes = list.new()
+    let mut out = string.new()
+    result.unwrap(std.json.push_typed(mut out, format, value, mut scratch))
+    take out
+}
+
+fn sha(data: Bytes) -> String {
+    let digest = std.sha256.hash(data)
+    let mut out: Bytes = list.new()
+    std.hex.append_from(
+        mut out,
+        32,
+        scoped fn(i: u64) -> u8 {
+            digest[i]
+        },
+    )
+    result.unwrap(string.from_utf8(take out))
+}
+
+fn lower(s: String) -> String {
+    let mut out = string.new()
+    string.push_lower(mut out, s)
+    take out
+}
+
+fn hex(s: String, n: u64) -> bool {
+    if string.byte_len(s) != n {
+        return false
+    }
+    for b in string.as_bytes(s) {
+        if std.hex.digit(b) == 255 {
+            return false
+        }
+    }
+    true
+}
+
+fn base64_of(b: Bytes) -> String {
+    let mut out = string.new()
+    std.base64.encode(mut out, b)
+    take out
+}
+
+fn decoded(s: String, n: u64) -> Result[Bytes, String] {
+    let mut raw: Bytes = list.new()
+    if !std.base64.decode(mut raw, string.as_bytes(s))
+        || (n != 0 && list.len(raw) != n)
+        || base64_of(raw) != s {
+        return Error("noncanonical base64 or wrong length")
+    }
+    Ok(take raw)
+}
+
+fn digit(b: u8) -> bool {
+    b >= b'0' && b <= b'9'
+}
+
+fn alnum(b: u8) -> bool {
+    digit(b) || (b >= b'a' && b <= b'z') || (b >= b'A' && b <= b'Z')
+}
+
+fn components(s: String, sep: String) -> List[String] {
+    let mut parts: List[String] = list.new()
+    let mut at = 0u64
+    while let Some((part, next)) = string.next_split(s, at, sep) {
+        list.push(mut parts, string.from(part))
+        at = next
+    }
+    take parts
+}
+
+fn before(s: String, sep: String) -> View[String] in s {
+    match string.split_once(s, sep) {
+        Some((head, _)) => head,
+        None => view s,
+    }
+}
+
+fn numbers(s: String, count: u64) -> bool {
+    let parts = components(s, ".")
+    if list.len(parts) != count {
+        return false
+    }
+    for p in parts {
+        if p == "" || (string.byte_len(p) > 1 && string.starts_with(p, "0")) {
+            return false
+        }
+        for b in string.as_bytes(p) {
+            if !digit(b) {
+                return false
+            }
+        }
+    }
+    true
+}
+
+fn identifiers(s: String, bootstrap: bool) -> bool {
+    let parts = components(s, ".")
+    if bootstrap && before(s, ".") == "dispatch" {
+        return false
+    }
+    for part in parts {
+        if part == "" {
+            return false
+        }
+        let mut numeric = true
+        for b in string.as_bytes(part) {
+            if !alnum(b) && b != b'-' {
+                return false
+            }
+            numeric = numeric && digit(b)
+        }
+        if bootstrap && numeric && string.byte_len(part) > 1 && string.starts_with(part, "0") {
+            return false
+        }
+    }
+    s != ""
+}
+
+fn tag_valid(tag: String, bootstrap: bool) -> bool {
+    let Some(rest) = string.strip_prefix(tag, "v") else {
+        return false
+    }
+    if let Some((_, build)) = string.split_once(rest, "+") {
+        if !identifiers(build, false) {
+            return false
+        }
+    }
+    let version = before(rest, "+")
+    if let Some((_, pre)) = string.split_once(version, "-") {
+        if !identifiers(pre, bootstrap) {
+            return false
+        }
+    }
+    numbers(before(version, "-"), 3)
+}
+
+fn tag_class(tag: String) -> String {
+    let Some((_, pre)) = string.split_once(before(tag, "+"), "-") else {
+        return "stable"
+    }
+    let first = before(pre, ".")
+    if first == "canary" || first == "nightly" {
+        string.from(first)
+    } else {
+        "pre"
+    }
+}
+
+fn triple(s: String) -> bool {
+    let parts = components(s, "-")
+    for p in parts {
+        if p == "" {
+            return false
+        }
+        for b in string.as_bytes(p) {
+            if !digit(b) && b != b'_' && (b < b'a' || b > b'z') {
+                return false
+            }
+        }
+    }
+    list.len(parts) >= 3
+}
+
+fn covers(g: Grant, role: String, subject: String) -> bool {
+    if g.role != role {
+        return false
+    }
+    if g.scope == "*" || g.scope == subject {
+        return true
+    }
+    if role == "record" {
+        return g.scope == tag_class(subject)
+    }
+    if g.scope == "channel-and-series" {
+        return subject == "stable" || subject == "latest" || subject == "pre" || numbers(subject, 2)
+    }
+    g.scope == "commit" && string.starts_with(subject, "commit:")
+}
+
+fn signing_key(keys: Keys, id: String, role: String, subject: String) -> Result[Bytes, String] {
+    if role == "keys" {
+        if id != ROOT_ID {
+            return Error("key authorization is not signed by the release root")
+        }
+        return decoded(ROOT_KEY, 32)
+    }
+    let Some(grants) = map.get(keys, id) else {
+        return Error("key is not authorized")
+    }
+    for grant in grants {
+        if covers(grant, role, subject) {
+            return decoded(grant.public_key, 32)
+        }
+    }
+    Error("key holds no grant for this statement")
+}
+
+fn open_envelope(
+    env: Envelope,
+    keys: Keys,
+    role: String,
+    subject: String,
+) -> Result[String, String] {
+    if !hex(env.key_id, 64) {
+        return Error("invalid key id")
+    }
+    let key = signing_key(keys, lower(env.key_id), role, subject)?
+    let payload = decoded(env.payload, 0)?
+    let sig = decoded(env.signature, 64)?
+    let mut message = string.into_bytes("hirsel.release.\(role).v2")
+    list.push(mut message, 0u8)
+    list.append(mut message, payload)
+    if !ed25519.verify(key, message, sig) {
+        return Error("signature does not verify")
+    }
+    Ok(string.from_utf8(take payload) ?=> |_| string.from("invalid payload UTF-8"))
+}
+
+fn envelope(data: String) -> Result[Envelope, String] {
+    if string.byte_len(data) > ENVELOPE_LIMIT {
+        return Error("envelope exceeds 131072 bytes")
+    }
+    parse(data)
+}
+
+fn verify_keys(data: String) -> Result[Keys, String] {
+    let mut keys: Keys = map.new()
+    let auth: Authorization = parse(open_envelope(envelope(data)?, keys, "keys", "")?)?
+    if auth.schema != 2 || auth.sequence == 0 {
+        return Error("invalid key authorization")
+    }
+    for g in auth.keys {
+        let public = decoded(g.public_key, 32)?
+        if (g.role != "pointer" && g.role != "record") || g.public_key == ROOT_KEY {
+            return Error("invalid grant or delegation to the root")
+        }
+        let id = sha(public)
+        let mut grants: List[Grant] = match map.remove(mut keys, id) {
+            Some(take rows) => take rows,
+            None => list.new(),
+        }
+        for prior in grants {
+            if g.role == prior.role && g.scope == prior.scope {
+                return Error("duplicate grant")
+            }
+        }
+        list.push(mut grants, clone(g))
+        map.insert(mut keys, take id, take grants)
+    }
+    Ok(take keys)
+}
+
+fn verify_pointer(
+    env: Envelope,
+    keys: Keys,
+    selector: String,
+    now: u64,
+) -> Result[Pointer, String] {
+    let p: Pointer = parse(open_envelope(env, keys, "pointer", selector)?)?
+    let kind = tag_class(p.tag)
+    let matches = if selector == "latest" {
+        kind == "stable" || kind == "pre"
+    } else {
+        kind == selector
+    }
+    if p.schema != 2
+        || p.sequence == 0
+        || p.selector != selector
+        || !tag_valid(p.tag, false)
+        || !matches
+        || !hex(p.record_sha256, 64) {
+        return Error("pointer schema, selector or tag is wrong")
+    }
+    if now < p.valid_from {
+        return Error("pointer is not yet valid")
+    }
+    if now >= p.expires {
+        return Error("pointer expired")
+    }
+    Ok(take p)
+}
+
+fn validate_record(r: Record, tag: String) -> Result[(), String] {
+    if (r.schema != 2 && r.schema != 3) || r.tag != tag || r.class != tag_class(tag) {
+        return Error("record schema, tag or class is wrong")
+    }
+    if !hex(r.commit, 40)
+        || lower(r.commit) != r.commit
+        || r.published_at == 0
+        || !hex(r.sums_sha256, 64)
+        || list.len(r.hosts) == 0 {
+        return Error("invalid record metadata or empty host inventory")
+    }
+    let mut hosts: Map[String, bool] = map.new()
+    for h in r.hosts {
+        if !triple(h.host)
+            || map.get(hosts, h.host) != None
+            || h.name != "hirsel-\(tag)-\(h.host).tar.gz"
+            || h.size == 0
+            || !hex(h.sha256, 64) {
+            return Error("invalid or duplicate host archive")
+        }
+        map.insert(mut hosts, string.from(h.host), true)
+        let mut targets: Map[String, bool] = map.new()
+        for t in h.targets {
+            if !triple(t) || map.get(targets, t) != None {
+                return Error("malformed or duplicate target")
+            }
+            map.insert(mut targets, string.from(t), true)
+        }
+        if map.get(targets, h.host) == None {
+            return Error("missing native target")
+        }
+        for asset in h.assets {
+            if asset.host != h.host || !hex(asset.sha256, 64) {
+                return Error("invalid asset")
+            }
+        }
+    }
+    if (r.class == "canary" || r.class == "nightly")
+        && (map.len(hosts) != 2 || map.get(hosts, ARM) == None || map.get(hosts, X64) == None) {
+        return Error("a rolling record must carry exactly the two Linux hosts")
+    }
+    Ok(())
+}
+
+fn verify_record(data: String, keys: Keys, p: Pointer) -> Result[Record, String] {
+    let body = open_envelope(envelope(data)?, keys, "record", p.tag)?
+    if sha(string.as_bytes(body)) != lower(p.record_sha256) {
+        return Error("record digest differs from the pointer")
+    }
+    let record: Record = parse(body)?
+    validate_record(record, p.tag)?
+    Ok(take record)
+}

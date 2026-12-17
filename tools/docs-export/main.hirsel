@@ -1,0 +1,175 @@
+const ORIGIN: String = "https://hirsel.ai"
+
+fn read(root: Dir, path: String) -> String waits {
+    let mut s = string.new()
+    if let Error(_) = std.file.read_string(root, mut s, path) {
+        fail("cannot read \(path)")
+    }
+    s
+}
+
+fn write(root: Dir, path: String, data: Bytes) waits {
+    let mut i = 0u64
+    while let Some(at) = std.string.find(path, i, "/") {
+        let folder = string.slice(path, 0, at)
+        match std.dir.create_dir(root, folder) {
+            Ok(()) | Error(Exists) => {},
+            Error(_) => fail("cannot create \(folder)"),
+        }
+        i = at + 1
+    }
+    if let Error(_) = std.file.write(root, path, data) {
+        fail("cannot write \(path)")
+    }
+}
+
+fn save(root: Dir, path: String, value: String) waits {
+    write(root, path, string.as_bytes(value))
+}
+
+fn tail(s: String, start: u64) -> View[String] in s {
+    string.slice(s, start, string.byte_len(s))
+}
+
+fn basename(s: String) -> String {
+    if let Some((_, name)) = std.string.rsplit_once(s, "/") {
+        return string.from(name)
+    }
+    string.from(s)
+}
+
+fn replace(s: String, key: String, value: String) -> String {
+    let mut out = string.new()
+    std.string.push_replaced(mut out, s, key, value)
+    out
+}
+
+fn required(opts: Map[String, String], name: String) -> String {
+    let Some(s) = map.get(opts, name) else {
+        fail("missing \(name)")
+    }
+    string.from(s)
+}
+
+fn options(argv: Args, cmd: String) -> Map[String, String] {
+    let mut opts: Map[String, String] = map.new()
+    let mut i = 1u64
+    while i < args.len(argv) {
+        let k = option.unwrap(args.get(argv, i))
+        let Some(v) = args.get(argv, i + 1) else {
+            fail("missing value for \(k)")
+        }
+        let allowed = if cmd == "build" {
+            k == "--release-tag"
+                || k == "--hirsel-repo"
+                || k == "--installer"
+                || k == "--install-matrix"
+                || k == "--out-dir"
+                || k == "--lastmod"
+        } else {
+            k == "--live" || (cmd == "verify" && k == "--origin")
+        }
+        if !allowed || map.get(opts, k) != None || v == "" {
+            fail("invalid option \(k)")
+        }
+        map.insert(mut opts, string.from(k), string.from(v))
+        i += 2
+    }
+    opts
+}
+
+pub fn main(
+    argv: Args,
+    root: Dir,
+    repo: Dir,
+    matrix_dir: Dir,
+    install_dir: Dir,
+    out: Dir,
+    log: Stdout,
+    clock: Clock,
+    tasks: Tasks,
+    net: Net,
+) -> Result[(), Exit] waits {
+    let Some(cmd) = args.get(argv, 0) else {
+        fail("expected build, publish, guard or verify")
+    }
+    let opts = options(argv, cmd)
+    if cmd == "build" {
+        let tag = required(opts, "--release-tag")
+        let installer = read(install_dir, basename(required(opts, "--installer")))
+        let matrix = read(matrix_dir, basename(required(opts, "--install-matrix")))
+        let date = required(opts, "--lastmod")
+        let mut headers = read(out, "_headers")
+        export_docs(root, repo, out, tag, date, installer, matrix, mut headers)
+        install_editions(root, out, mut headers)
+        profiler(repo, out, mut headers)
+        save(out, "_headers", headers)
+    } else if cmd == "guard" || cmd == "verify" {
+        remote(root, cmd, opts, log, clock, tasks, net)
+    } else {
+        fail("expected build, publish, guard or verify")
+    }
+    Ok(())
+}
+
+fn decode[T: codec](source: String, path: String) -> T {
+    let schema: Result[std.json.Format[T], std.json.TypedError] = std.json.interop(IgnoreUnknown)
+    let Ok(take fmt) = take schema else {
+        fail("invalid schema for \(path)")
+    }
+    let Ok(take value) = std.json.from_string_in_scope(fmt, source) else {
+        fail("invalid JSON in \(path)")
+    }
+    take value
+}
+
+fn lower(s: String) -> String {
+    let mut out = string.new()
+    std.string.push_lower(mut out, s)
+    out
+}
+
+fn n(s: String) -> u64 {
+    string.byte_len(s)
+}
+
+fn at(s: String, i: u64) -> u8 {
+    if i < n(s) {
+        string.as_bytes(s)[i]
+    } else {
+        0u8
+    }
+}
+
+fn space(b: u8) -> bool {
+    b == b' ' || (b >= 9 && b <= 13)
+}
+
+fn digit(b: u8) -> bool {
+    b >= b'0' && b <= b'9'
+}
+
+fn letter(b: u8) -> bool {
+    (b >= b'a' && b <= b'z') || (b >= b'A' && b <= b'Z')
+}
+
+fn find(s: String, start: u64, key: String) -> u64 {
+    match std.string.find(s, start, key) {
+        Some(i) => i,
+        None => n(s)
+    }
+}
+
+fn rtrim(s: String) -> String {
+    let mut end = n(s)
+    while end > 0 && space(at(s, end - 1)) {
+        end -= 1
+    }
+    string.from(string.slice(s, 0, end))
+}
+
+fn alternate(mut headers: String, route: String, md: String) {
+    string.push(
+        mut headers, "\n\(route)\n  Link: <\(md)>; rel=\"alternate\"; type=\"text/markdown\"\n",
+    )
+}

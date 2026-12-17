@@ -1,0 +1,75 @@
+type Gallery: codec {
+    gallery_groups: List[model.GalleryGroup],
+    gallery_pages: List[model.GalleryPageData],
+    stage: model.HomeStage,
+}
+
+fn binary(d: Dir, path: String) -> Bytes waits {
+    let mut b: Bytes = list.new()
+    if let Error(_) = std.file.read(d, mut b, path) {
+        fail("cannot read \(path)")
+    }
+    take b
+}
+
+fn exists(d: Dir, path: String) -> bool waits {
+    match std.dir.stat(d, path) {
+        Ok(_) => true,
+        Error(NotFound) => false,
+        Error(_) => fail("cannot stat \(path)"),
+    }
+}
+
+fn directory(d: Dir, path: String) waits {
+    if exists(d, path) {
+        return
+    }
+    if let Error(_) = std.dir.create_dir(d, path) {
+        fail("cannot create \(path)")
+    }
+}
+
+fn copy_file(src: Dir, path: String, dest: Dir, target: String) waits {
+    if let Error(_) = std.file.write(dest, target, binary(src, path)) {
+        fail("cannot write \(target)")
+    }
+}
+
+fn card(source: String, label: String) -> model.CodeCard {
+    let mut rows: List[model.CodeLine] = list.new()
+    let mut has_refusal = false
+    for line in lines(source) {
+        let refused = string.contains(line, "// refused:")
+            || (
+                label == "pure/quote.hirsel"
+                    && !has_refusal
+                    && string.contains(line, "host.connect(")
+            )
+        has_refusal = has_refusal || refused
+        let mut spans: List[model.CodeSpan] = list.new()
+        if line != "" || label == "hcfg" {
+            list.push(mut spans, model.CodeSpan(cls: "", text: clone(line)))
+        }
+        list.push(mut rows, model.CodeLine(refused, spans: take spans))
+    }
+    model.CodeCard(lang_label: clone(label), is_output: false, has_refusal, lines: take rows)
+}
+
+pub fn main(site: Dir, build: Dir, dest: Dir) -> Result[(), Exit] waits {
+    let version = trim(read(build, "version"))
+    let stage = home_stage(site, build, dest, version)
+    directory(dest, "gallery")
+    let mut facts: List[Facts] = list.new()
+    let mut built: List[model.GalleryPageData] = list.new()
+    for p in pages() {
+        list.push(mut built, page_data(site, build, dest, p, version, mut facts))
+    }
+    let gallery = Gallery(
+        gallery_groups: groups(site, dest, facts, version),
+        gallery_pages: take built,
+        stage: take stage,
+    )
+    directory(dest, "data")
+    save(dest, "data/gallery.json", encode(gallery))
+    Ok(())
+}

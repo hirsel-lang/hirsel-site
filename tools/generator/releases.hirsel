@@ -1,0 +1,117 @@
+type Release: codec {
+    tag: String,
+    commit: String,
+    published: String,
+    hosts: List[String],
+    record: bool,
+    homebrew: Option[bool],
+}
+
+fn release_tag(s: String) -> bool {
+    if !string.starts_with(s, "v") {
+        return false
+    }
+    let parts = split(before(tail(s, 1), "-"), ".")
+    if list.len(parts) != 3 {
+        return false
+    }
+    for p in parts {
+        if p == "" || (n(p) > 1 && at(p, 0) == 48) {
+            return false
+        }
+        for b in string.as_bytes(p) {
+            if !int.is_ascii_digit(b) {
+                return false
+            }
+        }
+    }
+    if string.contains(s, "-") {
+        let suffix = after(s, "-")
+        if suffix == "" {
+            return false
+        }
+        for b in string.as_bytes(suffix) {
+            if !int.is_ascii_digit(b) && !int.is_ascii_alpha(b) && b != 45 && b != 46 {
+                return false
+            }
+        }
+    }
+    true
+}
+
+fn install_command(tag: String, hosts: List[String]) -> String {
+    if !list.contains(hosts, "aarch64-unknown-linux-gnu") {
+        return bootstrap_command(tag)
+    }
+    let mut cases: List[String] = list.new()
+    for host in hosts {
+        let os = if host == "aarch64-unknown-linux-gnu" {
+            "Linux:aarch64|Linux:arm64"
+        } else if host == "x86_64-unknown-linux-gnu" {
+            "Linux:x86_64"
+        } else {
+            "Darwin:arm64"
+        }
+        list.push(mut cases, "        \(os)) target=\(host) ;;")
+    }
+    let platforms = join(cases, "\n")
+    "tag=\(tag)\ninstall_dir=\"$HOME/.local/opt/hirsel-$tag\"\n\n(\n    set -eu\n    case \"$(uname -s):$(uname -m)\" in\n\(platforms)\n        *) printf 'No archive for this platform\\n' >&2; exit 1 ;;\n    esac\n    archive=\"hirsel-$tag-$target.tar.gz\"\n    base=\"https://github.com/hirsel-lang/hirsel/releases/download/$tag\"\n    downloads=$(mktemp -d)\n    trap 'rm -rf \"$downloads\"' 0\n    cd \"$downloads\"\n    curl -fsSLO \"$base/SHA256SUMS\"\n    curl -fsSLO \"$base/$archive\"\n    awk -v file=\"$archive\" '$2 == file { print; count++ } END { if (count != 1) exit 1 }' \\\n        SHA256SUMS > archive.sha256\n    if command -v sha256sum >/dev/null 2>&1; then\n        sha256sum --strict -c archive.sha256\n    else\n        shasum -a 256 -c archive.sha256\n    fi\n    mkdir -p \"$(dirname \"$install_dir\")\"\n    mkdir \"$install_dir\"\n    tar -xzf \"$archive\" -C \"$install_dir\"\n) && export PATH=\"$install_dir:$PATH\""
+}
+
+fn releases(site: Dir, bootstrap: String) -> model.ReleasesData waits {
+    let history: List[Release] = decode(read(site, "releases/history.json"), "history")
+    let mut rows: List[model.ReleaseRow] = list.new()
+    for r in history {
+        if !release_tag(r.tag) || n(r.commit) != 40 || list.len(r.hosts) == 0 {
+            fail("invalid release \(r.tag)")
+        }
+        for b in string.as_bytes(r.commit) {
+            if !int.is_ascii_digit(b) && !(b >= 97 && b <= 102) {
+                fail("invalid release commit")
+            }
+        }
+        if n(r.published) != 20 || at(r.published, 19) != 90 {
+            fail("invalid publication time")
+        }
+        if let Error(_) = std.time.parse_rfc3339(r.published) {
+            fail("invalid publication date")
+        }
+        let mut labels: List[String] = list.new()
+        for h in r.hosts {
+            if h == "x86_64-unknown-linux-gnu" {
+                list.push(mut labels, "Linux x86_64")
+            } else if h == "aarch64-unknown-linux-gnu" {
+                list.push(mut labels, "Linux arm64")
+            } else if h == "aarch64-apple-darwin" {
+                list.push(mut labels, "macOS arm64")
+            } else {
+                fail("unknown release host \(h)")
+            }
+        }
+        let time = cut(r.published, 11, 16)
+        list.push(
+            mut rows,
+            model.ReleaseRow(
+                tag: clone(r.tag),
+                commit: clone(r.commit),
+                commit_short: cut(r.commit, 0, 7),
+                published_iso: clone(r.published),
+                published_date: cut(r.published, 0, 10),
+                published_time: "\(time) UTC",
+                hosts: clone(r.hosts),
+                host_labels: take labels,
+                has_record: r.record,
+                install_command: install_command(r.tag, r.hosts),
+                homebrew: match r.homebrew {
+                    Some(x) => x,
+                    None => false
+                },
+            ),
+        )
+    }
+    model.ReleasesData(
+        latest_tag: clone(bootstrap),
+        root_fingerprint: "d729020554d216a9dfe97c453f186219a44b92a70a1f55c1d982d44a95154a0f",
+        rows: take rows,
+    )
+}

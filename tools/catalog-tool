@@ -1,0 +1,42 @@
+#!/bin/sh
+# Run from the site root. Bind each file's parent instead of granting the
+# compiler or the program access to a common ancestor of unrelated paths.
+set -eu
+hirsel=${HIRSEL:-hirsel}
+pkg=tools/catalog
+input=. fixture=. dest=.
+case ${1-} in
+    build)
+        [ "$#" = 2 ] || { echo "usage: catalog-tool build PATH" >&2; exit 2; }
+        exec "$hirsel" build "$pkg" --locked --release -o "$2"
+        ;;
+    fetch-installer)
+        [ "$#" = 3 ] || { echo "usage: catalog-tool fetch-installer TAG PATH" >&2; exit 2; }
+        dest=$(dirname "$3")
+        set -- "$1" "$2" "$(basename "$3")"
+        ;;
+    matrix)
+        shift
+        installer='' output='' fixed='' ref=main fixtures=''
+        while [ "$#" -gt 0 ]; do
+            case "$1" in
+                --installer) installer=$2 ;;
+                --out) output=$2 ;;
+                --catalog-fixture) fixture=$2; fixtures=1 ;;
+                --now) fixed=$2 ;;
+                --release-tag) ref=$2 ;;
+                *) echo "catalog-tool: unknown option $1" >&2; exit 2 ;;
+            esac
+            shift 2
+        done
+        : "${installer:?missing --installer}" "${output:?missing --out}"
+        input=$(dirname "$installer")
+        dest=$(dirname "$output")
+        set -- matrix --installer "$(basename "$installer")" --out "$(basename "$output")" --release-tag "$ref"
+        if [ -n "$fixtures" ]; then set -- "$@" --catalog-fixture .; fi
+        if [ -n "$fixed" ]; then set -- "$@" --now "$fixed"; fi
+        ;;
+esac
+exec "$hirsel" run "$pkg" --locked --rebind-dir "site=$PWD" \
+    --rebind-dir "input=$(cd "$input" && pwd -P)" --rebind-dir "fixture=$(cd "$fixture" && pwd -P)" \
+    --rebind-dir "dest=$(cd "$dest" && pwd -P)" -- "$@"

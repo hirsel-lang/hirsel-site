@@ -1,0 +1,246 @@
+type Range {
+    median: f64,
+    low: f64,
+    high: f64
+}
+
+type Row {
+    label: String,
+    instructions: Range,
+    wall: Range
+}
+
+fn ratio(s: String) -> f64 {
+    for b in string.as_bytes(s) {
+        if !digit(b) && b != b'.' {
+            fail("benchmarks.md: invalid ratio \(s)")
+        }
+    }
+    decimal(s)
+}
+
+fn interval(s: String) -> Option[Range] {
+    let Some((med, span)) = string.split_once(s, "× (") else {
+        return None
+    }
+    let Some((lo, hi)) = string.split_once(span, "–") else {
+        return None
+    }
+    Some(Range(median: ratio(med), low: ratio(lo), high: ratio(body(hi, "", "×)"))))
+}
+
+fn kernel(s: String) -> f64 {
+    let Some((_, value)) = string.split_once(s, "(") else {
+        fail("benchmarks.md: missing AWFY range")
+    }
+    ratio(body(value, "", "×)"))
+}
+
+fn rows(md: String) -> List[Row] {
+    let mut out: List[Row] = list.new()
+    let mut instructions: Option[Range] = None
+    let mut wall: Option[Range] = None
+    let mut at = 0u64
+    while let Some((line, next)) = string.next_line(md, at) {
+        at = next
+        let text = string.trim(line)
+        if !string.contains(text, "|") {
+            continue
+        }
+        let start = if string.starts_with(text, "|") {
+            1u64
+        } else {
+            0u64
+        }
+        let end = if string.ends_with(text, "|") {
+            n(text) - 1
+        } else {
+            n(text)
+        }
+        if end <= start {
+            continue
+        }
+        let mut cells: List[String] = list.new()
+        let mut i = 0u64
+        while let Some((part, j)) = string.next_split(string.slice(text, start, end), i, "|") {
+            list.push(mut cells, trim(part))
+            i = j
+        }
+        if list.len(cells) != 5 {
+            continue
+        }
+        if cells[0] == "Are We Fast Yet" {
+            let r = Range(
+                median: ratio(body(cells[2], "", "×")),
+                low: kernel(cells[3]),
+                high: kernel(cells[4]),
+            )
+            if cells[1] == "Retired user instructions" {
+                instructions = Some(r)
+            }
+            if cells[1] == "Wall time" {
+                wall = Some(r)
+            }
+            continue
+        }
+        let Some(ins) = interval(cells[3]) else {
+            continue
+        }
+        let Some(time) = interval(cells[4]) else {
+            continue
+        }
+        let mut label = string.new()
+        if string.starts_with(cells[0], "`") {
+            label = body(cells[0], "`", "`")
+        } else {
+            string.push_lower(mut label, cells[0])
+        }
+        list.push(mut out, Row(label: take label, instructions: ins, wall: time))
+    }
+    let (Some(ins), Some(time)) = (instructions, wall) else {
+        fail("benchmarks.md: missing AWFY pair")
+    }
+    if list.len(out) != 6 {
+        fail("benchmarks.md: expected 6 Structures rows and the AWFY pair")
+    }
+    list.push(mut out, Row(label: "awfy, 14 kernels", instructions: ins, wall: time))
+    take out
+}
+
+fn fixed(x: f64, places: u64) -> String {
+    let mut s = string.new()
+    std.float.push_fixed64(mut s, x, places)
+    take s
+}
+
+fn coord(x: f64) -> String {
+    let value = fixed(x, 1)
+    if let Some(whole) = string.strip_suffix(value, ".0") {
+        return string.from(whole)
+    }
+    take value
+}
+
+type Chart {
+    width: u64,
+    left: u64,
+    right: u64
+}
+
+fn scale(chart: Chart, x: f64) -> f64 {
+    let start: f64 = float.from_int(chart.left)
+    let span: f64 = float.from_int(chart.right - chart.left)
+    start + (std.float.clamp(x, 0.4, 1.6) - 0.4) / (1.6 - 0.4) * span
+}
+
+fn line(mut svg: String, x: String, y: String, end_x: String, end_y: String, opacity: String) {
+    string.push(
+        mut svg, "<line x1=\"\(x)\" y1=\"\(y)\" x2=\"\(end_x)\" y2=\"\(end_y)\" stroke=\"currentColor\" stroke-opacity=\"\(opacity)\" stroke-width=\"1\"/>\n",
+    )
+}
+
+fn bar(mut svg: String, chart: Chart, name: String, r: Range, y: u64) {
+    string.push(
+        mut svg, "<text x=\"\(chart.left - 10)\" y=\"\(y + 9)\" text-anchor=\"end\" class=\"mute\">\(name)</text>\n",
+    )
+    let center = scale(chart, 1.0)
+    let x = scale(chart, r.median)
+    let left = std.float.min(x, center)
+    let width = std.float.max(x, center) - left
+    let role = if r.median < 1.0 {
+        "moss"
+    } else {
+        "umber"
+    }
+    if width >= 0.5 {
+        string.push(
+            mut svg, "<rect x=\"\(coord(left))\" y=\"\(y)\" width=\"\(coord(width))\" height=\"11\" class=\"\(role)\"/>\n",
+        )
+    }
+    let lo = coord(scale(chart, r.low))
+    let hi = coord(scale(chart, r.high))
+    let mid = "\(y + 5).5"
+    line(mut svg, lo, mid, hi, mid, "0.55")
+    line(mut svg, lo, "\(y + 2)", lo, "\(y + 9)", "0.55")
+    line(mut svg, hi, "\(y + 2)", hi, "\(y + 9)", "0.55")
+    string.push(
+        mut svg, "<text x=\"\(chart.width - 4)\" y=\"\(y + 9)\" text-anchor=\"end\">\(fixed(r.median, 2))×</text>\n",
+    )
+}
+
+fn bars(data: List[Row], narrow: bool) -> String {
+    let step = if narrow {
+        58u64
+    } else {
+        44u64
+    }
+    let h = 78 + step * list.len(data)
+    let chart = if narrow {
+        Chart(width: 360, left: 52, right: 296)
+    } else {
+        Chart(width: 760, left: 214, right: 662)
+    }
+    let w = chart.width
+    let mut svg = string.from(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 \(w) \(h)\" width=\"\(w)\" height=\"\(h)\" font-family=\"JetBrains Mono, ui-monospace, monospace\" font-size=\"12\" fill=\"currentColor\">\n",
+    )
+    string.push(
+        mut svg,
+        "<title>Median Hirsel to safe Rust ratios for retired instructions and wall time, per Structures row and for the AWFY kernels. Bars left of 1.00x favour Hirsel; bars right of it favour Rust. Whiskers span each row's lowest and highest case.</title>\n",
+    )
+    let center = scale(chart, 1.0)
+    string.push(
+        mut svg, "<text x=\"\(coord(center - 8.0))\" y=\"16\" text-anchor=\"end\">← Hirsel ahead</text>\n",
+    )
+    string.push(mut svg, "<text x=\"\(coord(center + 8.0))\" y=\"16\">Rust ahead →</text>\n")
+    let ticks: List[f64] = [0.5, 0.75, 1.0, 1.25, 1.5]
+    for i in 0u64 .. list.len(ticks) {
+        let t = ticks[i]
+        let x = coord(scale(chart, t))
+        let opacity = if i == 2 {
+            "0.6"
+        } else {
+            "0.15"
+        }
+        line(mut svg, x, "30", x, "\(h - 26)", opacity)
+        string.push(
+            mut svg, "<text x=\"\(x)\" y=\"\(h - 8)\" text-anchor=\"middle\" class=\"mute\">\(fixed(t, 2))×</text>\n",
+        )
+    }
+    let mut y = 44u64
+    for row in data {
+        let baseline = if narrow {
+            y + 2
+        } else {
+            y + 13
+        }
+        string.push(mut svg, "<text x=\"0\" y=\"\(baseline)\">\(row.label)</text>\n")
+        let top = if narrow {
+            y + 18
+        } else {
+            y + 4
+        }
+        bar(mut svg, chart, "instr", row.instructions, top)
+        bar(mut svg, chart, "wall", row.wall, top + 18)
+        y += step
+    }
+    string.push(mut svg, "</svg>\n")
+    take svg
+}
+
+fn ratios(site: Dir, dest: Dir, redraw: bool) waits {
+    let data = rows(read(site, "content/docs/benchmarks.md"))
+    for narrow in [false, true] {
+        let name = if narrow {
+            "benchmark-ratios.narrow.svg"
+        } else {
+            "benchmark-ratios.svg"
+        }
+        let expected = bars(data, narrow)
+        if redraw {
+            write(dest, name, expected)
+        } else if read(site, "content/diagrams/\(name)") != expected {
+            fail("\(name): stale against benchmarks.md, run tools/site-art --write-ratio-bars")
+        }
+    }
+}

@@ -1,0 +1,167 @@
+type Page {
+    slug: String,
+    title: String,
+    description: String,
+    repo: String,
+    worker: String,
+    paths: List[(String, String)],
+}
+
+fn pages() -> List[Page] {
+    [
+        Page(
+            slug: "payment-ledger",
+            title: "Double-entry payment ledger",
+            description: "The textbook payment system as one Hirsel Place per merchant, with marketplace splits across merchants and fleet failover, live in the browser as a Wasm module.",
+            repo: "systems",
+            worker: "ledger-worker.js",
+            paths: [
+                ("ledger", "packages/payment-ledger-core/ledger.hirsel"),
+                ("split", "packages/payment-ledger-core/split.hirsel"),
+                ("fleet", "packages/payment-ledger-core/fleet.hirsel"),
+                ("world", "packages/payment-ledger-core/world.hirsel"),
+                ("place", "packages/payment-ledger-place/place.hirsel"),
+                ("checkout", "packages/payment-ledger-place/checkout.hirsel"),
+                ("participant", "packages/payment-ledger-place/participant.hirsel"),
+                ("reconciliation", "packages/payment-ledger-place/reconciliation.hirsel"),
+            ],
+        ),
+        Page(
+            slug: "workflow-engine",
+            title: "Durable workflow & job engine",
+            description: "Keyed durable steps, a PSP concurrency quota, fanout with a dead-letter queue and a versioned status outbox in one Hirsel Place, live in the browser as a Wasm module.",
+            repo: "systems",
+            worker: "workflow-worker.js",
+            paths: [
+                ("worker", "packages/workflow-engine-place/worker.hirsel"),
+                ("place", "packages/workflow-engine-place/place.hirsel"),
+                ("receiver", "packages/workflow-engine-place/receiver.hirsel"),
+                ("world", "packages/workflow-engine-core/world.hirsel"),
+                ("audit", "packages/workflow-engine-core/audit.hirsel"),
+                ("order", "packages/workflow-engine-core/order.hirsel"),
+                ("browser", "packages/workflow-engine-core/browser.hirsel"),
+                ("schedules", "packages/workflow-engine-core/schedules.hirsel"),
+            ],
+        ),
+        Page(
+            slug: "checkboxes",
+            title: "One million checkboxes",
+            description: "A shared million-box board served by one native Hirsel binary at checkboxes.hirsel.ai: one Place, its Store and a live feed, measured against a hand-written Rust server.",
+            repo: "checkboxes",
+            worker: "",
+            paths: [("main", "main.hirsel"), ("rules", "rules/rules.hirsel")],
+        ),
+    ]
+}
+
+type Facts {
+    slug: String,
+    module: Module
+}
+
+fn fill(raw: String, slug: String, facts: List[Facts], version: String) -> String {
+    for f in facts {
+        if slug != f.slug {
+            continue
+        }
+        let m = f.module
+        let mut mb = string.new()
+        float.push_fixed64(mut mb, float.from_int(m.size) / 1000000.0, 2)
+        let mut s = replace(raw, "{{wasm_bytes}}", grouped(m.size))
+        s = replace(s, "{{wasm_mb}}", "\(mb) MB")
+        s = replace(s, "{{wasm_entries}}", "\(m.entries)")
+        s = replace(s, "{{wasm_digest}}", m.sha)
+        s = replace(s, "{{wasm_digest_short}}", cut(m.sha, 0, 12))
+        s = replace(s, "{{hirsel_version}}", after(before(version, "\n"), "hirsel "))
+        return replace(s, "{{compiler_short}}", cut(after(version, "\ncompiler "), 0, 12))
+    }
+    clone(raw)
+}
+
+fn page_assets(site: Dir, build: Dir, dest: Dir, p: Page, mut facts: List[Facts]) -> String waits {
+    let path = "gallery/\(p.slug)"
+    directory(dest, path)
+    copy_file(site, "content/\(path)/page.css", dest, "\(path)/page.css")
+    let js = "\(path)/page.js"
+    if exists(site, "content/\(js)") {
+        copy_file(site, "content/\(js)", dest, js)
+    }
+    if p.worker != "" {
+        let m = inspect(build, p.slug)
+        if (p.slug == "payment-ledger" && m.entries != 19)
+            || (p.slug == "workflow-engine" && m.entries != 10) {
+            fail("\(p.slug): unexpected SDK entry count")
+        }
+        list.push(mut facts, Facts(slug: clone(p.slug), module: take m))
+        directory(dest, "\(path)/wasm")
+        let mut files: List[std.dir.Entry] = list.new()
+        result.unwrap(std.dir.list(build, mut files, Some(clone(p.slug))))
+        for f in files {
+            copy_file(build, "\(p.slug)/\(f.name)", dest, "\(path)/wasm/\(f.name)")
+        }
+        copy_file(site, "content/\(path)/\(p.worker)", dest, "\(path)/\(p.worker)")
+        let key = chain(dest, path, p.worker, "wasm/", [])
+        version_import(dest, js, "/\(path)/\(p.worker)", key)
+    }
+    if exists(dest, js) {
+        "/\(js)?v=\(digest(read(dest,js)))"
+    } else {
+        ""
+    }
+}
+
+fn page_data(
+    site: Dir,
+    build: Dir,
+    dest: Dir,
+    p: Page,
+    version: String,
+    mut facts: List[Facts],
+) -> model.GalleryPageData waits {
+    let path = "gallery/\(p.slug)"
+    if exists(site, "content/\(path)/wasm") || exists(site, "content/\(path)/src") {
+        fail("\(path): committed Wasm or duplicate sources forbidden")
+    }
+    let js_href = page_assets(site, build, dest, p, mut facts)
+    let commit = trim(read(build, "\(p.repo).rev"))
+    let short = cut(commit, 0, 7)
+    let raw = read(site, "content/\(path)/page.html")
+    let mut html = replace(fill(raw, p.slug, facts, version), "{{commit}}", commit)
+    html = replace(html, "{{commit_short}}", short)
+    let mut tabs: List[model.SourceTab] = list.new()
+    for (id, file) in p.paths {
+        let code = card(read(build, "\(p.repo)/\(file)"), "hirsel")
+        let count = list.len(code.lines)
+        html = replace(html, "{{lines:\(id)}}", "\(count)")
+        html = replace(html, "{{code:\(id)}}", "")
+        list.push(
+            mut tabs,
+            model.SourceTab(
+                id: clone(id),
+                label: "\(id).hirsel",
+                lines: int.narrow(count),
+                github_href: "https://github.com/hirsel-lang/\(p.repo)/blob/\(commit)/\(file)",
+                github_label: "\(file) on GitHub",
+                code: take code,
+            ),
+        )
+    }
+    if string.contains(html, "{{") {
+        fail("\(path)/page.html: unfilled placeholder")
+    }
+    page_images(site, dest, html)
+    let nodes = gallery_html(path, html, mut tabs)
+    let css = digest(read(dest, "\(path)/page.css"))
+    model.GalleryPageData(
+        slug: clone(p.slug),
+        title: clone(p.title),
+        description: clone(p.description),
+        commit: take commit,
+        commit_short: take short,
+        has_worker: p.worker != "",
+        css_href: "/\(path)/page.css?v=\(css)",
+        js_href: take js_href,
+        nodes: take nodes,
+        source_tabs: take tabs,
+    )
+}

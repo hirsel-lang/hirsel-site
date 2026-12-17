@@ -1,0 +1,167 @@
+fn read(d: Dir, path: String) -> String waits {
+    let mut out = string.new()
+    if let Error(_) = std.file.read_string(d, mut out, path) {
+        fail("cannot read \(path)")
+    }
+    take out
+}
+
+fn optional(d: Dir, path: String) -> String waits {
+    let mut out = string.new()
+    match std.file.read_string(d, mut out, path) {
+        Ok(()) => take out,
+        Error(Io(NotFound)) => string.new(),
+        Error(_) => fail("cannot read \(path)"),
+    }
+}
+
+fn save(d: Dir, path: String, data: String) waits {
+    if let Error(_) = std.file.write(d, path, string.as_bytes(data)) {
+        fail("cannot write \(path)")
+    }
+}
+
+fn decode[T: codec](data: String, path: String) -> T {
+    let fmt: Result[std.json.Format[T], std.json.TypedError] = std.json.interop(IgnoreUnknown)
+    let Ok(take f) = take fmt else {
+        fail("bad schema \(path)")
+    }
+    let Ok(take v) = std.json.from_string_in_scope(f, data) else {
+        fail("invalid JSON \(path)")
+    }
+    take v
+}
+
+fn encode[T: codec](v: T) -> String {
+    let fmt: Result[std.json.Format[T], std.json.TypedError] = std.json.typed()
+    let Ok(take f) = take fmt else {
+        fail("invalid output schema")
+    }
+    let mut out = string.new()
+    let mut scratch: Bytes = list.new()
+    if let Error(_) = std.json.push_typed(mut out, f, v, mut scratch) {
+        fail("cannot encode site data")
+    }
+    take out
+}
+
+fn n(s: String) -> u64 {
+    string.byte_len(s)
+}
+
+fn at(s: String, i: u64) -> u8 {
+    if i < n(s) {
+        string.as_bytes(s)[i]
+    } else {
+        0u8
+    }
+}
+
+fn cut(s: String, start: u64, end: u64) -> String {
+    string.from(string.slice(s, start, end))
+}
+
+fn tail(s: String, start: u64) -> String {
+    cut(s, start, n(s))
+}
+
+fn trim(s: String) -> String {
+    string.from(string.trim(s))
+}
+
+fn lower(s: String) -> String {
+    let mut out = string.new()
+    string.push_lower(mut out, s)
+    take out
+}
+
+fn replace(s: String, a: String, b: String) -> String {
+    let mut out = string.new()
+    string.push_replaced(mut out, s, a, b)
+    take out
+}
+
+fn find(s: String, start: u64, pat: String) -> u64 {
+    match string.find(s, start, pat) {
+        Some(i) => i,
+        None => n(s)
+    }
+}
+
+fn before(s: String, sep: String) -> String {
+    cut(s, 0, find(s, 0, sep))
+}
+
+fn after(s: String, sep: String) -> String {
+    if let Some((_, rest)) = string.split_once(s, sep) {
+        return string.from(rest)
+    }
+    string.new()
+}
+
+fn lines(s: String) -> List[String] {
+    let mut out: List[String] = list.new()
+    let mut i = 0u64
+    while let Some((line, next)) = string.next_line(s, i) {
+        list.push(mut out, string.from(line))
+        i = next
+    }
+    take out
+}
+
+fn split(s: String, sep: String) -> List[String] {
+    let mut out: List[String] = list.new()
+    let mut i = 0u64
+    while let Some((part, next)) = string.next_split(s, i, sep) {
+        list.push(mut out, string.from(part))
+        i = next
+    }
+    take out
+}
+
+fn join(parts: List[String], sep: String) -> String {
+    let mut out = string.new()
+    string.join(mut out, parts, sep)
+    take out
+}
+
+fn compact(s: String) -> String {
+    let mut out = string.new()
+    let mut space = false
+    let mut i = 0u64
+    while let Some((c, next)) = string.next_scalar(s, i) {
+        i = next
+        if char.is_whitespace(c) {
+            space = n(out) > 0;
+            continue
+        }
+        if space {
+            string.push(mut out, " ");
+            space = false
+        }
+        string.push_char(mut out, c)
+    }
+    take out
+}
+
+fn number(s: String) -> u32 {
+    let v: Result[u32, ParseError] = int.parse(s)
+    let Ok(x) = v else {
+        fail("invalid integer \(s)")
+    }
+    x
+}
+
+fn digest(s: String) -> String {
+    let hash = sha256.hash(string.as_bytes(s))
+    let mut out = string.new()
+    for i in 0u64 .. 6u64 {
+        string.push_uint(mut out, int.widen(hash[i]), 16, 2, '0')
+    }
+    take out
+}
+
+fn asset(site: Dir, path: String) -> String waits {
+    let key = digest(read(site, "site\(path)"))
+    "\(path)?v=\(key)"
+}

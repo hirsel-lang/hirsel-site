@@ -895,7 +895,7 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
 }
 
 // ---- The hero: the live stage, the Decimal audit and the Verification Loop ------------------
-// The stage is examples/home-stage built to Wasm (tools/site_data.py measures its bytes, digest,
+// The stage is examples/home-stage built to Wasm (tools/build-gallery measures its bytes, digest,
 // imports and entries from the served module). Without script it shows the Place and the seed-42
 // cuts recorded in receipts/seed-42.json; site/home-stage.js runs the same cuts live in a worker.
 // The audit and loop timings come from examples/hero/ and its measured.json.
@@ -2139,7 +2139,7 @@ fn render_home_about(mut h: html.Writer, stats: List[model.HomeStat]) {
     )
 }
 
-// ---- 2. Docs routes: guides, std, spec (one manifest; see tools/site_routes.py) ------------
+// ---- 2. Docs routes: guides, std, spec (one manifest; see tools/generator/routes.hirsel) ------------
 fn section_heading(mut h: html.Writer, id: String, text: String) {
     let mut frag = string.from("#")
     string.push(mut frag, id)

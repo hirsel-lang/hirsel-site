@@ -1,0 +1,264 @@
+// Compare the numeric release only. Length first avoids overflowing on a long
+// SemVer component, and identifiers after the patch do not affect guide floors.
+fn tag_order(a: String, b: String) -> Order {
+    let x = if tag_valid(a, false) {
+        components(before(before(version(a), "+"), "-"), ".")
+    } else {
+        ["0", "0", "0"]
+    }
+    let y = if tag_valid(b, false) {
+        components(before(before(version(b), "+"), "-"), ".")
+    } else {
+        ["0", "0", "0"]
+    }
+    for i in 0u64 .. 3 {
+        let n = order.compare(string.byte_len(x[i]), string.byte_len(y[i]))
+        if n != Equal {
+            return n
+        }
+        let m = order.compare(x[i], y[i])
+        if m != Equal {
+            return m
+        }
+    }
+    Equal
+}
+
+fn routes(cells: List[Cell], exact: String, floor: String) -> String {
+    let mut out = string.new()
+    let methods: List[
+        (String, String),
+    ] = [("shell", "hosted installer"), ("brew", "Homebrew install"), ("tarball", "tarball")]
+    for (method, word) in methods {
+        let mut hosts: List[String] = list.new()
+        for c in cells {
+            if !c.available || c.build != "pre" || c.os == "wsl" || c.method != method {
+                continue
+            }
+            if exact != "" && c.tag != exact {
+                continue
+            }
+            if floor != "" && tag_order(c.tag, floor) == Less {
+                continue
+            }
+            let name = label(host_for(c.os, c.arch))
+            if !list.contains(hosts, name) {
+                list.push(mut hosts, take name)
+            }
+        }
+        if list.len(hosts) > 0 {
+            if out != "" {
+                string.push(mut out, "; and ")
+            }
+            string.push(mut out, "the ")
+            string.join(mut out, hosts, " and ")
+            string.push(mut out, " \(word)")
+            if list.len(hosts) > 1 {
+                string.push(mut out, "s")
+            }
+        }
+    }
+    take out
+}
+
+fn prose(cells: List[Cell], release: String) -> Prose {
+    let mut tags: List[String] = list.new()
+    let mut shell = false
+    let mut note = string.new()
+    for c in cells {
+        if c.build != "pre" || c.os == "wsl" {
+            continue
+        }
+        if c.method == "shell" {
+            shell = shell || c.available
+            if c.os == "linux" && c.arch == "x64" {
+                note = " The selector above disables this route right now. \(c.reason)"
+            }
+        }
+        if c.available && !list.contains(tags, c.tag) {
+            list.push(mut tags, string.from(c.tag))
+        }
+    }
+    list.sort_stable(
+        mut tags,
+        scoped fn(a: String, b: String) -> Order {
+            tag_order(b, a)
+        },
+    )
+    let mut today = string.new()
+    for tag in tags {
+        if today != "" {
+            string.push(mut today, "; ")
+        }
+        string.push(mut today, "`\(tag)` from \(routes(cells, tag, ""))")
+    }
+    let project = if today == "" {
+        "Works with any installed release. The selector above has no enabled pre-release route right now."
+    } else {
+        "Works with any release the selector above installs. Today that is \(today)."
+    }
+    let phrase = routes(cells, "", release)
+    let place = if phrase == "" {
+        ", which no route in the selector above installs yet"
+    } else {
+        " (\(phrase) today)"
+    }
+    Prose(
+        project_routes: take project,
+        place_routes: take place,
+        shell_note: if shell {
+            ""
+        } else {
+            take note
+        },
+    )
+}
+
+fn markdown(
+    cells: List[Cell],
+    missing: List[Gap],
+    links: List[Editor],
+    resolved: String,
+) -> String {
+    let mut out = "Commands verified against the signed release catalog and GitHub on \(resolved)."
+    for build in ["pre", "canary"] {
+        string.push(mut out, "\n\n### \(display(build))\n")
+        let mut previous = string.new()
+        for c in cells {
+            if c.build != build || c.os == "wsl" || !c.available {
+                continue
+            }
+            let name = label(host_for(c.os, c.arch))
+            if previous != name {
+                string.push(mut out, "\n#### \(name)\n")
+                previous = take name
+            }
+            string.push(mut out, "\n\(display(c.method)): \(c.source). Installs `\(c.tag)`.")
+            if c.valid_until != "" {
+                string.push(mut out, " Valid until \(c.valid_until_label).")
+            }
+            string.push(
+                mut out, "\n\n```sh\n\(c.command)\n```\n\n\(c.note) Then `\(c.check)` prints `\(c.expect)` on its first line, followed by the toolchain's provenance digests.\n",
+            )
+        }
+    }
+    string.push(
+        mut out, "\n\n### Windows (WSL2)\n\n\(WSL_STEP)\n\n```powershell\n\(WSL_PREREQ)\n```\n\nThen run the Linux command for your architecture in the Ubuntu shell. \(WSL_CAVEAT)\n",
+    )
+    string.push(mut out, "\n\n### Not available\n")
+    for g in missing {
+        string.push(mut out, "\n- \(g.build), \(g.target): \(g.reason)")
+    }
+    string.push(mut out, "\n\n### Editors\n")
+    for e in links {
+        string.push(mut out, "\n- [\(e.label)](\(e.href)) (\(e.sub))")
+    }
+    string.push(mut out, "\n")
+    take out
+}
+
+fn matrix(
+    pre: Channel,
+    canary: Channel,
+    q: Qualified,
+    bootstrap: String,
+    installer: String,
+    stamp: String,
+    ref: String,
+) -> Matrix {
+    let cells = build_cells(pre, canary, q, bootstrap, installer)
+    let missing = gaps(pre, canary, q)
+    let links = editors()
+    let resolved = day(stamp)
+    let release = if ref == "" || ref == "main" {
+        string.from(q.tag)
+    } else {
+        string.from(ref)
+    }
+    let guide = markdown(cells, missing, links, resolved)
+    let text = prose(cells, release)
+    Matrix(
+        choices: choices(),
+        cells: take cells,
+        gaps: take missing,
+        editors: take links,
+        wsl_step: WSL_STEP,
+        wsl_prereq: WSL_PREREQ,
+        wsl_caveat: WSL_CAVEAT,
+        resolved_at: string.from(stamp),
+        resolved_label: take resolved,
+        markdown: take guide,
+        prose: take text,
+    )
+}
+
+fn report(err: Stderr, ch: Channel) waits {
+    let tag = if ch.tag == "" {
+        "-"
+    } else {
+        string.from(ch.tag)
+    }
+    let state = if let Some(_) = ch.record {
+        "verified"
+    } else {
+        string.from(ch.reason)
+    }
+    let _ = stderr.write_line(err, "install_matrix: \(ch.selector) → \(tag) \(state)")
+}
+
+fn build_matrix(
+    mut r: Reader,
+    site: Dir,
+    input: Dir,
+    fixture: Dir,
+    dest: Dir,
+    a: Args,
+    err: Stderr,
+) -> Result[(), String] waits {
+    let mut installer = string.new()
+    let mut output = string.new()
+    let mut ref = string.new()
+    let mut i = 1u64
+    while i < args.len(a) {
+        let key = arg(a, i)
+        let value = arg(a, i + 1)
+        if value == "" {
+            return Error("missing value for \(key)")
+        }
+        if key == "--installer" {
+            installer = take value
+        } else if key == "--out" {
+            output = take value
+        } else if key == "--catalog-fixture" {
+            r.origin = Fixture(fixture)
+        } else if key == "--release-tag" {
+            ref = take value
+        } else if key == "--now" {
+            r.when = Some(int.parse_uint(value, 10) ?=> |_| string.from("invalid timestamp"))
+        } else {
+            return Error("unknown matrix option \(key)")
+        }
+        i += 2
+    }
+    if installer == "" || output == "" {
+        return Error("matrix needs --installer and --out")
+    }
+    let script = read_file(input, installer)?
+    let tag = read_file(site, "releases/bootstrap-tag")?
+    let bootstrap = string.trim_ascii(tag)
+    if !tag_valid(bootstrap, true) {
+        return Error("invalid bootstrap tag")
+    }
+    let stamp = iso(now(r))
+    if stamp == "" {
+        return Error("timestamp out of range")
+    }
+    let (take pre, take canary) = read_pair(mut r, "pre", "canary")
+    let signed = published(r, take pre)
+    let rolling = published(r, take canary)
+    let q = resolve_qualified(site, r)?
+    report(err, signed)
+    report(err, rolling)
+    let data = matrix(signed, rolling, q, bootstrap, script, stamp, ref)
+    save(dest, output, encode(data))
+}

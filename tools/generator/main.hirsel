@@ -1,0 +1,61 @@
+pub fn main(
+    site: Dir,
+    repo: Dir,
+    dest: Dir,
+    matrix_dir: Dir,
+    samples: Dir,
+    errors: Stderr,
+    a: Args,
+) -> Result[(), Exit] waits {
+    let tag = option.unwrap(args.get(a, 0))
+    let matrix_name = option.unwrap(args.get(a, 1))
+    let origin = option.unwrap(args.get(a, 2))
+    if tag != "main" && !release_tag(tag) {
+        fail("invalid release tag \(tag)")
+    }
+    let m = manifest(site, repo, tag)
+    let v = inputs(site, dest, matrix_dir, matrix_name, tag)
+    let g = gallery(dest)
+    let xray: model.Xray = decode(read(dest, "data/xray.json"), "xray")
+    let t = tour(site, origin)
+    let history = releases(site, v.bootstrap)
+    let d = docs(site, repo, m, v)
+    let b = blog(site, dest, m)
+    let search = search_index(site, tag, d, b, g, t)
+    let mut js = read(site, "site/search.js")
+    string.push(mut js, search)
+    let Gallery(
+        gallery_groups: take groups,
+        gallery_pages: take gallery_pages,
+        stage: take stage,
+    ) = take g
+    let Docs(pages: take pages, sections: _, index: take index, nav: take nav) = take d
+    let Blog(posts: take posts, sections: _) = take b
+    let data = model.SiteData(
+        ref_name: clone(tag),
+        nav: take nav,
+        doc_pages: take pages,
+        std_page: take index,
+        quick_jumps: jumps(),
+        search_digest: digest(js),
+        docs_digest: digest(read(site, "site/docs.js")),
+        css_digest: digest(read(site, "site/site.css")),
+        home_css: asset(site, "/home.css"),
+        home_js: asset(site, "/home-hill.js"),
+        gallery_groups: take groups,
+        gallery_pages: take gallery_pages,
+        blog_posts: take posts,
+        releases: take history,
+        home: home(site, take stage),
+        xray: take xray,
+        tour: take t,
+    )
+    strict_samples(samples, data)
+    let json = encode(data)
+    save(dest, "search-index.json", search)
+    save(dest, "data/site-data.json", json)
+    let _ = stderr.write(
+        errors, "generate-site: \(list.len(data.doc_pages)) docs, \(list.len(data.blog_posts)) posts, \(list.len(data.gallery_pages)) gallery pages, \(n(search)) search bytes, \(n(json)) site bytes\n",
+    )
+    Ok(())
+}

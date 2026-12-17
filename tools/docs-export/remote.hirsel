@@ -1,0 +1,232 @@
+type Listed: codec {
+    tag: String,
+    manifest: String
+}
+
+type Listing: codec {
+    editions: List[Listed]
+}
+
+type Web: send {
+    client: std.http_client.Client,
+    clock: Clock
+}
+
+type Reply {
+    head: std.http_client.ResponseHead,
+    body: Bytes
+}
+
+fn get(web: Web, url: String, accept: String) -> Reply waits {
+    let mut headers: List[
+        std.http_client.Header,
+    ] = [std.http_client.Header(name: "User-Agent", value: Public(b"Hirsel-Site-Deploy/1"))]
+    if accept == "" {
+        list.push(
+            mut headers,
+            std.http_client.Header(name: "Cache-Control", value: Public(b"no-cache")),
+        )
+    } else {
+        list.push(
+            mut headers,
+            std.http_client.Header(
+                name: "Accept",
+                value: Public(string.into_bytes(string.from(accept))),
+            ),
+        )
+    }
+    let req = std.http_client.Fetch(
+        method: "GET",
+        url: string.from(url),
+        headers: take headers,
+        body: list.new(),
+    )
+    let deadline = clock.deadline_after_ms(host.mono_ns(web.clock), 30000)
+    let mut body: Bytes = list.new()
+    let head = match std.http_client.fetch_all(web.client, mut body, req, deadline) {
+        Ok(take h) => take h,
+        Error(Http(e)) => fail("GET \(url) failed: \(std.show.text(e))"),
+        Error(_) => fail("GET \(url) failed"),
+    }
+    let code = std.http_client.status(head)
+    if code != 200 {
+        fail("\(url) answered \(code)")
+    }
+    Reply(head: take head, body: take body)
+}
+
+fn header(head: std.http_client.ResponseHead, key: Bytes) -> String {
+    let mut result = string.new()
+    for i in 0 .. std.http_client.field_count(head) {
+        let (k, v) = option.unwrap(std.http_client.field_at(head, i))
+        if std.http1.equal_ascii(k, key) {
+            if result != "" {
+                fail("duplicate response header")
+            }
+            let Some(s) = string.view_utf8(v) else {
+                fail("invalid response header")
+            }
+            result = string.from(s)
+        }
+    }
+    result
+}
+
+fn guard(web: Web, all: List[Edition], live: String, log: Stdout) waits {
+    let uri = "\(live)/docs/editions.json"
+    let reply = get(web, uri, "")
+    let Some(s) = string.view_utf8(reply.body) else {
+        fail("invalid listing at \(uri)")
+    }
+    let listed: Listing = decode(s, uri)
+    let mut ours: Map[String, String] = map.new()
+    for ed in all {
+        map.insert(mut ours, string.from(ed.manifest.tag), sha(string.as_bytes(ed.raw)))
+    }
+    for row in listed.editions {
+        let Some(digest) = map.get(ours, row.tag) else {
+            fail("\(row.tag) is live but missing here")
+        }
+        if digest != row.manifest {
+            fail("\(row.tag) manifest \(digest) differs from live \(row.manifest)")
+        }
+    }
+    let mut added: List[String] = list.new()
+    for ed in all {
+        let mut found = false
+        for row in listed.editions {
+            if row.tag == ed.manifest.tag {
+                found = true
+            }
+        }
+        if !found {
+            list.push(mut added, string.from(ed.manifest.tag))
+        }
+    }
+    let mut pending = string.new()
+    string.join(mut pending, added, ", ")
+    if pending == "" {
+        pending = "none new"
+    }
+    let _ = stdout.write_line(
+        log, "docs_edition guard: \(list.len(listed.editions)) live editions unchanged; publishing \(pending)",
+    )
+}
+
+fn common_prefix(a: Bytes, b: Bytes) -> u64 {
+    let mut i = 0u64
+    while i < list.len(a) && i < list.len(b) && a[i] == b[i] {
+        i += 1
+    }
+    i
+}
+
+fn edge_injection(served: Bytes, frozen: Bytes) -> bool {
+    if list.len(served) <= list.len(frozen) {
+        return false
+    }
+    let head = common_prefix(served, frozen)
+    let end = head + (list.len(served) - list.len(frozen))
+    if list.slice(served, end, list.len(served)) != list.slice(frozen, head, list.len(frozen)) {
+        return false
+    }
+    let chunk = list.slice(served, head, end)
+    std.list.find_slice(chunk, b"src=\"https://static.cloudflareinsights.com/beacon.min.js") != None
+        || std.list.find_slice(chunk, b"/cdn-cgi/") != None
+}
+
+fn verify(web: Web, ed: Edition, live: String, origin: String, log: Stdout) waits {
+    let m = view ed.manifest
+    let prefix = "/docs/\(m.tag)/"
+    for edge in [false, true] {
+        let base = if edge {
+            string.from(live)
+        } else {
+            string.from(origin)
+        }
+        let url = "\(base)\(prefix)manifest.json"
+        if get(web, url, "text/html").body != string.as_bytes(ed.raw) {
+            fail("\(url) differs from repository")
+        }
+        for name in ed.names {
+            let uri = "\(base)\(prefix)\(url_path(name))"
+            let reply = get(web, uri, "text/html")
+            let Some(want) = map.get(m.files, name) else {
+                fail("missing file \(name)")
+            }
+            let digest = sha(reply.body)
+            if digest == want {
+                continue
+            }
+            let Some(frozen) = map.get(ed.contents, name) else {
+                fail("missing file \(name)")
+            }
+            if edge && string.ends_with(name, ".html") && edge_injection(reply.body, frozen) {
+                let _ = stdout.write_line(
+                    log, "\(uri): Cloudflare script insertion +\(list.len(reply.body) - list.len(frozen)) bytes",
+                )
+                continue
+            }
+            fail(
+                "\(uri): \(digest) != \(want), first difference at \(common_prefix(reply.body, frozen)), \(list.len(reply.body)) served vs \(list.len(frozen)) frozen bytes",
+            )
+        }
+    }
+    if map.get(m.files, "language/index.html") != None {
+        if let Some(md) = map.get(m.files, "language.md") {
+            let url = "\(live)\(prefix)language/"
+            let reply = get(web, url, "text/markdown")
+            if sha(reply.body) != md || !string.contains(header(reply.head, b"vary"), "Accept") {
+                fail("\(url) does not negotiate Markdown with Vary: Accept")
+            }
+            if header(reply.head, b"cache-control") != "public, max-age=0, must-revalidate" {
+                fail("\(url) Markdown cache policy differs from page")
+            }
+        }
+    }
+    let digest = sha(string.as_bytes(ed.raw))
+    let _ = stdout.write_line(
+        log, "docs_edition verify: \(m.tag): \(list.len(ed.names)) files match manifest \(digest) at \(origin) and \(live)",
+    )
+}
+
+fn base_url(opts: Map[String, String], k: String, default_url: String) -> String {
+    let Some(url) = map.get(opts, k) else {
+        return string.from(default_url)
+    }
+    let mut end = n(url)
+    while end > 0 && at(url, end - 1) == b'/' {
+        end -= 1
+    }
+    string.from(string.slice(url, 0, end))
+}
+
+fn remote(
+    root: Dir,
+    cmd: String,
+    opts: Map[String, String],
+    log: Stdout,
+    c: Clock,
+    tasks: Tasks,
+    net: Net,
+) waits {
+    let all = editions(root)
+    let live = base_url(opts, "--live", ORIGIN)
+    let origin = base_url(opts, "--origin", "https://hirsel-site.fly.dev")
+    let mut cfg = std.http_client.limits(134217728)
+    cfg.decode = false
+    let Ok(take pool) = std.http_client.pool(net, c, tasks, System, cfg) else {
+        fail("cannot start HTTP client")
+    }
+    let web = Web(client: std.http_client.handle(pool), clock: c)
+    if cmd == "guard" {
+        guard(web, all, live, log)
+    } else {
+        if list.len(all) == 0 {
+            let _ = stdout.write_line(log, "docs_edition verify: no editions published")
+        }
+        for ed in all {
+            verify(web, ed, live, origin, log)
+        }
+    }
+}

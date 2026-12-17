@@ -1,0 +1,386 @@
+type Paths = Map[String, String]
+
+type LinkKind: key = Attribute | Absolute | Markdown
+
+type Location {
+    start: u64,
+    end: u64,
+    query_end: u64,
+    fragment: u64,
+    stop: u64,
+    next: u64,
+}
+
+type GuideRoute: codec {
+    route: String,
+    source: String,
+    alt: String
+}
+
+fn live_guides(root: Dir) -> std.set.Set[String] waits {
+    let path = "tools/checks/guides.json"
+    let guides: List[GuideRoute] = decode(read(root, path), path)
+    let mut live: std.set.Set[String] = std.set.new()
+    for guide in guides {
+        if string.starts_with(guide.source, "content/")
+            || !string.starts_with(guide.route, "/docs/") {
+            let _ = std.set.insert(mut live, clone(guide.route))
+            if guide.alt != "" {
+                let _ = std.set.insert(mut live, clone(guide.alt))
+            }
+        }
+    }
+    take live
+}
+
+fn terminator(kind: LinkKind, b: u8) -> bool {
+    if kind == Attribute {
+        return b == b'"'
+    }
+    if space(b) || b == b')' {
+        return true
+    }
+    kind == Absolute
+        && (
+            b == b'"'
+                || b == 39
+                || b == b'<'
+                || b == b'>'
+                || b == b'('
+                || b == b'['
+                || b == b']'
+                || b == b'&'
+                || b == 96
+        )
+}
+
+fn location(s: String, kind: LinkKind, from: u64) -> Option[Location] {
+    let marker = match kind {
+        Attribute => "=\"/",
+        Absolute => "https://hirsel.ai/",
+        Markdown => "](/",
+    }
+    let mut i = from
+    while let Some(pos) = std.string.find(s, i, marker) {
+        let start = pos + n(marker) - 1
+        i = start
+        if kind == Attribute {
+            let before = string.slice(s, 0, pos)
+            if !string.ends_with(before, "href")
+                && !string.ends_with(before, "src")
+                && !string.ends_with(before, "data-index") {
+                continue
+            }
+        }
+        let mut j = start
+        while j < n(s) && !terminator(kind, at(s, j)) && at(s, j) != b'#' && at(s, j) != b'?' {
+            j += 1
+        }
+        let end = j
+        if kind == Attribute && at(s, j) == b'?' {
+            while j < n(s) && at(s, j) != b'#' && at(s, j) != b'"' {
+                j += 1
+            }
+        }
+        let query_end = j
+        if at(s, j) == b'#' {
+            j += 1
+        }
+        let fragment = j
+        if fragment > query_end {
+            while j < n(s) && !terminator(kind, at(s, j)) {
+                j += 1
+            }
+        }
+        if (kind == Attribute && at(s, j) != b'"') || (kind == Markdown && at(s, j) != b')') {
+            continue
+        }
+        let next = if kind == Absolute {
+            j
+        } else {
+            j + 1
+        }
+        return Some(Location(start, end, query_end, fragment, stop: j, next))
+    }
+    None
+}
+
+fn relocate_links(s: String, urls: Paths, kind: LinkKind) -> String {
+    let mut result = string.new()
+    let mut offset = 0u64
+    let mut cursor = 0u64
+    while let Some(loc) = location(s, kind, cursor) {
+        cursor = loc.next
+        let path = string.slice(s, loc.start, loc.end)
+        if let Some(target) = map.get(urls, path) {
+            string.push(mut result, string.slice(s, offset, loc.start))
+            string.push(mut result, target)
+            offset = if path == "/search-index.json" {
+                loc.query_end
+            } else {
+                loc.end
+            }
+        }
+    }
+    string.push(mut result, tail(s, offset))
+    take result
+}
+
+fn relocate(s: String, urls: Paths) -> String {
+    let attrs = relocate_links(s, urls, Attribute)
+    let absolute = relocate_links(attrs, urls, Absolute)
+    relocate_links(absolute, urls, Markdown)
+}
+
+type Archive: send {
+    files: Paths,
+    names: List[String],
+    csp: String,
+}
+
+fn add_file(mut archive: Archive, take name: String, take body: String) {
+    if map.get(archive.files, name) != None {
+        fail("duplicate edition file \(name)")
+    }
+    list.push(mut archive.names, clone(name))
+    map.insert(mut archive.files, take name, take body)
+}
+
+type Targets {
+    prefix: String,
+    urls: Paths,
+    ids: std.set.Set[String],
+    earlier: List[Edition],
+    live: std.set.Set[String],
+}
+
+fn collect_ids(mut targets: Targets, name: String, html: String) {
+    let mut i = 0u64
+    while let Some(pos) = std.string.find(html, i, "id=\"") {
+        i = pos + 4
+        if pos == 0 || !space(at(html, pos - 1)) {
+            continue
+        }
+        let end = find(html, i, "\"")
+        if end == n(html) {
+            break
+        }
+        let id = string.slice(html, i, end)
+        let _ = std.set.insert(mut targets.ids, "\(name)#\(id)")
+        i = end + 1
+    }
+}
+
+fn target_file(rel: String) -> String {
+    if rel == "" || string.ends_with(rel, "/") {
+        return "\(rel)index.html"
+    }
+    string.from(rel)
+}
+
+type ClosureErrors {
+    count: u64,
+    detail: String,
+}
+
+fn broken(mut errors: ClosureErrors, message: String) {
+    if errors.count < 60 {
+        string.push(mut errors.detail, "\n  \(message)")
+    }
+    errors.count += 1
+}
+
+fn check_link(
+    mut errors: ClosureErrors,
+    t: Targets,
+    files: Paths,
+    source: String,
+    path: String,
+    anchor: String,
+) {
+    if let Some(rel) = string.strip_prefix(path, t.prefix) {
+        let target = target_file(rel)
+        if map.get(files, target) == None {
+            broken(mut errors, "\(source): \(path) is not in the edition");
+            return
+        }
+        if anchor == "" {
+            return
+        }
+        let mut page = clone(target)
+        let mut want = string.from(anchor)
+        if let Some(stem) = string.strip_suffix(target, ".md") {
+            page = "\(stem)/index.html"
+            if !letter(at(anchor, 0)) {
+                want = "sec-\(anchor)"
+            }
+        }
+        if string.ends_with(page, ".html")
+            && map.get(files, page) != None
+            && !std.set.contains(t.ids, "\(page)#\(want)") {
+            broken(
+                mut errors, "\(source): \(path)#\(anchor) names no id on \(t.prefix)\(url_path(page))",
+            )
+        }
+        return
+    }
+    if std.set.contains(t.live, path) || path == "/docs/editions.json" {
+        return
+    }
+    if map.get(t.urls, path) != None {
+        broken(mut errors, "\(source): \(path) still points at the unversioned docs");
+        return
+    }
+    if !string.starts_with(path, "/docs/") {
+        return
+    }
+    for edition in t.earlier {
+        let older = "/docs/\(edition.manifest.tag)/"
+        if let Some(rel) = string.strip_prefix(path, older) {
+            if map.get(edition.manifest.files, target_file(rel)) == None {
+                broken(mut errors, "\(source): \(path) is not in the published edition \(older)")
+            }
+            return
+        }
+    }
+    broken(mut errors, "\(source): \(path) points into unversioned docs space")
+}
+
+fn check_text(mut errors: ClosureErrors, t: Targets, files: Paths, source: String, s: String) {
+    for kind in [Attribute, Absolute, Markdown] {
+        if kind == Markdown
+            && !string.ends_with(source, ".md")
+            && !string.ends_with(source, ".txt") {
+            continue
+        }
+        let mut i = 0u64
+        while let Some(loc) = location(s, kind, i) {
+            check_link(
+                mut errors,
+                t,
+                files,
+                source,
+                string.slice(s, loc.start, loc.end),
+                string.slice(s, loc.fragment, loc.stop),
+            )
+            i = loc.next
+        }
+    }
+}
+
+fn search_text(row: std.json.Json, key: String) -> View[String] in row {
+    if let Some(value) = std.json.pointer(row, key) {
+        if let Some(s) = std.json.as_text(value) {
+            return s
+        }
+    }
+    fail("invalid search-index.json field \(key)")
+}
+
+fn relocate_index(index: std.json.Json, urls: Paths) -> String {
+    let Obj(fields) = index else {
+        fail("invalid search-index.json")
+    }
+    let Some(Arr(pages)) = std.json.pointer(index, "/p") else {
+        fail("missing search pages")
+    }
+    let mut out = string.from("{")
+    for field in fields {
+        let key = text.as_string(field.key)
+        if n(out) > 1 {
+            string.push(mut out, ",")
+        }
+        std.json.push_quoted(mut out, key)
+        string.push(mut out, ":")
+        if key != "p" {
+            std.json.push_json(mut out, field.value)
+            continue
+        }
+        string.push(mut out, "[")
+        for page in pages {
+            let Arr(columns) = page else {
+                fail("invalid search page")
+            }
+            let url = search_text(page, "/0")
+            let path = if let Some(mapped) = map.get(urls, url) {
+                string.from(mapped)
+            } else {
+                string.from(url)
+            }
+            if at(out, n(out) - 1) != b'[' {
+                string.push(mut out, ",")
+            }
+            string.push(mut out, "[")
+            std.json.push_quoted(mut out, path)
+            for i in 1u64 .. seq.len(columns) {
+                string.push(mut out, ",")
+                let column = option.unwrap(indexed.get(columns, i));
+                std.json.push_json(mut out, column)
+            }
+            string.push(mut out, "]")
+        }
+        string.push(mut out, "]")
+    }
+    string.push(mut out, "}")
+    take out
+}
+
+fn check_search(mut errors: ClosureErrors, t: Targets, files: Paths, data: String) {
+    region r {
+        let Ok(index) = std.json.parse(r, data) else {
+            fail("invalid search.json")
+        }
+        let Some(Arr(pages)) = std.json.pointer(index, "/p") else {
+            fail("missing search pages")
+        }
+        let Some(Arr(entries)) = std.json.pointer(index, "/e") else {
+            fail("missing search entries")
+        }
+        for entry in entries {
+            let Some(number) = std.json.pointer(entry, "/0") else {
+                fail("missing search page number")
+            }
+            let Some(i) = std.json.as_u64(number) else {
+                fail("invalid search page number")
+            }
+            let Some(page) = indexed.get(pages, i) else {
+                fail("search page \(i) out of range")
+            }
+            let path = search_text(page, "/0")
+            if string.starts_with(path, "/docs/") {
+                let title = search_text(entry, "/2")
+                check_link(
+                    mut errors,
+                    t,
+                    files, "search.json entry '\(title)'",
+                    path,
+                    search_text(entry, "/1"),
+                )
+            }
+        }
+    }
+}
+
+fn check_closure(mut t: Targets, archive: Archive) {
+    let mut errors = ClosureErrors(count: 0, detail: "")
+    for name in archive.names {
+        if string.ends_with(name, ".html") {
+            let data = option.unwrap(map.get(archive.files, name))
+            collect_ids(mut t, name, data)
+        }
+    }
+    for name in archive.names {
+        let data = option.unwrap(map.get(archive.files, name))
+        if name == "search.json" {
+            check_search(mut errors, t, archive.files, data)
+        } else {
+            check_text(mut errors, t, archive.files, name, data)
+        }
+    }
+    if errors.count > 60 {
+        string.push(mut errors.detail, "\n  … \(errors.count - 60) more")
+    }
+    if errors.count > 0 {
+        fail("the edition does not close:\(errors.detail)")
+    }
+}

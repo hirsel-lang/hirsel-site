@@ -1,0 +1,395 @@
+type Strings = Map[String, String]
+
+type Index {
+    pages: Map[String, u64],
+    rules: Map[String, u64],
+    ops: Strings,
+    excerpts: Strings,
+    gallery: Strings,
+    anchors: Map[String, Names]
+}
+
+fn at_ref(h: Host, ref: String, path: String) -> String waits {
+    if ref == "main" {
+        return read(h.repo, path)
+    }
+    let (rc, body) = run(h, "git", ["show", "\(ref):\(path)"])
+    if rc != 0 {
+        fail("missing \(path) at \(ref)")
+    }
+    take body
+}
+
+fn directory(h: Host, ref: String, path: String) -> List[String] waits {
+    if ref == "main" {
+        return names(h.repo, path)
+    }
+    let (rc, body) = run(h, "git", ["ls-tree", "--name-only", "\(ref):\(path)"])
+    if rc != 0 {
+        fail("missing \(path) at \(ref)")
+    }
+    split(trim(body), "\n")
+}
+
+fn untypeset(s: String) -> String {
+    replace(replace(replace(replace(s, "‘", "'"), "’", "'"), "“", "\""), "”", "\"")
+}
+
+fn front_title(s: String) -> String {
+    for line in split(s, "\n") {
+        if trim(head(line, "=")) != "title" {
+            continue
+        }
+        let title = trim(after(line, "="))
+        if starts(title, "\"") && ends(title, "\"") {
+            return string.from(string.slice(title, 1, size(title) - 1))
+        }
+    }
+    fail("no front matter title")
+}
+
+fn rule(s: String, sep: u8, end_ok: bool) -> String {
+    let b = string.as_bytes(s)
+    let n = size(s)
+    if n < 4 || !capital(b[0]) {
+        return ""
+    }
+    let mut i = 1u64
+    while i < n && (capital(b[i]) || digit(b[i])) {
+        i += 1
+    }
+    if i + 2 >= n || b[i] != 45 || !digit(b[i + 1]) {
+        return ""
+    }
+    i += 1
+    while i < n && digit(b[i]) {
+        i += 1
+    }
+    if i < n && small(b[i]) {
+        i += 1
+    }
+    if i >= n || !(b[i] == sep || (sep == 0 && (b[i] == 46 || b[i] == 58))) {
+        return ""
+    }
+    if i + 1 == n {
+        if !end_ok {
+            return ""
+        }
+    } else if !space(b[i + 1]) {
+        return ""
+    }
+    string.from(string.slice(s, 0, i))
+}
+
+fn lookup(strings: Strings, k: String) -> String {
+    if let Some(v) = map.get(strings, k) {
+        return string.from(v)
+    }
+    ""
+}
+
+fn index_search(search: Json, sitemap: Names) -> Index {
+    let p = get(search, "p")
+    let entries = get(search, "e")
+    let mut idx = Index(
+        pages: map.new(),
+        rules: map.new(),
+        ops: map.new(),
+        excerpts: map.new(),
+        gallery: map.new(),
+        anchors: map.new(),
+    )
+    let mut why = string.new()
+    for i in 0u64 .. count(p) {
+        let url = str(item(item(p, i), 0))
+        if !known(sitemap, url) || std.map.contains(idx.pages, url) {
+            fail("unknown or duplicate indexed page \(url)")
+        }
+        std.map.put(mut idx.pages, string.from(url), i)
+    }
+    if option.unwrap(std.json.as_u64(get(search, "n"))) != count(entries) {
+        fail("wrong search entry count")
+    }
+    for i in 0u64 .. count(entries) {
+        let e = item(entries, i)
+        if count(e) != 8 {
+            fail("invalid search row \(i)")
+        }
+        let page = item(p, option.unwrap(std.json.as_u64(item(e, 0))))
+        let url = str(item(page, 0))
+        let id = str(item(e, 1))
+        let title = str(item(e, 2))
+        let suffix = str(item(e, 3))
+        let terms = str(item(e, 4))
+        let flags = option.unwrap(std.json.as_u64(item(e, 5)))
+        let rule_id = str(item(e, 6))
+        let symbol = str(item(e, 7))
+        let key = "\(url)#\(id)"
+        if id != "" {
+            if !std.map.contains(idx.anchors, url) {
+                std.map.put(mut idx.anchors, string.from(url), std.set.new())
+            }
+            let _ = map.update(
+                mut idx.anchors,
+                url,
+                fn(mut ids: Names) {
+                    add(mut ids, id)
+                },
+            )
+        }
+        let r = rule(title, 0, true)
+        if r != "" {
+            if r != rule_id {
+                fail("\(key): wrong rule id \(rule_id)")
+            }
+            let k = "\(url)#\(r)"
+            let n = std.map.get_or(idx.rules, k, 0u64)
+            std.map.put(mut idx.rules, take k, n + 1)
+        }
+        if starts(id, "op-") {
+            if id != "op-\(symbol)" || flags % 2 != 1 || std.map.contains(idx.excerpts, key) {
+                fail("invalid indexed operation \(key)")
+            }
+            let mut list_text = lookup(idx.ops, url)
+            string.push(mut list_text, " \(symbol)")
+            std.map.put(mut idx.ops, string.from(url), take list_text)
+            std.map.put(mut idx.excerpts, string.from(key), "\(symbol)\(suffix)")
+        }
+        if url == "/gallery/" && id != "" {
+            std.map.put(mut idx.gallery, string.from(id), string.from(title))
+        }
+        if url == "/why/" {
+            string.push(mut why, " \(title) \(suffix) \(terms)")
+        }
+    }
+    for term in ["spacetimedb", "temporal", "convex"] {
+        require(lower(why), term, "/why/")
+    }
+    take idx
+}
+
+fn flat_excerpt(name: String, s: String) -> String {
+    let signature = replace(
+        replace(replace(replace(s, "(\n    ", "("), "{\n    ", "{"), "\n)", ")"),
+        "\n}",
+        "}",
+    )
+    let flat = join(words(signature), " ")
+    let full = "\(name)\(flat)"
+    let mut i = 0u64
+    let mut at = 0u64
+    let mut last = 0u64
+    while let Some((c, next)) = string.next_scalar(full, i) {
+        if at == 139 {
+            if next == size(full) {
+                return take full
+            }
+            if last != 0 {
+                i = last
+            }
+            let b = string.as_bytes(full)
+            while i > 0
+                && (
+                    b[i - 1] == 32
+                        || b[i - 1] == 44
+                        || b[i - 1] == 59
+                        || b[i - 1] == 58
+                        || b[i - 1] == 46
+                ) {
+                i -= 1
+            }
+            let prefix = string.slice(full, 0, i)
+            return "\(prefix)…"
+        }
+        if c == ' ' {
+            last = i
+        }
+        i = next
+        at += 1
+    }
+    take full
+}
+
+fn verify_excerpts(idx: Index, site: Json) -> u64 {
+    let pages = get(site, "doc_pages")
+    let mut checked: Names = std.set.new()
+    for i in 0u64 .. count(pages) {
+        let page = item(pages, i)
+        let route = str(get(page, "route"))
+        let ops = get(page, "ops")
+        for j in 0u64 .. count(ops) {
+            let op = item(ops, j)
+            let name = str(get(op, "name"))
+            let key = "\(route)#op-\(name)"
+            unique(mut checked, key)
+            if lookup(idx.excerpts, key) != flat_excerpt(name, str(get(op, "signature"))) {
+                fail("wrong operation excerpt \(key)")
+            }
+        }
+    }
+    let n = std.set.len(checked)
+    if n == 0 || n != map.len(idx.excerpts) {
+        fail("incomplete operation excerpts")
+    }
+    n
+}
+
+fn verify_rules(h: Host, ref: String, idx: Index, mut wanted: Names) -> u64 waits {
+    let mut rules = 0u64
+    for file in directory(h, ref, "docs/spec") {
+        if !ends(file, ".md") {
+            continue
+        }
+        let slug = string.slice(file, 0, size(file) - 3)
+        let path = "/docs/spec/\(slug)/"
+        if slug != "index" {
+            add(mut wanted, path)
+            alternate(h, mut wanted, "/docs/spec/\(file)")
+        }
+        let mut fence = string.new()
+        for line in split(at_ref(h, ref, "docs/spec/\(file)"), "\n") {
+            if fence != "" {
+                if starts(line, fence) {
+                    fence = ""
+                }
+                continue
+            }
+            if starts(line, "```") || starts(line, "~~~") {
+                fence = string.from(string.slice(line, 0, 3));
+                continue
+            }
+            let mut id = string.new()
+            if starts(line, "**") {
+                id = rule(tail(line, 2), 46, false)
+            } else if starts(line, "##") {
+                let k = ticks(line, 0)
+                if k <= 4 && k < size(line) && space(string.as_bytes(line)[k]) {
+                    id = rule(trim(tail(line, k)), 58, false)
+                }
+            }
+            if id == "" {
+                continue
+            }
+            if std.map.get_or(idx.rules, "\(path)#\(id)", 0u64) != 1 {
+                fail("\(path): expected exactly one \(id)")
+            }
+            rules += 1
+        }
+    }
+    if rules == 0 {
+        fail("no spec rules found")
+    }
+    rules
+}
+
+fn verify_std(h: Host, ref: String, idx: Index, mut wanted: Names) waits {
+    let mut modules: Names = std.set.new()
+    let mut folders: Names = std.set.new()
+    add(mut folders, "")
+    let mut rows = 0u64
+    let mut related = false
+    for line in split(at_ref(h, ref, "core/std/API-INDEX.md"), "\n") {
+        if starts(line, "## Related module contracts") {
+            related = true;
+            continue
+        }
+        if !(starts(line, "| [") || (related && starts(line, "- ["))) {
+            continue
+        }
+        let module = head(after(line, "](api/"), ".md)")
+        let route = "/docs/std/\(module)/"
+        if module == "" || !has(line, ".md)") {
+            fail("bad API module \(line)")
+        }
+        unique(mut modules, module)
+        add(mut wanted, route)
+        alternate(h, mut wanted, "/docs/std/\(module).md")
+        if has(module, "/") {
+            let parent = head(module, "/")
+            add(mut folders, "\(parent)/")
+            add(mut wanted, "/docs/std/\(parent)/")
+        }
+        if related {
+            continue
+        }
+        let cells = split(line, "|")
+        if list.len(cells) != 6 || head(after(line, "["), "]") != module {
+            fail("bad API row \(line)")
+        }
+        let mut expected = string.new()
+        for op in split(cells[4], ",") {
+            let name = trim(op)
+            if name != "" {
+                string.push(mut expected, " \(name)")
+            }
+        }
+        if !std.map.contains(idx.pages, route) || lookup(idx.ops, route) != expected {
+            fail("operation list differs on \(route)")
+        }
+        rows += 1
+    }
+    if rows == 0 {
+        fail("no std rows")
+    }
+    for (folder, _) in std.set.entries(folders) {
+        let path = if folder == "" {
+            "core/std/api"
+        } else {
+            let leaf = head(folder, "/");
+            "core/std/api/\(leaf)"
+        }
+        for file in directory(h, ref, path) {
+            if !ends(file, ".md") {
+                continue
+            }
+            let stem = string.slice(file, 0, size(file) - 3)
+            let name = "\(folder)\(stem)"
+            if !std.set.remove(mut modules, name)
+                && !contains(["json/budget", "json/glyphs", "sim/control", "zstd_encode"], name) {
+                fail("unlisted std contract \(name)")
+            }
+        }
+    }
+    if std.set.len(modules) != 0 {
+        fail("missing std contract file")
+    }
+}
+
+fn check_posts(h: Host, idx: Index, search: Json, mut wanted: Names) waits {
+    let pages = get(search, "p")
+    let gallery = words(read(h.root, "tools/checks/gallery.txt"))
+    for (id, _) in idx.gallery {
+        if !contains(gallery, id) || !exists(h.root, "content/gallery/\(id).md") {
+            fail("unpublished gallery anchor \(id)")
+        }
+    }
+    for section in ["blog", "gallery"] {
+        for file in names(h.root, "content/\(section)") {
+            if !ends(file, ".md") {
+                continue
+            }
+            let slug = string.slice(file, 0, size(file) - 3)
+            let title = front_title(read(h.root, "content/\(section)/\(file)"))
+            if section == "gallery" {
+                if untypeset(lookup(idx.gallery, slug)) != title {
+                    fail("gallery title \(slug)")
+                }
+                if !exists(h.root, "content/gallery/\(slug)/page.html") {
+                    continue
+                }
+            } else {
+                alternate(h, mut wanted, "/blog/\(file)")
+            }
+            let route = "/\(section)/\(slug)/"
+            add(mut wanted, route)
+            let Some(i) = map.get(idx.pages, route) else {
+                fail("not indexed \(route)")
+            }
+            let page = item(pages, i)
+            if str(item(page, 2)) != section
+                || (section == "blog" && untypeset(str(item(page, 1))) != title) {
+                fail("bad search listing \(route)")
+            }
+        }
+    }
+}

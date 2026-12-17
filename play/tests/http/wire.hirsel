@@ -1,0 +1,100 @@
+// Raw requests let the checks exercise malformed framing and partial uploads.
+// Without -N, closing nc stdin leaves the socket open for a short POST.
+pub type Client { clock: Clock, programs: Exec }
+
+pub type Pending {
+    process: Proc,
+    input: WriteHalf,
+    output: ReadHalf,
+    until: Until
+}
+
+pub type Reply {
+    reader: std.http_client.Reader,
+    status: u16,
+    body: String
+}
+
+pub fn start(client: Client, peer: u64, raw: String) -> Pending waits {
+    let source = "127.0.0.\(peer)"
+    let launch = Launch(
+        program: "nc", dir: "work", path: "", env: list.new(),
+        args: [b"-n", b"-w", b"9", b"-s", clone(string.as_bytes(source)), b"127.0.0.1", b"8080"],
+        io: Streams(stdin: Piped, stdout: Piped, stderr: Discard),
+    )
+    let until = At(client.clock, host.mono_ns(client.clock) + 9000000000)
+    let Spawned(take p, take input, take output, _) = result.unwrap(exec.spawn(client.programs, launch))
+    let mut tx = option.unwrap(take input)
+    result.unwrap(std.net.send_all(mut tx, string.as_bytes(raw), b"", until))
+    Pending(process: take p, input: take tx, output: option.unwrap(take output), until)
+}
+
+fn parse(raw: Bytes) -> Reply {
+    let mut reader = result.unwrap(std.http_client.reader())
+    let mut offset = std.http_client.feed(mut reader, raw)
+    assert(result.unwrap(std.http_client.parse_head(mut reader, false, 32768)))
+    let status = std.http_client.status(std.http_client.response_head(reader))
+    let mut body: Bytes = list.with_capacity(32769)
+    loop {
+        match result.unwrap(std.http_client.read_buffered(mut reader, mut body)) {
+            End => break,
+            Data(_) => {},
+            NeedInput => {
+                if offset == list.len(raw) {
+                    std.http_client.end_input(mut reader)
+                } else {
+                    offset += std.http_client.feed(mut reader, list.slice(raw, offset, list.len(raw)))
+                }
+            },
+        }
+    }
+    assert(list.len(body) <= 32768)
+    let text = result.unwrap(string.from_utf8(take body))
+    if !string.is_empty(text) { region r { let _ = result.unwrap(std.json.parse(r, text)) } }
+    Reply(reader: take reader, status, body: take text)
+}
+
+pub fn receive(take request: Pending) -> Option[Reply] waits {
+    let Pending(process: take p, input: take tx, output: take rx, until) = take request
+    drop(take tx)
+    let mut output = take rx
+    let mut process = take p
+    let mut raw: Bytes = list.with_capacity(65536)
+    while list.len(raw) < 65536 && result.unwrap(host.recv_bounded(mut output, mut raw, 65536 - list.len(raw), until)) != 0 {}
+    let _ = result.unwrap(exec.wait(mut process, until))
+    if list.len(raw) == 0 { return None }
+    assert(list.len(raw) < 65536)
+    Some(parse(raw))
+}
+
+pub fn finish(take pending: Pending) -> Reply waits {
+    option.unwrap(receive(take pending))
+}
+
+pub fn header(reply: Reply, name: String) -> Option[String] {
+    let head = std.http_client.response_head(reply.reader)
+    for i in 0u64 .. std.http_client.field_count(head) {
+        let (key, value) = option.unwrap(std.http_client.field_at(head, i))
+        if std.http1.equal_ascii(key, string.as_bytes(name)) {
+            let text = option.unwrap(string.view_utf8(value))
+            return Some(string.from(text))
+        }
+    }
+    None
+}
+
+pub fn request(client: Client, peer: u64, raw: String) -> Reply waits {
+    finish(start(client, peer, raw))
+}
+
+pub const HEALTH: String = "GET /health HTTP/1.1\r\nHost: localhost\r\n\r\n"
+pub const ORIGIN: String = "http://localhost:8000"
+
+pub fn post(body: String, extra: String, chunked: bool) -> String {
+    let framing = if chunked { string.from("Transfer-Encoding: chunked") } else { "Content-Length: \(string.byte_len(body))" }
+    "POST /eval HTTP/1.1\r\nHost: localhost\r\nOrigin: \(ORIGIN)\r\nContent-Type: application/json; charset=utf-8\r\n\(extra)\(framing)\r\n\r\n\(body)"
+}
+
+pub fn evaluate(client: Client, peer: u64, id: u64, code: String) -> Reply waits {
+    request(client, peer, post(contract.payload(id, code), "", false))
+}

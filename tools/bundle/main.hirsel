@@ -1,0 +1,94 @@
+// Build in a private directory. No output is published until the final checks pass.
+fn read(d: Dir, path: String) -> Bytes waits {
+    let mut data: Bytes = list.new()
+    if let Error(_) = std.file.read_bounded(d, mut data, path, 33554432) {
+        fail("cannot read \(path)")
+    }
+    take data
+}
+
+fn read_text(d: Dir, path: String) -> String waits {
+    result.unwrap(string.from_utf8(read(d, path)))
+}
+
+fn write(d: Dir, path: String, data: Bytes) waits {
+    if let Error(_) = std.file.write(d, path, data) {
+        fail("cannot write \(path)")
+    }
+}
+
+fn copy_tree(source: Dir, dest: Dir, top: bool) waits {
+    let mut entries: List[std.dir.Entry] = list.new()
+    result.unwrap(std.dir.list(source, mut entries, None))
+    for entry in entries {
+        let path = entry.name
+        if top
+            && (
+                path == "gallery"
+                    || path == "blog"
+                    || path == "diagrams"
+                    || path == "install.sh"
+                    || path == "data"
+            ) {
+            fail("site/\(path) is generated and must not exist")
+        }
+        match entry.kind {
+            File => write(dest, path, read(source, path)),
+            Directory => {
+                result.unwrap(std.dir.create_dir(dest, path))
+                copy_tree(
+                    result.unwrap(std.dir.narrow(source, path)),
+                    result.unwrap(std.dir.narrow(dest, path)),
+                    false,
+                )
+            },
+            _ => fail("unsupported static file \(path)"),
+        }
+    }
+}
+
+fn prepare(site: Dir, dest: Dir) waits {
+    if !rules.supported(read_text(dest, "install.sh")) {
+        fail("unexpected installer target set")
+    }
+    copy_tree(result.unwrap(std.dir.narrow(site, "site")), dest, true)
+    result.unwrap(std.dir.create_dir(dest, "data"))
+    result.unwrap(std.dir.create_dir(dest, "blog"))
+    result.unwrap(std.dir.create_dir(dest, "blog/img"))
+    copy_tree(
+        result.unwrap(std.dir.narrow(site, "content/blog/img")),
+        result.unwrap(std.dir.narrow(dest, "blog/img")),
+        false,
+    )
+}
+
+fn finish(site: Dir, dest: Dir, origin: String) waits {
+    let index = read(dest, "search-index.json")
+    write(dest, "docs/search.json", index)
+    let mut headers = rules.tour(read_text(dest, "_headers"), origin)
+    rules.validator(mut headers, "search-index.json", index)
+    rules.validator(mut headers, "docs/search.json", index)
+    for path in [".well-known/hirsel-registry.json", "install.sh"] {
+        rules.validator(mut headers, path, read(dest, path))
+    }
+    let raw = read_text(site, "releases/bootstrap-tag")
+    let tag = std.string.trim_ascii(raw)
+    if string.is_empty(tag) || std.string.contains(tag, "\n") || std.string.contains(tag, "\r") {
+        fail("invalid installer tag")
+    }
+    string.push(mut headers, "  X-Hirsel-Bootstrap-Tag: \(tag)\n")
+    write(dest, "_headers", string.as_bytes(headers))
+}
+
+pub fn main(site: Dir, dest: Dir, a: Args) -> Result[(), Exit] waits {
+    let mode = option.unwrap(args.get(a, 0))
+    if mode == "prepare" {
+        prepare(site, dest)
+    } else if mode == "finish" {
+        let origin = option.unwrap(args.get(a, 1))
+        finish(site, dest, origin)
+    } else {
+        fail("expected prepare or finish")
+    }
+    Ok(())
+}

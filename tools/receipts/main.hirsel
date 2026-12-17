@@ -1,0 +1,26 @@
+// The input directory is the CI step's private scratch directory.
+fn read(root: Dir, path: String) -> String waits {
+    let mut s = string.new()
+    if let Error(_) = std.file.read_string_bounded(root, mut s, path, 16777216) {
+        fail("cannot read \(path)")
+    }
+    s
+}
+
+pub fn main(root: Dir, err: Stderr) -> Result[(), Exit] waits {
+    let listed = read(root, "list.json")
+    let ran = read(root, "run.json")
+    match laws.check(listed, ran) {
+        Ok(n) => {
+            result
+                .unwrap(stderr.write_line(
+                err, "hirsel test . executed and passed all \(n) listed laws",
+            ))
+            Ok(())
+        },
+        Error(msg) => {
+            result.unwrap(stderr.write_line(err, "::error::\(msg)"))
+            Error(Exit(status: 1))
+        },
+    }
+}

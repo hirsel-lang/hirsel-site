@@ -1,0 +1,324 @@
+fn quoted_end(s: String, start: u64) -> u64 {
+    let mut i = start + 1
+    while i < n(s) {
+        if byte(s, i) == b'"' {
+            return i + 1
+        }
+        if byte(s, i) == b'\\' {
+            i += 1
+        }
+        i += 1
+    }
+    fail("unterminated string in package configuration")
+}
+
+fn uncomment(s: String) -> String {
+    let mut out = string.new()
+    let mut start = 0u64
+    let mut i = 0u64
+    while i < n(s) {
+        if byte(s, i) == b'"' {
+            i = quoted_end(s, i)
+        } else if byte(s, i) == b'/' && byte(s, i + 1) == b'/' {
+            string.push(mut out, string.slice(s, start, i))
+            i = find(s, i, "\n")
+            start = i
+        } else {
+            i += 1
+        }
+    }
+    string.push(mut out, string.slice(s, start, n(s)))
+    trim(out)
+}
+
+fn body(s: String, prefix: String, suffix: String) -> String {
+    if !string.starts_with(s, prefix)
+        || !string.ends_with(s, suffix)
+        || n(s) < n(prefix) + n(suffix) {
+        fail("expected \(prefix)…\(suffix)")
+    }
+    trim(string.slice(s, n(prefix), n(s) - n(suffix)))
+}
+
+fn items(s: String) -> List[String] {
+    let mut stack: Bytes = list.new()
+    let mut out: List[String] = list.new()
+    let mut start = 0u64
+    let mut i = 0u64
+    while i < n(s) {
+        let b = byte(s, i)
+        if b == b'"' {
+            i = quoted_end(s, i);
+            continue
+        }
+        if b == b'(' {
+            list.push(mut stack, b')')
+        }
+        if b == b'[' {
+            list.push(mut stack, b']')
+        }
+        if b == b'{' {
+            list.push(mut stack, b'}')
+        }
+        if b == b')' || b == b']' || b == b'}' {
+            if list.pop(mut stack) != Some(b) {
+                fail("unbalanced package configuration")
+            }
+        }
+        if b == b',' && list.len(stack) == 0 {
+            let item = trim(string.slice(s, start, i))
+            if n(item) == 0 {
+                fail("empty configuration item")
+            }
+            list.push(mut out, take item)
+            start = i + 1
+        }
+        i += 1
+    }
+    if list.len(stack) != 0 {
+        fail("unclosed package configuration")
+    }
+    let last = trim(string.slice(s, start, n(s)))
+    if n(last) > 0 {
+        list.push(mut out, take last)
+    }
+    take out
+}
+
+fn field(parts: List[String], key: String) -> String {
+    let mut found = string.new()
+    for part in parts {
+        if let Some((name, value)) = string.split_once(part, ":") {
+            if string.trim(name) == key {
+                if n(found) > 0 {
+                    fail("duplicate field \(key)")
+                }
+                found = trim(value)
+            }
+        }
+    }
+    if n(found) == 0 {
+        fail("missing field \(key)")
+    }
+    take found
+}
+
+fn strings(s: String) -> String {
+    let mut out = string.new()
+    let mut i = 0u64
+    while i < n(s) {
+        if byte(s, i) != b'"' {
+            i += 1;
+            continue
+        }
+        let end = quoted_end(s, i)
+        if n(out) > 0 {
+            string.push(mut out, ", ")
+        }
+        string.push(mut out, string.slice(s, i + 1, end - 1))
+        i = end
+    }
+    take out
+}
+
+fn kind_of(item: String) -> String {
+    let kind = before(item, "(")
+    if n(kind) == 0 {
+        fail("unreadable grant \(item)")
+    }
+    for b in string.as_bytes(kind) {
+        if !alpha(b) {
+            fail("unreadable grant \(item)")
+        }
+    }
+    take kind
+}
+
+fn port(parts: List[String], key: String) -> u16 {
+    let raw = field(parts, key)
+    let Ok(value) = (int.parse(raw) : Result[u16, ParseError]) else {
+        fail("invalid \(key) in Net grant")
+    }
+    value
+}
+
+fn network(args: String, mut outbound: u32) -> model.XrayGrant {
+    let op = kind_of(args)
+    if op != "Listen" && op != "Connect" {
+        fail("unreadable Net grant \(args)")
+    }
+    let parts = items(body(args, "\(op)(", ")"))
+    let cidr = body(field(parts, "cidr"), "\"", "\"")
+    let first = port(parts, "first_port")
+    let last = port(parts, "last_port")
+    let ports = if first == last {
+        "port \(first)"
+    } else {
+        "ports \(first)-\(last)"
+    }
+    let Some(p) = std.net.parse_prefix(cidr) else {
+        fail("invalid CIDR \(cidr)")
+    }
+    let mut addr = string.from(cidr)
+    if op == "Listen" {
+        if std.net.v4_bits(std.net.network(p)) == Some(0) && std.net.prefix_length(p) == 0 {
+            addr = "any IPv4 address"
+        }
+    } else {
+        let local = option.unwrap(std.net.parse_prefix("127.0.0.0/8"))
+        if std.net.prefix_length(p) >= 8 && std.net.contains(local, std.net.network(p)) {
+            string.push(mut addr, " (loopback only)")
+        } else {
+            outbound += 1
+        }
+    }
+    model.XrayGrant(kind: "Net \(op)", detail: "\(addr), \(ports)")
+}
+
+fn grant(kind: String, item: String, mut outbound: u32) -> model.XrayGrant {
+    let args = if kind == item {
+        string.new()
+    } else {
+        body(item, "\(kind)(", ")")
+    }
+    if kind == "Net" {
+        return network(args, mut outbound)
+    }
+    let detail = if kind == "Dir" || kind == "ReadOnlyDir" || kind == "ScopedDir" {
+        let mode = if kind == "ReadOnlyDir" {
+            "read only"
+        } else {
+            "read and write"
+        }
+        let paths = strings(args)
+        if n(paths) > 0 {
+            "\(paths) (\(mode))"
+        } else {
+            "\(args) (\(mode))"
+        }
+    } else if kind == "Env" {
+        "\(strings(args)) only"
+    } else if kind == "Clock" {
+        "monotonic and wall time"
+    } else if kind == "Tasks" {
+        "spawn tasks inside its own budgets"
+    } else if kind == "Process" {
+        "SIGTERM and SIGINT, for a graceful stop"
+    } else if kind == "Stderr" {
+        "log lines"
+    } else {
+        string.from(args)
+    }
+    model.XrayGrant(kind: string.from(kind), detail: take detail)
+}
+
+fn dependency(item: String, lock: List[String]) -> model.XrayDep {
+    let pair = items(body(item, "(", ")"))
+    if list.len(pair) != 2 {
+        fail("unreadable dependency \(item)")
+    }
+    let toolchain = string.starts_with(pair[1], "Toolchain(")
+    let prefix = if toolchain {
+        "Toolchain("
+    } else {
+        "Published("
+    }
+    let spec = items(body(pair[1], prefix, ")"))
+    let package = body(field(spec, "package"), "\"", "\"")
+    let major = field(spec, "major")
+    let name = "\(package)@\(major)"
+    let mut authority: List[String] = list.new()
+    for entry in items(body(field(spec, "authority"), "[", "]")) {
+        list.push(mut authority, kind_of(entry))
+    }
+    if toolchain {
+        return model.XrayDep(
+            name: take name,
+            version: "toolchain",
+            root: "",
+            authority: take authority,
+        )
+    }
+    let root = body(field(spec, "root"), "\"", "\"")
+    let mut version = string.new()
+    for row in lock {
+        let entry = items(body(row, "(", ")"))
+        if list.len(entry) != 2 {
+            fail("unreadable lock row")
+        }
+        if entry[0] != "\"\(name)\"" {
+            continue
+        }
+        if n(version) > 0 {
+            fail("duplicate lock row for \(name)")
+        }
+        let locked = items(body(entry[1], "LockRow(", ")"))
+        let pin = items(body(field(locked, "kind"), "Published(", ")"))
+        if body(field(pin, "root"), "\"", "\"") != root {
+            fail("\(name): hirsel.lock root mismatch")
+        }
+        version = body(field(pin, "version"), "\"", "\"")
+    }
+    if n(root) == 0 || n(version) == 0 {
+        fail("\(name): hirsel.lock does not pin the dependency")
+    }
+    model.XrayDep(
+        name: take name,
+        version: take version,
+        root: take root,
+        authority: take authority,
+    )
+}
+
+fn card(hcfg: String, lock: String, build: String) -> String {
+    let config = items(body(uncomment(hcfg), "pkg_v1.Package(", ")"))
+    let program = items(body(field(config, "program"), "Some(Program(", "))"))
+    let mut grants: List[model.XrayGrant] = list.new()
+    let mut outbound = 0u32
+    let mut fs = false
+    let mut exec = false
+    let mut secrets = false
+    let mut foreign = false
+    for item in items(body(field(program, "grants"), "Some([", "])")) {
+        let kind = kind_of(item)
+        list.push(mut grants, grant(kind, item, mut outbound))
+        fs = fs || kind == "Dir" || kind == "ScopedDir"
+        exec = exec || kind == "Exec"
+        secrets = secrets || kind == "Secret" || kind == "SecretFile" || kind == "Cred"
+        foreign = foreign || kind == "Foreign"
+    }
+    let mut refused: List[String] = list.new()
+    if outbound == 0 {
+        list.push(mut refused, "Outbound Internet")
+    }
+    if !fs {
+        list.push(mut refused, "Filesystem Write")
+    }
+    if !exec {
+        list.push(mut refused, "Subprocess Exec")
+    }
+    if !secrets {
+        list.push(mut refused, "Host Secrets")
+    }
+    if !foreign {
+        list.push(mut refused, "Foreign / FFI")
+    }
+    let locked = items(body(uncomment(lock), "pkg_v1.Lock(", ")"))
+    let pins = items(body(field(locked, "packages"), "[", "]"))
+    let mut deps: List[model.XrayDep] = list.new()
+    for item in items(body(field(config, "dependencies"), "[", "]")) {
+        list.push(mut deps, dependency(item, pins))
+    }
+    let value = model.Xray(
+        grants: take grants,
+        refused: take refused,
+        outbound: outbound,
+        deps: take deps,
+        build: string.from(build),
+    )
+    let fmt: std.json.Format[model.Xray] = result.unwrap(std.json.typed())
+    let mut json = string.new()
+    let mut scratch: Bytes = list.new()
+    result.unwrap(std.json.push_typed(mut json, fmt, value, mut scratch))
+    take json
+}

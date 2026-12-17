@@ -1,0 +1,247 @@
+type Role: plain + key = Name | Literal | Mark | Note | Label | Spec | Other
+
+type Token: plain {
+    start: u64,
+    end: u64,
+    role: Role,
+    close: u64,
+}
+
+fn at(b: Bytes, i: u64) -> u8 {
+    list.get_or(b, i, 0u8)
+}
+
+fn initial(c: u8) -> bool {
+    int.is_ascii_alpha(c) || c == b'_'
+}
+
+fn word_end(b: Bytes, start: u64) -> u64 {
+    let mut i = start
+    while initial(at(b, i)) || int.is_ascii_digit(at(b, i)) {
+        i += 1
+    }
+    i
+}
+
+fn newline(c: u8) -> bool {
+    c == b'\n' || c == b'\r'
+}
+
+fn line_end(b: Bytes, start: u64) -> u64 {
+    let mut i = start
+    while i < list.len(b) && !newline(b[i]) {
+        i += 1
+    }
+    i
+}
+
+fn raw_end(b: Bytes, start: u64) -> Option[u64] {
+    let mut i = start
+    while at(b, i) == b'#' {
+        i += 1
+    }
+    if at(b, i) != b'"' {
+        return None
+    }
+    let hashes = i - start
+    i += 1
+    while i < list.len(b) && !newline(b[i]) {
+        if b[i] == b'"' {
+            i += 1
+            let stop = i + hashes
+            while i < stop && at(b, i) == b'#' {
+                i += 1
+            }
+            if i == stop {
+                return Some(i)
+            }
+        } else {
+            i += 1
+        }
+    }
+    Some(i)
+}
+
+fn fragment(b: Bytes, start: u64, quote: u8, format: bool) -> (u64, bool) {
+    let mut i = start + 1
+    while i < list.len(b) && !newline(b[i]) {
+        if b[i] == quote {
+            return (i + 1, false)
+        }
+        if b[i] == b'\\' && i + 1 < list.len(b) && !newline(b[i + 1]) {
+            if format && b[i + 1] == b'(' {
+                return (i + 2, true)
+            }
+            i += 1
+        }
+        i += 1
+    }
+    (i, false)
+}
+
+fn digits(b: Bytes, start: u64) -> u64 {
+    let mut i = start
+    while int.is_ascii_digit(at(b, i)) || at(b, i) == b'_' {
+        i += 1
+    }
+    i
+}
+
+fn number_end(b: Bytes, start: u64) -> u64 {
+    let mut i = digits(b, start)
+    if at(b, i) == b'.' && int.is_ascii_digit(at(b, i + 1)) {
+        i = digits(b, i + 1)
+    }
+    if at(b, i) == b'e' || at(b, i) == b'E' {
+        i += 1
+        if at(b, i) == b'+' || at(b, i) == b'-' {
+            i += 1
+        }
+    }
+    word_end(b, i)
+}
+
+fn operator_end(b: Bytes, i: u64) -> u64 {
+    let a = b[i]
+    let c = at(b, i + 1)
+    let d = at(b, i + 2)
+    if a == b'?' && c == b'=' && d == b'>' {
+        return i + 3
+    }
+    if a == c && (a == b'<' || a == b'>' || a == b'.') {
+        return if d == b'=' {
+            i + 3
+        } else {
+            i + 2
+        }
+    }
+    if (a == c && (a == b'&' || a == b'|' || a == b':'))
+        || (c == b'>' && (a == b'-' || a == b'='))
+        || (c == b'=' && list.contains(b"+-*/%&|^!<>=", a)) {
+        return i + 2
+    }
+    i + 1
+}
+
+fn scan(b: Bytes, i: u64, field: bool, prev: Role, projection: bool) -> (Role, u64, bool) {
+    let a = b[i]
+    let c = at(b, i + 1)
+    if a == b'/' && c == b'/' {
+        return (Note, line_end(b, i), false)
+    }
+    if a == b'#' && c == b'|' {
+        return (Literal, line_end(b, i), false)
+    }
+    if a == b'"' || (field && a == b')') {
+        let (end, opens) = fragment(b, i, b'"', true)
+        return (Literal, end, opens)
+    }
+    if field && a == b':' && c != b':' && prev != Label {
+        let mut j = i + 1
+        while j < list.len(b)
+            && !newline(b[j])
+            && b[j] != b')'
+            && b[j] != b'"'
+            && !(b[j] == b'/' && at(b, j + 1) == b'/') {
+            j += 1
+        }
+        return (Spec, j, false)
+    }
+    if a == b'r' || (a == b'b' && c == b'r') {
+        let prefix = if a == b'r' {
+            i + 1
+        } else {
+            i + 2
+        }
+        if let Some(end) = raw_end(b, prefix) {
+            return (Literal, end, false)
+        }
+    }
+    if a == b'b' && (c == b'"' || c == b'\'') || (a == b'x' && c == b'"') {
+        let (end, _) = fragment(b, i + 1, c, false)
+        return (Literal, end, false)
+    }
+    if a == b'\'' {
+        if initial(c) {
+            let end = word_end(b, i + 1)
+            if at(b, end) != b'\'' {
+                return (Label, end, false)
+            }
+        }
+        let (end, _) = fragment(b, i, a, false)
+        return (Literal, end, false)
+    }
+    if initial(a) {
+        return (Name, word_end(b, i), false)
+    }
+    if int.is_ascii_digit(a) {
+        if projection {
+            return (Other, digits(b, i), false)
+        }
+        return (Literal, number_end(b, i), false)
+    }
+    if list.contains(b"+-*/%&|^~!<>=?()[]{}.,;:@", a) {
+        return (Mark, operator_end(b, i), false)
+    }
+    let mut j = i + 1
+    while at(b, j) >= 128 && at(b, j) < 192 {
+        j += 1
+    }
+    (Other, j, false)
+}
+
+fn lex(b: Bytes, limits: Limits) -> Result[List[Token], Error] {
+    let mut tokens: List[Token] = list.new()
+    let mut stack: List[u64] = list.new()
+    let mut first_field: Option[u64] = None
+    let mut i = 0u64
+    let mut prev = Other
+    let mut projection = false
+    while i < list.len(b) {
+        let a = b[i]
+        if newline(a) {
+            if let Some(base) = first_field {
+                list.truncate(mut stack, base)
+                first_field = None
+            }
+            i += 1
+            continue
+        }
+        if a == b' ' || a == b'\t' {
+            i += 1
+            continue
+        }
+        let index = list.len(tokens)
+        if index == limits.max_tokens {
+            return Error(TokenLimit)
+        }
+        let depth = list.len(stack)
+        let field = depth > 0 && tokens[stack[depth - 1]].role == Literal
+        let (role, end, opens) = scan(b, i, field, prev, projection)
+        if field && a == b')' {
+            let _ = list.pop(mut stack)
+            if first_field == Some(depth - 1) {
+                first_field = None
+            }
+        } else if depth > 0 && !field && list.contains(b")]}", a) {
+            let open = option.unwrap(list.pop(mut stack))
+            tokens[open].close = index
+        }
+        if opens || list.contains(b"([{", a) {
+            if list.len(stack) == limits.max_depth {
+                return Error(DepthLimit)
+            }
+            if opens && first_field == None {
+                first_field = Some(list.len(stack))
+            }
+            list.push(mut stack, index)
+        }
+        if role != Note {
+            prev = role
+            projection = a == b'.' && end == i + 1
+        }
+        list.push(mut tokens, Token(start: i, end, role, close: index))
+        i = end
+    }
+    Ok(take tokens)
+}

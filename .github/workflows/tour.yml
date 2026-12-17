@@ -2,7 +2,7 @@ name: Tour
 # The Tour evaluator (play.hirsel.ai, Fly app hirsel-play), built and deployed apart from the site.
 # A push deploys only when the Tour's own inputs under play/ change. The toolchain pin in
 # releases/hirsel-toolchain is mirrored in play/Dockerfile and play/curriculum.json
-# (tests/test_deploy_pins.py), so a pin bump always changes play/ and redeploys the Tour.
+# (tools/check-deploy-pins), so a pin bump always changes play/ and redeploys the Tour.
 on:
   push:
     branches: [main]
@@ -13,8 +13,9 @@ on:
       - 'play/**'
       - 'releases/hirsel-toolchain'
       - 'tools/hirsel_toolchain.sh'
-      - 'tools/smoke_tour.py'
-      - 'tests/test_deploy_pins.py'
+      - 'tools/smoke-tour'
+      - 'tools/check-deploy-pins'
+      - 'tools/deploy-pins/**'
       - '.github/actions/setup-hirsel/**'
       - '.github/workflows/tour.yml'
   workflow_dispatch:
@@ -33,11 +34,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Check the toolchain pin and its mirrors
-        run: python3 -m unittest tests/test_deploy_pins.py
       - uses: ./.github/actions/setup-hirsel
+      - name: Check the toolchain pin and its mirrors
+        run: tools/check-deploy-pins
       - name: Check the curriculum emitter against its laws and the recorded generator output
         run: play/emit/check.sh "$HIRSEL_HOME/hirsel"
+      - name: Exercise local HTTP admission and all curriculum submissions
+        run: |
+          if ! command -v nc.openbsd >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y netcat-openbsd
+          fi
+          play/tests/check-http
       - name: Build the Tour image with the verified toolchain and evaluate chapter one in it
         id: image
         run: |
@@ -47,13 +55,13 @@ jobs:
             --build-context "hirsel-toolchain=${HIRSEL_HOME}" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             -t "$PLAY_IMAGE" play
-          # The image's copy is what runs; drop the runner's before saving to keep disk headroom.
-          rm -rf "$HIRSEL_HOME"
           id=$(docker run -d -p 127.0.0.1:18081:8080 "$PLAY_IMAGE")
           trap 'docker rm -f "$id" >/dev/null' EXIT
           curl --retry 30 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:18081/health > /dev/null \
             || { docker logs "$id"; exit 1; }
-          python3 tools/smoke_tour.py --origin http://127.0.0.1:18081 || { docker logs "$id"; exit 1; }
+          tools/smoke-tour --origin http://127.0.0.1:18081 || { docker logs "$id"; exit 1; }
+          # Free the toolchain before saving the image.
+          rm -rf "$HIRSEL_HOME"
           if [[ "${{ github.event_name }}" != "pull_request" && "${{ github.ref }}" == "refs/heads/main" ]]; then
             mkdir -p "$RUNNER_TEMP/images"
             docker save "$PLAY_IMAGE" | zstd -q -T0 -o "$RUNNER_TEMP/images/hirsel-play.tar.zst"
@@ -94,9 +102,10 @@ jobs:
         with:
           name: tested-play-image
           path: ${{ runner.temp }}/images
+      - uses: ./.github/actions/setup-hirsel
       - name: Set up flyctl
         uses: superfly/flyctl-actions/setup-flyctl@v1
-      - name: Deploy and verify hirsel-play from the tested image
+      - name: Deploy hirsel-play from the tested image
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_PLAY_API_TOKEN }}
           PLAY_IMAGE: ${{ needs.build.outputs.play_image }}
@@ -106,4 +115,5 @@ jobs:
           flyctl auth docker
           docker push "$PLAY_IMAGE"
           flyctl deploy -c play/fly.toml --image "$PLAY_IMAGE" --strategy rolling --smoke-checks
-          python3 tools/smoke_tour.py
+      - name: Verify the deployed curriculum and compiler receipt
+        run: tools/smoke-tour

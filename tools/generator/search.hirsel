@@ -1,0 +1,313 @@
+fn excerpt(s: String) -> String {
+    let text = compact(s)
+    if scalar_count(text) <= 140 {
+        return take text
+    }
+    let clipped = first_chars(text, 139)
+    let mut end = match string.rfind(clipped, " ") {
+        Some(k) => k,
+        None => n(clipped)
+    }
+    while end > 0
+        && at(clipped, end - 1) < 128
+        && string.contains(" ,;:.", cut(clipped, end - 1, end)) {
+        end -= 1
+    }
+    "\(cut(clipped,0,end))…"
+}
+
+fn jumps() -> List[model.QuickJump] {
+    [
+        model.QuickJump(
+            title: "Why Hirsel",
+            href: "/why/",
+            excerpt: "Where software fails, the four fences, honest comparisons and when not to use Hirsel",
+        ),
+        model.QuickJump(
+            title: "Language",
+            href: "/docs/language/",
+            excerpt: "The whole language on one page: syntax, ownership, capabilities and budgets",
+        ),
+        model.QuickJump(
+            title: "Cookbook",
+            href: "/docs/cookbook/",
+            excerpt: "Tested, task-shaped recipes",
+        ),
+        model.QuickJump(
+            title: "Specification",
+            href: "/docs/spec/",
+            excerpt: "The normative chapters and every rule ID",
+        ),
+        model.QuickJump(
+            title: "Standard library",
+            href: "/docs/std/",
+            excerpt: "Every std module and its operations",
+        ),
+        model.QuickJump(
+            title: "Packages",
+            href: "https://pkg.hirsel.ai",
+            excerpt: "The package registry: signed, capability-audited libraries",
+        ),
+        model.QuickJump(
+            title: "Install",
+            href: "/docs/install/",
+            excerpt: "One-line shell install, Homebrew or signed archives for each supported platform",
+        ),
+        model.QuickJump(
+            title: "Gallery",
+            href: "/gallery/",
+            excerpt: "Systems and live Wasm playgrounds built in Hirsel",
+        ),
+        model.QuickJump(
+            title: "Releases",
+            href: "/releases/",
+            excerpt: "Toolchain channels, signing keys and tagged releases",
+        ),
+        model.QuickJump(
+            title: "Tour",
+            href: "/tour/",
+            excerpt: "Eight short chapters you edit and run on a live Hirsel evaluator",
+        ),
+        model.QuickJump(
+            title: "Blog",
+            href: "/blog/",
+            excerpt: "Notes on Hirsel's language, compiler and runtime",
+        ),
+    ]
+}
+
+type Search {
+    pages: String,
+    entries: String,
+    count: u64,
+    page_count: u64
+}
+
+fn search_page(mut idx: Search, url: String, title: String, cat: String, crumb: String) {
+    if idx.page_count > 0 {
+        string.push(mut idx.pages, ",")
+    }
+    idx.page_count += 1
+    string.push(mut idx.pages, "[")
+    std.json.push_quoted(mut idx.pages, url)
+    for s in [clone(title), clone(cat), clone(crumb)] {
+        string.push(mut idx.pages, ",")
+        std.json.push_quoted(mut idx.pages, s)
+    }
+    string.push(mut idx.pages, "]")
+}
+
+fn entry(
+    mut idx: Search,
+    anchor: String,
+    title: String,
+    ex: String,
+    terms: String,
+    flags: u32,
+    rule: String,
+    symbol: String,
+) {
+    if idx.count > 0 {
+        string.push(mut idx.entries, ",")
+    }
+    idx.count += 1
+    string.push(mut idx.entries, "[\(idx.page_count-1),")
+    std.json.push_quoted(mut idx.entries, anchor)
+    string.push(mut idx.entries, ",")
+    std.json.push_quoted(mut idx.entries, title)
+    string.push(mut idx.entries, ",")
+    std.json.push_quoted(mut idx.entries, ex)
+    string.push(mut idx.entries, ",")
+    std.json.push_quoted(mut idx.entries, terms)
+    string.push(mut idx.entries, ",\(flags),")
+    std.json.push_quoted(mut idx.entries, rule)
+    string.push(mut idx.entries, ",")
+    std.json.push_quoted(mut idx.entries, symbol)
+    string.push(mut idx.entries, "]")
+}
+
+fn search_sections(mut idx: Search, secs: List[Section]) {
+    for s in secs {
+        let rule = rule_id(s.title)
+        if s.level != 2 && s.level != 3 && s.level != 5 && !(s.level == 4 && rule != "") {
+            continue
+        }
+        let ex = excerpt(s.text)
+        let seen = words("\(s.title) \(ex)")
+        let mut terms: List[String] = list.new()
+        for t in s.terms {
+            if !list.contains(seen, t) {
+                list.push(mut terms, clone(t))
+            }
+        }
+        entry(mut idx, s.id, s.title, ex, join(terms, " "), 0, rule, "")
+    }
+}
+
+fn search_docs(mut idx: Search, d: Docs) {
+    for cat in ["docs", "std", "spec"] {
+        for i in 0u64 .. list.len(d.pages) {
+            let p = d.pages[i]
+            if p.section != cat {
+                continue
+            }
+            let mut labels: List[String] = list.new()
+            for item in p.trail {
+                list.push(mut labels, clone(item.label))
+            }
+            search_page(mut idx, p.route, p.title, cat, join(labels, " › "))
+            if cat == "std" && p.route != "/docs/std/" {
+                let mut names: List[String] = list.new()
+                for op in p.ops {
+                    list.push(mut names, clone(op.name))
+                }
+                let summary = if list.len(names) > 0 {
+                    "\(list.len(names)) operations: \(join(names,", "))"
+                } else {
+                    plain(p.lead)
+                }
+                entry(mut idx, "", p.title, excerpt(summary), join(names, " "), 3, "", p.title)
+                for op in p.ops {
+                    let sig = excerpt("\(op.name)\(flat(op.signature))")
+                    entry(
+                        mut idx, "op-\(op.name)", "\(p.title).\(op.name)",
+                        tail(sig, n(op.name)),
+                        "",
+                        1,
+                        "",
+                        op.name,
+                    )
+                }
+            } else {
+                let terms = if cat == "std" {
+                    "std stdlib"
+                } else if cat == "spec" {
+                    "spec"
+                } else {
+                    ""
+                }
+                entry(mut idx, "", p.title, excerpt(plain(p.lead)), terms, 2, "", "")
+            }
+            search_sections(mut idx, d.sections[i])
+        }
+    }
+}
+
+fn search_index(
+    site: Dir,
+    tag: String,
+    d: Docs,
+    posts: Blog,
+    g: Gallery,
+    t: model.TourData,
+) -> String waits {
+    let mut idx = Search(pages: "", entries: "", count: 0, page_count: 0)
+    search_docs(mut idx, d)
+    search_page(mut idx, "/blog/", "Blog", "blog", "Blog")
+    entry(
+        mut idx,
+        "",
+        "Blog",
+        "Notes on Hirsel's language, compiler, runtime, and the systems built with it.",
+        "",
+        2,
+        "",
+        "",
+    )
+    for i in 0u64 .. list.len(posts.posts) {
+        let p = posts.posts[i]
+        search_page(mut idx, "/blog/\(p.slug)/", p.title, "blog", "Blog")
+        entry(mut idx, "", p.title, excerpt(p.lede), join(p.tags, " "), 2, "", "")
+        search_sections(mut idx, posts.sections[i])
+    }
+    search_page(mut idx, "/gallery/", "Built in Hirsel", "gallery", "Gallery")
+    entry(
+        mut idx,
+        "",
+        "Built in Hirsel",
+        "Systems, libraries and live browser playgrounds built in Hirsel.",
+        "gallery",
+        2,
+        "",
+        "",
+    )
+    for group in g.gallery_groups {
+        for e in group.entries {
+            let meta = read(site, "content/gallery/\(e.slug).md")
+            let mut summary = string.new()
+            for line in lines(meta) {
+                if trim(before(line, "=")) == "summary" {
+                    let s = trim(after(line, "="))
+                    summary = if string.starts_with(s, "'") {
+                        cut(s, 1, n(s) - 1)
+                    } else {
+                        decode(s, "gallery summary")
+                    }
+                    break
+                }
+            }
+            if summary == "" {
+                fail("missing gallery summary \(e.slug)")
+            }
+            entry(mut idx, e.slug, e.title, excerpt(summary), "", 0, "", "")
+        }
+    }
+    for p in g.gallery_pages {
+        search_page(mut idx, "/gallery/\(p.slug)/", p.title, "gallery", "Gallery")
+        entry(mut idx, "", p.title, excerpt(p.description), "", 2, "", "")
+    }
+    search_page(mut idx, "/tour/", "Tour of Hirsel", "docs", "Tour")
+    entry(
+        mut idx,
+        "",
+        "Tour of Hirsel",
+        "Eight short chapters you edit and run on a live Hirsel evaluator.",
+        "tour learn playground",
+        2,
+        "",
+        "",
+    )
+    for c in t.chapters {
+        search_page(mut idx, "/tour/\(c.id)/", c.title, "docs", "Tour")
+        entry(mut idx, "", c.title, excerpt(c.prompt), "tour", 0, "", "")
+    }
+    search_page(mut idx, "/profiler/", "Profiler viewer", "docs", "Tools")
+    entry(
+        mut idx,
+        "",
+        "Profiler viewer",
+        "Open a timeline written by hirsel prof timeline FILE --json in your browser. The file is read on this page and never sent anywhere.",
+        "profiler prof timeline trace",
+        2,
+        "",
+        "",
+    )
+    search_page(mut idx, "/releases/", "Releases", "docs", "Releases")
+    entry(
+        mut idx,
+        "",
+        "Releases",
+        "Toolchain channels, signing keys and tagged releases.",
+        "download",
+        2,
+        "",
+        "",
+    )
+    let mut raw = string.from("{\"v\":2,\"ref\":")
+    std.json.push_quoted(mut raw, tag)
+    string.push(mut raw, ",\"n\":\(idx.count),\"p\":[\(idx.pages)],\"e\":[\(idx.entries)]}")
+    if n(raw) > 640000 {
+        fail("search index exceeds 640000 bytes")
+    }
+    let mut packed: Bytes = list.new()
+    std.flate.encode(
+        mut packed,
+        Gzip,
+        string.as_bytes(raw),
+        option.unwrap(std.flate.checked_level(9)),
+    )
+    if list.len(packed) > 200000 {
+        fail("compressed index exceeds 200000 bytes")
+    }
+    take raw
+}

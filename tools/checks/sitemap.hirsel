@@ -1,0 +1,182 @@
+fn sitemap_urls(body: String) -> Names {
+    let mut urls: Names = std.set.new()
+    let mut state = 0u64
+    for line in split(body, "\n") {
+        let t = trim(line)
+        if t == "" {
+            continue
+        }
+        if state == 0 && t == "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" {
+            state = 1
+        } else if state == 1
+            && t == "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">" {
+            state = 2
+        } else if state == 2 && t == "<url>" {
+            state = 3
+        } else if state == 3 && starts(t, "<loc>https://hirsel.ai/") && ends(t, "</loc>") {
+            let path = string.slice(t, 22, size(t) - 6)
+            if has(path, "<")
+                || has(path, ">")
+                || has(path, "&")
+                || has(path, "/404")
+                || has(path, "/_ds/") {
+                fail("non-public sitemap path \(path)")
+            }
+            unique(mut urls, path)
+            state = 4
+        } else if state == 4
+            && starts(t, "<lastmod>")
+            && ends(t, "</lastmod>")
+            && number(replace(string.slice(t, 9, size(t) - 10), "-", "")) {
+            state = 5
+        } else if state == 5
+            && contains(
+                [
+                    "<changefreq>weekly</changefreq>",
+                    "<changefreq>daily</changefreq>",
+                    "<changefreq>monthly</changefreq>",
+                ],
+                t,
+            ) {
+            state = 6
+        } else if state == 6
+            && starts(t, "<priority>")
+            && ends(t, "</priority>")
+            && number(replace(string.slice(t, 10, size(t) - 11), ".", "")) {
+            state = 7
+        } else if state == 7 && t == "</url>" {
+            state = 2
+        } else if state == 2 && t == "</urlset>" {
+            state = 8
+        } else {
+            fail("invalid sitemap.xml: \(t)")
+        }
+    }
+    if state != 8 {
+        fail("incomplete sitemap.xml")
+    }
+    take urls
+}
+
+fn alternate(h: Host, mut urls: Names, path: String) waits {
+    if !starts(path, "/") || !exists(h.out, tail(path, 1)) {
+        fail("missing alternate \(path)")
+    }
+    add(mut urls, path)
+}
+
+fn guide_urls(h: Host, ref: String, guides: Json, idx: Index, mut wanted: Names) waits {
+    let llms = read(h.out, "llms.txt")
+    let intro = head(llms, "##")
+    for cmd in [
+        "hirsel help",
+        "hirsel docs search QUERY",
+        "hirsel docs show ID",
+        "hirsel explain primer",
+    ] {
+        require(intro, "`\(cmd)`", "llms.txt introduction")
+    }
+    for i in 0u64 .. count(guides) {
+        let g = item(guides, i)
+        let path = str(get(g, "source"))
+        let route = str(get(g, "route"))
+        let alt = str(get(g, "alt"))
+        let label = str(get(g, "label"))
+        let link = "[\(label)](https://hirsel.ai\(alt))"
+        let mut present = true
+        if starts(path, "content/") {
+            present = exists(h.root, path)
+        } else if path != "" {
+            if ref == "main" {
+                present = exists(h.repo, path)
+            } else {
+                let (rc, _) = run(h, "git", ["show", "\(ref):\(path)"])
+                present = rc == 0
+            }
+        }
+        if route == "/docs/tasks/" {
+            present = present && starts(at_ref(h, ref, path), "# Hirsel task map")
+            if present != std.map.contains(idx.pages, route) {
+                fail("task map index is out of sync")
+            }
+            if present {
+                for name in ["llms.txt", "llms-full.txt"] {
+                    let body = read(h.out, name)
+                    require(body, "https://hirsel.ai/docs/tasks.md", name)
+                    require(body, "`hirsel explain index`", name)
+                }
+                let tasks = read(h.out, "docs/tasks.md")
+                for term in [
+                    "[`guide/places`](https://hirsel.ai/docs/places.md)",
+                    "https://hirsel.ai/docs/spec/cli.md#dev-loop",
+                    "RUNNER-SPEC.md#126-claimed-work",
+                ] {
+                    require(tasks, term, "docs/tasks.md")
+                }
+            }
+        }
+        if !present {
+            if yes(g, "required") || has(llms, "https://hirsel.ai\(alt)") {
+                fail("missing required or advertised guide \(route)")
+            }
+            continue
+        }
+        add(mut wanted, route)
+        if alt != "" {
+            alternate(h, mut wanted, alt)
+            if route != "/docs/std/capabilities/" {
+                require(llms, link, "llms.txt guide index")
+            }
+        }
+    }
+    for alt in ["/primer.md", "/cookbook.md", "/api-index.md"] {
+        alternate(h, mut wanted, alt)
+    }
+}
+
+fn search_laws(
+    h: Host,
+    ref: String,
+    guides: Json,
+    routes: List[String],
+    site: Json,
+    search: Json,
+) -> Index waits {
+    let sitemap = sitemap_urls(read(h.out, "sitemap.xml"))
+    require(read(h.out, "robots.txt"), "Sitemap: https://hirsel.ai/sitemap.xml", "robots.txt")
+    let idx = index_search(search, sitemap)
+    let mut wanted: Names = std.set.new()
+    for path in [
+        "/",
+        "/gallery/",
+        "/blog/",
+        "/releases/",
+        "/llms.txt",
+        "/llms-full.txt",
+        "/install.sh",
+        "/profiler/",
+    ] {
+        add(mut wanted, path)
+    }
+    for path in routes {
+        add(mut wanted, path)
+    }
+    guide_urls(h, ref, guides, idx, mut wanted)
+    check_posts(h, idx, search, mut wanted)
+    let rules = verify_rules(h, ref, idx, mut wanted)
+    verify_std(h, ref, idx, mut wanted)
+    let ops = verify_excerpts(idx, site)
+    for (url, _) in std.set.entries(sitemap) {
+        if !known(wanted, url) {
+            fail("sitemap lists non-public \(url)")
+        }
+    }
+    for (url, _) in std.set.entries(wanted) {
+        if !known(sitemap, url) {
+            fail("sitemap missing \(url)")
+        }
+    }
+    let urls = std.set.len(sitemap)
+    say(h, "\(urls) sitemap URLs, \(rules) spec rules, \(ops) operation excerpts")
+    take idx
+}

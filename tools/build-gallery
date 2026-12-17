@@ -1,0 +1,79 @@
+#!/bin/sh
+set -eu
+out='' cache=''
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --out-dir) out=$2 ;;
+        --gallery-cache) cache=$2 ;;
+        *) echo "build-gallery: unknown option $1" >&2; exit 2 ;;
+    esac
+    shift 2
+done
+mkdir -p "${out:?missing --out-dir}" "${cache:?missing --gallery-cache}/repos"
+kit=$(realpath "$(command -v "${HIRSEL:-hirsel}")")
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export GIT_NO_REPLACE_OBJECTS=1
+
+snapshot() {
+    repo=$1 commit=$2
+    db="$cache/repos/hirsel-lang_${repo}-$(printf %.12s "$commit")"
+    if ! git -C "$db" cat-file -e "$commit^{commit}" 2>/dev/null; then
+        git init -q "$db"
+        git -C "$db" fetch -q --depth 1 "https://github.com/hirsel-lang/$repo" "$commit"
+    fi
+    git -C "$db" rev-parse --verify "$commit^{commit}" >"$work/$repo.rev"
+    test "$(cat "$work/$repo.rev")" = "$commit"
+    git -C "$db" archive --format=tar -o "$work/$repo.tar" "$commit"
+    mkdir "$work/$repo"
+    tar -xf "$work/$repo.tar" -C "$work/$repo"
+}
+
+snapshot systems d9943f8cc7df0b72a7d1f0426244ca4ebc3bc5c4
+snapshot checkboxes e3b3f1bfbcfe9d79002ea8b7a71deab0d88ee430
+"$kit" --version >"$work/version"
+
+sdk() (
+    name=$1 pkg=$2 module=$3 mode=$4
+    shift 4
+    for entry do
+        shift
+        set -- "$@" --entry "$module/$entry"
+    done
+    "$kit" sdk ts "$pkg" --target wasm32-unknown-unknown "$@" "$mode" -o "$work/$name"
+)
+
+systems_sdk() (
+    name=$1 module=$2
+    shift 2
+    pkg=packages/$name-core
+    cp -R "$work/systems" "$work/build-$name"
+    cd "$work/build-$name"
+    printf 'pkg_v1.Workspace(members: ["%s"])\n' "$pkg" >hirsel.hcfg
+    "$kit" lock "$pkg"
+    sdk "$name" "$pkg" "$module" --locked "$@"
+)
+
+systems_sdk payment-ledger hirsel.ai/payment_ledger_core@1/browser \
+    init_world submit_transfer drop_reply_and_retry move_shard send_stale_write kill_host \
+    spill_cold_tier burst_transfers step_tick conservation overview merchant packet_at \
+    last_reply submit_split drop_next_phase_reply order_status leg_at money_totals
+systems_sdk workflow-engine ''
+mkdir "$work/examples"
+cp -R examples/home-stage "$work/examples/"
+rm -rf "$work/examples/home-stage/receipts"
+(
+    cd "$work"
+    sdk home-stage examples/home-stage local/home_stage@1/browser --frozen \
+        cut_byte metered_replay open query infinite_loop
+    status=0
+    "$kit" check examples/home-stage/cap1-refusal-fixture/consumer --frozen >cap.out 2>cap.err || status=$?
+    printf '%s\n' "$status" >cap.exit
+)
+
+cp -R tools/gallery "$work/pkg"
+cp tools/lib/html_fragment/src/*.hirsel tools/lib/hirsel_highlight/src/*.hirsel "$work/pkg/"
+cp src/model.hirsel tools/generator/metadata.hirsel tools/generator/text.hirsel tools/generator/inline.hirsel tools/generator/routes.hirsel \
+    tools/generator/blocks.hirsel tools/generator/media.hirsel tools/generator/grammar.hirsel "$work/pkg/"
+"$kit" run "$work/pkg" --locked --rebind-dir "site=$PWD" \
+    --rebind-dir "build=$work" --rebind-dir "dest=$(cd "$out" && pwd -P)"

@@ -1,0 +1,299 @@
+type RouteOnly: codec + send {
+    route: String
+}
+
+type DocRoutes: codec + send {
+    doc_pages: List[RouteOnly]
+}
+
+fn alternates_of(headers: String) -> Paths {
+    let mut result: Paths = map.new()
+    let mut route = string.new()
+    let mut i = 0u64
+    while let Some((line, next)) = string.next_line(headers, i) {
+        i = next
+        if line == "" || at(line, 0) == b'#' {
+            continue
+        }
+        if !space(at(line, 0)) {
+            route = string.from(string.trim(line))
+            continue
+        }
+        let Some(link) = string.strip_prefix(string.trim(line), "Link:") else {
+            continue
+        }
+        let Some(value) = string.strip_prefix(string.trim(link), "<") else {
+            continue
+        }
+        let Some((alt, attrs)) = string.split_once(value, ">;") else {
+            continue
+        }
+        let Some(media) = string.strip_prefix(string.trim(attrs), "rel=\"alternate\";") else {
+            continue
+        }
+        if route != ""
+            && alt != ""
+            && string.starts_with(string.trim(media), "type=\"text/markdown\"") {
+            map.insert(mut result, clone(route), string.from(alt))
+        }
+    }
+    take result
+}
+
+fn markdown_name(route: String) -> String {
+    let rel = tail(route, n("/docs/"))
+    let Some(stem) = string.strip_suffix(rel, "/") else {
+        fail("invalid Markdown route \(route)")
+    }
+    "\(stem).md"
+}
+
+fn valid_path(path: String) -> bool {
+    if !string.starts_with(path, "/")
+        || string.contains(path, "//")
+        || string.contains(path, "\\")
+        || string.contains(path, "?")
+        || string.contains(path, "#") {
+        return false
+    }
+    let mut i = 1u64
+    while let Some((part, next)) = string.next_split(path, i, "/") {
+        if part == "." || part == ".." {
+            return false
+        }
+        i = next
+    }
+    true
+}
+
+fn route_map(routes: DocRoutes, alts: Paths, prefix: String, live: std.set.Set[String]) -> Paths {
+    let mut urls: Paths = map.new()
+    for page in routes.doc_pages {
+        let route = view page.route
+        if !string.starts_with(route, "/docs/") || std.set.contains(live, route) {
+            continue
+        }
+        if !valid_path(route) || !string.ends_with(route, "/") || map.get(urls, route) != None {
+            fail("invalid edition route \(route)")
+        }
+        map.insert(mut urls, clone(route), "\(prefix)\(tail(route,n("/docs/")))")
+        if let Some(alt) = map.get(alts, route) {
+            if !valid_path(alt)
+                || !string.ends_with(alt, ".md")
+                || std.set.contains(live, alt)
+                || map.get(urls, alt) != None {
+                fail("invalid alternate \(alt)")
+            }
+            map.insert(mut urls, string.from(alt), "\(prefix)\(markdown_name(route))")
+        }
+    }
+    for name in ["llms.txt", "llms-full.txt"] {
+        map.insert(mut urls, "/\(name)", "\(prefix)\(name)")
+    }
+    map.insert(mut urls, "/search-index.json", "\(prefix)search.json")
+    take urls
+}
+
+type Render: send {
+    web: Web,
+    base: String,
+    site: Dir,
+    routes: DocRoutes,
+    alts: Paths,
+    urls: Paths,
+}
+
+fn relocate_text(site: Dir, path: String, urls: Paths) -> String waits {
+    let raw = read(site, path)
+    if string.contains(raw, "\r") {
+        return relocate(replace(replace(raw, "\r\n", "\n"), "\r", "\n"), urls)
+    }
+    relocate(raw, urls)
+}
+
+fn capture(take request: Render) -> Archive waits {
+    let mut archive = Archive(files: map.new(), names: list.new(), csp: "")
+    for page in request.routes.doc_pages {
+        let path = view page.route
+        if !string.starts_with(path, "/docs/") || map.get(request.urls, path) == None {
+            continue
+        }
+        let reply = get(request.web, "\(request.base)\(path)", "text/html")
+        if archive.csp == "" {
+            archive.csp = header(reply.head, b"content-security-policy")
+        }
+        let Some(html) = string.view_utf8(reply.body) else {
+            fail("invalid UTF-8 on \(path)")
+        }
+        add_file(mut archive, target_file(tail(path, n("/docs/"))), relocate(html, request.urls))
+        if let Some(alt) = map.get(request.alts, path) {
+            let md = relocate_text(request.site, tail(alt, 1), request.urls)
+            add_file(mut archive, markdown_name(path), take md)
+        }
+    }
+    if archive.csp == "" {
+        fail("missing edition Content-Security-Policy")
+    }
+    for name in ["llms.txt", "llms-full.txt"] {
+        add_file(mut archive, clone(name), relocate_text(request.site, name, request.urls))
+    }
+    take archive
+}
+
+fn free_port(net: Net) -> u16 waits {
+    let (_, addr) = result.unwrap(host.listen(net, std.net.localhost(0), 1))
+    addr.port
+}
+
+fn ready(mut proc: Proc, web: Web, base: String) -> bool waits {
+    let end = clock.deadline_after_ms(host.mono_ns(web.clock), 10000)
+    let request = std.http_client.Fetch(
+        method: "GET",
+        url: "\(base)/healthz",
+        headers: list.new(),
+        body: list.new(),
+    )
+    while host.mono_ns(web.clock) < end {
+        let mut data: Bytes = list.new()
+        if let Ok(head) = std.http_client.fetch_all(web.client, mut data, request, end) {
+            if std.http_client.status(head) == 200 {
+                return true
+            }
+        }
+        match exec.wait(
+            mut proc,
+            At(web.clock, clock.deadline_after_ms(host.mono_ns(web.clock), 100)),
+        ) {
+            Error(TimedOut) => {},
+            _ => fail("the site server stopped before readiness"),
+        }
+    }
+    false
+}
+
+fn render_site(e: Exec, tasks: Tasks, c: Clock, port: u16, take request: Render) -> Archive waits {
+    let launch = Launch(
+        program: "site",
+        args: list.new(),
+        env: [("PORT", string.into_bytes("\(port)"))],
+        dir: "work",
+        path: "",
+        io: Streams(stdin: Discard, stdout: Discard, stderr: Discard),
+    )
+    let Spawned(take child, _, _, _) = result.unwrap(exec.spawn(e, launch))
+    let mut proc = take child
+    let outcome = if ready(mut proc, request.web, request.base) {
+        Some(task.join(task.spawn(tasks, bytes 268435456, take request, capture)))
+    } else {
+        None
+    }
+    result.unwrap(exec.signal(mut proc, SigTerm))
+    match exec.wait(mut proc, At(c, clock.deadline_after_ms(host.mono_ns(c), 15000))) {
+        Ok(_) => {},
+        Error(_) => fail("the site server failed to stop"),
+    }
+    match take outcome {
+        Some(Ok(take archive)) => take archive,
+        Some(Error(Failed(causes))) => fail(std.task.causes_text(causes)),
+        Some(Error(Cancelled(_))) => fail("edition capture cancelled"),
+        None => fail("the site server did not start"),
+    }
+}
+
+fn freeze(
+    out: Dir,
+    archive: Archive,
+    tag: String,
+    release: String,
+    revision: String,
+) -> String waits {
+    let mut manifest = "{\n \"csp\": \(std.json.quote(archive.csp)),\n \"files\": {"
+    let mut pages = string.new()
+    let mut total = 0u64
+    for name in archive.names {
+        let Some(data) = map.get(archive.files, name) else {
+            fail("missing \(name)")
+        }
+        if name != archive.names[0] {
+            string.push(mut manifest, ",")
+        }
+        let key = std.json.quote(name)
+        let digest = sha(string.as_bytes(data))
+        string.push(mut manifest, "\n  \(key): \"\(digest)\"")
+        if string.ends_with(name, "index.html") {
+            if pages != "" {
+                string.push(mut pages, ",")
+            }
+            string.push(mut pages, "\n  \(key)")
+        }
+        total += n(data)
+        save(out, name, data)
+    }
+    string.push(
+        mut manifest, "\n },\n \"pages\": [\(pages)\n ],\n \"published_from\": {\n  \"hirsel\": \"\(release)\",\n  \"site\": \"\(revision)\"\n },\n \"schema\": 1,\n \"tag\": \"\(tag)\"\n}\n",
+    )
+    save(out, "manifest.json", manifest)
+    "docs_edition: published \(tag): \(list.len(archive.names)) files, \(total) bytes, manifest \(sha(string.as_bytes(manifest)))"
+}
+
+pub fn publish(
+    argv: Args,
+    root: Dir,
+    site: Dir,
+    out: Dir,
+    e: Exec,
+    net: Net,
+    c: Clock,
+    tasks: Tasks,
+    log: Stdout,
+) -> Result[(), Exit] waits {
+    let tag = option.unwrap(args.get(argv, 0))
+    let release = option.unwrap(args.get(argv, 1))
+    let revision = option.unwrap(args.get(argv, 2))
+    let _ = version(tag)
+    let Error(NotFound) = std.dir.stat(root, "editions/\(tag)") else {
+        fail("cannot create new edition \(tag)")
+    }
+    let prefix = "/docs/\(tag)/"
+    let routes: DocRoutes = decode(read(site, "data/site-data.json"), "site-data.json")
+    let alts = alternates_of(read(site, "_headers"))
+    let live = live_guides(root)
+    let urls = route_map(routes, alts, prefix, live)
+    let mut targets = Targets(
+        prefix: take prefix,
+        urls: clone(urls),
+        ids: std.set.new(),
+        earlier: editions(root),
+        live: take live,
+    )
+    region r {
+        let Ok(index) = std.json.parse(r, read(site, "search-index.json")) else {
+            fail("invalid search-index.json")
+        }
+        let built = search_text(index, "/ref")
+        if built != tag {
+            fail("site was built for \(built), not \(tag)")
+        }
+        let mut cfg = std.http_client.limits(134217728)
+        cfg.decode = false
+        cfg.redirects = Return
+        let pool = result.unwrap(std.http_client.pool(net, c, tasks, System, cfg))
+        let port = free_port(net)
+        let request = Render(
+            web: Web(client: std.http_client.handle(pool), clock: c),
+            base: "http://127.0.0.1:\(port)",
+            site,
+            routes: take routes,
+            alts: take alts,
+            urls: take urls,
+        )
+        let mut archive = render_site(e, tasks, c, port, take request)
+        let search = relocate_index(index, targets.urls)
+        add_file(mut archive, "search.json", take search)
+        list.sort_ordered(mut archive.names)
+        check_closure(mut targets, archive)
+        let receipt = freeze(out, archive, tag, release, revision)
+        let _ = stdout.write_line(log, receipt)
+    }
+    Ok(())
+}

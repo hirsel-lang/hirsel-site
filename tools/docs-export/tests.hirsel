@@ -1,0 +1,178 @@
+@test
+fn release_markdown(root: Dir) waits {
+    let source = "docs/START.md"
+    save(
+        root,
+        source,
+        "# Start\n\n[link](more.md#one) `[code](more.md)`\n~~~\n[example](more.md)\n~~~\n[ref]: ../file.rs\n",
+    )
+    let mut urls: Map[String, String] = map.new()
+    map.insert(mut urls, "docs/more.md", "/docs/more.md")
+    let index = Links(
+        repo: root,
+        tag: "v1.0.2-pre",
+        ids: map.new(),
+        aliases: map.new(),
+        urls: take urls,
+    )
+    let page = Page(
+        route: "/docs/start/",
+        source_path: clone(source),
+        alt_url: "/docs/start.md",
+        kind: "guide",
+    )
+    let matrix = Matrix(markdown: "", prose: map.new())
+    let plates: Map[String, String] = map.new()
+    let md = render(root, index, page, "", matrix, plates)
+    assert(
+        md
+            == "# Start\n\n> Documentation for Hirsel `v1.0.2-pre`. Use your installed toolchain for its exact language rules.\n\n[link](https://hirsel.ai/docs/more.md#one) `[code](more.md)`\n~~~\n[example](more.md)\n~~~\n[ref]: https://github.com/hirsel-lang/hirsel/blob/v1.0.2-pre/file.rs\n",
+    )
+}
+
+@test
+fn immutable_edition(root: Dir, tasks: Tasks) waits {
+    let manifest =
+        "{\"schema\":1,\"tag\":\"v1.0.0\",\"csp\":\"default-src 'none'\",\"files\":{\"abc.md\":\"sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\"},\"pages\":[]}"
+    save(root, "editions/v1.0.0/manifest.json", manifest)
+    save(root, "editions/v1.0.0/abc.md", "abd")
+    result.unwrap(std.dir.create_dir(root, "docs"))
+    let rejected = task.join(task.spawn(tasks, bytes 1048576, root, attempt_install))
+    let Error(Failed(causes)) = take rejected else {
+        fail("accepted a modified edition")
+    }
+    assert(
+        std.task.causes_text(causes)
+            == "Fail: editions/v1.0.0/abc.md does not match its manifest digest",
+    )
+    let Error(NotFound) = std.dir.stat(root, "docs/v1.0.0") else {
+        fail("wrote an invalid edition")
+    }
+    save(root, "editions/v1.0.0/abc.md", "abc")
+    let mut rules = string.new()
+    install_editions(root, root, mut rules)
+    assert(read(root, "docs/v1.0.0/manifest.json") == manifest)
+    assert(read(root, "docs/v1.0.0/abc.md") == "abc")
+    assert(string.contains(
+        rules,
+        "/docs/v1.0.0/*\n  Content-Security-Policy: default-src 'none'\n  X-Robots-Tag: noindex",
+    ))
+    assert(version("v0.4.10-pre") > version("v0.4.9"))
+    assert(version("v0.4.10-pre") < version("v0.4.10"))
+}
+
+@test
+fn edge_and_viewer(root: Dir, tasks: Tasks) waits {
+    assert(edge_injection(b"ab<script src=\"/cdn-cgi/test\"></script>cd", b"abcd"))
+    assert(!edge_injection(b"ab<script src=\"/cdn-cgi/test\"></script>dd", b"abcd"))
+    assert(!edge_injection(b"ab<script src=\"other\"></script>cd", b"abcd"))
+    let hash = "'sha256-ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0='"
+    let page = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src \(hash); style-src \(hash); img-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'\"><script type=\"application/json\">__HIRSEL_TIMELINE_JSON__</script><script>abc</script><style>abc</style>"
+    let path = "crates/hirsel-prof/src/viewer.html"
+    save(root, path, "\(page)<img src=\"external\">")
+    let refused = task.join(task.spawn(tasks, bytes 1048576, root, attempt_viewer))
+    let Error(Failed(causes)) = take refused else {
+        fail("accepted an external image")
+    }
+    assert(std.task.causes_text(causes) == "Fail: profiler viewer loads a resource through src")
+    let Error(NotFound) = std.dir.stat(root, "profiler/index.html") else {
+        fail("wrote an invalid viewer")
+    }
+    save(root, path, page)
+    let mut headers = string.new()
+    profiler(root, root, mut headers)
+    assert(string.contains(headers, "frame-ancestors 'none'"))
+    assert(read(root, "profiler/index.html") == page)
+}
+
+fn attempt_install(take root: Dir) waits {
+    let mut headers = string.new()
+    install_editions(root, root, mut headers)
+}
+
+fn attempt_viewer(take root: Dir) waits {
+    let mut headers = string.new()
+    profiler(root, root, mut headers)
+}
+
+fn publication_fixture(take root: Dir) waits {
+    let routes = DocRoutes(
+        doc_pages: [RouteOnly(route: "/docs/a/"), RouteOnly(route: "/docs/install/")],
+    )
+    let alts = alternates_of(
+        "/docs/a/\n  Link: </primer.md>; rel=\"alternate\"; type=\"text/markdown\"\n",
+    )
+    let prefix = "/docs/v1.0.0/"
+    let mut live: std.set.Set[String] = std.set.new()
+    let _ = std.set.insert(mut live, "/docs/install/")
+    let urls = route_map(routes, alts, prefix, live)
+    let mut archive = Archive(files: map.new(), names: list.new(), csp: "default-src 'none'")
+    let html =
+        "<h1 id=\"sec-4-a\"><a href=\"/docs/a/?foo#sec-4-a\" data-index=\"/search-index.json?v=2\"><a href=\"/docs/install/\">"
+    add_file(mut archive, "a/index.html", relocate(html, urls))
+    add_file(mut archive, "a.md", relocate_text(root, "primer.md", urls))
+    region r {
+        let index = result.unwrap(std.json.parse(r, read(root, "index.json")))
+        add_file(mut archive, "search.json", relocate_index(index, urls))
+    }
+    let mut targets = Targets(
+        prefix,
+        urls: take urls,
+        ids: std.set.new(),
+        live: take live,
+        earlier: editions(root),
+    )
+    check_closure(mut targets, archive)
+    let _ = freeze(root, archive, "v1.0.0", "0123456789", "1234567890")
+}
+
+@test
+fn closed_publication(root: Dir, tasks: Tasks) waits {
+    let manifest =
+        "{\"schema\":1,\"tag\":\"v0.9.0\",\"csp\":\"default-src 'none'\",\"files\":{\"abc.md\":\"sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\"},\"pages\":[]}"
+    save(root, "editions/v0.9.0/manifest.json", manifest)
+    save(root, "editions/v0.9.0/abc.md", "abc")
+    save(
+        root,
+        "primer.md",
+        "[missing](/primer.md#5-a) [old](/docs/v0.9.0/bad.md) [live](/docs/lost/)",
+    )
+    save(root, "index.json", "{\"p\":[[\"/docs/a/\",\"A\"]],\"e\":[[0,\"missing\",\"Example\"]]}")
+    let rejected = task.join(task.spawn(tasks, bytes 4194304, root, publication_fixture))
+    let Error(Failed(causes)) = take rejected else {
+        fail("published broken links")
+    }
+    let why = std.task.causes_text(causes)
+    assert(string.contains(why, "a.md: /docs/v1.0.0/a.md#5-a names no id on /docs/v1.0.0/a/"))
+    assert(string.contains(
+        why,
+        "/docs/v0.9.0/bad.md is not in the published edition /docs/v0.9.0/",
+    ))
+    assert(string.contains(why, "/docs/lost/ points into unversioned docs space"))
+    assert(string.contains(why, "search.json entry 'Example': /docs/v1.0.0/a/#missing names no id"))
+    let Error(NotFound) = std.dir.stat(root, "a.md") else {
+        fail("wrote an invalid edition")
+    }
+    save(
+        root,
+        "primer.md",
+        "[a](/primer.md#4-a) https://hirsel.ai/docs/a/#sec-4-a [old](/docs/v0.9.0/abc.md)\r\n",
+    )
+    save(root, "index.json", "{\"p\": [[\"/docs/a/\",\"A\"]], \"e\":[[0,\"sec-4-a\",\"Example\"]]}")
+    publication_fixture(root)
+    assert(
+        read(root, "a/index.html")
+            == "<h1 id=\"sec-4-a\"><a href=\"/docs/v1.0.0/a/?foo#sec-4-a\" data-index=\"/docs/v1.0.0/search.json\"><a href=\"/docs/install/\">",
+    )
+    assert(
+        read(root, "a.md")
+            == "[a](/docs/v1.0.0/a.md#4-a) https://hirsel.ai/docs/v1.0.0/a/#sec-4-a [old](/docs/v0.9.0/abc.md)\n",
+    )
+    assert(
+        read(root, "search.json")
+            == "{\"p\":[[\"/docs/v1.0.0/a/\",\"A\"]],\"e\":[[0,\"sec-4-a\",\"Example\"]]}",
+    )
+    let m: Manifest = decode(read(root, "manifest.json"), "manifest")
+    assert(m.pages == ["a/index.html"] && m.csp == "default-src 'none'" && m.tag == "v1.0.0")
+    assert(required(m.files, "a.md") == sha(string.as_bytes(read(root, "a.md"))))
+}

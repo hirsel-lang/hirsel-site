@@ -1,0 +1,137 @@
+type Module {
+    size: u64,
+    sha: String,
+    entries: u32,
+    imports: u32,
+}
+
+fn hex(hash: Inline[u8, 32]) -> String {
+    let mut s = string.new()
+    for b in hash {
+        string.push_uint(mut s, int.widen(b), 16, 2, '0')
+    }
+    take s
+}
+
+fn grouped(value: u64) -> String {
+    let digits = "\(value)"
+    let mut out = string.new()
+    for i in 0u64 .. n(digits) {
+        if i > 0 && (n(digits) - i) % 3 == 0 {
+            string.push(mut out, ",")
+        }
+        string.push(mut out, string.slice(digits, i, i + 1))
+    }
+    take out
+}
+
+fn leb(b: Bytes, mut i: u64, end: u64) -> u64 {
+    let mut value = 0u64
+    let mut scale = 1u64
+    while i < end && scale <= 268435456 {
+        let x = b[i]
+        i += 1
+        if scale == 268435456 && x > 15 {
+            fail("invalid Wasm u32")
+        }
+        value += int.widen(x & 127u8) * scale
+        if x < 128 {
+            return value
+        }
+        scale *= 128
+    }
+    fail("truncated Wasm u32")
+}
+
+fn descriptor_count(b: Bytes) -> u32 {
+    let mut buf: Bytes = list.new()
+    list.extend(mut buf, b)
+    let raw = result.unwrap(string.from_utf8(take buf))
+    region r {
+        let doc = result.unwrap(std.json.parse(r, raw))
+        let Some(Arr(items)) = std.json.pointer(doc, "/descriptor/entries") else {
+            fail("missing SDK entries")
+        }
+        return int.narrow(seq.len(items))
+    }
+}
+
+fn inspect(build: Dir, name: String) -> Module waits {
+    let wasm = binary(build, "\(name)/compute.wasm")
+    let size = list.len(wasm)
+    let sha = hex(sha256.hash(wasm))
+    let loader = read(build, "\(name)/index.js")
+    if before(after(loader, "artifactHash = \""), "\"") != sha {
+        fail("\(name) compute.wasm SHA-256 mismatch")
+    }
+    if size < 8 || list.slice(wasm, 0, 8) != b"\x00asm\x01\x00\x00\x00" {
+        fail("invalid Wasm header")
+    }
+    let mut entries = 0u32
+    let mut imports = 0u32
+    let mut descriptors = 0u32
+    let mut i = 8u64
+    while i < size {
+        let section = wasm[i]
+        i += 1
+        let len = leb(wasm, mut i, size)
+        let end = i + len
+        if end > size {
+            fail("truncated Wasm section")
+        }
+        if section == 0 {
+            let width = leb(wasm, mut i, end)
+            if i + width > end {
+                fail("truncated custom section")
+            }
+            if list.slice(wasm, i, i + width) == b"hirsel.compute.v2" {
+                descriptors += 1
+                entries = descriptor_count(list.slice(wasm, i + width, end))
+            }
+        }
+        if section == 2 {
+            imports += int.narrow(leb(wasm, mut i, end))
+        }
+        i = end
+    }
+    if descriptors != 1 || entries == 0 || imports != 0 {
+        fail("\(name): invalid compute descriptor or Wasm imports")
+    }
+    Module(size, sha: take sha, entries, imports)
+}
+
+fn version_import(dest: Dir, path: String, bare: String, key: String) waits {
+    let source = read(dest, path)
+    let pattern = "'\(bare)'"
+    if list.len(split(source, pattern)) != 2 {
+        fail("\(path) must import \(bare) once")
+    }
+    save(dest, path, replace(source, pattern, "'\(bare)?v=\(key)'"))
+}
+
+fn chain(
+    dest: Dir,
+    root: String,
+    worker: String,
+    sdk: String,
+    extra: List[String],
+) -> String waits {
+    let mut names: List[
+        String,
+    ] = [clone(worker), "\(sdk)index.js", "\(sdk)codec.js", "\(sdk)compute.wasm"]
+    for file in extra {
+        list.push(mut names, clone(file))
+    }
+    let mut hash = sha256.start()
+    for i in 0u64 .. list.len(names) {
+        let chunk = binary(dest, "\(root)/\(names[i])")
+        if i > 0 {
+            sha256.add_byte(mut hash, 0)
+        }
+        sha256.add(mut hash, chunk, 0, list.len(chunk))
+    }
+    let key = cut(hex(sha256.finish(hash)), 0, 12)
+    version_import(dest, "\(root)/\(sdk)index.js", "./codec.js", key)
+    version_import(dest, "\(root)/\(worker)", "./\(sdk)index.js", key)
+    take key
+}

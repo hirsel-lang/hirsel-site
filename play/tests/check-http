@@ -1,0 +1,42 @@
+#!/bin/sh
+# Linux. OpenBSD nc binds the source IP of each client (Hirsel TCP has no bind-before-connect).
+set -eu
+here=$(dirname "$0")
+compiler=$(command -v hirsel || :)
+binary=
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --hirsel) compiler=$(realpath "$2"); shift 2 ;;
+        --binary) binary=$(realpath "$2"); shift 2 ;;
+        *) echo "usage: check-http [--hirsel PATH] [--binary LOCAL_BUILD]" >&2; exit 2 ;;
+    esac
+done
+compiler=$(realpath "${compiler:?hirsel must be on PATH or supplied with --hirsel}")
+cd "$here/../.."
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+if [ -z "$binary" ]; then
+    binary=$work/hirsel-play
+    PLAY_LOCAL=1 play/build.sh "$compiler" "$binary"
+fi
+nc=$(realpath "$(command -v nc.openbsd)")
+quote_path() { printf "%s" "$1" | sed 's/[\\"]/\\&/g'; }
+cp -R play/tests/http "$work/src"
+cp play/tests/contract.hirsel "$work/src/"
+# Pin the two executable images for this invocation. The test supplies the Docker ENTRYPOINT.
+cat > "$work/exec.hcfg" <<POLICY
+exec_v1.Policy(profiles: [
+    ("play", Profile(image: "$(quote_path "$binary")", sha256: "$(sha256sum < "$binary" | cut -d' ' -f1)",
+        argv0: "hirsel-play", args: [[Rest]], dirs: [("work", "$(quote_path "$work")")],
+        env: [("HIRSEL_LAUNCH_COMPILER", Fixed("$(quote_path "$compiler")")), ("TMPDIR", Fixed("$(quote_path "$work")")),
+              ("XDG_CACHE_HOME", Fixed("$(quote_path "$work")/cache")), ("XDG_CONFIG_HOME", Fixed("$(quote_path "$work")/config")),
+              ("XDG_DATA_HOME", Fixed("$(quote_path "$work")/data")), ("XDG_STATE_HOME", Fixed("$(quote_path "$work")/state"))])),
+    ("nc", Profile(image: "$(quote_path "$nc")", sha256: "$(sha256sum < "$nc" | cut -d' ' -f1)",
+        argv0: "nc", args: [[Lit("-n"), Lit("-w"), Lit("9"), Lit("-s"), Any, Lit("127.0.0.1"), Lit("8080")]],
+        dirs: [("work", "$(quote_path "$work")")], env: [])),
+])
+POLICY
+"$compiler" build "$work/src" --offline -o "$work/check" \
+    --grant ReadOnlyDir=. --grant ReadOnlyDir=/proc --grant Clock --grant Stdout --grant Stderr --grant Tasks \
+    --grant "Exec=$work/exec.hcfg play,nc"
+sh -c 'exec "$1" "$2" "$$"' check-http "$work/check" "--hirsel-exec=$work/exec.hcfg play,nc"

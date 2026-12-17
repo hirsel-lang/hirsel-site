@@ -580,7 +580,7 @@
       }
     ],
     "dos": [
-      "**Do** take every colour and size from `tools/site_theme.py` tokens (`--fs-*`, palette, channels).",
+      "**Do** take every colour and size from `site/site.css` tokens (`--fs-*`, palette, channels).",
       "**Do** give every claim on a figure a numbered caption with its source and date.",
       "**Do** keep tints on channel tokens so both themes stay correct.",
       "**Do** keep red text on a tint at 4.5:1 or better. On paper or code beds, use the solid vermilion chip instead of a tint."

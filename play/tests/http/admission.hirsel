@@ -1,0 +1,115 @@
+pub fn refusal(reply: wire.Reply, status: u16, code: String, origin: Option[String], preflight: bool) {
+    if reply.status != status { fail("expected \(status) \(code), got \(reply.status) \(reply.body)") }
+    region r {
+        let doc = result.unwrap(std.json.parse(r, reply.body))
+        contract.exact_object(doc, 2)
+        let False = contract.field(doc, "/ok") else { fail("expected a refusal") }
+        assert(contract.text(doc, "/error") == code)
+    }
+    assert(wire.header(reply, "Cache-Control") == Some("no-store"))
+    assert(wire.header(reply, "X-Content-Type-Options") == Some("nosniff"))
+    assert(wire.header(reply, "Access-Control-Allow-Origin") == origin)
+    let expose: Option[String] = if preflight || origin == None { None } else { Some("Retry-After") }
+    assert(wire.header(reply, "Access-Control-Expose-Headers") == expose)
+}
+
+pub fn busy(reply: wire.Reply) {
+    refusal(reply, 503, "busy", Some(wire.ORIGIN), false)
+}
+
+fn options(client: wire.Client, origin: String, headers: String) -> wire.Reply waits {
+    wire.request(client, 1, "OPTIONS /eval HTTP/1.1\r\nHost: localhost\r\nOrigin: \(origin)\r\nAccess-Control-Request-Method: POST\r\nAccess-Control-Request-Headers: \(headers)\r\n\r\n")
+}
+
+fn cors(client: wire.Client) waits {
+    let allowed = options(client, wire.ORIGIN, "content-type")
+    assert(allowed.status == 204 && string.is_empty(allowed.body))
+    assert(wire.header(allowed, "Access-Control-Allow-Origin") == Some(wire.ORIGIN))
+    assert(wire.header(allowed, "Access-Control-Expose-Headers") == None)
+    assert(wire.header(allowed, "Access-Control-Max-Age") == Some("600"))
+    let vary = option.unwrap(wire.header(allowed, "Vary"))
+    let mut at = 0u64
+    let mut names: List[String] = list.new()
+    while let Some((name, next)) = std.string.next_split(vary, at, ", ") {
+        at = next
+        if !std.list.contains(names, name) { list.push(mut names, string.from(name)) }
+    }
+    assert(list.len(names) == 3 && std.list.contains(names, "Origin"))
+    assert(std.list.contains(names, "Access-Control-Request-Method") && std.list.contains(names, "Access-Control-Request-Headers"))
+    assert(options(client, "http://127.0.0.1:8000", "content-type").status == 204)
+    refusal(options(client, "https://hirsel.ai.evil.invalid", "content-type"), 403, "origin_denied", None, true)
+    refusal(options(client, wire.ORIGIN, "Content-Type, X-Test"), 403, "preflight_denied", Some(wire.ORIGIN), true)
+}
+
+fn denied(client: wire.Client, peer: u64, body: String, extra: String, chunked: bool, status: u16, code: String) waits {
+    refusal(wire.request(client, peer, wire.post(body, extra, chunked)), status, code, Some(wire.ORIGIN), false)
+}
+
+fn repeated(n: u64) -> String {
+    let mut s = string.new()
+    std.string.push_repeat(mut s, "x", n)
+    s
+}
+
+fn bodies(client: wire.Client, solution: String) waits {
+    denied(client, 30, "{", "", false, 400, "bad_json")
+    denied(client, 30, "{\"chapter\":1,\"code\":\"x\",\"c\\u006fde\":\"y\"}", "", false, 400, "bad_json")
+    denied(client, 30, "{\"chapter\":1.0,\"code\":\"x\"}", "", false, 422, "invalid_chapter")
+    denied(client, 31, "{\"chapter\":1,\"code\":\"\"}", "", false, 422, "invalid_source")
+    denied(client, 1, "x", "Content-Encoding: gzip\r\n", false, 415, "unsupported_media")
+    denied(client, 1, repeated(16385), "", false, 413, "body_too_large")
+    let chunk = repeated(8192)
+    denied(client, 31, "2000\r\n\(chunk)\r\n2000\r\n\(chunk)\r\n1\r\nx\r\n0\r\n\r\n", "", true, 413, "body_too_large")
+    let payload = contract.payload(1, solution)
+    let n = string.byte_len(payload)
+    let size = n - 5
+    let body = "5\r\n\(string.slice(payload, 0, 5))\r\n\(size:x)\r\n\(string.slice(payload, 5, n))\r\n0\r\n\r\n"
+    let chunked = wire.request(client, 31, wire.post(body, "", true))
+    let wrong = wire.evaluate(client, 32, 1, "pub fn solve(n: u64) -> u64 { 0 }")
+    // The euro sign straddles the 1024-byte diagnostic cap and must be dropped whole.
+    let kept = "\"\\\n\t\(repeated(1018))"
+    let mut message = string.new()
+    std.json.push_quoted(mut message, "\(kept)€tail")
+    let failed = wire.evaluate(client, 34, 1, "pub fn solve(n: u64) -> u64 { fail(\(message)) }")
+    region r {
+        let decoded = result.unwrap(std.json.parse(r, chunked.body))
+        contract.passed(decoded)
+        let answer = result.unwrap(std.json.parse(r, wrong.body))
+        assert(contract.text(answer, "/stage") == "run" && contract.text(answer, "/output") == "0")
+        assert(contract.text(answer, "/diagnostics/0/code") == "TOUR_EXPECTED")
+        let failure = result.unwrap(std.json.parse(r, failed.body))
+        assert(contract.text(failure, "/stage") == "run")
+        assert(contract.text(failure, "/diagnostics/0/message") == kept)
+    }
+}
+
+fn headers(client: wire.Client) waits {
+    let put = wire.request(client, 1, "PUT /eval HTTP/1.1\r\nHost: localhost\r\nOrigin: \(wire.ORIGIN)\r\nContent-Length: 0\r\n\r\n")
+    assert(wire.header(put, "Allow") == Some("POST, OPTIONS"))
+    assert(wire.request(client, 1, "GET /other HTTP/1.1\r\nHost: localhost\r\n\r\n").status == 404)
+    let mut many = string.from("GET /health HTTP/1.1\r\nHost: localhost\r\n")
+    for i in 0u64 .. 32 { string.push(mut many, "X-Test-\(i): x\r\n") }
+    assert(wire.request(client, 1, "\(many)\r\n").status == 431)
+    assert(wire.request(client, 1, "GET /health HTTP/1.1\r\nHost: localhost\r\nX-Test: \(repeated(8192))\r\n\r\n").status == 431)
+    for i in 1u64 .. 5 {
+        denied(client, 33, "{", "Fly-Client-IP: 192.0.2.\(i)\r\n", false, 400, "bad_json")
+    }
+    let limited = wire.request(client, 33, wire.post("{", "Fly-Client-IP: 192.0.2.99\r\n", false))
+    refusal(limited, 429, "rate_limited", Some(wire.ORIGIN), false)
+    let retry = result.unwrap(std.int.parse_uint(option.unwrap(wire.header(limited, "Retry-After")), 10))
+    assert(retry >= 1 && retry <= 5)
+}
+
+pub fn check(client: wire.Client, course: std.json.Json, solution: String) waits {
+    let health = wire.request(client, 1, wire.HEALTH)
+    assert(health.status == 200 && wire.header(health, "Access-Control-Expose-Headers") == None)
+    contract.health(health.body, course)
+    cors(client)
+    bodies(client, solution)
+    headers(client)
+    let pending = wire.start(client, 1, "POST /eval HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: 4\r\n\r\n{")
+    let start = host.mono_ns(client.clock)
+    let reply = wire.finish(take pending)
+    let elapsed = host.mono_ns(client.clock) - start
+    assert(reply.status == 408 && elapsed >= 1500000000 && elapsed <= 2800000000)
+}

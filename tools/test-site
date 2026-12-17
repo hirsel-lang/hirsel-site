@@ -1,0 +1,18 @@
+#!/bin/sh
+# A refused listing, a failed process and a partial or cached run all block deployment.
+set -eu
+hirsel=${HIRSEL:-hirsel}
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+"$hirsel" fetch . --locked
+"$hirsel" test tools/receipts --locked --offline --rerun -j 2
+"$hirsel" build tools/receipts --locked --offline -o "$work/check"
+list_status=0
+run_status=0
+"$hirsel" test . --locked --list --json > "$work/list.json" || list_status=$?
+"$hirsel" test . --locked --rerun -j 2 --json > "$work/run.json" || run_status=$?
+if ! (cd "$work" && ./check) || [ "$list_status" != 0 ] || [ "$run_status" != 0 ]; then
+    printf 'Test listing exited %s, test run exited %s\n' "$list_status" "$run_status" >&2
+    cat "$work/list.json" "$work/run.json" >&2
+    exit 1
+fi

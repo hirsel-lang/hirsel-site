@@ -1,0 +1,1916 @@
+[
+  {
+    "surface": "home",
+    "key": "handler",
+    "questions": [
+      {
+        "question": "What can `compute` reach besides the value it is passed?",
+        "options": [
+          {
+            "text": "The Place's Store, through Runner.",
+            "why": "It takes no Store handle, so it holds none."
+          },
+          {
+            "text": "Nothing: it takes no capability parameter.",
+            "why": "Outside effects arrive only through capability arguments, and this function has none."
+          },
+          {
+            "text": "The clock, to time itself.",
+            "why": "Reading a clock needs a `Clock` argument."
+          }
+        ],
+        "correct": 1,
+        "id": "home-handler-bb861d5d"
+      }
+    ]
+  },
+  {
+    "surface": "home",
+    "key": "places",
+    "questions": [
+      {
+        "question": "The entry is registered with `65536` bytes and `1000` steps. A call needs more steps. What does the caller get?",
+        "options": [
+          {
+            "text": "A typed fault for that call.",
+            "why": "A compute call runs under its registered bounds and returns its answer or a typed fault."
+          },
+          {
+            "text": "Nothing: the Place exits.",
+            "why": "The bounds isolate one call; they do not stop the Place."
+          },
+          {
+            "text": "The answer, late: limits only warn.",
+            "why": "The bounds are enforced on every call."
+          }
+        ],
+        "correct": 0,
+        "id": "home-places-5ef9d1e0"
+      }
+    ]
+  },
+  {
+    "surface": "home",
+    "key": "store",
+    "questions": [
+      {
+        "question": "A Tiered table grows larger than RAM. What does your code see?",
+        "options": [
+          {
+            "text": "`Capacity` on the next write.",
+            "why": "Sealed pages move to packs, and RAM keeps a bounded cache."
+          },
+          {
+            "text": "`None` for rows that were evicted.",
+            "why": "An evicted page is read back from its pack."
+          },
+          {
+            "text": "Nothing different.",
+            "why": "Eviction is never visible to the program."
+          }
+        ],
+        "correct": 2,
+        "id": "home-store-b99ab887"
+      }
+    ]
+  },
+  {
+    "surface": "home",
+    "key": "reactive",
+    "questions": [
+      {
+        "question": "A commit changes a row a subscriber was sent, but no key its query read. What does Runner send?",
+        "options": [
+          {
+            "text": "The changed rows only.",
+            "why": "A change inside the cover alone sends those rows and does not rerun the query."
+          },
+          {
+            "text": "The whole result, after rerunning the query.",
+            "why": "A rerun happens only when a key the query read changes."
+          },
+          {
+            "text": "Nothing until the client asks again.",
+            "why": "Subscribers are sent changes; they do not poll."
+          }
+        ],
+        "correct": 0,
+        "id": "home-reactive-726837fe"
+      }
+    ]
+  },
+  {
+    "surface": "home",
+    "key": "durable",
+    "questions": [
+      {
+        "question": "Power fails after a commit is durable but before its reply leaves. After reopen, is the commit there?",
+        "options": [
+          {
+            "text": "No: a commit with no reply rolls back.",
+            "why": "Durability decides survival, and the reply only reports it."
+          },
+          {
+            "text": "Yes.",
+            "why": "Every durable commit is in the recovered history, whether or not its reply was sent."
+          },
+          {
+            "text": "Only if the client retries.",
+            "why": "Recovery does not depend on the client."
+          }
+        ],
+        "correct": 1,
+        "id": "home-durable-78758a2e"
+      }
+    ]
+  },
+  {
+    "surface": "home",
+    "key": "packing",
+    "questions": [
+      {
+        "question": "Two customers' Places must run on one machine. What does the packing rule require?",
+        "options": [
+          {
+            "text": "One pool, with a byte limit for each.",
+            "why": "Limits bound memory, and a pool still shares side channels."
+          },
+          {
+            "text": "One pool, with code digests checked on each call.",
+            "why": "A digest is identity, never authority."
+          },
+          {
+            "text": "Separate OS processes.",
+            "why": "A pack pool has one owner, and that is the supported security boundary."
+          }
+        ],
+        "correct": 2,
+        "id": "home-packing-29a155f0"
+      }
+    ]
+  },
+  {
+    "surface": "home",
+    "key": "fleet",
+    "questions": [
+      {
+        "question": "The Fleet control plane becomes unreachable. What do Places that are already placed do?",
+        "options": [
+          {
+            "text": "Stop until it returns.",
+            "why": "Only new cross-host grants need the control plane."
+          },
+          {
+            "text": "Keep serving under their durable tenure.",
+            "why": "A holder serves from its own durable record of the head it holds."
+          },
+          {
+            "text": "Elect a controller among themselves.",
+            "why": "Fleet has no gossip mesh."
+          }
+        ],
+        "correct": 1,
+        "id": "home-fleet-23be6f58"
+      }
+    ]
+  },
+  {
+    "surface": "home",
+    "key": "simulation",
+    "questions": [
+      {
+        "question": "A simulated test fails on seed 41. What does running seed 41 again give?",
+        "options": [
+          {
+            "text": "The same failure, step for step.",
+            "why": "Virtual capabilities take every outside input from the seed, so one build repeats exactly."
+          },
+          {
+            "text": "A different schedule each time.",
+            "why": "The schedule is drawn from the seed and nothing else."
+          },
+          {
+            "text": "Roughly the same failure, timing permitting.",
+            "why": "Time is virtual too, so timing cannot differ."
+          }
+        ],
+        "correct": 0,
+        "id": "home-simulation-88956f48"
+      }
+    ]
+  },
+  {
+    "surface": "home",
+    "key": "packages",
+    "questions": [
+      {
+        "question": "A dependency's bytes match the lock, but its code opens a socket and its row has `authority: []`. What happens?",
+        "options": [
+          {
+            "text": "It builds: matching bytes are enough.",
+            "why": "The root proves which bytes they are, and the ceiling limits what they reach."
+          },
+          {
+            "text": "It builds, and the connect fails at run time.",
+            "why": "The reach is found when the workspace is checked."
+          },
+          {
+            "text": "Checking refuses it.",
+            "why": "An empty ceiling allows no capability kind, and `check` and `audit` both refuse."
+          }
+        ],
+        "correct": 2,
+        "id": "home-packages-a2697070"
+      }
+    ]
+  },
+  {
+    "surface": "home",
+    "key": "safe",
+    "questions": [
+      {
+        "question": "In `keep`, why is the final `name` refused?",
+        "options": [
+          {
+            "text": "`name` was moved into `kept`.",
+            "why": "After `let kept = name` the value has one owner, `kept`, and `name` is no longer available."
+          },
+          {
+            "text": "A `take` parameter cannot be returned.",
+            "why": "Returning `kept` would be accepted."
+          },
+          {
+            "text": "`String` values cannot leave a function.",
+            "why": "An owned `String` moves out freely."
+          }
+        ],
+        "correct": 0,
+        "id": "home-safe-63a93679"
+      }
+    ]
+  },
+  {
+    "surface": "home",
+    "key": "parallel",
+    "questions": [
+      {
+        "question": "`Job` is declared `send` and holds an `Rc[String]`. What does the checker do?",
+        "options": [
+          {
+            "text": "Accepts it and copies the string at spawn.",
+            "why": "Nothing is copied implicitly to make a type sendable."
+          },
+          {
+            "text": "Accepts it; a race would be caught at run time.",
+            "why": "Data races are ruled out before the program runs."
+          },
+          {
+            "text": "Refuses the type.",
+            "why": "`Rc` is never `send`, so a `send` type cannot contain one."
+          }
+        ],
+        "correct": 2,
+        "id": "home-parallel-3f479dd6"
+      }
+    ]
+  },
+  {
+    "surface": "home",
+    "key": "memory",
+    "questions": [
+      {
+        "question": "Suppose the `region` block returned `t` instead of `text.len(t)`. What happens?",
+        "options": [
+          {
+            "text": "`t` is copied out to the heap.",
+            "why": "Nothing leaves a region by implicit copy."
+          },
+          {
+            "text": "It is refused.",
+            "why": "Region data cannot outlive its region, which is freed when the block ends."
+          },
+          {
+            "text": "It works until the region's memory is reused.",
+            "why": "That would be use after free, which an accepted program cannot have."
+          }
+        ],
+        "correct": 1,
+        "id": "home-memory-52729e7c"
+      }
+    ]
+  },
+  {
+    "surface": "home",
+    "key": "bounded",
+    "questions": [
+      {
+        "question": "Inside `bound bytes 64`, code asks for a 100-byte list. What happens?",
+        "options": [
+          {
+            "text": "The scope evaluates to `Error(Capacity)`.",
+            "why": "The scope returns `Error` only when its own 64 bytes cannot be reserved."
+          },
+          {
+            "text": "A `Capacity` failure that `isolate` or the joiner catches.",
+            "why": "The body ran out, and the scope does not catch that."
+          },
+          {
+            "text": "The run stops with exit 102.",
+            "why": "`Capacity` is a failure, and a run stop is a different thing."
+          },
+          {
+            "text": "The list is capped at 64 bytes.",
+            "why": "An allocation is admitted whole or refused."
+          }
+        ],
+        "correct": 1,
+        "id": "home-bounded-a1a148d1"
+      }
+    ]
+  },
+  {
+    "surface": "home",
+    "key": "deterministic",
+    "questions": [
+      {
+        "question": "Which run falls outside the same-build determinism guarantee?",
+        "options": [
+          {
+            "text": "One that runs out of memory.",
+            "why": "Where a run runs out of memory is part of what repeats."
+          },
+          {
+            "text": "One that spawns tasks.",
+            "why": "Task scheduling is inside the guarantee."
+          },
+          {
+            "text": "One that calls native Foreign code.",
+            "why": "Native code is trusted and unchecked, so the rule excludes it."
+          }
+        ],
+        "correct": 2,
+        "id": "home-deterministic-19ee1a88"
+      }
+    ]
+  },
+  {
+    "surface": "home",
+    "key": "authority",
+    "questions": [
+      {
+        "question": "`main` takes a `Clock`, and the run is started without granting one. What happens?",
+        "options": [
+          {
+            "text": "It starts, and clock reads return zero.",
+            "why": "There is no stand-in capability."
+          },
+          {
+            "text": "It starts, and the first clock read fails.",
+            "why": "The check happens before any program code runs."
+          },
+          {
+            "text": "It does not start: exit 103, naming `Clock`.",
+            "why": "A run prints one line per parameter not granted and exits."
+          }
+        ],
+        "correct": 2,
+        "id": "home-authority-d2153c18"
+      }
+    ]
+  },
+  {
+    "surface": "home",
+    "key": "local",
+    "questions": [
+      {
+        "question": "You edit only a comment inside a function. What happens to its revision?",
+        "options": [
+          {
+            "text": "It changes, and so do its callers' revisions.",
+            "why": "A revision names checked code, and comments are not in it."
+          },
+          {
+            "text": "Nothing.",
+            "why": "Comments, layout and local names leave the revision equal."
+          },
+          {
+            "text": "It changes, but callers' revisions stay.",
+            "why": "Neither changes."
+          }
+        ],
+        "correct": 1,
+        "id": "home-local-42ff772f"
+      }
+    ]
+  },
+  {
+    "surface": "home",
+    "key": "fast",
+    "questions": [
+      {
+        "question": "You change the body of `twice` but not its signature. Which bodies does `hirsel check` recheck?",
+        "options": [
+          {
+            "text": "`twice` and every function that calls it.",
+            "why": "A caller's check reads the signature of `twice`, which did not change."
+          },
+          {
+            "text": "Only `twice`.",
+            "why": "Checking a body reads that body and the signatures it names."
+          },
+          {
+            "text": "Every body in the package.",
+            "why": "Unchanged checks are reused."
+          }
+        ],
+        "correct": 1,
+        "id": "home-fast-9bc9b9fa"
+      }
+    ]
+  },
+  {
+    "surface": "docs",
+    "key": "language",
+    "questions": [
+      {
+        "question": "`read` returns `Result[u64, ReadError]` and calls `half`, which returns `Result[u64, ParseError]`. Which operator propagates the error?",
+        "options": [
+          {
+            "text": "`?`, which converts between error types.",
+            "why": "`?` returns the error unchanged, so the types must match exactly."
+          },
+          {
+            "text": "`?=> Parse`.",
+            "why": "`?=>` converts the error on the way out, here by wrapping it in a variant."
+          },
+          {
+            "text": "Neither; a `match` is required.",
+            "why": "A `match` works, and `?=>` does the same in one step."
+          }
+        ],
+        "correct": 1,
+        "id": "docs-language-821cfaf3"
+      },
+      {
+        "question": "A function calls `stdout.write`, which `waits`. What must the function's own signature say?",
+        "options": [
+          {
+            "text": "`waits`.",
+            "why": "A function is `waits` exactly when it calls something that is."
+          },
+          {
+            "text": "Nothing: the compiler infers it.",
+            "why": "It is written in the signature, where callers read it."
+          },
+          {
+            "text": "`waits` is optional, and safer to add everywhere.",
+            "why": "A needless `waits` is refused."
+          }
+        ],
+        "correct": 0,
+        "id": "docs-language-00198eb1"
+      }
+    ]
+  },
+  {
+    "surface": "docs",
+    "key": "cookbook",
+    "questions": [
+      {
+        "question": "`isolate` runs `bound bytes 8 { string.from(input) }` on an 18-byte input. What does `isolate` return?",
+        "options": [
+          {
+            "text": "`Ok(Ok(Error(c)))`: the bound scope refused.",
+            "why": "The scope returns `Error` only if its own 8 bytes cannot be reserved."
+          },
+          {
+            "text": "`Error(capacity)`: the body never ran.",
+            "why": "That shape means `isolate` itself could not start."
+          },
+          {
+            "text": "`Ok(Error(causes))`.",
+            "why": "The body failed with `Capacity`, and `isolate` delivers a failure as a value."
+          }
+        ],
+        "correct": 2,
+        "id": "docs-cookbook-6f831782"
+      }
+    ]
+  },
+  {
+    "surface": "docs",
+    "key": "recording",
+    "questions": [
+      {
+        "question": "What does `hirsel tape replay` need from the host?",
+        "options": [
+          {
+            "text": "The grants the recorded run had.",
+            "why": "Replay accepts no grants."
+          },
+          {
+            "text": "Network access to the original services.",
+            "why": "Their answers are on the tape."
+          },
+          {
+            "text": "Nothing: every outside answer comes from the tape.",
+            "why": "Replay runs against the recording with no host provider."
+          }
+        ],
+        "correct": 2,
+        "id": "docs-recording-95aa31c3"
+      }
+    ]
+  },
+  {
+    "surface": "docs",
+    "key": "packages",
+    "questions": [
+      {
+        "question": "Your pinned `json 1.4.0` is retired, and the only fix, `1.4.1`, is two hours old. What does a plain `hirsel update` do?",
+        "options": [
+          {
+            "text": "Takes `1.4.1` at once: fixes skip the wait.",
+            "why": "Only a fully specified version bypasses the minimum age."
+          },
+          {
+            "text": "Fails before any write and prints the exact upgrade command.",
+            "why": "You take the young release by naming it: `hirsel update json@1.4.1`."
+          },
+          {
+            "text": "Keeps `1.4.0` and reports nothing.",
+            "why": "A retired pin with no eligible replacement makes the update fail."
+          }
+        ],
+        "correct": 1,
+        "id": "docs-packages-19a207bd"
+      }
+    ]
+  },
+  {
+    "surface": "std",
+    "key": "std",
+    "questions": [
+      {
+        "question": "`char` is marked `Extends: yes`. How is its `is_letter` operation called?",
+        "options": [
+          {
+            "text": "`std.char.is_letter(c)`.",
+            "why": "A module that extends core is written without the `std.` prefix."
+          },
+          {
+            "text": "`c.is_letter()`.",
+            "why": "Hirsel has no methods."
+          },
+          {
+            "text": "`char.is_letter(c)`.",
+            "why": "`char` extends core, so its members are written bare."
+          }
+        ],
+        "correct": 2,
+        "id": "std-std-5efe477a"
+      }
+    ]
+  },
+  {
+    "surface": "spec-index",
+    "key": "spec-index",
+    "questions": [
+      {
+        "question": "Two engines compile the same accepted program. May they disagree about what it means?",
+        "options": [
+          {
+            "text": "Yes, at higher optimization levels.",
+            "why": "No optimizer changes meaning."
+          },
+          {
+            "text": "Only where behavior is undefined.",
+            "why": "An accepted program has no undefined behavior."
+          },
+          {
+            "text": "No.",
+            "why": "No flag, build mode, optimizer or engine changes what a program means."
+          }
+        ],
+        "correct": 2,
+        "id": "spec-index-spec-index-4229e5ba"
+      },
+      {
+        "question": "An example in the spec carries the comment `// refused: OWN-5`. What does it tell you?",
+        "options": [
+          {
+            "text": "The one rule that program breaks.",
+            "why": "Each refusal names exactly one rule and one site."
+          },
+          {
+            "text": "A warning you may suppress.",
+            "why": "A refused program is not accepted at all."
+          },
+          {
+            "text": "One of several rules, picked arbitrarily.",
+            "why": "Every refusal names a single rule."
+          }
+        ],
+        "correct": 0,
+        "id": "spec-index-spec-index-ace8cf23"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "budgets",
+    "questions": [
+      {
+        "question": "`bound steps 1000` wraps a loop that needs 5,000 iterations. What does the scope evaluate to?",
+        "options": [
+          {
+            "text": "A failure only `isolate` can catch.",
+            "why": "`isolate` does not catch `OutOfTime` while that bound is current."
+          },
+          {
+            "text": "`Error(OutOfTime)`.",
+            "why": "The scope whose bound ran out catches it and returns it as a value."
+          },
+          {
+            "text": "A run stop.",
+            "why": "Running out of steps ends the scope, not the run."
+          }
+        ],
+        "correct": 1,
+        "id": "spec-budgets-6ffe766d"
+      },
+      {
+        "question": "Does a deep call stack count against `bound bytes`?",
+        "options": [
+          {
+            "text": "Yes, each frame is charged.",
+            "why": "Charges cover allocations."
+          },
+          {
+            "text": "No.",
+            "why": "Charges exclude the call stack and host memory behind provider operations."
+          },
+          {
+            "text": "Only frames entered inside the scope.",
+            "why": "No frame is charged."
+          }
+        ],
+        "correct": 1,
+        "id": "spec-budgets-724d9456"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "capabilities",
+    "questions": [
+      {
+        "question": "Code writes `Dir(fd: 3)` to make its own directory capability. What happens?",
+        "options": [
+          {
+            "text": "Accepted; the first open fails.",
+            "why": "The program never gets that far."
+          },
+          {
+            "text": "Refused.",
+            "why": "`Dir` is opaque, so only an entry grant or a provider can make one."
+          },
+          {
+            "text": "Accepted in tests only.",
+            "why": "Tests follow the same rule."
+          }
+        ],
+        "correct": 1,
+        "id": "spec-capabilities-b147fabd"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "CLIENT-SPEC",
+    "questions": [
+      {
+        "question": "A pulled unit's final event is malformed. How much of the unit becomes visible?",
+        "options": [
+          {
+            "text": "Everything before the bad event.",
+            "why": "A unit is never partly published."
+          },
+          {
+            "text": "Everything; the bad event is skipped.",
+            "why": "A malformed part rejects the unit."
+          },
+          {
+            "text": "None of it.",
+            "why": "The whole unit is validated before any of it is made visible."
+          }
+        ],
+        "correct": 2,
+        "id": "spec-CLIENT-SPEC-5f2d3748"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "cli",
+    "questions": [
+      {
+        "question": "`hirsel check --json` reports `checked_definitions: 40` and `rechecked: 0`. What happened?",
+        "options": [
+          {
+            "text": "Nothing was checked, so errors may remain.",
+            "why": "40 definitions were checked, from cache."
+          },
+          {
+            "text": "All 40 checks were reused.",
+            "why": "`rechecked` counts only the bodies recomputed on this request."
+          },
+          {
+            "text": "The package has no bodies.",
+            "why": "`checked_definitions` counts them, cached or not."
+          }
+        ],
+        "correct": 1,
+        "id": "spec-cli-e2a09ae0"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "compute",
+    "questions": [
+      {
+        "question": "A compute role is compromised. Can it move a Place to another host?",
+        "options": [
+          {
+            "text": "Yes, with a valid worker credit.",
+            "why": "No compute credential carries Place authority."
+          },
+          {
+            "text": "Only Places on its own host.",
+            "why": "It holds no claim authority for any Place."
+          },
+          {
+            "text": "No.",
+            "why": "Compute roles hold no `fleet@1` write credential and no Place claim authority."
+          }
+        ],
+        "correct": 2,
+        "id": "spec-compute-51ab84d0"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "core-crypto",
+    "questions": [
+      {
+        "question": "`ed25519.verify` is given a signature of the wrong length. What does it do?",
+        "options": [
+          {
+            "text": "Returns `false`.",
+            "why": "Every malformed input gives `false`, and no input makes the call fail."
+          },
+          {
+            "text": "Fails with `Bounds`.",
+            "why": "Verification never fails; it answers."
+          },
+          {
+            "text": "Returns an error naming the bad field.",
+            "why": "The answer does not say which check failed."
+          }
+        ],
+        "correct": 0,
+        "id": "spec-core-crypto-6085b043"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "core",
+    "questions": [
+      {
+        "question": "A core function has a header and no body. Where is its contract?",
+        "options": [
+          {
+            "text": "In its header and this chapter.",
+            "why": "The implementation provides it, and nothing is inferred from a body."
+          },
+          {
+            "text": "In the runtime's source code.",
+            "why": "The contract is the header and the spec page."
+          },
+          {
+            "text": "It has none until std wraps it.",
+            "why": "It is an ordinary declaration with a provided body."
+          }
+        ],
+        "correct": 0,
+        "id": "spec-core-cb6feccd"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "diagnostics",
+    "questions": [
+      {
+        "question": "A value is moved, then used. Where is the refusal's primary site?",
+        "options": [
+          {
+            "text": "At the move.",
+            "why": "The move appears as a secondary site."
+          },
+          {
+            "text": "At the later use.",
+            "why": "The primary site is the construct the rule is about, here the moved use."
+          },
+          {
+            "text": "At the function header.",
+            "why": "The site is the offending expression."
+          }
+        ],
+        "correct": 1,
+        "id": "spec-diagnostics-bd574717"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "dtls",
+    "questions": [
+      {
+        "question": "`poll` has a datagram queued, but the output buffer lacks room for it. What happens?",
+        "options": [
+          {
+            "text": "The datagram is dropped and counted.",
+            "why": "Discards are for bad input, not for a full output buffer."
+          },
+          {
+            "text": "A truncated datagram is sent.",
+            "why": "A datagram is issued whole."
+          },
+          {
+            "text": "`Capacity` is returned and the datagram stays queued.",
+            "why": "Nothing is issued until there is room."
+          }
+        ],
+        "correct": 2,
+        "id": "spec-dtls-dff709b4"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "embed",
+    "questions": [
+      {
+        "question": "An iOS build's code reaches `Exec`. When is it refused?",
+        "options": [
+          {
+            "text": "At build.",
+            "why": "iOS has no `Exec` provider, and a program that reaches one is refused for that target."
+          },
+          {
+            "text": "At the first spawn, as an error value.",
+            "why": "The program is never built."
+          },
+          {
+            "text": "Never; the call does nothing.",
+            "why": "No capability is silently stubbed."
+          }
+        ],
+        "correct": 0,
+        "id": "spec-embed-d3d19ffd"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "exec",
+    "questions": [
+      {
+        "question": "A `Proc` is dropped while its child still runs. What happens to the child?",
+        "options": [
+          {
+            "text": "It keeps running, detached.",
+            "why": "No child outlives its handle unreaped."
+          },
+          {
+            "text": "The drop waits for it to exit.",
+            "why": "The finalizer never waits."
+          },
+          {
+            "text": "It is killed, and the run's supervisor reaps it.",
+            "why": "The drop sends SIGKILL through the pidfd."
+          }
+        ],
+        "correct": 2,
+        "id": "spec-exec-b6a36ea3"
+      },
+      {
+        "question": "What confines a child process started through `Exec`?",
+        "options": [
+          {
+            "text": "The parent's capability grants.",
+            "why": "Grants bind Hirsel code, and the child is native."
+          },
+          {
+            "text": "Nothing.",
+            "why": "A child is not contained; it can do what its OS user can."
+          },
+          {
+            "text": "The parent's byte limit.",
+            "why": "Byte limits count the program's own allocations."
+          }
+        ],
+        "correct": 1,
+        "id": "spec-exec-c7a4168a"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "failure",
+    "questions": [
+      {
+        "question": "Which of these ends without running cleanup?",
+        "options": [
+          {
+            "text": "An `Error(e)` returned with `?`.",
+            "why": "That is an ordinary return, and owners are cleaned."
+          },
+          {
+            "text": "A failure caught by `isolate`.",
+            "why": "A failure runs cleanup before it is observed."
+          },
+          {
+            "text": "A run stop.",
+            "why": "A run stop ends the whole run without cleanup."
+          }
+        ],
+        "correct": 2,
+        "id": "spec-failure-6d091a0c"
+      },
+      {
+        "question": "A closure pushes two items onto a caller's list, then fails inside `isolate`. What does the list hold?",
+        "options": [
+          {
+            "text": "Both items.",
+            "why": "`isolate` catches the failure without undoing earlier mutations."
+          },
+          {
+            "text": "Nothing: the list is rolled back.",
+            "why": "`isolate` is a catch, not a transaction."
+          },
+          {
+            "text": "One item, depending on timing.",
+            "why": "The outcome is the same on every run."
+          }
+        ],
+        "correct": 0,
+        "id": "spec-failure-fbc7867a"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "fleet",
+    "questions": [
+      {
+        "question": "A durable Place moves between hosts whose clocks disagree badly. Can both hosts serve it at once?",
+        "options": [
+          {
+            "text": "Yes, until a lease expires.",
+            "why": "Durable Places do not use leases for safety."
+          },
+          {
+            "text": "No.",
+            "why": "For a durable Place the clock is never part of the safety argument."
+          },
+          {
+            "text": "Yes, if drift exceeds the configured bound.",
+            "why": "That bound matters only for ephemeral workloads."
+          }
+        ],
+        "correct": 1,
+        "id": "spec-fleet-efe644ae"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "foreign",
+    "questions": [
+      {
+        "question": "A run is granted `Foreign[I]`. How much authority does the native archive behind `I` get?",
+        "options": [
+          {
+            "text": "Only the capabilities passed in each call.",
+            "why": "Native code is not confined to its arguments."
+          },
+          {
+            "text": "The process's whole authority.",
+            "why": "Hirsel trusts audited native code and does not contain it."
+          },
+          {
+            "text": "None beyond its arguments.",
+            "why": "That describes a contained module."
+          }
+        ],
+        "correct": 1,
+        "id": "spec-foreign-f003672a"
+      },
+      {
+        "question": "Which foreign module keeps determinism, recording and replay?",
+        "options": [
+          {
+            "text": "Any audited native archive.",
+            "why": "Native code is outside all three."
+          },
+          {
+            "text": "None.",
+            "why": "One kind stays inside."
+          },
+          {
+            "text": "A contained one.",
+            "why": "It is pinned WebAssembly, run in the embedded engine and trusted with nothing."
+          }
+        ],
+        "correct": 2,
+        "id": "spec-foreign-b5291b07"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "http",
+    "questions": [
+      {
+        "question": "A handler's allocation fails with `Capacity` before the response commits. What does the client receive?",
+        "options": [
+          {
+            "text": "A 500 with no detail.",
+            "why": "That is the answer to a returned handler error."
+          },
+          {
+            "text": "A 503.",
+            "why": "A 503 needs the handler to isolate the work and answer itself."
+          },
+          {
+            "text": "A closed connection, with no status.",
+            "why": "A handler failure closes without a new status."
+          }
+        ],
+        "correct": 2,
+        "id": "spec-http-4d62ac6e"
+      },
+      {
+        "question": "Two pipelined requests arrive on one connection. When is the second one parsed?",
+        "options": [
+          {
+            "text": "At once, on a second handler task.",
+            "why": "At most one handler runs per connection."
+          },
+          {
+            "text": "After the first response completes.",
+            "why": "Following bytes are buffered, up to a limit, and parsed afterwards."
+          },
+          {
+            "text": "Never; pipelining is refused.",
+            "why": "It is allowed within the buffer limit."
+          }
+        ],
+        "correct": 1,
+        "id": "spec-http-c8c8f3f7"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "language",
+    "questions": [
+      {
+        "question": "A `match` covers one variant only with a guarded arm, `V if g => …`. Is the `match` exhaustive?",
+        "options": [
+          {
+            "text": "Yes: the variant has an arm.",
+            "why": "The guard may be false."
+          },
+          {
+            "text": "No.",
+            "why": "A guarded arm never counts toward exhaustiveness."
+          },
+          {
+            "text": "Yes, when the guard is true at run time.",
+            "why": "Exhaustiveness is decided by the checker."
+          }
+        ],
+        "correct": 1,
+        "id": "spec-language-25b468a6"
+      },
+      {
+        "question": "`let x = 7` is followed by `takes_u32(x)`. What does the checker do?",
+        "options": [
+          {
+            "text": "Infers `u32` from the later call.",
+            "why": "No later use gives an expression its type."
+          },
+          {
+            "text": "Refuses the literal.",
+            "why": "`7` has no expected type where it is written."
+          },
+          {
+            "text": "Picks a default integer type.",
+            "why": "There is no default; write `7u32` or annotate `x`."
+          }
+        ],
+        "correct": 1,
+        "id": "spec-language-55dee28d"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "launch",
+    "questions": [
+      {
+        "question": "The launcher starts a program in describe mode. Which capabilities does the program hold?",
+        "options": [
+          {
+            "text": "Its usual grants, read-only.",
+            "why": "There is no read-only form of a grant."
+          },
+          {
+            "text": "`Stdout` only.",
+            "why": "The response uses private launcher transport."
+          },
+          {
+            "text": "None.",
+            "why": "Selecting describe grants no capabilities."
+          }
+        ],
+        "correct": 2,
+        "id": "spec-launch-bfb575ac"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "memory",
+    "questions": [
+      {
+        "question": "A function stores its `Region` parameter in a struct field. What happens?",
+        "options": [
+          {
+            "text": "Refused.",
+            "why": "A `Region` can be passed as a parameter, never stored or returned."
+          },
+          {
+            "text": "Accepted; the region lives as long as the struct.",
+            "why": "A region ends with its block."
+          },
+          {
+            "text": "Accepted; the field dangles after the block.",
+            "why": "An accepted program has no dangling value."
+          }
+        ],
+        "correct": 0,
+        "id": "spec-memory-3fa7ca52"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "moq",
+    "questions": [
+      {
+        "question": "The QUIC connection has no DATAGRAM support. What does MoQ setup do?",
+        "options": [
+          {
+            "text": "Continues over streams only.",
+            "why": "The profile requires datagrams."
+          },
+          {
+            "text": "Refuses the connection.",
+            "why": "Setup refuses when QUIC DATAGRAM is unavailable."
+          },
+          {
+            "text": "Continues and drops datagram objects.",
+            "why": "Nothing is silently dropped."
+          }
+        ],
+        "correct": 1,
+        "id": "spec-moq-ce76080b"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "net",
+    "questions": [
+      {
+        "question": "Can two tasks hold the same `Socket` at once?",
+        "options": [
+          {
+            "text": "Yes, by cloning the handle.",
+            "why": "A `Socket` is move-only."
+          },
+          {
+            "text": "Yes: any `send` value can be shared.",
+            "why": "`send` lets a value move to a task, not be shared."
+          },
+          {
+            "text": "No.",
+            "why": "A `Socket` is `send`, move-only and never `shareable`; `net.split` gives two halves to move separately."
+          }
+        ],
+        "correct": 2,
+        "id": "spec-net-f61d24e3"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "ownership",
+    "questions": [
+      {
+        "question": "What does checking one function body read?",
+        "options": [
+          {
+            "text": "The bodies of the functions it calls.",
+            "why": "Only their declarations."
+          },
+          {
+            "text": "Every caller of the function.",
+            "why": "Callers are checked on their own."
+          },
+          {
+            "text": "That body and the declarations it names.",
+            "why": "Every rule that refuses a body is decided from those alone."
+          }
+        ],
+        "correct": 2,
+        "id": "spec-ownership-2b1ed7cf"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "packages",
+    "questions": [
+      {
+        "question": "A dependency row leaves out `authority`. What may that package reach?",
+        "options": [
+          {
+            "text": "Whatever your program was granted.",
+            "why": "Grants do not flow to dependencies by default."
+          },
+          {
+            "text": "Nothing.",
+            "why": "Omitting the list gives an empty ceiling."
+          },
+          {
+            "text": "Whatever its own manifest declares.",
+            "why": "The ceiling is set by the row that depends on it."
+          }
+        ],
+        "correct": 1,
+        "id": "spec-packages-81aeaa57"
+      },
+      {
+        "question": "You edit a comment in a library and publish again. What changes?",
+        "options": [
+          {
+            "text": "Nothing: comments are stripped.",
+            "why": "The library root is taken over the source contents."
+          },
+          {
+            "text": "The library root and every function revision.",
+            "why": "Revisions name checked code."
+          },
+          {
+            "text": "The library root; function revisions stay.",
+            "why": "The root identifies source, and a revision ignores comments."
+          }
+        ],
+        "correct": 2,
+        "id": "spec-packages-707fbddc"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "packing",
+    "questions": [
+      {
+        "question": "A Place loaded into a pack host and the same Place linked standalone: the same program?",
+        "options": [
+          {
+            "text": "Yes.",
+            "why": "Nothing about loading changes what a program means."
+          },
+          {
+            "text": "No: loaded code skips some checks.",
+            "why": "Both run the same checked code."
+          },
+          {
+            "text": "No: loaded code shares its limits.",
+            "why": "Each Place keeps its own limits and grants."
+          }
+        ],
+        "correct": 0,
+        "id": "spec-packing-c1de86f7"
+      },
+      {
+        "question": "Should a secret live in a pool shared by several Places?",
+        "options": [
+          {
+            "text": "Yes: byte limits isolate them.",
+            "why": "Limits bound memory and say nothing about side channels."
+          },
+          {
+            "text": "Yes, if the code digests match.",
+            "why": "A digest is identity, never authority."
+          },
+          {
+            "text": "No.",
+            "why": "Places in one pool stay exposed to each other's speculative side channels."
+          }
+        ],
+        "correct": 2,
+        "id": "spec-packing-4535d1ff"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "profiling",
+    "questions": [
+      {
+        "question": "Sampled `--mem` mode skips most allocations. How does it estimate totals?",
+        "options": [
+          {
+            "text": "It reports only what it saw, as a lower bound.",
+            "why": "It corrects for what it skipped."
+          },
+          {
+            "text": "It weights each sample by the inverse of its inclusion probability.",
+            "why": "Large allocations are likelier to be sampled, and the weight undoes that."
+          },
+          {
+            "text": "It switches to exact mode after a miss.",
+            "why": "Exact mode is a separate setting."
+          }
+        ],
+        "correct": 1,
+        "id": "spec-profiling-52c42666"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "programs",
+    "questions": [
+      {
+        "question": "`code.describe` is given a closure. What happens?",
+        "options": [
+          {
+            "text": "It captures the closure's environment.",
+            "why": "A descriptor names code, and holds no data."
+          },
+          {
+            "text": "Refused.",
+            "why": "It accepts only the name of a top-level function."
+          },
+          {
+            "text": "It returns `None`.",
+            "why": "The refusal is at checking, not at run time."
+          }
+        ],
+        "correct": 1,
+        "id": "spec-programs-e250f181"
+      },
+      {
+        "question": "Code receives a `StaticFn` for a function that takes a `Dir`. What can it now do?",
+        "options": [
+          {
+            "text": "Call it with a `Dir` it already holds.",
+            "why": "A `StaticFn` grants no authority; the function takes its capabilities as arguments."
+          },
+          {
+            "text": "Reach the directory the function was written for.",
+            "why": "A descriptor carries no capability."
+          },
+          {
+            "text": "Turn the descriptor's bytes into other functions.",
+            "why": "Nothing turns bytes into a function."
+          }
+        ],
+        "correct": 0,
+        "id": "spec-programs-a039e2f3"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "provider-operations",
+    "questions": [
+      {
+        "question": "A test builds a `Net` with `provide.net`. How does the code under test tell it from a host grant?",
+        "options": [
+          {
+            "text": "By its distinct type.",
+            "why": "It has the ordinary `Net` type."
+          },
+          {
+            "text": "It cannot.",
+            "why": "Callers see nothing new: same type, same operations."
+          },
+          {
+            "text": "Some operations refuse on a virtual `Net`.",
+            "why": "It supports the same operations."
+          }
+        ],
+        "correct": 1,
+        "id": "spec-provider-operations-02976c6d"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "quic",
+    "questions": [
+      {
+        "question": "`drive` has output queued and a receive deadline pending. Which happens first?",
+        "options": [
+          {
+            "text": "It receives until the deadline, then sends.",
+            "why": "Output goes first."
+          },
+          {
+            "text": "It sends, then waits to receive.",
+            "why": "Queued output leaves before a receive wait."
+          },
+          {
+            "text": "Whichever the socket reports ready first.",
+            "why": "The order is fixed."
+          }
+        ],
+        "correct": 1,
+        "id": "spec-quic-d5a0cdf2"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "registry",
+    "questions": [
+      {
+        "question": "What does a client need in order to verify a release?",
+        "options": [
+          {
+            "text": "A registry account.",
+            "why": "Verification needs no identity."
+          },
+          {
+            "text": "A local registry service.",
+            "why": "The client reads static files."
+          },
+          {
+            "text": "HTTPS GET on the static plane.",
+            "why": "Everything needed to verify is published as static objects."
+          }
+        ],
+        "correct": 2,
+        "id": "spec-registry-48207040"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "reserved",
+    "questions": [
+      {
+        "question": "A later version adds a feature reserved in this chapter. What happens to an accepted v1 program?",
+        "options": [
+          {
+            "text": "Nothing.",
+            "why": "v1 already guarantees what is needed for additions to change no accepted program."
+          },
+          {
+            "text": "It may need a small migration.",
+            "why": "That is what the reservations exist to prevent."
+          },
+          {
+            "text": "It is accepted with warnings.",
+            "why": "Its meaning and acceptance are unchanged."
+          }
+        ],
+        "correct": 0,
+        "id": "spec-reserved-5dc09fb4"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "rtp",
+    "questions": [
+      {
+        "question": "What does the `rtp` package need from the host?",
+        "options": [
+          {
+            "text": "A clock and a UDP socket.",
+            "why": "The caller supplies time and bytes."
+          },
+          {
+            "text": "Randomness, for sequence numbers.",
+            "why": "It needs no randomness."
+          },
+          {
+            "text": "Nothing.",
+            "why": "It is sans-IO: bytes, time and identities come in, and decisions come out."
+          }
+        ],
+        "correct": 2,
+        "id": "spec-rtp-ab484c37"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "sdk",
+    "questions": [
+      {
+        "question": "A call with an `optimistic` function is made while the client is `Ready`. When do subscribers see the draft?",
+        "options": [
+          {
+            "text": "After the server commits.",
+            "why": "The draft shows while the call is queued or in flight."
+          },
+          {
+            "text": "Before `call` returns.",
+            "why": "The function runs and changed subscriptions are notified before the call returns."
+          },
+          {
+            "text": "When the call leaves the queue.",
+            "why": "It does not wait for earlier work."
+          }
+        ],
+        "correct": 1,
+        "id": "spec-sdk-b61a2047"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "semantics",
+    "questions": [
+      {
+        "question": "`250u8 + 10u8`: what happens?",
+        "options": [
+          {
+            "text": "It wraps to 4.",
+            "why": "Wrapping is opt-in, through `int.wrapping_add`."
+          },
+          {
+            "text": "It saturates at 255.",
+            "why": "Saturating is opt-in, through `int.saturating_add`."
+          },
+          {
+            "text": "It fails with `Overflow`.",
+            "why": "`+` fails when the result does not fit."
+          }
+        ],
+        "correct": 2,
+        "id": "spec-semantics-8a25cb32"
+      },
+      {
+        "question": "One program is built with Cranelift and again with LLVM. May the two builds take different step counts?",
+        "options": [
+          {
+            "text": "Yes.",
+            "why": "Determinism is per build; across builds, step counts and exact charges may vary."
+          },
+          {
+            "text": "No: steps are part of the program's meaning.",
+            "why": "The result is fixed, and the count of steps is not."
+          },
+          {
+            "text": "Only when the program uses floats.",
+            "why": "It can vary for any program."
+          }
+        ],
+        "correct": 0,
+        "id": "spec-semantics-87251cfe"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "settings",
+    "questions": [
+      {
+        "question": "A setting is assigned a value above its legal range. What does the owner do?",
+        "options": [
+          {
+            "text": "Clamps it to the maximum.",
+            "why": "The owner never clamps a request."
+          },
+          {
+            "text": "Uses the default and warns.",
+            "why": "The configuration is accepted whole or refused."
+          },
+          {
+            "text": "Refuses the configuration.",
+            "why": "An out-of-range value refuses before use."
+          }
+        ],
+        "correct": 2,
+        "id": "spec-settings-2d4403b9"
+      },
+      {
+        "question": "One field is assigned twice at the same level, both times to the same value. Accepted?",
+        "options": [
+          {
+            "text": "Yes: the values agree.",
+            "why": "Agreement does not help."
+          },
+          {
+            "text": "No.",
+            "why": "Assigning a field twice at one level refuses even when both values agree."
+          },
+          {
+            "text": "Yes, the second assignment wins.",
+            "why": "There is no override order within a level."
+          }
+        ],
+        "correct": 1,
+        "id": "spec-settings-7a73df9d"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "sframe",
+    "questions": [
+      {
+        "question": "A receive key is removed, then installed again. What happens to its replay window?",
+        "options": [
+          {
+            "text": "It resumes at the old highest counter.",
+            "why": "The window went with the key."
+          },
+          {
+            "text": "It starts empty.",
+            "why": "Removing a key discards its window."
+          },
+          {
+            "text": "It is shared with the sender's other keys.",
+            "why": "Each receiving key has its own window."
+          }
+        ],
+        "correct": 1,
+        "id": "spec-sframe-b8bdcd71"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "sfu_cascade",
+    "questions": [
+      {
+        "question": "A revoke has completed. May any node still route that participant's media at the fenced epoch?",
+        "options": [
+          {
+            "text": "Yes, until its link lease expires.",
+            "why": "Once the revoke completes, no node routes it."
+          },
+          {
+            "text": "Only the home node.",
+            "why": "The rule covers the home as well."
+          },
+          {
+            "text": "No.",
+            "why": "A completed revoke covers every node in the room."
+          }
+        ],
+        "correct": 2,
+        "id": "spec-sfu_cascade-13a0d9fc"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "syntax",
+    "questions": [
+      {
+        "question": "A line ends with `a +` and the next line is `b`. One statement or two?",
+        "options": [
+          {
+            "text": "Two: a newline ends a statement.",
+            "why": "Only a complete statement ends at a newline."
+          },
+          {
+            "text": "One.",
+            "why": "While an operand is missing, a newline is whitespace."
+          },
+          {
+            "text": "An error: a semicolon is missing.",
+            "why": "Hirsel inserts no semicolons and needs none here."
+          }
+        ],
+        "correct": 1,
+        "id": "spec-syntax-40891b5a"
+      },
+      {
+        "question": "A comment contains a Unicode bidirectional control character. Is the source accepted?",
+        "options": [
+          {
+            "text": "Yes: comments are not checked.",
+            "why": "This rule covers comments too."
+          },
+          {
+            "text": "No.",
+            "why": "Bidi controls are refused everywhere; a string escape can denote one."
+          },
+          {
+            "text": "Yes, with a warning.",
+            "why": "It is a refusal."
+          }
+        ],
+        "correct": 1,
+        "id": "spec-syntax-d334d7f2"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "tasks",
+    "questions": [
+      {
+        "question": "Can a spawned task outlive the task that spawned it?",
+        "options": [
+          {
+            "text": "Yes, if its handle is dropped.",
+            "why": "The spawner cannot end until its handles are cleaned."
+          },
+          {
+            "text": "Yes, when it holds only `send` values.",
+            "why": "What it holds does not change its lifetime."
+          },
+          {
+            "text": "No.",
+            "why": "A handle stays in its spawner, and a task ends only after cleaning its handles."
+          }
+        ],
+        "correct": 2,
+        "id": "spec-tasks-66ac6c91"
+      },
+      {
+        "question": "A `List` is passed to `task.spawn_unit`. Where is its memory charged?",
+        "options": [
+          {
+            "text": "To the sender; the unit reads it in place.",
+            "why": "A unit shares no mutable memory."
+          },
+          {
+            "text": "In the unit, as a copy.",
+            "why": "`List` and `String` cross as copies charged where they arrive."
+          },
+          {
+            "text": "Nowhere: the transfer is free.",
+            "why": "The copy is an allocation like any other."
+          }
+        ],
+        "correct": 1,
+        "id": "spec-tasks-1073383a"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "tls",
+    "questions": [
+      {
+        "question": "What can code learn about the bytes inside a `Secret` it holds?",
+        "options": [
+          {
+            "text": "Their length.",
+            "why": "No operation returns the length."
+          },
+          {
+            "text": "A plain hash, for logging.",
+            "why": "No operation returns an unkeyed digest."
+          },
+          {
+            "text": "Nothing.",
+            "why": "No operation returns the bytes, their length, a digest or a comparison."
+          }
+        ],
+        "correct": 2,
+        "id": "spec-tls-17db2f7d"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "turn",
+    "questions": [
+      {
+        "question": "A client on the direct TCP listener sends a PROXY header naming another address. Which address does the relay use?",
+        "options": [
+          {
+            "text": "The one in the PROXY header.",
+            "why": "That listener reads no PROXY header."
+          },
+          {
+            "text": "The accepted connection's own.",
+            "why": "A direct TCP listener uses the accepted connection's addresses."
+          },
+          {
+            "text": "Neither; the stream is closed.",
+            "why": ""
+          }
+        ],
+        "correct": 1,
+        "id": "spec-turn-bd92989f"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "unicode",
+    "questions": [
+      {
+        "question": "Could `char.is_letter` give a different answer on another host or engine?",
+        "options": [
+          {
+            "text": "Yes: it uses the host's Unicode tables.",
+            "why": "The tables are pinned in std."
+          },
+          {
+            "text": "Yes, between debug and release.",
+            "why": "Optimization level does not change it."
+          },
+          {
+            "text": "No.",
+            "why": "Every answer depends on its argument and Unicode 18.0.0 alone."
+          }
+        ],
+        "correct": 2,
+        "id": "spec-unicode-8d268edb"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "webrtc",
+    "questions": [
+      {
+        "question": "A QUIC packet arrives on the media port. What does `classify` do with it?",
+        "options": [
+          {
+            "text": "Hands it to a QUIC endpoint.",
+            "why": "The media port admits no QUIC."
+          },
+          {
+            "text": "Drops it and counts it.",
+            "why": "The port admits only STUN, DTLS, RTP and RTCP."
+          },
+          {
+            "text": "Closes the session.",
+            "why": "One stray packet affects only a counter."
+          }
+        ],
+        "correct": 1,
+        "id": "spec-webrtc-86b04fcb"
+      }
+    ]
+  },
+  {
+    "surface": "spec",
+    "key": "webtransport",
+    "questions": [
+      {
+        "question": "`browser_identity` is asked for a certificate valid for three weeks. What happens?",
+        "options": [
+          {
+            "text": "It is issued; browsers will warn.",
+            "why": "Nothing is issued."
+          },
+          {
+            "text": "It is issued for two weeks instead.",
+            "why": "The request is not adjusted."
+          },
+          {
+            "text": "Rejected with `Lifetime`, before a key is made.",
+            "why": "Browsers cap hash-pinned certificates at two weeks."
+          }
+        ],
+        "correct": 2,
+        "id": "spec-webtransport-d0f18af1"
+      }
+    ]
+  }
+]

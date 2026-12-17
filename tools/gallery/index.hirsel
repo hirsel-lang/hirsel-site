@@ -1,0 +1,266 @@
+fn image(site: Dir, dest: Dir, src: String) -> (u32, u32) waits {
+    let path = "gallery/\(src)"
+    if !string.starts_with(src, "img/")
+        || resolve_path("gallery", src) != path
+        || string.contains(src, "//") {
+        fail("bad gallery image path \(src)")
+    }
+    let size = image_size(site, path)
+    let mut folder = string.from("gallery")
+    for part in split(parent(src), "/") {
+        folder = "\(folder)/\(part)"
+        directory(dest, folder)
+    }
+    copy_file(site, "content/\(path)", dest, path)
+    if let Some((base, ext)) = string.rsplit_once(path, ".") {
+        let hi = "\(base)@2x.\(ext)"
+        if exists(site, "content/\(hi)") {
+            let _ = image_size(site, hi)
+            copy_file(site, "content/\(hi)", dest, hi)
+        }
+    }
+    size
+}
+
+fn page_images(site: Dir, dest: Dir, html: String) waits {
+    let mut pos = 0u64
+    while let Some(i) = string.find(html, pos, "/gallery/img/") {
+        let start = i + n("/gallery/")
+        pos = start
+        while ident(at(html, pos))
+            || at(html, pos) == b'-'
+            || at(html, pos) == b'/'
+            || at(html, pos) == b'.' {
+            pos += 1
+        }
+        let _ = image(site, dest, cut(html, start, pos))
+    }
+}
+
+fn proof(m: Manifest, e: Entry) -> Option[model.ProofStrip] {
+    if e.proofs == 0 {
+        return None
+    }
+    let mut names: List[String] = list.new()
+    let mut strip = model.ProofStrip(facts: list.new(), sources: list.new())
+    for i in 0u64 .. e.proofs {
+        let src = required(e, "proof.\(i).source")
+        let mut j = 0u64
+        while j < list.len(names) && names[j] != src {
+            j += 1
+        }
+        if j == list.len(names) {
+            list.push(mut strip.sources, inlines(m, src))
+            list.push(mut names, take src)
+        }
+        list.push(
+            mut strip.facts,
+            model.ProofFact(
+                value: required(e, "proof.\(i).value"),
+                label: inlines(m, required(e, "proof.\(i).label")),
+                source_index: int.narrow(j + 1),
+            ),
+        )
+    }
+    Some(take strip)
+}
+
+fn gallery_entry(
+    site: Dir,
+    dest: Dir,
+    m: Manifest,
+    e: Entry,
+    mut num: u32,
+) -> model.GalleryEntry waits {
+    let post = value(e, "post")
+    let mut links: List[model.GalleryLink] = list.new()
+    let mut label = string.new()
+    let mut href = string.new()
+    let mut live = false
+    for i in 0u64 .. e.links {
+        let link = model.GalleryLink(
+            label: required(e, "links.\(i).label"),
+            href: required(e, "links.\(i).href"),
+            live: value(e, "links.\(i).live") == "true",
+            post: false,
+        )
+        if href == "" && link.live {
+            label = clone(link.label)
+            href = clone(link.href)
+            live = true
+        }
+        list.push(mut links, take link)
+    }
+    if post != "" {
+        let url = "/blog/\(post)/"
+        if href == "" {
+            label = "Read the write-up";
+            href = clone(url)
+        }
+        list.push(
+            mut links,
+            model.GalleryLink(label: "Read the write-up", href: take url, live: false, post: true),
+        )
+    }
+    if value(e, "enter") == "false" {
+        href = ""
+    }
+    let title = required(e, "title")
+    let aria = if label == "" {
+        clone(title)
+    } else {
+        clone(label)
+    }
+    let external = string.starts_with(href, "http")
+    let mut kind = value(e, "visual.kind")
+    let mut fig: Option[model.FigureData] = None
+    let mut drawing: Option[model.DiagramData] = None
+    let mut code: Option[model.CodeCard] = None
+    let mut cap: List[model.InlineNode] = list.new()
+    if kind == "" {
+        kind = "none"
+    }
+    if kind != "none" {
+        num += 1
+    }
+    if kind == "screenshot" {
+        let src = required(e, "visual.src")
+        let dark = value(e, "visual.src_dark")
+        let (width, height) = image(site, dest, src)
+        if dark != "" {
+            let _ = image(site, dest, dark)
+        }
+        fig = Some(model.FigureData(
+            number: num,
+            src: "/gallery/\(src)",
+            src_dark: if dark == "" {
+                ""
+            } else {
+                "/gallery/\(dark)"
+            },
+            srcset: "",
+            sizes: "",
+            width,
+            height,
+            alt: required(e, "visual.alt"),
+            wide: false,
+            hero: false,
+            eager: num == 1,
+            caption: inlines(m, required(e, "visual.caption")),
+            source: inlines(m, value(e, "visual.source")),
+            enter_href: clone(href),
+            enter_aria: clone(aria),
+            enter_badge: if external {
+                "\(label) ↗"
+            } else if href != "" {
+                "\(label) →"
+            } else {
+                ""
+            },
+        ))
+    } else if kind == "diagram" {
+        let mut d = diagram(
+            site,
+            m,
+            required(e, "visual.name"),
+            num,
+            required(e, "visual.caption"),
+            false,
+        )
+        d.wide = false
+        d.enter_href = clone(href)
+        d.enter_aria = clone(aria)
+        if href != "" {
+            d.enter_badge = "\(label) →"
+        }
+        drawing = Some(take d)
+    } else if kind == "code" {
+        let lang = value(e, "visual.lang")
+        code = Some(card(
+            required(e, "visual.code"),
+            if lang == "" {
+                "hirsel"
+            } else {
+                clone(lang)
+            },
+        ))
+        cap = inlines(m, value(e, "visual.caption"))
+    } else if kind != "none" {
+        fail("\(e.slug).md: unknown visual \(kind)")
+    }
+    model.GalleryEntry(
+        slug: clone(e.slug),
+        title: take title,
+        group: clone(e.group),
+        status: required(e, "status"),
+        kicker: inlines(m, value(e, "kicker")),
+        summary: inlines(m, required(e, "summary")),
+        has_post: post != "",
+        enter_href: take href,
+        enter_label: take label,
+        enter_live: live,
+        enter_external: external,
+        visual_kind: clone(kind),
+        figure: take fig,
+        diagram: take drawing,
+        code: take code,
+        code_number: if kind == "code" {
+            num
+        } else {
+            0u32
+        },
+        code_caption: take cap,
+        proof: proof(m, e),
+        links: take links,
+    )
+}
+
+fn groups(
+    site: Dir,
+    dest: Dir,
+    facts: List[Facts],
+    version: String,
+) -> List[model.GalleryGroup] waits {
+    let m = Manifest(tag: "main", routes: list.new(), rows: list.new(), groups: list.new())
+    let keys: List[String] = ["live", "platform", "network", "compute"]
+    let labels: List[
+        String,
+    ] = ["Live demos", "Core platform", "Networking & protocols", "Compute, media & data"]
+    let mut entries: List[Entry] = list.new()
+    for slug in files(site, "content/gallery") {
+        let e = front(slug, fill(read(site, "content/gallery/\(slug).md"), slug, facts, version))
+        if !list.contains(keys, e.group) {
+            fail("\(slug).md: unknown group \(e.group)")
+        }
+        list.push(mut entries, take e)
+    }
+    list.sort(
+        mut entries,
+        fn(a: Entry, b: Entry) -> Order {
+            if a.rank == b.rank {
+                order.compare(a.slug, b.slug)
+            } else {
+                order.compare(a.rank, b.rank)
+            }
+        },
+    )
+    let mut num = 0u32
+    let mut result: List[model.GalleryGroup] = list.new()
+    for i in 0u64 .. list.len(keys) {
+        let mut group = model.GalleryGroup(
+            key: clone(keys[i]),
+            number: "0\(i+1)",
+            label: clone(labels[i]),
+            entries: list.new(),
+        )
+        for e in entries {
+            if e.group == group.key {
+                list.push(mut group.entries, gallery_entry(site, dest, m, e, mut num))
+            }
+        }
+        if list.len(group.entries) > 0 {
+            list.push(mut result, take group)
+        }
+    }
+    take result
+}

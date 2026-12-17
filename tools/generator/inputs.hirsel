@@ -1,0 +1,271 @@
+type Choice: codec {
+    text: String,
+    why: String
+}
+
+type Question: codec {
+    id: String,
+    correct: u32,
+    question: String,
+    options: List[Choice]
+}
+
+type Group: codec {
+    surface: String,
+    key: String,
+    questions: List[Question]
+}
+
+type Prose: codec {
+    project_routes: String,
+    place_routes: String,
+    shell_note: String
+}
+
+type Cell: codec {
+    build: String,
+    os: String,
+    arch: String,
+    method: String,
+    label: String,
+    available: bool,
+    tag: String,
+    command: String,
+    check: String,
+    expect: String,
+    source: String,
+    digest: String,
+    note: String,
+    reason: String,
+    valid_until: String,
+    valid_until_label: String,
+    expired_reason: String,
+}
+
+type Matrix: codec {
+    choices: List[model.InstallChoice],
+    cells: List[Cell],
+    gaps: List[model.InstallGap],
+    wsl_prereq: String,
+    wsl_step: String,
+    wsl_caveat: String,
+    resolved_at: String,
+    resolved_label: String,
+    editors: List[model.EditorLink],
+    prose: Prose,
+    markdown: String,
+}
+
+type Qualified: codec {
+    tag: String
+}
+
+type Inputs {
+    checks: List[Group],
+    matrix: Matrix,
+    installer: String,
+    bootstrap: String,
+    release: String,
+}
+
+fn inputs(site: Dir, dest: Dir, matrix_dir: Dir, matrix_name: String, tag: String) -> Inputs waits {
+    let checks: List[Group] = decode(read(site, "tools/checks/questions.json"), "questions")
+    let qualified: Qualified = decode(read(site, "releases/qualified.json"), "qualified")
+    let matrix: Matrix = decode(read(matrix_dir, matrix_name), matrix_name)
+    if list.len(matrix.cells) == 0 || matrix.markdown == "" {
+        fail("empty install matrix")
+    }
+    Inputs(
+        checks: take checks,
+        matrix: take matrix,
+        installer: read(dest, "install.sh"),
+        bootstrap: trim(read(site, "releases/bootstrap-tag")),
+        release: if tag == "main" {
+            clone(qualified.tag)
+        } else {
+            clone(tag)
+        },
+    )
+}
+
+fn check_for(
+    m: Manifest,
+    groups: List[Group],
+    surface: String,
+    key: String,
+) -> Option[model.CheckGroup] {
+    for g in groups {
+        if g.surface != surface || g.key != key {
+            continue
+        }
+        let mut group = model.CheckGroup(
+            surface: clone(surface),
+            key: clone(key),
+            part: if surface == "docs" {
+                clone(key)
+            } else {
+                ""
+            },
+            questions: list.new(),
+        )
+        for q in g.questions {
+            let mut opts: List[model.CheckOption] = list.new()
+            for item in q.options {
+                list.push(
+                    mut opts,
+                    model.CheckOption(text: inlines(m, item.text), why: inlines(m, item.why)),
+                )
+            }
+            list.push(
+                mut group.questions,
+                model.CheckQuestion(
+                    id: clone(q.id),
+                    correct: q.correct,
+                    question: inlines(m, q.question),
+                    options: take opts,
+                ),
+            )
+        }
+        return Some(take group)
+    }
+    None
+}
+
+fn install_matrix(m: Manifest, v: Matrix) -> model.InstallMatrix {
+    let mut cs: List[model.InstallCell] = list.new()
+    for c in v.cells {
+        let code = if c.available {
+            Some(code_card(lines(c.command), "sh"))
+        } else {
+            None
+        }
+        list.push(
+            mut cs,
+            model.InstallCell(
+                build: clone(c.build),
+                os: clone(c.os),
+                arch: clone(c.arch),
+                method: clone(c.method),
+                label: clone(c.label),
+                available: c.available,
+                tag: clone(c.tag),
+                code: take code,
+                check: clone(c.check),
+                expect: clone(c.expect),
+                source: clone(c.source),
+                digest: clone(c.digest),
+                note: inlines(m, c.note),
+                reason: clone(c.reason),
+                valid_until: clone(c.valid_until),
+                valid_until_label: clone(c.valid_until_label),
+                expired_reason: clone(c.expired_reason),
+            ),
+        )
+    }
+    model.InstallMatrix(
+        choices: clone(v.choices),
+        cells: take cs,
+        gaps: clone(v.gaps),
+        wsl_code: code_card(lines(v.wsl_prereq), "powershell"),
+        wsl_step: clone(v.wsl_step),
+        wsl_caveat: clone(v.wsl_caveat),
+        resolved_at: clone(v.resolved_at),
+        resolved_label: clone(v.resolved_label),
+        editors: clone(v.editors),
+    )
+}
+
+fn bootstrap_command(tag: String) -> String {
+    "curl -fsSL https://hirsel.ai/install.sh | env HIRSEL_VERSION=\(tag) sh"
+}
+
+fn expand(body: String, v: Inputs) -> String {
+    let flags = if string.contains(v.installer, "\n# bootstrap_tag=") {
+        " --quiesced"
+    } else {
+        ""
+    }
+    let mut text = replace(body, "{{bootstrap_tag}}", v.bootstrap)
+    text = replace(text, "{{release_tag}}", v.release)
+    text = replace(text, "{{bootstrap_install}}", bootstrap_command(v.bootstrap))
+    text = replace(text, "{{uninstall_flags}}", flags)
+    text = replace(text, "{{project_routes}}", v.matrix.prose.project_routes)
+    text = replace(text, "{{place_routes}}", v.matrix.prose.place_routes)
+    text = replace(text, "{{shell_note}}", v.matrix.prose.shell_note)
+    if string.contains(text, "{{") {
+        fail("unresolved guide placeholder")
+    }
+    take text
+}
+
+fn replace_installer(m: Manifest, v: Inputs, mut bs: List[model.Block]) {
+    for i in 0u64 .. list.len(bs) {
+        if bs[i].kind != "para" {
+            continue
+        }
+        let key = trim(plain(bs[i].inlines))
+        if key == "@installer" {
+            let source = lines(v.installer)
+            let mut b = block("details_code")
+            b.text = "\(list.len(source)) lines · POSIX sh"
+            b.code = Some(code_card(source, "sh"))
+            bs[i] = take b
+        } else if key == "@install-matrix" {
+            let mut b = block("install_matrix")
+            b.matrix = Some(install_matrix(m, v.matrix))
+            bs[i] = take b
+        }
+    }
+}
+
+fn task_target(m: Manifest, id: String) -> String {
+    let key = before(after(id, "/"), "#")
+    if string.starts_with(id, "spec/") {
+        return "spec/\(key).md"
+    }
+    for r in m.routes {
+        if !r.local && r.kind == "guide" && lower(leaf(r.path)) == "\(key).md" {
+            if string.starts_with(r.path, "docs/") {
+                return after(r.path, "docs/")
+            }
+            return "../\(r.path)"
+        }
+    }
+    if key == "std-api" {
+        return "../core/std/API.md"
+    }
+    if key == "debug-bundle" || key == "coverage" {
+        return "\(key).md"
+    }
+    if key == "store-spec" {
+        return "../core/programs/store/STORE-SPEC.md"
+    }
+    if key == "runner-spec" {
+        return "../core/programs/runner/RUNNER-SPEC.md"
+    }
+    fail("unknown task map ID \(id)")
+}
+
+fn task_links(m: Manifest, s: String) -> String {
+    let parts = split(s, "`")
+    let mut out = string.new()
+    for i in 0u64 .. list.len(parts) {
+        let part = parts[i]
+        if i % 2 == 0 {
+            string.push(mut out, part);
+            continue
+        }
+        if string.starts_with(part, "guide/") || string.starts_with(part, "spec/") {
+            let dest = task_target(m, part)
+            let frag = replace(
+                tail(part, find(part, 0, "#")),
+                "#12-6-claimed-work",
+                "#126-claimed-work",
+            )
+            string.push(mut out, "[`\(part)`](\(dest)\(frag))")
+        } else {
+            string.push(mut out, "`\(part)`")
+        }
+    }
+    take out
+}

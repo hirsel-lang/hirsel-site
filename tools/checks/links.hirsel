@@ -1,0 +1,291 @@
+type Links {
+    paths: Names,
+    docs: Names,
+    ids: Names
+}
+
+fn anchor(mut links: Links, route: String, id: String) {
+    if id == "" || !alpha(string.as_bytes(id)[0]) {
+        fail("\(route): invalid HTML id \(id)")
+    }
+    for b in string.as_bytes(id) {
+        if !word(b) && b != 45 && b != 46 && b != 58 {
+            fail("\(route): invalid HTML id \(id)")
+        }
+    }
+    add(mut links.ids, "\(route)#\(id)")
+}
+
+fn block_ids(mut links: Links, route: String, j: Json) {
+    match j {
+        Obj(ms) => {
+            let kind = value(j, "kind")
+            let id = value(j, "id")
+            if (kind == "heading" || kind == "rule" || kind == "anchor") && id != "" {
+                anchor(mut links, route, id)
+            }
+            if kind == "nav_cards" {
+                let cards = get(j, "cards")
+                for i in 0u64 .. count(cards) {
+                    let extra = value(item(cards, i), "extra")
+                    if extra != "" {
+                        anchor(mut links, route, extra)
+                    }
+                }
+            }
+            for m in ms {
+                block_ids(mut links, route, m.value)
+            }
+        },
+        Arr(xs) => {
+            for x in xs {
+                block_ids(mut links, route, x)
+            }
+        },
+        _ => {},
+    }
+}
+
+fn check_url(links: Links, here: String, raw: String) {
+    if raw == "" || starts(raw, "//") {
+        return
+    }
+    github(here, raw)
+    let target = head(head(raw, "#"), "?")
+    let fragment = after(raw, "#")
+    let mut path = string.new()
+    if starts(raw, "#") {
+        if here == "" {
+            return
+        }
+        path = string.from(here)
+    } else if starts(raw, "/") {
+        path = string.from(target)
+    } else {
+        let scheme = lower(head(raw, ":"))
+        if !has(raw, ":") || scheme == "" || !alpha(string.as_bytes(scheme)[0]) {
+            fail("\(here): relative link \(raw)")
+        }
+        for b in string.as_bytes(scheme) {
+            if !alpha(b) && !digit(b) && b != 43 && b != 45 && b != 46 {
+                fail("\(here): relative link \(raw)")
+            }
+        }
+        if scheme != "https" && scheme != "http" {
+            return
+        }
+        let absolute = after(target, "://")
+        let host_name = head(absolute, "/")
+        if host_name != "hirsel.ai" && host_name != "www.hirsel.ai" {
+            return
+        }
+        let rest = after(absolute, "/")
+        path = "/\(rest)"
+    }
+    if !known(links.paths, path) {
+        fail("\(here): unresolved internal href \(raw)")
+    }
+    if fragment != "" && known(links.docs, path) && !known(links.ids, "\(path)#\(fragment)") {
+        fail("\(here): \(raw) names no id on \(path)")
+    }
+}
+
+fn walk_links(links: Links, here: String, node: Json) {
+    match node {
+        Obj(ms) => {
+            if value(node, "name") == "href" {
+                check_url(links, here, value(node, "value"))
+            }
+            for m in ms {
+                let k = text.as_string(m.key)
+                if k == "href"
+                    || k == "url"
+                    || k == "enter_href"
+                    || k == "demo_href"
+                    || k == "css_href"
+                    || k == "js_href"
+                    || k == "src"
+                    || k == "src_dark" {
+                    if let Some(raw) = std.json.as_text(m.value) {
+                        check_url(links, here, raw)
+                    }
+                }
+                walk_links(links, here, m.value)
+            }
+        },
+        Arr(xs) => {
+            for x in xs {
+                walk_links(links, here, x)
+            }
+        },
+        _ => {},
+    }
+}
+
+fn links(data: Json, paths: List[String], routes: List[String]) -> Links {
+    let mut l = Links(paths: std.set.new(), docs: std.set.new(), ids: std.set.new())
+    for path in [
+        "/",
+        "/gallery/",
+        "/blog/",
+        "/releases/",
+        "/healthz",
+        "/datastar/datastar-rocket.js",
+        "/datastar/register.js",
+        "/_ds/check",
+        "/_ds/release",
+        "/_ds/theme",
+        "/releases/v2/channels.json",
+        "/releases/v2/keys.json",
+    ] {
+        add(mut l.paths, path)
+    }
+    for route in routes {
+        add(mut l.paths, route)
+    }
+    for path in paths {
+        if path == "_headers" || path == "data/site-data.json" {
+            continue
+        }
+        add(mut l.paths, "/\(path)")
+        if path == "index.html" || ends(path, "/index.html") {
+            let folder = string.slice(path, 0, size(path) - 10)
+            add(mut l.paths, "/\(folder)")
+        }
+    }
+    for key in ["blog_posts", "gallery_pages"] {
+        let rows = get(data, key)
+        let prefix = if key == "blog_posts" {
+            "blog"
+        } else {
+            "gallery"
+        }
+        for i in 0u64 .. count(rows) {
+            let slug = str(get(item(rows, i), "slug"))
+            add(mut l.paths, "/\(prefix)/\(slug)/")
+        }
+    }
+    let rows = get(get(data, "releases"), "rows")
+    for i in 0u64 .. count(rows) {
+        let row = item(rows, i)
+        if yes(row, "has_record") {
+            let tag = str(get(row, "tag"))
+            add(mut l.paths, "/releases/v2/tags/\(tag).json")
+        }
+    }
+    let pages = get(data, "doc_pages")
+    for i in 0u64 .. count(pages) {
+        let page = item(pages, i)
+        let route = str(get(page, "route"))
+        unique(mut l.docs, route)
+        add(mut l.paths, route)
+        block_ids(mut l, route, get(page, "blocks"))
+        let ops = get(page, "ops")
+        if count(ops) > 0 {
+            anchor(mut l, route, "operations")
+        }
+        for j in 0u64 .. count(ops) {
+            let name = str(get(item(ops, j), "name"))
+            anchor(mut l, route, "op-\(name)")
+        }
+        if route == "/docs/std/" {
+            for id in ["modules", "related", "inspect"] {
+                anchor(mut l, route, id)
+            }
+            let modules = get(get(data, "std_page"), "modules")
+            for j in 0u64 .. count(modules) {
+                anchor(mut l, route, str(get(item(modules, j), "anchor")))
+            }
+        }
+    }
+    let Obj(ms) = data else {
+        fail("missing site data")
+    }
+    for m in ms {
+        if text.as_string(m.key) != "doc_pages" {
+            walk_links(l, "", m.value)
+        }
+    }
+    for i in 0u64 .. count(pages) {
+        let page = item(pages, i)
+        let route = str(get(page, "route"))
+        walk_links(l, route, page)
+        let toc = get(page, "toc")
+        for j in 0u64 .. count(toc) {
+            let id = str(get(item(toc, j), "anchor"))
+            if !known(l.ids, "\(route)#\(id)") {
+                fail("\(route): no id for contents entry \(id)")
+            }
+        }
+    }
+    take l
+}
+
+fn inline_text(mut s: String, nodes: Json) {
+    for i in 0u64 .. count(nodes) {
+        let node = item(nodes, i)
+        string.push(mut s, value(node, "text"))
+        if let Some(Arr(xs)) = field(node, "children") {
+            if seq.len(xs) > 0 {
+                inline_text(mut s, get(node, "children"))
+            }
+        }
+    }
+}
+
+fn check_placements(h: Host, site: Json, mut targets: Links, idx: Index) waits {
+    let mut placed: Strings = map.new()
+    for key in ["doc_pages", "blog_posts"] {
+        let pages = get(site, key)
+        for i in 0u64 .. count(pages) {
+            let page = item(pages, i)
+            let blocks = get(page, "blocks")
+            let mut route = string.from(value(page, "route"))
+            if key == "blog_posts" {
+                let slug = str(get(page, "slug"))
+                route = "/blog/\(slug)/"
+                block_ids(mut targets, route, blocks)
+            }
+            let mut heading = string.new()
+            for j in 0u64 .. count(blocks) {
+                let block = item(blocks, j)
+                let kind = value(block, "kind")
+                if kind == "heading" {
+                    heading = string.new()
+                    inline_text(mut heading, get(block, "inlines"))
+                } else if kind == "plate" {
+                    let p = get(block, "plate")
+                    let name = str(get(p, "name"))
+                    let script = head(str(get(p, "script_href")), "?")
+                    if !starts(script, "/") || !exists(h.out, tail(script, 1)) {
+                        fail("\(route): missing plate script \(script)")
+                    }
+                    std.map.put(mut placed, "\(route)#\(name)", lower(heading))
+                }
+            }
+        }
+    }
+    for (
+        key,
+        needle,
+    ) in [
+        ("/docs/place-store/#durability-gate", "durability, commit tickets and s3 cas"),
+        ("/docs/place-store/#s3-fencing", "fence writers"),
+        ("/docs/fleet-and-scaling/#s3-fencing", "bare-box fleet"),
+        ("/docs/place-store/#cow-fork", "cross-place exact-version forks"),
+        ("/docs/packages/#audit-witness", "auditing package authority"),
+        ("/docs/places/#reactive-diff", "follow a write into the live view"),
+    ] {
+        require(lookup(placed, key), needle, key)
+    }
+    for (url, anchors) in idx.anchors {
+        if url == "/gallery/" {
+            continue
+        }
+        for (id, _) in std.set.entries(anchors) {
+            if !known(targets.ids, "\(url)#\(id)") {
+                fail("unpublished search anchor \(url)#\(id)")
+            }
+        }
+    }
+}

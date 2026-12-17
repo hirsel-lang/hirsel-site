@@ -1,0 +1,424 @@
+fn add(mut set: Names, name: String) {
+    let _ = std.set.insert(mut set, string.from(name))
+}
+
+fn known(set: Names, name: String) -> bool {
+    std.set.contains(set, name)
+}
+
+fn unique(mut set: Names, name: String) {
+    if !std.set.insert(mut set, string.from(name)) {
+        fail("duplicate \(name)")
+    }
+}
+
+fn require(s: String, term: String, path: String) {
+    if !has(s, term) {
+        fail("\(path): missing \(term)")
+    }
+}
+
+fn prose(id: String, s: String, limit: u64) {
+    if list.len(words(replace(s, "`", ""))) > limit || list.len(split(s, "`")) % 2 == 0 {
+        fail("\(id): word limit \(limit) or unbalanced backticks: \(s)")
+    }
+}
+
+fn spread(label: String, answers: List[u64]) {
+    for pos in 0u64 .. 4 {
+        let mut hits = 0u64
+        for a in answers {
+            if a == pos {
+                hits += 1
+            }
+        }
+        if hits * 2 > list.len(answers) {
+            fail("\(label): more than half correct at index \(pos)")
+        }
+    }
+}
+
+fn questions(h: Host, groups: Json, guides: Json) waits {
+    let stack = words("handler places store reactive durable packing fleet simulation packages")
+    let language = words("safe parallel memory bounded deterministic authority local fast")
+    let mut ids: Names = std.set.new()
+    let mut seen: Names = std.set.new()
+    let mut stack_choices: List[u64] = list.new()
+    let mut language_choices: List[u64] = list.new()
+    let mut docs: List[u64] = list.new()
+    let spec = exists(h.repo, "docs/spec")
+    for i in 0u64 .. count(groups) {
+        let g = item(groups, i)
+        let surface = str(get(g, "surface"))
+        let k = str(get(g, "key"))
+        let label = "\(surface)-\(k)"
+        unique(mut seen, label)
+        let qs = get(g, "questions")
+        if count(qs) < 1 || count(qs) > 4 {
+            fail("\(label): want 1-4 questions")
+        }
+        if surface == "home" {
+            if count(qs) != 1 || !(contains(stack, k) || contains(language, k)) {
+                fail("invalid stop \(k)")
+            }
+        } else if surface == "docs" {
+            let mut ok = false
+            for j in 0u64 .. count(guides) {
+                let guide = item(guides, j)
+                if value(guide, "kind") == "guide" && ends(value(guide, "route"), "/\(k)/") {
+                    ok = true
+                }
+            }
+            if !ok {
+                fail("missing guide \(k)")
+            }
+        } else if surface == "spec" {
+            if k == "index" || (spec && !exists(h.repo, "docs/spec/\(k).md")) {
+                fail("missing chapter \(k)")
+            }
+        } else if !(surface == k && (k == "std" || k == "spec-index")) {
+            fail("unknown group \(label)")
+        }
+        let mut choices: List[u64] = list.new()
+        for j in 0u64 .. count(qs) {
+            let q = item(qs, j)
+            let prompt = str(get(q, "question"))
+            let digest = hash(prompt)
+            let prefix = string.slice(digest, 0, 8)
+            let id = "\(label)-\(prefix)"
+            unique(mut ids, id)
+            if value(q, "id") != id {
+                fail("wrong question id, expected \(id)")
+            }
+            prose(id, prompt, 25)
+            let opts = get(q, "options")
+            let right = option.unwrap(std.json.as_u64(get(q, "correct")))
+            if count(opts) < 3 || count(opts) > 4 || right >= count(opts) {
+                fail("invalid options \(id)")
+            }
+            let mut labels: Names = std.set.new()
+            for p in 0u64 .. count(opts) {
+                let choice = item(opts, p)
+                let label_text = str(get(choice, "text"))
+                let why = str(get(choice, "why"))
+                unique(mut labels, label_text)
+                prose(id, label_text, 12)
+                prose(id, why, 30)
+                if p == right && why == "" {
+                    fail("missing explanation \(id)")
+                }
+            }
+            list.push(mut choices, right)
+            if surface != "home" {
+                list.push(mut docs, right)
+            } else if contains(stack, k) {
+                list.push(mut stack_choices, right)
+            } else {
+                list.push(mut language_choices, right)
+            }
+        }
+        if count(qs) >= 3 {
+            spread(label, choices)
+        }
+    }
+    if list.len(stack_choices) != list.len(stack)
+        || list.len(language_choices) != list.len(language)
+        || !known(seen, "std-std")
+        || !known(seen, "spec-index-spec-index") {
+        fail("missing question group")
+    }
+    spread("stack", stack_choices)
+    spread("language", language_choices)
+    spread("docs", docs)
+    let total = std.set.len(ids)
+    say(h, "\(total) reading questions")
+}
+
+fn tours(curriculum: Json) -> List[String] {
+    let chapters = get(curriculum, "chapters")
+    let mut routes: List[String] = ["/tour/"]
+    for i in 0u64 .. count(chapters) {
+        let id = option.unwrap(std.json.as_u64(get(item(chapters, i), "id")))
+        list.push(mut routes, "/tour/\(id)/")
+    }
+    take routes
+}
+
+fn csp_hash(s: String) -> String {
+    let digest = sha256.hash(string.as_bytes(s))
+    let mut data: Bytes = list.new()
+    for i in 0u64 .. 32 {
+        list.push(mut data, digest[i])
+    }
+    let mut t = string.new()
+    std.base64.encode(mut t, data)
+    "'sha256-\(t)'"
+}
+
+fn headers(body: String, routes: List[String], origin: String, theme: String, viewer: String) {
+    let mut path = string.new()
+    let mut policies: Map[String, String] = map.new()
+    let mut viewer_fields: Names = std.set.new()
+    let mut seen_viewer = false
+    for line in split(body, "\n") {
+        let t = trim(line)
+        if t == "" || starts(t, "#") {
+            continue
+        }
+        if !starts(line, " ") && !starts(line, "\t") {
+            path = string.from(t)
+            if starts(path, "/profiler") {
+                if seen_viewer || path != "/profiler/" {
+                    fail("overlapping profiler headers")
+                }
+                seen_viewer = true
+            }
+            continue
+        }
+        let key = lower(trim(head(t, ":")))
+        let v = trim(after(t, ":"))
+        if path == "/profiler/" {
+            unique(mut viewer_fields, key)
+            if !(
+                (key == "content-security-policy" && v == viewer)
+                    || (
+                        key == "cache-control"
+                            && v == "public, max-age=0, must-revalidate, no-transform"
+                    )
+                    || (key == "referrer-policy" && v == "no-referrer")
+            ) {
+                fail("profiler header \(t)")
+            }
+        }
+        if key == "content-security-policy" {
+            if std.map.contains(policies, path) {
+                fail("duplicate CSP for \(path)")
+            }
+            std.map.put(mut policies, string.from(path), string.from(v))
+        }
+    }
+    let Some(global) = map.get(policies, "/*") else {
+        fail("missing global CSP")
+    }
+    for required in [
+        "default-src 'none'",
+        "script-src 'self'",
+        "worker-src 'self'",
+        "frame-ancestors 'none'",
+    ] {
+        require(global, required, "global CSP")
+    }
+    if theme != "" {
+        require(global, theme, "theme boot CSP")
+    }
+    if viewer != "" && std.set.len(viewer_fields) != 3 {
+        fail("missing profiler headers")
+    }
+    let connect = "connect-src 'self';"
+    if list.len(split(global, connect)) != 2 || has(global, "http://") || has(global, "https://") {
+        fail("invalid global CSP")
+    }
+    let wanted = replace(global, connect, "connect-src 'self' \(origin);")
+    for route in routes {
+        let Some(v) = map.get(policies, route) else {
+            fail("missing CSP \(route)")
+        }
+        if v != wanted {
+            fail("invalid Tour CSP \(route)")
+        }
+    }
+    for (pattern, v) in policies {
+        if pattern == "/*" || contains(routes, pattern) {
+            continue
+        }
+        if viewer != "" {
+            if pattern == "/profiler/" {
+                continue
+            }
+            if starts(pattern, "/docs/v")
+                && ends(pattern, "/*")
+                && size(pattern) > 9
+                && list.len(split(pattern, "/")) == 4
+                && !has(v, "http://")
+                && !has(v, "https://") {
+                continue
+            }
+        }
+        fail("unexpected CSP \(pattern)")
+    }
+}
+
+fn dimension(b: Bytes, i: u64) -> u64 {
+    let mut n = 0u64
+    for j in i .. i + 4 {
+        n = n * 256 + int.widen(b[j])
+    }
+    n
+}
+
+fn social(root: Dir, layout: String) waits {
+    let url = head(after(layout, "SOCIAL_CARD_URL: String = \""), "\"")
+    if !starts(url, "https://hirsel.ai/") {
+        fail("invalid SOCIAL_CARD_URL")
+    }
+    let path = head(head(after(url, "https://hirsel.ai/"), "?"), "#")
+    let mut b: Bytes = list.new()
+    result.unwrap(std.file.read(root, mut b, "site/\(path)"))
+    if list.len(b) < 24
+        || dimension(b, 0) != 0x89504e47
+        || dimension(b, 4) != 0x0d0a1a0a
+        || dimension(b, 12) != 0x49484452 {
+        fail("social card is not PNG")
+    }
+    let compact = join(words(layout), "")
+    for key in [
+        "og:image",
+        "twitter:image",
+        "og:title",
+        "og:description",
+        "og:image:alt",
+        "twitter:card",
+        "og:image:width",
+        "og:image:height",
+    ] {
+        let kind = if starts(key, "og:") {
+            "property"
+        } else {
+            "name"
+        }
+        let prefix = "html.meta_\(kind)(muth,option.unwrap(html.meta_key(\"\(key)\")),"
+        let v = head(head(after(compact, prefix), ")"), ",")
+        if v == "" || v == "\"\"" {
+            fail("missing social tag \(key)")
+        }
+        if key == "og:image" || key == "twitter:image" {
+            if v != "SOCIAL_CARD_URL" {
+                fail("wrong social card \(key)")
+            }
+        }
+        if key == "og:image:width" || key == "og:image:height" {
+            let dim = dimension(
+                b,
+                if ends(key, "width") {
+                    16u64
+                } else {
+                    20u64
+                },
+            )
+            if v != "\"\(dim)\"" {
+                fail("wrong \(key): \(v)")
+            }
+        }
+    }
+}
+
+fn github(path: String, s: String) {
+    let prefix = "https://github.com/hirsel-lang/"
+    let mut i = 0u64
+    while let Some(at) = std.string.find(s, i, prefix) {
+        i = at + size(prefix)
+        let mut end = i
+        while let Some((c, next)) = string.next_scalar(s, end) {
+            if std.char.is_whitespace(c) || has("\"'<>) ]?#", "\(c)") {
+                break
+            }
+            end = next
+        }
+        let url = string.slice(s, i, end)
+        let p = split(url, "/")
+        if contains(["dns", "nats", "redis", "websocket"], p[0])
+            || (
+                list.len(p) >= 6
+                    && p[0] == "hirsel"
+                    && (p[1] == "tree" || p[1] == "blob")
+                    && p[3] == "core"
+                    && p[4] == "programs"
+                    && (p[5] == "mcp" || p[5] == "postgres")
+            ) {
+            fail("\(path): stale \(prefix)\(url)")
+        }
+    }
+}
+
+fn source(h: Host, guides: Json, groups: Json, routes: List[String]) waits {
+    region r {
+        questions(h, groups, guides)
+        if count(parse(r, read(h.root, "releases/history.json"))) == 0 {
+            fail("empty release history")
+        }
+        let pages = read(h.root, "src/pages.hirsel")
+        require(pages, "softwareVersion", "pages")
+        require(pages, "software_version_from_tag", "pages")
+        if has(pages, "\"0.4.1-pre\"") {
+            fail("stale softwareVersion")
+        }
+        let layout = read(h.root, "src/layout.hirsel")
+        let literal = head(after(after(layout, "THEME_BOOT_JS: FrozenBytes"), "b\""), "\n")
+        let script = str(parse(r, "\"\(literal)"))
+        headers(
+            read(h.root, "site/_headers"),
+            routes,
+            "https://play.hirsel.ai",
+            csp_hash(script),
+            "",
+        )
+        social(h.root, layout)
+        for path in files(h.root, Some("content")) {
+            if ends(path, ".md") || ends(path, ".html") {
+                github(path, read(h.root, path))
+            }
+        }
+    }
+}
+
+fn question_output(groups: Json, site: Json) {
+    let pages = get(site, "doc_pages")
+    let mut by_route: Map[String, u64] = map.new()
+    for i in 0u64 .. count(pages) {
+        std.map.put(mut by_route, string.from(str(get(item(pages, i), "route"))), i)
+    }
+    let mut matched = 0u64
+    for i in 0u64 .. count(groups) {
+        let group = item(groups, i)
+        let surface = str(get(group, "surface"))
+        let k = str(get(group, "key"))
+        if surface == "home" {
+            continue
+        }
+        let route = if surface == "spec" {
+            "/docs/spec/\(k)/"
+        } else if surface == "spec-index" {
+            "/docs/spec/"
+        } else if k == "why" {
+            "/why/"
+        } else {
+            "/docs/\(k)/"
+        }
+        let Some(p) = map.get(by_route, route) else {
+            continue
+        }
+        let check = get(item(pages, p), "check")
+        let got = get(check, "questions")
+        let want = get(group, "questions")
+        if value(check, "surface") != surface
+            || value(check, "key") != k
+            || count(got) != count(want) {
+            fail("\(route): wrong question group")
+        }
+        for j in 0u64 .. count(want) {
+            let a = item(want, j)
+            let b = item(got, j)
+            let id = str(get(a, "id"))
+            if id != value(b, "id")
+                || std.json.as_u64(get(a, "correct")) != std.json.as_u64(get(b, "correct"))
+                || count(get(a, "options")) != count(get(b, "options"))
+                || count(get(b, "question")) == 0 {
+                fail("\(route): incorrect reading question \(id)")
+            }
+            matched += 1
+        }
+    }
+    if matched == 0 {
+        fail("no built reading questions")
+    }
+}

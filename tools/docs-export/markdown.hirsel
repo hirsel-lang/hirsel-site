@@ -1,0 +1,307 @@
+fn run_end(s: String, start: u64) -> u64 {
+    let mut i = start
+    while i < n(s) && at(s, i) == at(s, start) {
+        i += 1
+    }
+    i
+}
+
+fn fenced(line: String, mut fence: String) -> bool {
+    let s = string.trim(line)
+    if string.starts_with(s, "```") || string.starts_with(s, "~~~") {
+        let end = run_end(s, 0)
+        if fence == "" {
+            fence = string.from(string.slice(s, 0, end))
+        } else if string.starts_with(s, fence) && end == n(s) {
+            fence = ""
+        }
+        return true
+    }
+    fence != ""
+}
+
+fn cli_status(mut out: String, line: String, code: String, start: u64) -> u64 {
+    if !string.starts_with(string.trim(code), "hirsel ")
+        && !string.contains(code, "hirsel.toml")
+        && !string.contains(code, "hirsel primer")
+        && !string.contains(code, "hirsel replay") {
+        return start
+    }
+    let mut i = start
+    while space(at(line, i)) {
+        i += 1
+    }
+    if !string.starts_with(tail(line, i), "<!--") {
+        return start
+    }
+    let end = find(line, i + 4, "-->")
+    if end == n(line) {
+        return start
+    }
+    let marker = string.trim(string.slice(line, i + 4, end))
+    let Some(value) = string.strip_prefix(marker, "doc-ref:") else {
+        return start
+    }
+    let status = string.trim(value)
+    if status != "historical" && status != "planned" {
+        return start
+    }
+    let note = " (\(status))"
+    string.push(mut out, note)
+    string.push(mut out, string.slice(line, start, end + 3))
+    if string.starts_with(tail(line, end + 3), note) {
+        return end + 3 + n(note)
+    }
+    end + 3
+}
+
+fn rewrite(mut out: String, index: Links, source: String, line: String) waits {
+    let mut i = 0u64
+    while space(at(line, i)) {
+        i += 1
+    }
+    if at(line, i) == b'[' {
+        let close = find(line, i, "]")
+        if close > i + 1
+            && at(line, close + 1) == b':'
+            && space(at(line, close + 2))
+            && !string.contains(string.slice(line, i, close), "^") {
+            i = close + 2
+            while space(at(line, i)) {
+                i += 1
+            }
+            let mut end = i
+            while end < n(line) && !space(at(line, end)) {
+                end += 1
+            }
+            string.push(mut out, string.slice(line, 0, i))
+            string.push(mut out, resolve(index, source, string.slice(line, i, end)))
+            string.push(mut out, tail(line, end))
+            return
+        }
+    }
+    let mut start = 0u64
+    while i < n(line) {
+        if at(line, i) == b'`' {
+            let code_start = run_end(line, i)
+            let close = find(line, code_start, "`")
+            if close == n(line) {
+                i = code_start;
+                continue
+            }
+            let end = run_end(line, close)
+            let code = string.slice(line, code_start, close)
+            string.push(mut out, string.slice(line, start, i))
+            let span = string.slice(line, i, end)
+            let url = if source == "docs/index.md" {
+                task_url(index, code)
+            } else {
+                string.new()
+            }
+            if url != "" {
+                string.push(mut out, "[\(span)](\(url))")
+            } else {
+                string.push(mut out, span)
+            }
+            i = cli_status(mut out, line, code, end)
+            start = i
+        } else if at(line, i) == b']' && at(line, i + 1) == b'(' {
+            let mut end = i + 2
+            while end < n(line)
+                && !space(at(line, end))
+                && at(line, end) != b')'
+                && at(line, end) != b'`' {
+                end += 1
+            }
+            if end > i + 2 && at(line, end) == b')' {
+                string.push(mut out, string.slice(line, start, i + 2))
+                string.push(mut out, resolve(index, source, string.slice(line, i + 2, end)))
+                start = end
+            }
+            i = end
+        } else {
+            i += 1
+        }
+    }
+    string.push(mut out, tail(line, start))
+}
+
+type Release: codec {
+    tag: String
+}
+
+fn expand(
+    root: Dir,
+    tag: String,
+    source: String,
+    installer: String,
+    matrix: Matrix,
+) -> String waits {
+    let bootstrap = rtrim(read(root, "releases/bootstrap-tag"))
+    let release = if tag != "main" {
+        clone(tag)
+    } else {
+        let raw = read(root, "releases/qualified.json")
+        let qualified: Release = decode(raw, "qualified release")
+        clone(qualified.tag)
+    }
+    let flags = if string.contains(installer, "\n# bootstrap_tag=") {
+        " --quiesced"
+    } else {
+        ""
+    }
+    let mut s = replace(source, "{{bootstrap_tag}}", bootstrap)
+    s = replace(s, "{{release_tag}}", release)
+    s = replace(
+        s,
+        "{{bootstrap_install}}", "curl -fsSL \(ORIGIN)/install.sh | env HIRSEL_VERSION=\(bootstrap) sh",
+    )
+    s = replace(s, "{{uninstall_flags}}", flags)
+    for (key, value) in matrix.prose {
+        s = replace(s, "{{\(key)}}", value)
+    }
+    if string.contains(s, "{{") {
+        fail("unfilled site guide placeholder")
+    }
+    s = replace(s, "\n@installer\n", "\nRead it at \(ORIGIN)/install.sh.\n")
+    replace(s, "\n@install-matrix\n", "\n\(matrix.markdown)")
+}
+
+fn diagram(line: String) -> String {
+    let Some(body) = string.strip_suffix(string.trim(line), ")") else {
+        fail("invalid diagram \(line)")
+    }
+    let parts = tail(body, 9)
+    let end = find(parts, 0, " ")
+    let key = string.slice(parts, 0, end)
+    let mut title = string.from(key)
+    if end < n(parts) {
+        let caption = string.trim(tail(parts, end))
+        if n(caption) < 2
+            || !string.starts_with(caption, "\"")
+            || !string.ends_with(caption, "\"") {
+            fail("invalid caption \(line)")
+        }
+        if n(caption) > 2 {
+            title = string.from(string.slice(caption, 1, n(caption) - 1))
+        }
+    }
+    "![\(title)](\(ORIGIN)/diagrams/\(key).svg)"
+}
+
+fn insert_plate(
+    root: Dir,
+    body: String,
+    prose: Map[String, String],
+    name: String,
+    anchor: String,
+) -> String waits {
+    let mut cursor = 0u64
+    let mut fence = string.new()
+    let mut found = false
+    while let Some((line, next)) = string.next_line(body, cursor) {
+        if !fenced(line, mut fence) && string.starts_with(line, "#") {
+            if found {
+                break
+            }
+            found = string.contains(lower(line), anchor)
+        }
+        cursor = next
+    }
+    let svg = read(root, "content/diagrams/plate-\(name).svg")
+    let Some((_, rest)) = string.split_once(svg, "<title>") else {
+        fail("missing title for \(name)")
+    }
+    let Some((title, _)) = string.split_once(rest, "</title>") else {
+        fail("invalid title for \(name)")
+    }
+    let alt = replace(replace(replace(string.trim(title), "&lt;", "<"), "&gt;", ">"), "&amp;", "&")
+    let mut out = string.from(string.slice(body, 0, cursor))
+    if cursor == n(body) {
+        if !string.ends_with(out, "\n") {
+            string.push(mut out, "\n")
+        }
+        string.push(mut out, "\n")
+    }
+    string.push(
+        mut out, "![\(alt)](\(ORIGIN)/diagrams/plate-\(name).svg)\n\n\(required(prose, name))\n\n",
+    )
+    string.push(mut out, tail(body, cursor))
+    out
+}
+
+fn render(
+    root: Dir,
+    index: Links,
+    p: Page,
+    installer: String,
+    selector: Matrix,
+    plates: Map[String, String],
+) -> String waits {
+    let local = string.starts_with(p.source_path, "content/")
+    let source = if local {
+        expand(root, index.tag, read(root, p.source_path), installer, selector)
+    } else {
+        read(index.repo, p.source_path)
+    }
+    let mut body = string.new()
+    let mut fence = string.new()
+    let mut i = 0u64
+    while let Some((line, next)) = string.next_line(source, i) {
+        if local && string.starts_with(line, "@diagram(") {
+            string.push(mut body, diagram(line))
+            i = next
+            while i < n(source) && at(source, i) == b'\n' {
+                i += 1
+            }
+            if at(source, next - 1) == 10 {
+                string.push(mut body, "\n")
+            }
+            continue
+        }
+        if fenced(line, mut fence) {
+            string.push(mut body, line)
+        } else {
+            rewrite(mut body, index, p.source_path, line)
+        }
+        if next > i + n(line) {
+            string.push(mut body, "\n")
+        }
+        i = next
+    }
+    if p.route == "/docs/place-store/" {
+        body = insert_plate(
+            root,
+            body,
+            plates,
+            "durability-gate",
+            "durability, commit tickets and s3 cas",
+        )
+        body = insert_plate(root, body, plates, "s3-fencing", "fence writers")
+        body = insert_plate(root, body, plates, "cow-fork", "cross-place exact-version forks")
+    }
+    if p.route == "/docs/fleet-and-scaling/" {
+        body = insert_plate(root, body, plates, "s3-fencing", "bare-box fleet")
+    }
+    if p.route == "/docs/packages/" {
+        body = insert_plate(root, body, plates, "audit-witness", "auditing package authority")
+    }
+    if p.route == "/docs/places/" {
+        body = insert_plate(
+            root,
+            body,
+            plates,
+            "reactive-diff",
+            "follow a write into the live view",
+        )
+    }
+    if !local && index.tag != "main" {
+        let banner = "> Documentation for Hirsel `\(index.tag)`. Use your installed toolchain for its exact language rules."
+        if string.starts_with(body, "# ") {
+            let (_, end) = option.unwrap(string.next_line(body, 0))
+            return "\(string.slice(body, 0, end))\n\(banner)\n\(tail(body, end))"
+        }
+        return "\(banner)\n\n\(body)"
+    }
+    take body
+}

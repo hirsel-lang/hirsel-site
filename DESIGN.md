@@ -277,7 +277,7 @@ the flagged-line gutter in code listings).
   description and a mono source/date line.
 - Diagrams in `content/diagrams/` are drawn in roles, never colours: `currentColor` for ink and
   the classes `mute`, `accent`, `on-accent` and `knockout`. The build compiles one file per theme
-  from the `site.css` tokens (`tools/site_diagrams.py`), and `site_checks` refuses colour
+  from the `site.css` tokens (`tools/site-art`), and `tools/check-site` refuses colour
   literals, faded text and any label under 4.5:1 in either theme.
 
 ## Do's and Don'ts

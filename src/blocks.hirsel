@@ -397,7 +397,7 @@ pub fn render_figure(mut h: html.Writer, fig: model.FigureData) {
     )
 }
 
-/// A built diagram's URL: `/diagrams/<name>[.narrow][.dark].svg` (tools/site_diagrams.py).
+/// A built diagram's URL: `/diagrams/<name>[.narrow][.dark].svg` (tools/site-art).
 fn diagram_src(name: String, narrow: bool, dark: bool) -> String {
     let mut s = string.from("/diagrams/")
     string.push(mut s, name)

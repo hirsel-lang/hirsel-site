@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+set -eu
+pkg=$(mktemp -d)
+trap 'rm -rf "$pkg"' EXIT
+cp tools/docs-export/*.hirsel tools/docs-export/hirsel.{hcfg,lock} tools/viewer.hirsel tools/lib/html_fragment/src/*.hirsel "$pkg/"
+if [[ ${1:-} == test ]]; then
+    "${HIRSEL:-hirsel}" test "$pkg" --frozen --rerun -j 2
+    exit 0
+fi
+
+if [[ ${1:-} == publish ]]; then
+    shift
+    kit=${HIRSEL:-hirsel}
+    site=
+    repo=
+    tag=
+    server=
+    declare -A seen=()
+    while (($#)); do
+        case "$1" in
+            --site) site=${2:?missing --site value} ;;
+            --tag) tag=${2:?missing --tag value} ;;
+            --hirsel-repo) repo=${2:?missing --hirsel-repo value} ;;
+            --server) server=${2:?missing --server value} ;;
+            --hirsel) kit=${2:?missing --hirsel value} ;;
+            *) echo "docs-exporter publish: unknown option $1" >&2; exit 2 ;;
+        esac
+        if [[ -v seen[$1] ]]; then echo "docs-exporter publish: duplicate $1" >&2; exit 2; fi
+        seen[$1]=1
+        shift 2
+    done
+    : "${site:?missing --site}" "${repo:?missing --hirsel-repo}" "${tag:?missing --tag}"
+    if [[ ! $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+        echo "docs_edition: $tag is not a release tag" >&2
+        exit 1
+    fi
+    if [[ -L editions || -e editions/$tag || -L editions/$tag ]]; then
+        echo "docs_edition: refusing editions/$tag; an edition is published once and never changed" >&2
+        exit 1
+    fi
+    release=$(git -C "$repo" rev-parse --verify "refs/tags/$tag^{commit}")
+    revision=$(git rev-parse --verify 'HEAD^{commit}')
+    site=$(cd -- "$site" && pwd -P)
+    work=$(mktemp -d "$PWD/.edition.XXXXXXXX")
+    trap 'rm -rf -- "$work" "$pkg"' EXIT
+    if [[ -z $server ]]; then
+        server=$work/hirsel-site
+        "$kit" build --release --frozen -o "$server"
+    fi
+    server=$(realpath -- "$server")
+    mkdir "$work/root" "$work/files"
+    ln -s -- "$site" "$work/root/_site"
+    quote_path() { printf '%s' "$1" | sed 's/[\\"]/\\&/g'; }
+    cat > "$work/launch" <<POLICY
+exec_v1.Policy(profiles: [
+    ("site", Profile(image: "$(quote_path "$server")", sha256: "$(sha256sum < "$server" | cut -d ' ' -f1)",
+        argv0: "hirsel-site", args: [[]], env: [("PORT", Caller)], dirs: [("work", "$(quote_path "$work/root")")])),
+])
+POLICY
+    "$kit" run "$pkg" --entry local/docs_export@1/main/publish --frozen \
+        --grant ReadOnlyDir=. --grant "ReadOnlyDir=$site" --dir "$work/files" \
+        --grant "Exec=$work/launch site" --grant Clock --grant Tasks --grant Stdout \
+        --grant 'Net=Listen 127.0.0.1/32 0-65535;Connect 127.0.0.1/32 1-65535' \
+        -- "$tag" "$release" "$revision" > "$work/receipt"
+    if [[ ! -s $work/files/manifest.json ]]; then
+        echo "docs_edition: missing edition manifest" >&2
+        exit 1
+    fi
+    mkdir -p editions
+    mv -nT -- "$work/files" "editions/$tag"
+    if [[ -e $work/files ]]; then echo "docs_edition: editions/$tag already exists" >&2; exit 1; fi
+    cat "$work/receipt"
+    exit 0
+fi
+
+# The caller supplies the checkout for the selected release.
+if [[ ${1:-} == build ]]; then
+    argv=("$@")
+    lastmod=
+    for ((i=1; i < $#; i+=2)); do
+        case ${argv[i]} in
+            --hirsel-repo) repo=${argv[i+1]} ;;
+            --installer) installer=${argv[i+1]} ;;
+            --install-matrix) matrix=${argv[i+1]} ;;
+            --out-dir) out=${argv[i+1]} ;;
+            --lastmod) lastmod=${argv[i+1]} ;;
+        esac
+    done
+    : "${repo:?missing --hirsel-repo}" "${installer:?missing --installer}" \
+      "${matrix:?missing --install-matrix}" "${out:?missing --out-dir}"
+    if [[ -z $lastmod ]]; then
+        lastmod=$(git -C "$repo" log -1 --format=%cs HEAD)
+        set -- "$@" --lastmod "$lastmod"
+    fi
+    bindings=(--grant "ReadOnlyDir=$repo" --grant "ReadOnlyDir=$(dirname "$matrix")"
+              --grant "ReadOnlyDir=$(dirname "$installer")" --dir "$out")
+    network='Connect 127.0.0.1/32 1-1'
+else
+    bindings=(--grant ReadOnlyDir=. --grant ReadOnlyDir=. --grant ReadOnlyDir=. --grant ReadOnlyDir=.)
+    network='Resolve *;Connect 0.0.0.0/0 443-443 public;Connect ::/0 443-443 public;Tls * 443-443 System;Connect 127.0.0.0/8 1-65535;Connect ::1/128 1-65535'
+fi
+"${HIRSEL:-hirsel}" run "$pkg" --frozen --grant ReadOnlyDir=. "${bindings[@]}" \
+    --grant Clock --grant Tasks --grant Stdout --grant "Net=$network" -- "$@"

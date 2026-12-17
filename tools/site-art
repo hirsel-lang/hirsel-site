@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+pkg=$(mktemp -d)
+trap 'rm -rf "$pkg"' EXIT
+cp tools/art/hirsel.hcfg tools/art/hirsel.lock tools/art/*.hirsel src/model.hirsel "$pkg/"
+sha=${SITE_SHA:-}
+mode=${1:-}
+case "$mode:$#:${2:-}" in
+    build:3:--out-dir)
+        dest=${3:?}
+        mkdir -p "$dest"
+        [ -n "$sha" ] || sha=$(git rev-parse HEAD 2>/dev/null || true) ;;
+    check:1:) dest=$pkg ;;
+    check:3:--out-dir) dest=${3:?}; mode=check-built ;;
+    --write-ratio-bars:1:) dest=content/diagrams ;;
+    *) echo "usage: tools/site-art build --out-dir DIR | check [--out-dir DIR] | --write-ratio-bars" >&2; exit 2 ;;
+esac
+dest=$(cd "$dest" && pwd -P)
+"${HIRSEL:-hirsel}" run "$pkg" --locked --rebind-dir "site=$PWD" --rebind-dir "dest=$dest" -- "$mode" "$sha"

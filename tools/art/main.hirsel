@@ -1,0 +1,162 @@
+fn read(d: Dir, path: String) -> String waits {
+    let mut s = string.new()
+    if let Error(_) = std.file.read_string(d, mut s, path) {
+        fail("cannot read \(path)")
+    }
+    take s
+}
+
+fn write(d: Dir, path: String, data: String) waits {
+    if let Error(_) = std.file.write(d, path, string.as_bytes(data)) {
+        fail("cannot write \(path)")
+    }
+}
+
+fn n(s: String) -> u64 {
+    string.byte_len(s)
+}
+
+fn byte(s: String, i: u64) -> u8 {
+    if i < n(s) {
+        string.as_bytes(s)[i]
+    } else {
+        0u8
+    }
+}
+
+fn slice(s: String, a: u64, b: u64) -> String {
+    string.from(string.slice(s, a, b))
+}
+
+fn trim(s: String) -> String {
+    string.from(string.trim(s))
+}
+
+fn find(s: String, i: u64, pattern: String) -> u64 {
+    match string.find(s, i, pattern) {
+        Some(j) => j,
+        None => n(s)
+    }
+}
+
+fn before(s: String, sep: String) -> String {
+    slice(s, 0, find(s, 0, sep))
+}
+
+fn alpha(b: u8) -> bool {
+    (b >= b'a' && b <= b'z') || (b >= b'A' && b <= b'Z')
+}
+
+fn digit(b: u8) -> bool {
+    b >= b'0' && b <= b'9'
+}
+
+fn decimal(s: String) -> f64 {
+    let Ok(x) = std.float.parse64(s) else {
+        fail("invalid number \(s)")
+    }
+    if !std.float.is_finite(x) {
+        fail("invalid number \(s)")
+    }
+    x
+}
+
+pub fn main(site: Dir, dest: Dir, a: Args) -> Result[(), Exit] waits {
+    let mode = option.unwrap(args.get(a, 0))
+    ratios(site, dest, mode == "--write-ratio-bars")
+    if mode == "--write-ratio-bars" {
+        return Ok(())
+    }
+    let raw = option.unwrap(args.get(a, 1))
+    let sha = trim(raw)
+    let json = card(
+        read(site, "hirsel.hcfg"),
+        read(site, "hirsel.lock"),
+        slice(sha, 0, order.min(n(sha), 12)),
+    )
+    diagrams(site, dest, mode)
+    if mode == "build" {
+        let data = directory(dest, "data")
+        write(data, "xray.json", json)
+    }
+    Ok(())
+}
+
+fn directory(dest: Dir, path: String) -> Dir waits {
+    match std.dir.create_dir(dest, path) {
+        Ok(()) => {},
+        Error(Exists) => {},
+        Error(_) => fail("cannot create \(path)"),
+    }
+    result.unwrap(std.dir.narrow(dest, path))
+}
+
+type Drawing {
+    path: String,
+    text: String
+}
+
+fn diagrams(site: Dir, dest: Dir, mode: String) waits {
+    let css = read(site, "site/site.css")
+    let light = palette(css, false)
+    let dark = palette(css, true)
+    let mut files: List[std.dir.Entry] = list.new()
+    result.unwrap(std.dir.list(site, mut files, Some("content/diagrams")))
+    let mut drawings: List[Drawing] = list.new()
+    if mode == "check-built" {
+        let mut built: List[std.dir.Entry] = list.new()
+        result.unwrap(std.dir.list(dest, mut built, Some("diagrams")))
+        for entry in built {
+            let Some(stem) = string.strip_suffix(entry.name, ".svg") else {
+                continue
+            }
+            let base = match string.strip_suffix(stem, ".dark") {
+                Some(v) => string.from(v),
+                None => string.from(stem)
+            }
+            if let Error(_) = std.dir.stat(site, "content/diagrams/\(base).svg") {
+                fail("unexpected built drawing \(entry.name)")
+            }
+        }
+    }
+    for file in files {
+        let Some(stem) = string.strip_suffix(file.name, ".svg") else {
+            continue
+        }
+        if let Some(wide) = string.strip_suffix(stem, ".narrow") {
+            if let Error(_) = std.dir.stat(site, "content/diagrams/\(wide).svg") {
+                fail("\(file.name): no wide drawing beside it")
+            }
+        }
+        let path = "content/diagrams/\(file.name)"
+        let data = read(site, path)
+        for night in [false, true] {
+            let name = if night {
+                "diagrams/\(stem).dark.svg"
+            } else {
+                "diagrams/\(stem).svg"
+            }
+            let p = if night {
+                view dark
+            } else {
+                view light
+            }
+            let expected = svg(path, data, p, true)
+            if mode == "build" {
+                list.push(mut drawings, Drawing(path: take name, text: take expected))
+            } else if mode == "check-built" {
+                let actual = read(dest, name)
+                let _ = svg(name, actual, p, false)
+                if expected != actual {
+                    fail("\(name): stale drawing")
+                }
+            }
+        }
+    }
+    if mode == "build" {
+        let _ = directory(dest, "diagrams")
+        for drawing in drawings {
+            write(dest, drawing.path, drawing.text)
+        }
+    }
+}

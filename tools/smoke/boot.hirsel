@@ -1,0 +1,216 @@
+fn free_port(n: Net) -> u16 waits {
+    let (_, addr) = result.unwrap(host.listen(n, std.net.localhost(0), 1))
+    addr.port
+}
+
+fn ready(mut proc: Proc, site: Site) -> bool waits {
+    let end = deadline(site.clock, 15000)
+    while host.mono_ns(site.clock) < end {
+        if let Ok(r) = fetch(site.client, "\(site.base)/healthz", list.new(), end) {
+            if r.status == 200 && list.len(r.body) > 0 {
+                return true
+            }
+        }
+        match exec.wait(mut proc, At(site.clock, deadline(site.clock, 50))) {
+            Error(TimedOut) => {},
+            Ok(Exited(code)) => fail("hirsel-site exited early with code \(code)"),
+            _ => fail("hirsel-site stopped before readiness"),
+        }
+    }
+    false
+}
+
+fn escaped(s: String) -> String {
+    let a = substitute(s, "&", "&amp;")
+    let b = substitute(a, "<", "&lt;")
+    let c = substitute(b, ">", "&gt;")
+    let d = substitute(c, "\"", "&quot;")
+    substitute(d, "'", "&#x27;")
+}
+
+fn page(site: Site, path: String) -> Reply waits {
+    let r = get(site, path)
+    html(r)
+    take r
+}
+
+fn routes(site: Site, data: std.json.Json) -> (u64, u64) waits {
+    let home = page(site, "/")
+    includes(home, "<title>")
+    includes(home, "Hirsel")
+    includes(home, "href=\"/profiler/\"")
+    let origin = json_text(data, "/tour/eval_origin")
+    let policy = tour_policy(home, origin)
+    let tour = page(site, "/tour/")
+    exact(tour, CSP, policy)
+    let Some(Arr(chapters)) = std.json.pointer(data, "/tour/chapters") else {
+        fail("missing Tour chapters")
+    }
+    for ch in chapters {
+        let Some(node) = std.json.pointer(ch, "/id") else {
+            fail("missing chapter id")
+        }
+        let id = option.unwrap(std.json.as_u64(node))
+        let path = "/tour/\(id)/"
+        includes(tour, "href=\"\(path)\"")
+        let chapter = page(site, path)
+        exact(chapter, CSP, policy)
+        includes(chapter, "data-eval=\"\(origin)/eval\"")
+        let title = json_text(ch, "/title")
+        if !std.string.contains(text_body(chapter), title) {
+            includes(chapter, escaped(title))
+        }
+    }
+    let docs = page(site, "/docs/")
+    includes(docs, "id=\"sidebar\"")
+    includes(docs, "id=\"content\"")
+    includes(page(site, "/docs/install/"), "data-im")
+    for path in [
+        "/docs/language/",
+        "/docs/places/",
+        "/docs/std/",
+        "/docs/spec/",
+        "/gallery/",
+        "/blog/",
+        "/releases/",
+    ] {
+        let _ = page(site, path)
+    }
+    markdown(get_as(site, LANGUAGE, 200, MARKDOWN))
+    let probe = get(site, "/_xray/probe")
+    media(probe, "text/event-stream")
+    includes(probe, PATCH)
+    html(not_found(site, "/does-not-exist/"))
+    let Some(Arr(pages)) = std.json.pointer(data, "/doc_pages") else {
+        fail("missing docs pages")
+    }
+    (seq.len(pages), seq.len(chapters))
+}
+
+fn profiler(site: Site, root: Dir) waits {
+    let built = read(root, "profiler/index.html")
+    let policy = viewer.policy(built)
+    for path in ["/profiler/", "/profiler/?probe=1"] {
+        let r = get(site, path)
+        if text_body(r) != built {
+            fail("\(path) differs from profiler/index.html")
+        }
+        viewer_headers(r, policy)
+        exact(r, "content-type", "text/html; charset=utf-8")
+        exact(r, "referrer-policy", "no-referrer")
+        exact(r, "x-content-type-options", "nosniff")
+        if list.len(fields(r, "content-encoding")) != 0 {
+            fail("\(path) unexpected content encoding")
+        }
+    }
+    for path in ["/profiler", "/profiler/index.html"] {
+        exact(get_as(site, path, 307, ""), "location", "/profiler/")
+    }
+}
+
+type Log: send {
+    input: ReadHalf,
+    err: Stderr
+}
+
+fn drain(take log: Log) waits {
+    let Log(input: take input, err) = take log
+    let mut pipe = take input
+    let mut buf: Bytes = list.with_capacity(8192)
+    while let Ok(count) = host.recv_bounded(mut pipe, mut buf, 8192, Never) {
+        if count == 0 {
+            break
+        }
+        let _ = stderr.write_bytes(err, buf)
+        list.clear(mut buf)
+    }
+}
+
+type Checks: send {
+    site: Site,
+    root: Dir,
+    raw: String,
+}
+
+fn verify(take checks: Checks) -> (u64, u64) waits {
+    let counts = region r {
+        let data = result.unwrap(std.json.parse(r, checks.raw))
+        routes(checks.site, data)
+    }
+    profiler(checks.site, checks.root)
+    counts
+}
+
+pub fn main(
+    root: Dir,
+    e: Exec,
+    n: Net,
+    c: Clock,
+    tasks: Tasks,
+    out: Stdout,
+    err: Stderr,
+) -> Result[(), Exit] waits {
+    let raw = read(root, "data/site-data.json")
+    let connections = pool(n, c, tasks, false, 33554432)
+    let port = free_port(n)
+    let site = Site(
+        client: std.http_client.handle(connections),
+        clock: c,
+        base: "http://127.0.0.1:\(port)",
+        boot: true,
+    )
+    let launch = Launch(
+        program: "site",
+        args: list.new(),
+        env: [("PORT", string.into_bytes("\(port)"))],
+        dir: "work",
+        path: "",
+        io: Streams(stdin: Discard, stdout: Piped, stderr: Piped),
+    )
+    let Spawned(
+        take child,
+        _,
+        Some(take output),
+        Some(take errors),
+    ) = result.unwrap(exec.spawn(e, launch)) else {
+        fail("missing site output")
+    }
+    let mut proc = take child
+    let a = task.spawn(tasks, bytes 16384, Log(input: take output, err), drain)
+    let b = task.spawn(tasks, bytes 16384, Log(input: take errors, err), drain)
+    let outcome = if ready(mut proc, site) {
+        let checks = Checks(site: take site, root, raw: take raw)
+        Some(task.join(task.spawn(tasks, bytes 268435456, take checks, verify)))
+    } else {
+        None
+    }
+    result.unwrap(exec.signal(mut proc, SigTerm))
+    match exec.wait(mut proc, At(c, deadline(c, 10000))) {
+        Ok(Exited(0)) => {},
+        Ok(Exited(code)) => fail("hirsel-site exited with status \(code)"),
+        Error(TimedOut) => {
+            let _ = exec.signal(mut proc, SigKill)
+            let _ = exec.wait(mut proc, At(c, deadline(c, 5000)))
+            fail("hirsel-site did not stop within 10 seconds after SIGTERM")
+        },
+        _ => fail("unclean shutdown"),
+    }
+    drop(take proc)
+    result.unwrap(task.join(take a))
+    result.unwrap(task.join(take b))
+    let (docs, chapters) = match take outcome {
+        None => fail("hirsel-site was not ready within 15 seconds"),
+        Some(Ok(counts)) => counts,
+        Some(Error(Failed(causes))) => {
+            for cause in causes {
+                let _ = stderr.write_line(err, std.show.text(cause.kind))
+            }
+            return Error(Exit(status: 1u8))
+        },
+        Some(Error(Cancelled(_))) => fail("boot checks cancelled"),
+    }
+    let _ = stdout.write_line(
+        out, "boot-smoke passed with \(docs) docs pages and \(chapters)/\(chapters) Tour chapters",
+    )
+    Ok(())
+}

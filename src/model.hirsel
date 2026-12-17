@@ -115,7 +115,7 @@ pub type Block: codec + shareable + send {
     matrix: Option[InstallMatrix],
 }
 
-// The install selector (tools/install_matrix.py): one choice per option in the four rows, and one
+// The install selector (tools/catalog-tool): one choice per option in the four rows, and one
 // cell per build × OS × architecture × method combination, enabled or carrying its reason.
 pub type InstallChoice: codec + shareable + send {
     // "build" | "os" | "arch" | "method"
@@ -478,7 +478,7 @@ pub type HomeHero: codec + shareable + send {
     timings: HeroTimings,
 }
 
-/// One Tour chapter, read verbatim from play/curriculum.json by tools/site_data.py: the
+/// One Tour chapter, read verbatim from play/curriculum.json by tools/generate-site: the
 /// evaluator at play.hirsel.ai serves the same file.
 pub type TourChapter: codec + shareable + send {
     id: u32,
@@ -557,7 +557,7 @@ pub type XrayDep: codec + shareable + send {
 }
 
 /// The "Inspect this server" Authority Card, read at build time from `hirsel.hcfg` and
-/// `hirsel.lock` by tools/site_data.py, never written by hand.
+/// `hirsel.lock` by tools/site-art, never written by hand.
 pub type Xray: codec + shareable + send {
     grants: List[XrayGrant],
     // authority kinds no grant reaches, by rule over the grants

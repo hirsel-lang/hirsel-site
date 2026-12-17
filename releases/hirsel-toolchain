@@ -1,5 +1,5 @@
 # The published Hirsel toolchain both images build with: the site (Dockerfile, deploy.yml) and the
-# Tour (play/, tour.yml). Bumping it also bumps the mirrors tests/test_deploy_pins.py names, all
+# Tour (play/, tour.yml). Bumping it also bumps the mirrors tools/check-deploy-pins names, all
 # under play/, so the bump redeploys the Tour too.
 HIRSEL_RELEASE=v0.5.2-pre
 HIRSEL_RELEASE_SHA256=3bdfd6aced7f121c259199efb7ca9ed4bca1fdc0d4c52568e412e76272d48103

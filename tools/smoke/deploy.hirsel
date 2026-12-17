@@ -1,0 +1,366 @@
+fn statement(
+    client: std.http_client.Client,
+    c: Clock,
+    origin: String,
+    path: String,
+) -> Result[String, String] waits {
+    let url = "\(origin)/releases/v2/\(path)"
+    let headers: List[
+        std.http_client.Header,
+    ] = [header("User-Agent", "Hirsel-Site-Release/1"), header("Cache-Control", "no-cache")]
+    let r = fetch(client, url, take headers, deadline(c, 3000))?
+    if r.status != 200 {
+        return Error("\(url) returned \(r.status)")
+    }
+    let Some(s) = string.view_utf8(r.body) else {
+        return Error("catalog is not UTF-8")
+    }
+    Ok(string.from(s))
+}
+
+fn pre(client: std.http_client.Client, c: Clock, origin: String) -> Result[Record, String] waits {
+    let keys = verify_keys(statement(client, c, origin, "keys.json")?)?
+    let channels: Channels = parse(statement(client, c, origin, "channels.json")?)?
+    let Some(Some(env)) = map.get(channels, "pre") else {
+        return Error("unpublished pre release")
+    }
+    let p = verify_pointer(env, keys, "pre", host.wall_ms(c) / 1000)?
+    let name = substitute(p.tag, "+", "%2B")
+    let rec = verify_record(statement(client, c, origin, "tags/\(name).json")?, keys, p)?
+    let now = host.wall_ms(c) / 1000
+    if now < p.valid_from || now >= p.expires {
+        return Error("pointer expired during refresh")
+    }
+    Ok(take rec)
+}
+
+fn panel(site: Site, catalog: std.http_client.Client, origin: String, out: Stdout) waits {
+    let events = get(site, "/_ds/release?ch=pre")
+    media(events, "text/event-stream")
+    includes(events, PATCH)
+    token(events, CACHE, "no-store")
+    match pre(catalog, site.clock, origin) {
+        Ok(record) => {
+            for archive in record.hosts {
+                includes(events, archive.name)
+            }
+            includes(events, "hirsel upgrade --version \(record.tag)")
+            let _ = stdout.write_line(out, "Signed release panel serves \(record.tag) over SSE")
+        },
+        Error(reason) => {
+            includes(events, "No verified release is available")
+            let _ = stdout.write_line(out, "Signed release panel unavailable (\(reason))")
+        },
+    }
+}
+
+fn asset(page: Reply, attr: String, path: String) -> String {
+    let version = between(text_body(page), "\(attr)=\"\(path)?v=", "\"")
+    if !hex(version, 12) || version != lower(version) {
+        fail("\(path) needs a lowercase 12-digit digest")
+    }
+    string.from(version)
+}
+
+fn digest(a: Bytes, b: Bytes) -> String {
+    let mut h = std.sha256.start()
+    std.sha256.add(mut h, a, 0, list.len(a))
+    std.sha256.add(mut h, b, 0, list.len(b))
+    let sum = std.sha256.finish(h)
+    let mut out: Bytes = list.new()
+    std.hex.append_from(
+        mut out,
+        6,
+        scoped fn(i: u64) -> u8 {
+            sum[i]
+        },
+    )
+    result.unwrap(string.from_utf8(take out))
+}
+
+fn check_index(doc: std.json.Json, latest: String) -> String {
+    let Some(v) = std.json.pointer(doc, "/v") else {
+        fail("missing search index version")
+    }
+    if std.json.as_u64(v) != Some(2) {
+        fail("expected search v2")
+    }
+    let revision = json_text(doc, "/ref")
+    if revision != "main" && revision != latest {
+        fail("unexpected search revision \(revision)")
+    }
+    let Some(Arr(pages)) = std.json.pointer(doc, "/p") else {
+        fail("missing search pages")
+    }
+    let Some(Arr(entries)) = std.json.pointer(doc, "/e") else {
+        fail("missing search entries")
+    }
+    let mut index = 0u64
+    for page in pages {
+        if json_text(page, "/0") == "/docs/std/json/" {
+            break
+        }
+        index += 1
+    }
+    if index == seq.len(pages) {
+        fail("JSON page absent from search")
+    }
+    for entry in entries {
+        let Some(node) = std.json.pointer(entry, "/0") else {
+            fail("invalid search entry")
+        }
+        if std.json.as_u64(node) == Some(index) && json_text(entry, "/1") == "op-parse" {
+            return take revision
+        }
+    }
+    fail("JSON parse operation absent from search index")
+}
+
+fn tag(root: Dir, file: String, key: String) -> String waits {
+    let raw = read(root, file)
+    region r {
+        let doc = result.unwrap(std.json.parse(r, raw));
+        json_text(doc, key)
+    }
+}
+
+fn docs(site: Site, root: Dir, out: Stdout) waits {
+    let hub = get(site, "/docs/")
+    if list.len(fields(hub, CSP)) == 0 {
+        fail("docs hub missing CSP")
+    }
+    for part in [
+        "id=\"sidebar\"",
+        "id=\"content\"",
+        "href=\"/docs/install/\"",
+        "href=\"/docs/quickstart/\"",
+        "id=\"cmdk\"",
+    ] {
+        includes(hub, part)
+    }
+    let js = asset(hub, "src", "/search.js")
+    let index = asset(hub, "data-index", "/search-index.json")
+    let script = get(site, "/search.js?v=\(js)")
+    let raw = get(site, "/search-index.json?v=\(index)")
+    media(raw, "application/json")
+    if js != index || js != digest(script.body, raw.body) {
+        fail("served search assets disagree with the docs hub")
+    }
+    let latest = tag(root, "history.json", "/0/tag")
+    let revision = region r {
+        let doc = result.unwrap(std.json.parse(r, text_body(raw)));
+        check_index(doc, latest)
+    }
+    let _ = stdout.write_line(out, "Docs hub serves search index v2 for \(revision)")
+}
+
+fn tour(site: Site) waits {
+    let policy = tour_policy(get(site, "/"), "https://play.hirsel.ai")
+    for path in ["/tour/", "/tour/1/", "/tour/8/"] {
+        let r = get(site, path)
+        exact(r, CSP, policy)
+        if path != "/tour/" {
+            includes(r, "data-eval=\"https://play.hirsel.ai/eval\"")
+        }
+    }
+}
+
+fn guides(site: Site, root: Dir, out: Stdout) waits {
+    let pin = read(root, "bootstrap-tag")
+    let bootstrap = std.string.trim(pin)
+    let qualified = tag(root, "qualified.json", "/tag")
+    let guide = get(site, "/docs/install/")
+    let links = fields(guide, "link")
+    if list.len(links) == 0
+        || !std.string.contains(links[0], "rel=\"alternate\"; type=\"text/markdown\"") {
+        fail("install guide missing Markdown alternate")
+    }
+    includes(guide, "HIRSEL_VERSION=\(bootstrap)")
+    includes(guide, "tag=\(qualified)")
+    includes(guide, "data-im")
+    includes(guide, "sha256sum")
+    includes(guide, "pending a desktop smoke test")
+    let version = asset(guide, "href", "/site.css")
+    let css = get(site, "/site.css?v=\(version)")
+    if digest(css.body, b"") != version {
+        fail("stylesheet digest mismatch")
+    }
+    let language = get(site, LANGUAGE)
+    if list.len(fields(language, CSP)) == 0 {
+        fail("language guide lacks CSP")
+    }
+    includes(language, "<hirsel-reading-check")
+    let _ = stdout.write_line(
+        out, "Install guide pins hosted \(bootstrap) and qualified \(qualified)",
+    )
+}
+
+const BROWSER: String = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+
+fn negotiate(site: Site, random: Random) waits {
+    let direct = get_as(site, "/primer.md", 200, MARKDOWN)
+    let mut policy: Option[String] = None
+    for order in [[BROWSER, MARKDOWN, BROWSER], [MARKDOWN, BROWSER, MARKDOWN]] {
+        let mut nonce: Bytes = list.with_capacity(8)
+        host.random(random, mut nonce)
+        let mut encoded: Bytes = list.new()
+        std.hex.append_from(
+            mut encoded,
+            8,
+            scoped fn(i: u64) -> u8 {
+                nonce[i]
+            },
+        )
+        let key = result.unwrap(string.from_utf8(take encoded))
+        let path = "\(LANGUAGE)?probe=\(key)"
+        for accept in order {
+            let r = get_as(site, path, 200, accept)
+            let current = single(r, CACHE)
+            if let Some(old) = policy {
+                if old != current {
+                    fail("\(path) Cache-Control varies across representations")
+                }
+            } else {
+                policy = Some(take current)
+            }
+            if accept == MARKDOWN {
+                markdown(r)
+                if r.body != direct.body {
+                    fail("\(path) Markdown differs from /primer.md")
+                }
+            } else {
+                token(r, "vary", "Accept")
+                html(r)
+            }
+        }
+    }
+}
+
+fn missing(site: Site, path: String) waits {
+    let r = not_found(site, path)
+    let content = between(text_body(r), "<main", "</main>")
+    if !std.string.contains(content, "class=\"nf-art\"")
+        || !std.string.contains(content, "aria-label=\"404\"") {
+        fail("\(path) missing 404 art")
+    }
+    if std.string.contains(text_body(r), "read-end") {
+        fail("\(path) renders a pager or footer")
+    }
+    let mut links: List[String] = list.new()
+    let mut at = 0u64
+    while let Some(i) = std.string.find(content, at, "<a ") {
+        let Some(end) = std.string.find(content, i, ">") else {
+            fail("unterminated 404 anchor")
+        }
+        let anchor = string.slice(content, i, end)
+        if std.string.contains(anchor, "href=\"") {
+            list.push(mut links, string.from(between(anchor, "href=\"", "\"")))
+        }
+        at = end + 1
+    }
+    if list.len(links) != 2 || links[0] != "/" || links[1] != "/docs/" {
+        fail("\(path) unexpected 404 links")
+    }
+}
+
+fn dimension(page: String, axis: String) -> u32 {
+    let value = between(page, "<meta property=\"og:image:\(axis)\" content=\"", "\"")
+    for byte in string.as_bytes(value) {
+        if !digit(byte) {
+            fail("non-numeric image \(axis)")
+        }
+    }
+    result.unwrap(int.parse(value))
+}
+
+fn png_size(b: Bytes, offset: u64) -> u32 {
+    let mut size = 0u32
+    for i in offset .. offset + 4 {
+        size = (size << 8) | int.widen(b[i])
+    }
+    size
+}
+
+fn card(site: Site, path: String) waits {
+    let r = get(site, path)
+    let page = text_body(r)
+    let image = between(page, "<meta property=\"og:image\" content=\"https://", "\"")
+    let Some((host_name, file)) = std.string.split_once(image, "/") else {
+        fail("\(path) missing image path")
+    }
+    if host_name == "" || file == "" {
+        fail("\(path) invalid social card URL")
+    }
+    let w = dimension(page, "width")
+    let h = dimension(page, "height")
+    includes(r, "<meta name=\"twitter:card\" content=\"summary_large_image\"")
+    let png = get(site, "/\(file)")
+    media(png, "image/png")
+    if list.len(png.body) < 24 || list.slice(png.body, 0, 8) != b"\x89PNG\r\n\x1a\n" {
+        fail("\(path) invalid PNG")
+    }
+    if png_size(png.body, 16) != w || png_size(png.body, 20) != h {
+        fail("\(path) declared \(w)x\(h) disagrees with PNG")
+    }
+}
+
+pub fn main(
+    argv: Args,
+    root: Dir,
+    c: Clock,
+    tasks: Tasks,
+    out: Stdout,
+    random: Random,
+    n: Net,
+) -> Result[(), Exit] waits {
+    let Some(base) = args.get(argv, 0) else {
+        fail("missing base URL")
+    }
+    let Some(origin) = args.get(argv, 1) else {
+        fail("missing origin URL")
+    }
+    let Some(catalog) = args.get(argv, 2) else {
+        fail("missing catalog URL")
+    }
+    let web = pool(n, c, tasks, true, 33554432)
+    let signed = pool(n, c, tasks, false, ENVELOPE_LIMIT)
+    let site = Site(
+        client: std.http_client.handle(web),
+        clock: c,
+        base: string.from(base),
+        boot: false,
+    )
+    let fly = Site(
+        client: std.http_client.handle(web),
+        clock: c,
+        base: string.from(origin),
+        boot: false,
+    )
+    panel(site, std.http_client.handle(signed), catalog, out)
+    docs(site, root, out)
+    tour(site)
+    let direct = viewer(fly)
+    let edge = viewer(site)
+    if direct.body != edge.body {
+        fail("edge changed /profiler/")
+    }
+    guides(site, root, out)
+    negotiate(site, random)
+    for path in ["/404.html", "/docs/nope/"] {
+        missing(site, path)
+    }
+    for path in ["/", "/blog/", "/docs/install/", "/gallery/"] {
+        card(site, path)
+    }
+    let _ = stdout.write_line(
+        out,
+        "Tour, profiler, guides, negotiation, 404 and social card checks passed",
+    )
+    Ok(())
+}
+
+fn viewer(site: Site) -> Reply waits {
+    let r = get(site, "/profiler/")
+    viewer_headers(r, viewer.policy(text_body(r)))
+    take r
+}

@@ -1,0 +1,57 @@
+// The same wire contract is checked against the local process, image and live Tour.
+pub fn read(root: Dir, path: String) -> String waits {
+    let mut s = string.new()
+    result.unwrap(std.file.read_string_bounded(root, mut s, path, 1048576))
+    s
+}
+
+pub fn field(doc: std.json.Json, path: String) -> View[std.json.Json] in doc {
+    let Some(value) = std.json.pointer(doc, path) else { fail("missing JSON path \(path)") }
+    value
+}
+
+pub fn text(doc: std.json.Json, path: String) -> String {
+    let Some(value) = std.json.as_text(field(doc, path)) else { fail("expected text at \(path)") }
+    string.from(value)
+}
+
+pub fn count(doc: std.json.Json, path: String) -> u64 {
+    let Some(n) = std.json.as_u64(field(doc, path)) else { fail("expected integer at \(path)") }
+    n
+}
+
+pub fn exact_object(doc: std.json.Json, size: u64) {
+    let Obj(ms) = doc else { fail("expected JSON object") }
+    assert(seq.len(ms) == size && !std.json.has_duplicates(std.json.index(ms)))
+}
+
+pub fn passed(doc: std.json.Json) {
+    let True = field(doc, "/ok") else { fail("evaluation did not pass") }
+}
+
+pub fn health(raw: String, curriculum: std.json.Json) {
+    region r {
+        let doc = result.unwrap(std.json.parse(r, raw))
+        exact_object(doc, 3)
+        passed(doc)
+        assert(text(doc, "/toolchain") == text(curriculum, "/toolchain"))
+        assert(text(doc, "/curriculum") == text(curriculum, "/revision"))
+    }
+}
+
+pub fn payload(id: u64, code: String) -> String {
+    let mut body = string.from("{\"chapter\":\(id),\"code\":")
+    std.json.push_quoted(mut body, code)
+    string.push(mut body, "}")
+    body
+}
+
+pub fn solution(doc: std.json.Json, chapter: std.json.Json, curriculum: std.json.Json) {
+    passed(doc)
+    assert(text(doc, "/stage") == "pass")
+    let expected = count(chapter, "/expected_output")
+    assert(text(doc, "/output") == "\(expected)")
+    let Arr(rows) = field(doc, "/diagnostics") else { fail("expected diagnostics array") }
+    assert(seq.len(rows) == 0)
+    assert(text(doc, "/engine_receipt/toolchain") == text(curriculum, "/toolchain"))
+}

@@ -1,0 +1,270 @@
+fn extract(mut signatures: Map[String, String], source: String) {
+    let mut i = 0u64
+    while let Some((line, next)) = string.next_line(source, i) {
+        let start = i
+        i = next
+        let marker = if string.starts_with(string.trim(line), "pub cold fn ") {
+            "pub cold fn "
+        } else {
+            "pub fn "
+        }
+        if !string.starts_with(string.trim(line), marker) {
+            continue
+        }
+        let lo = start + find(line, 0, marker) + n(marker)
+        let mut hi = lo
+        while ident(at(source, hi)) {
+            hi += 1
+        }
+        let name = cut(source, lo, hi)
+        if map.contains(signatures, name) {
+            continue
+        }
+        let mut j = hi
+        let mut depth = 0u64
+        while j < n(source) {
+            let b = at(source, j)
+            if b == 40 || b == 91 {
+                depth += 1
+            }
+            if b == 41 || b == 93 {
+                depth -= 1
+            }
+            if depth == 0 && (b == 123 || b == 59) {
+                break
+            }
+            j += 1
+        }
+        map.insert(mut signatures, take name, compact(cut(source, hi, j)))
+    }
+}
+
+fn pretty(name: String, suffix: String) -> String {
+    if n(name) + n(suffix) <= 72 {
+        return clone(suffix)
+    }
+    let mut lo = n(suffix)
+    let mut hi = n(suffix)
+    let mut commas: List[u64] = list.new()
+    let mut depth = 0u64
+    let mut i = 0u64
+    while i < n(suffix) {
+        let b = at(suffix, i)
+        if b == 34 {
+            i = quoted_end(suffix, i);
+            continue
+        }
+        if b == 40 || b == 91 || b == 123 {
+            if depth == 0 && b != 91 {
+                lo = i
+            }
+            depth += 1
+        }
+        if b == 41 || b == 93 || b == 125 {
+            depth -= 1
+            if depth == 0 && lo < n(suffix) {
+                hi = i;
+                break
+            }
+        }
+        if depth == 1 && b == 44 && lo < n(suffix) {
+            list.push(mut commas, i)
+        }
+        i += 1
+    }
+    if list.len(commas) == 0 || hi == n(suffix) {
+        return clone(suffix)
+    }
+    let mut out = cut(suffix, 0, lo + 1)
+    let mut start = lo + 1
+    for pos in commas {
+        string.push(mut out, "\n    \(trim(cut(suffix,start,pos))),")
+        start = pos + 1
+    }
+    let last = trim(cut(suffix, start, hi))
+    if last != "" {
+        string.push(mut out, "\n    \(last)")
+    }
+    string.push(mut out, "\n\(tail(suffix,hi))")
+    take out
+}
+
+fn flat(sig: String) -> String {
+    compact(replace(
+        replace(replace(replace(sig, "(\n    ", "("), "{\n    ", "{"), "\n)", ")"),
+        "\n}",
+        "}",
+    ))
+}
+
+fn operations(repo: Dir, config: List[String], row: Row) -> List[model.StdOp] waits {
+    let mut ops: List[model.StdOp] = list.new()
+    if list.len(row.ops) == 0 {
+        return take ops
+    }
+    let mut found: Map[String, String] = map.new()
+    let own = "\(row.name).hirsel"
+    let mut paths: List[String] = list.new()
+    for line in config {
+        if !string.contains(line, ".hirsel\"") {
+            continue
+        }
+        let parts = split(line, "\"")
+        if list.len(parts) > 3 && replace(parts[3], ".", "/") == row.name {
+            list.push(mut paths, clone(parts[1]))
+        }
+    }
+    if list.len(paths) == 0 || list.contains(paths, own) {
+        extract(mut found, optional(repo, "core/std/\(own)"))
+    }
+    for p in paths {
+        if p != own {
+            extract(mut found, optional(repo, "core/std/\(p)"))
+        }
+    }
+    for name in row.ops {
+        let signature = if let Some(sig) = map.get(found, name) {
+            pretty(name, sig)
+        } else {
+            ""
+        }
+        list.push(mut ops, model.StdOp(name: clone(name), signature: take signature, prose: ""))
+    }
+    take ops
+}
+
+fn annotate(name: String, mut a: Article, mut ops: List[model.StdOp]) {
+    let prefix = "\(leaf(name))."
+    for i in 0u64 .. list.len(a.blocks) {
+        if a.blocks[i].kind != "para" {
+            continue
+        }
+        for j in 0u64 .. list.len(a.blocks[i].inlines) {
+            let x = clone(a.blocks[i].inlines[j])
+            if x.kind != "code" && x.kind != "code_w" {
+                continue
+            }
+            let start = if string.starts_with(x.text, "std.\(prefix)") {
+                n(prefix) + 4
+            } else if string.starts_with(x.text, prefix) {
+                n(prefix)
+            } else {
+                0u64
+            }
+            let mut k = start
+            while ident(at(x.text, k)) {
+                k += 1
+            }
+            if at(x.text, k) == 46 {
+                continue
+            }
+            let op = cut(x.text, start, k)
+            for z in 0u64 .. list.len(ops) {
+                if ops[z].name != op {
+                    continue
+                }
+                if a.blocks[i].id == "" {
+                    a.blocks[i].id = unique(mut a.used, "about-\(op)")
+                }
+                if ops[z].prose == "" {
+                    ops[z].prose = clone(a.blocks[i].id)
+                }
+                a.blocks[i].inlines[j] = link_node("#op-\(op)", [clone(x)])
+                break
+            }
+        }
+    }
+}
+
+fn std_index(m: Manifest) -> model.StdPageData {
+    let mut idx = model.StdPageData(
+        total_modules: 0,
+        total_extends: 0,
+        total_ops: 0,
+        modules: list.new(),
+        related: list.new(),
+        inspect_code: code_card(
+            [
+                "hirsel inspect --core --interface   # exact core signatures",
+                "hirsel inspect --std --interface    # exact std signatures and core extensions",
+            ],
+            "sh",
+        ),
+    )
+    for row in m.rows {
+        let href = "/docs/std/\(row.name)/"
+        if row.related {
+            list.push(mut idx.related, card(row.name, "", href, ""));
+            continue
+        }
+        idx.total_modules += 1
+        if row.ext {
+            idx.total_extends += 1
+        }
+        idx.total_ops += row.count
+        let mut head: List[String] = list.new()
+        for op in row.ops {
+            if list.len(head) < 10 {
+                list.push(mut head, clone(op))
+            }
+        }
+        let more: u32 = int.narrow(list.len(row.ops) - list.len(head))
+        list.push(
+            mut idx.modules,
+            model.StdModule(
+                name: clone(row.name),
+                anchor: "std-\(replace(row.name,"/","-"))",
+                href: take href,
+                extends_core: row.ext,
+                ops_count: row.count,
+                ops: join(row.ops, ", "),
+                ops_head: join(head, ", "),
+                ops_more: more,
+            ),
+        )
+    }
+    take idx
+}
+
+fn group_page(m: Manifest, name: String, mut page: model.DocPage) {
+    let mut table = block("table")
+    for h in ["Module", "Extends", "Ops", "Operations"] {
+        list.push(mut table.headers, model.TableCell(numeric: false, inlines: [text_node(h)]))
+    }
+    for row in m.rows {
+        if !string.starts_with(row.name, "\(name)/") {
+            continue
+        }
+        list.push(
+            mut table.rows,
+            [
+                model.TableCell(
+                    numeric: false,
+                    inlines: [link_node("/docs/std/\(row.name)/", [node("code", row.name)])],
+                ),
+                model.TableCell(
+                    numeric: false,
+                    inlines: [
+                        text_node(
+                            if row.ext {
+                                "yes"
+                            } else {
+                                ""
+                            },
+                        ),
+                    ],
+                ),
+                model.TableCell(numeric: true, inlines: [text_node("\(row.count)")]),
+                model.TableCell(numeric: false, inlines: [text_node(join(row.ops, ", "))]),
+            ],
+        )
+    }
+    page
+        .lead = [
+        text_node("The \(list.len(table.rows)) "),
+        node("code", "\(name)/"),
+        text_node(" modules. Each has its own contract."),
+    ]
+    page.blocks = [heading("modules", "Modules"), take table]
+    page.toc = [toc("modules", "Modules")]
+}

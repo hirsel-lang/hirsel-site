@@ -1,0 +1,382 @@
+type Palette {
+    ink: String,
+    mute: String,
+    paper: String,
+    red: String,
+    on_red: String,
+    moss: String,
+    umber: String
+}
+
+fn upper(s: String) -> String {
+    let mut out = string.new()
+    string.push_upper(mut out, s)
+    take out
+}
+
+fn token(block: String, key: String) -> String {
+    let mut i = 0u64
+    let mut value = string.new()
+    while let Some((decl, next)) = string.next_split(block, i, ";") {
+        i = next
+        if let Some(raw) = string.strip_prefix(string.trim(decl), "--\(key):") {
+            value = upper(string.trim(raw))
+        }
+    }
+    if n(value) != 7 || byte(value, 0) != b'#' {
+        fail("site.css: missing hex --\(key)")
+    }
+    for j in 1u64 .. 7u64 {
+        if std.hex.digit(byte(value, j)) > 15 {
+            fail("site.css: invalid hex --\(key)")
+        }
+    }
+    take value
+}
+
+fn palette(css: String, dark: bool) -> Palette {
+    let prefix = if dark {
+        ":root[data-theme=\"dark\"]{"
+    } else {
+        ":root{"
+    }
+    let marker = if dark {
+        string.from(prefix)
+    } else {
+        ":root{--ink:"
+    }
+    let at = if string.starts_with(css, marker) {
+        0u64
+    } else {
+        let Some(i) = string.find(css, 0, "\n\(marker)") else {
+            fail("site.css: missing \(marker)")
+        }
+        i + 1
+    }
+    let Some(end) = string.find(css, at, "}") else {
+        fail("site.css: unclosed \(marker)")
+    }
+    let block = string.slice(css, at + n(prefix), end)
+    Palette(
+        ink: token(block, "ink"),
+        mute: token(block, "mute"),
+        paper: token(block, "paper"),
+        red: token(block, "red-fill"),
+        on_red: token(block, "on-red"),
+        moss: token(block, "moss"),
+        umber: token(block, "umber"),
+    )
+}
+
+fn channel(hex: String, i: u64) -> f64 {
+    let value: f64 = float.from_int(
+        std.hex.digit(byte(hex, i)) * 16 + std.hex.digit(byte(hex, i + 1)),
+    )
+    let s = value / 255.0
+    if s <= 0.03928 {
+        s / 12.92
+    } else {
+        std.float.pow((s + 0.055) / 1.055, 2.4)
+    }
+}
+
+fn luminance(hex: String) -> f64 {
+    0.2126 * channel(hex, 1) + 0.7152 * channel(hex, 3) + 0.0722 * channel(hex, 5)
+}
+
+fn contrast(fg: String, bg: String) -> f64 {
+    let a = luminance(fg)
+    let b = luminance(bg)
+    (std.float.max(a, b) + 0.05) / (std.float.min(a, b) + 0.05)
+}
+
+type Attr {
+    name: String,
+    value: String
+}
+
+fn get(attrs: List[Attr], name: String, fallback: String) -> String {
+    for attr in attrs {
+        if attr.name == name {
+            return string.from(attr.value)
+        }
+    }
+    string.from(fallback)
+}
+
+fn set(mut attrs: List[Attr], name: String, value: String) {
+    for i in 0u64 .. list.len(attrs) {
+        if attrs[i].name == name {
+            attrs[i].value = string.from(value)
+            return
+        }
+    }
+    list.push(mut attrs, Attr(name: string.from(name), value: string.from(value)))
+}
+
+fn neutral(s: String) -> bool {
+    if s == "none" || s == "currentColor" {
+        return true
+    }
+    if !string.starts_with(s, "url(#") || !string.ends_with(s, ")") || n(s) <= 6 {
+        return false
+    }
+    for i in 5u64 .. n(s) - 1 {
+        let b = byte(s, i)
+        if !alpha(b) && !digit(b) && b != b'-' && b != b'_' {
+            return false
+        }
+    }
+    true
+}
+
+fn is_text(tag: String) -> bool {
+    tag == "text" || tag == "tspan"
+}
+
+fn theme(path: String, tag: String, mut attrs: List[Attr], p: Palette, root: bool) {
+    if tag == "style" {
+        fail("\(path): <style> carries CSS, use a role")
+    }
+    for attr in attrs {
+        let name = attr.name
+        if name == "style" {
+            fail("\(path): <\(tag)> carries CSS, use a role")
+        }
+        if name == "fill"
+            || name == "stroke"
+            || name == "color"
+            || name == "stop-color"
+            || name == "flood-color"
+            || name == "lighting-color" {
+            if !neutral(string.trim(attr.value)) {
+                fail("\(path): <\(tag)> \(name) must use currentColor or a role")
+            }
+        }
+    }
+    if root {
+        set(mut attrs, "color", p.ink)
+    }
+    let role = trim(get(attrs, "class", ""))
+    if n(role) == 0 {
+        return
+    }
+    if role == "mute" {
+        if !is_text(tag) && tag != "g" {
+            fail("\(path): mute is for text")
+        }
+        set(mut attrs, "fill", p.mute)
+    } else if role == "accent" || role == "moss" || role == "umber" {
+        if role != "accent" && (is_text(tag) || tag == "g") {
+            fail("\(path): data-mark roles are for shapes, never text")
+        }
+        let fill = if role == "accent" {
+            view p.red
+        } else if role == "moss" {
+            view p.moss
+        } else {
+            view p.umber
+        }
+        set(mut attrs, "fill", fill)
+        set(mut attrs, "stroke", "none")
+    } else if role == "on-accent" {
+        set(
+            mut attrs,
+            if is_text(tag) {
+                "fill"
+            } else {
+                "stroke"
+            },
+            p.on_red,
+        )
+    } else if role == "knockout" {
+        set(mut attrs, "fill", p.paper)
+    } else {
+        fail("\(path): <\(tag)> needs a single known role, found \(role)")
+    }
+}
+
+type Paint {
+    tag: String,
+    fill: String,
+    color: String,
+    opacity: f64,
+    faded_group: bool
+}
+
+fn paint(
+    path: String,
+    tag: String,
+    attrs: List[Attr],
+    parent: Paint,
+    p: Palette,
+    source: bool,
+) -> Paint {
+    let fill = get(attrs, "fill", parent.fill)
+    let color = get(attrs, "color", parent.color)
+    let opacity = get(attrs, "opacity", "")
+    let fill_opacity = get(attrs, "fill-opacity", "")
+    let fades = n(opacity) > 0 || n(fill_opacity) > 0
+    if source && is_text(tag) && (fades || parent.faded_group) {
+        fail("\(path): text with opacity, use class=mute")
+    }
+    let a = if n(opacity) > 0 {
+        decimal(opacity)
+    } else {
+        1.0f64
+    }
+    let b = if n(fill_opacity) > 0 {
+        decimal(fill_opacity)
+    } else {
+        1.0f64
+    }
+    if !is_text(tag) {
+        let mark = upper(get(attrs, "fill", ""))
+        if (mark == p.moss || mark == p.umber) && contrast(mark, p.paper) < 3.0 {
+            fail("\(path): mark \(mark) on \(p.paper) is under 3:1")
+        }
+    }
+    Paint(
+        tag: string.from(tag),
+        fill: take fill,
+        color: take color,
+        opacity: parent.opacity * (a * b),
+        faded_group: parent.faded_group || (tag == "g" && fades),
+    )
+}
+
+fn check_label(path: String, label: String, state: Paint, p: Palette) {
+    if !is_text(state.tag) || string.is_empty(string.trim(label)) {
+        return
+    }
+    if state.opacity < 1.0 {
+        fail("\(path): faded text \(label)")
+    }
+    let fill = if state.fill == "currentColor" {
+        upper(state.color)
+    } else {
+        upper(state.fill)
+    }
+    let bg = if fill == p.on_red {
+        view p.red
+    } else if fill == p.ink || fill == p.mute {
+        view p.paper
+    } else {
+        fail("\(path): text \(label) fill \(fill) is not ink, mute or on-red")
+    }
+    if contrast(fill, bg) < 4.5 {
+        fail("\(path): text \(label) \(fill) on \(bg) is under 4.5:1")
+    }
+}
+
+fn escape(mut out: String, value: String, attr: bool) {
+    let mut i = 0u64
+    while let Some((c, next)) = string.next_scalar(value, i) {
+        i = next
+        if c == '&' {
+            string.push(mut out, "&amp;")
+        } else if c == '<' {
+            string.push(mut out, "&lt;")
+        } else if c == '>' {
+            string.push(mut out, "&gt;")
+        } else if attr && c == '"' {
+            string.push(mut out, "&quot;")
+        } else {
+            string.push_char(mut out, c)
+        }
+    }
+}
+
+fn svg(path: String, s: String, p: Palette, source: bool) -> String {
+    let mut out = string.new()
+    let mut stack: List[
+        Paint,
+    ] = [Paint(tag: "", fill: "#000000", color: "#000000", opacity: 1.0, faded_group: false)]
+    let mut root = false
+    let mut title = false
+    let mut opened_at = 0u64
+    let Ok(take initial) = xml.reader(clone(string.as_bytes(s)), xml.defaults()) else {
+        fail("\(path): cannot start XML parser")
+    }
+    let mut parser = take initial
+    loop {
+        let Ok(take event) = xml.next(mut parser) else {
+            fail("\(path): invalid XML")
+        }
+        let Some(take e) = event else {
+            break
+        }
+        let depth = list.len(stack) - 1
+        let Start(element) = view e else {
+            match e {
+                Text(text) => {
+                    if depth > 0 {
+                        check_label(path, text, stack[depth], p)
+                        escape(mut out, text, false)
+                    }
+                },
+                End(tag) => {
+                    let _ = list.pop(mut stack)
+                    if n(out) == opened_at {
+                        string.truncate(mut out, opened_at - 1)
+                        string.push(mut out, " />")
+                    } else {
+                        string.push(mut out, "</\(tag)>")
+                    }
+                },
+                Comment(_) => (),
+                _ => fail("\(path): unsupported XML instruction"),
+            }
+            continue
+        }
+        let tag = view element.name.qualified
+        if !string.is_empty(element.name.prefix) {
+            fail("\(path): namespaced SVG tags are unsupported")
+        }
+        let mut attrs: List[Attr] = list.new()
+        for attr in element.attributes {
+            if !string.is_empty(attr.name.prefix) {
+                fail("\(path): namespaced attribute")
+            }
+            list.push(mut attrs, Attr(name: clone(attr.name.qualified), value: clone(attr.value)))
+        }
+        if depth == 0 {
+            if root
+                || tag != "svg"
+                || n(get(attrs, "viewBox", "")) == 0
+                || get(attrs, "xmlns", "") != "http://www.w3.org/2000/svg" {
+                fail("\(path): root must be <svg> with a viewBox and SVG namespace")
+            }
+            root = true
+        }
+        if depth == 1
+            && tag == "title"
+            && get(attrs, "xmlns", "http://www.w3.org/2000/svg") == "http://www.w3.org/2000/svg" {
+            title = true
+        }
+        if source {
+            theme(path, tag, mut attrs, p, depth == 0)
+        }
+        let state = paint(path, tag, attrs, stack[depth], p, source)
+        string.push(mut out, "<\(tag)")
+        for attr in attrs {
+            if attr.name == "class" && source {
+                continue
+            }
+            string.push(mut out, " \(attr.name)=\"")
+            escape(mut out, attr.value, true)
+            string.push(mut out, "\"")
+        }
+        string.push(mut out, ">");
+        opened_at = n(out);
+        list.push(mut stack, take state)
+    }
+    if !root || list.len(stack) != 1 {
+        fail("\(path): incomplete XML drawing")
+    }
+    if !title {
+        fail("\(path): missing <title> alt text")
+    }
+    string.push(mut out, "\n")
+    take out
+}

@@ -1,0 +1,141 @@
+type Client = std.http_client.Client
+
+fn fetch(h: Host, client: Client, url: String) -> String waits {
+    for attempt in 0u64 .. 2 {
+        let req = std.http_client.Fetch(
+            method: "GET",
+            url: string.from(url),
+            body: list.new(),
+            headers: [
+                std.http_client.Header(name: "User-Agent", value: Public(b"Hirsel-Site-Build/1")),
+            ],
+        )
+        let deadline = clock.deadline_after_ms(host.mono_ns(h.clock), 30000)
+        let mut b: Bytes = list.with_capacity(16777216)
+        match std.http_client.fetch_all(client, mut b, req, deadline) {
+            Ok(response) => {
+                let rc = std.http_client.status(response)
+                if rc == 200 {
+                    return result.unwrap(string.from_utf8(take b))
+                }
+                if rc == 404 || attempt > 0 {
+                    fail("\(url): HTTP \(rc)")
+                }
+            },
+            Error(Http(problem)) => if attempt > 0 {
+                fail("\(url): \(std.show.text(problem))")
+            },
+            Error(_) => if attempt > 0 {
+                fail("GET failed: \(url)")
+            },
+        }
+    }
+    fail("GET failed: \(url)")
+}
+
+fn exact(v: String) -> bool {
+    let release = head(v, "+")
+    if has(v, "+") && (ends(v, "+") || has(after(v, "+"), "+")) {
+        return false
+    }
+    let parts = split(head(release, "-"), ".")
+    if list.len(parts) != 3 || (has(release, "-") && after(release, "-") == "") {
+        return false
+    }
+    for p in parts {
+        if !number(p) || (p != "0" && starts(p, "0")) {
+            return false
+        }
+    }
+    true
+}
+
+fn registry_refs(mut refs: Map[String, String], path: String, s: String) {
+    let b = string.as_bytes(s)
+    let mut i = 0u64
+    while let Some(at) = std.string.find(s, i, "hirsel add ") {
+        i = at + 11
+        if at > 0 && word(b[at - 1]) {
+            continue
+        }
+        if i >= size(s) || !(digit(b[i]) || small(b[i])) {
+            continue
+        }
+        let start = i
+        while i < size(s) && (digit(b[i]) || small(b[i]) || b[i] == 45 || b[i] == 46) {
+            i += 1
+        }
+        let domain = string.slice(s, start, i)
+        if i >= size(s)
+            || b[i] != 47
+            || !has(domain, ".")
+            || has(domain, "..")
+            || ends(domain, ".") {
+            continue
+        }
+        i += 1
+        let name = i
+        while i < size(s) && (small(b[i]) || digit(b[i]) || b[i] == 95) {
+            i += 1
+        }
+        if i == name || i >= size(s) || b[i] != 64 {
+            continue
+        }
+        i += 1
+        let version = i
+        while i < size(s)
+            && (alpha(b[i]) || digit(b[i]) || b[i] == 46 || b[i] == 45 || b[i] == 43) {
+            i += 1
+        }
+        if i == version {
+            continue
+        }
+        let v = string.slice(s, version, i)
+        if !exact(v) {
+            fail("\(path): registry add must use exact version: \(v)")
+        }
+        std.map.put(mut refs, string.from(string.slice(s, start, i)), string.from(path))
+    }
+}
+
+fn registry(h: Host, client: Client, paths: List[String]) waits {
+    let mut refs: Map[String, String] = map.new()
+    let mut archived: List[String] = list.new()
+    if exists(h.out, "docs/editions.json") {
+        region r {
+            let editions = get(parse(r, read(h.out, "docs/editions.json")), "editions")
+            for i in 0u64 .. count(editions) {
+                list.push(mut archived, string.from(str(get(item(editions, i), "tag"))))
+            }
+        }
+    }
+    for p in paths {
+        if frozen(p, archived) || !(ends(p, ".md") || ends(p, ".json") || ends(p, ".txt")) {
+            continue
+        }
+        registry_refs(mut refs, p, read(h.out, p))
+    }
+    let total = map.len(refs)
+    if total == 0 {
+        fail("no current registry adds")
+    }
+    let mut loaded: Names = std.set.new()
+    let mut listed: Names = std.set.new()
+    for (spec, path) in refs {
+        let name = head(spec, "@")
+        if !known(loaded, name) {
+            region r {
+                let rows = parse(r, fetch(h, client, "https://pkg.hirsel.ai/versions/\(name)"))
+                for i in 0u64 .. count(rows) {
+                    let version = str(item(item(rows, i), 0))
+                    add(mut listed, "\(name)@\(version)")
+                }
+            }
+            add(mut loaded, name)
+        }
+        if !known(listed, spec) {
+            fail("\(path): registry does not list \(spec)")
+        }
+    }
+    say(h, "\(total) versioned package references verified")
+}

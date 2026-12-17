@@ -1,0 +1,17 @@
+pkg_v1.Package(
+    name: "local/hirsel_highlight",
+    version: "1.0.0",
+    min_hirsel: "0.5.2",
+    charge: ChargeV1,
+    sources: [
+        ("src/hirsel_highlight.hirsel", "hirsel_highlight"),
+        ("src/hirsel_highlight_lex.hirsel", "hirsel_highlight"),
+    ],
+    dependencies: [("std", Toolchain(package: "std", major: 1, authority: []))],
+    tests: Some(Tests(
+        sources: [("tests/laws.hirsel", "laws")],
+        root_limit: Some(67108864),
+        grants: [],
+        runs: [],
+    )),
+)

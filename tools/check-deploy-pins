@@ -1,0 +1,10 @@
+#!/bin/sh
+# Run from the checkout root. Git supplies the tracked and unignored path set.
+set -eu
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cp -R tools/deploy-pins "$work/src"
+hirsel build "$work/src" --offline -o "$work/check"
+digest=$("$work/check")
+git grep --untracked -l -z -F -e "$digest" > "$work/matches"
+"$work/check" --matches < "$work/matches"

@@ -1,0 +1,172 @@
+fn refuses(s: String, offset: u64, message: String) {
+    let Error(p) = html_fragment.parse(s) else {
+        fail("accepted \(s)")
+    }
+    if p.offset != offset || !string.contains(p.message, message) {
+        fail("\(s) at \(p.offset): \(p.message)")
+    }
+}
+
+@test
+fn event_spans() -> Result[(), ()] {
+    let events = result.unwrap(html_fragment.parse("λ<Br><!--hi-->"))
+    assert(list.len(events) == 3)
+    let Text(t) = events[0].token else {
+        return Error(())
+    }
+    assert(events[0].start == 0 && events[0].end == 2 && t == "λ")
+    assert(events[1].start == 2 && events[1].end == 6)
+    let Open(tag) = events[1].token else {
+        return Error(())
+    }
+    assert(tag.name == "br" && tag.empty)
+    let Comment(body) = events[2].token else {
+        return Error(())
+    }
+    assert(events[2].start == 6 && events[2].end == 15 && body == "hi")
+    Ok(())
+}
+
+@test
+fn attributes_and_empty_elements() -> Result[(), ()] {
+    let s =
+        "<X-Panel OPEN\u{c}id='' Aria-Label = \"a>β&amp;b\" url=/root/doc/>2 < 5<img><svg:path /></x-PANEL >"
+    let events = result.unwrap(html_fragment.parse(s))
+    assert(list.len(events) == 5)
+    let Open(panel) = events[0].token else {
+        return Error(())
+    }
+    assert(panel.name == "x-panel" && !panel.empty && list.len(panel.attrs) == 4)
+    assert(panel.attrs[0].name == "open" && panel.attrs[0].value == None)
+    assert(panel.attrs[1].name == "id" && panel.attrs[1].value == Some(""))
+    assert(panel.attrs[2].name == "aria-label" && panel.attrs[2].value == Some("a>β&b"))
+    assert(panel.attrs[3].value == Some("/root/doc/"))
+    let Text(t) = events[1].token else {
+        return Error(())
+    }
+    assert(t == "2 < 5")
+    let Open(img) = events[2].token else {
+        return Error(())
+    }
+    let Open(path) = events[3].token else {
+        return Error(())
+    }
+    assert(img.empty && path.empty && path.name == "svg:path")
+    let Close(end) = events[4].token else {
+        return Error(())
+    }
+    assert(end == panel.name)
+    Ok(())
+}
+
+@test
+fn references() -> Result[(), ()] {
+    let s = "R&D &amp;lt; &#955; &#X1F642; &NotEqualTilde; &CounterClockwiseContourIntegral; &vert;"
+    assert(result.unwrap(html_fragment.unescape(s)) == "R&D &lt; λ 🙂 ≂\u{338} ∳ |")
+    let events = result.unwrap(html_fragment.parse("<img alt='&quot;&#x3c;' src=a&amp;b>"))
+    let Open(img) = events[0].token else {
+        return Error(())
+    }
+    assert(img.attrs[0].value == Some("\"<") && img.attrs[1].value == Some("a&b"))
+    refuses("hé&notReal;", 3, "unknown")
+    refuses("<br x='a&#xDFF0;'>", 8, "surrogate")
+    for bad in ["&#;", "&#x;", "&#xyz;", "&#0;", "&#1114112;", "&#999999999999999999999;"] {
+        refuses(bad, 0, "reference")
+    }
+    Ok(())
+}
+
+@test
+fn raw_and_escapable() -> Result[(), ()] {
+    let src = "<SCRIPT>if (3<5) f('</scripted>&amp;');</ScRiPt\t><title><b>&amp;</b></Title>"
+    let events = result.unwrap(html_fragment.parse(src))
+    assert(list.len(events) == 6)
+    let RawText(js) = events[1].token else {
+        return Error(())
+    }
+    let Rcdata(title) = events[4].token else {
+        return Error(())
+    }
+    assert(js == "if (3<5) f('</scripted>&amp;');" && title == "<b>&</b>")
+    let more = result
+        .unwrap(html_fragment.parse("<style><!--&x;--></style><textarea>2 < 4&#33;</textarea>"))
+    let RawText(css) = more[1].token else {
+        return Error(())
+    }
+    let Rcdata(body) = more[4].token else {
+        return Error(())
+    }
+    assert(css == "<!--&x;-->" && body == "2 < 4!")
+    refuses("<script>x</scripts>", 19, "unclosed")
+    Ok(())
+}
+
+@test
+fn malformed_markup() -> Result[(), ()] {
+    refuses("</br>", 0, "unexpected")
+    refuses("<q><em></q>", 7, "expected </em>")
+    refuses("<p>", 3, "unclosed")
+    refuses("<a x='oops>", 5, "unterminated")
+    refuses("<br a=>", 6, "missing")
+    refuses("<br a='v'x>", 9, "space")
+    refuses("<br a A>", 6, "duplicate")
+    refuses("<x a=b=c>", 6, "unquoted")
+    refuses("<x / >", 4, "expected")
+    refuses("<x", 2, "expected")
+    refuses("α<!--oops", 2, "unclosed")
+    refuses("<!bogus-->", 0, "unsupported")
+    refuses("<!--x<!--y-->", 0, "malformed")
+    refuses("a\u{0}b", 1, "NUL")
+    Ok(())
+}
+
+@test
+fn boundaries() -> Result[(), ()] {
+    let mut limits = html_fragment.Limits(bytes: 10, events: 3, depth: 1, attributes: 1)
+    let s = "<p a>x</p>"
+    assert(list.len(result.unwrap(html_fragment.parse_with(s, limits))) == 3)
+    limits.bytes = 9
+    let Error(size) = html_fragment.parse_with(s, limits) else {
+        return Error(())
+    }
+    assert(size.offset == 9 && string.contains(size.message, "byte"))
+    limits.bytes = 64
+    let Error(depth) = html_fragment.parse_with("<p><b></b></p>", limits) else {
+        return Error(())
+    }
+    assert(depth.offset == 3 && string.contains(depth.message, "depth"))
+    let Error(attrs) = html_fragment.parse_with("<p a b>", limits) else {
+        return Error(())
+    }
+    assert(attrs.offset == 5 && string.contains(attrs.message, "attribute"))
+    let Error(events) = html_fragment.parse_with("\(s)!", limits) else {
+        return Error(())
+    }
+    assert(events.offset == 10 && string.contains(events.message, "event"))
+    Ok(())
+}
+
+@test
+fn long_runs_and_named_data() -> Result[(), ()] {
+    let mut run = string.new()
+    string.push_repeat(mut run, "é&", 18000)
+    let src = "<p data-x='\(run)'><!--\(run)-->\(run)</p>"
+    let events = result.unwrap(html_fragment.parse(src))
+    let Open(tag) = events[0].token else {
+        return Error(())
+    }
+    let Some(value) = tag.attrs[0].value else {
+        return Error(())
+    }
+    let Comment(body) = events[1].token else {
+        return Error(())
+    }
+    let Text(text) = events[2].token else {
+        return Error(())
+    }
+    assert(value == run && body == run && text == run)
+    let named = result
+        .unwrap(html_fragment.unescape("&AMP;&amp;&NewLine;&Tab;&bsol;&quot;&fjlig;&Afr;"))
+    assert(named == "&&\n\t\\\"fj𝔄")
+    Ok(())
+}

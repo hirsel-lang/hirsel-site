@@ -18,10 +18,10 @@ curl -fsSL https://hirsel.ai/install.sh | env HIRSEL_VERSION=v0.4.2-pre sh
 | `src/` | Typed server-side HTML & Datastar Rocket v1.0.5 rendering (`hirsel.ai/html@2` + `hirsel.ai/datastar@3`): `main.hirsel`, `site.hirsel`, `model.hirsel`, `layout.hirsel`, `pages.hirsel`, `blocks.hirsel`, `rocket.hirsel`, `icons.hirsel` |
 | `site/` | Static assets only: stylesheets (`site.css`, `home.css`), the site search (`search.js`), the docs drawer, scroll-spy and std filter (`docs.js`), the interactive canvas (`home-hill.js`), fonts, and `_headers` |
 | `content/` | The gallery and blog: one Markdown file per gallery entry (`content/gallery/`) and per post (`content/blog/`), their WebP images, the diagrams (`content/diagrams/`), and each gallery page (`content/gallery/<slug>/`: its stage fragment, JS/worker glue). Gallery `.hirsel` sources and Wasm32 SDKs are built from pinned upstream repos at build time |
-| `tools/` | Slim Python data extractors (`site_routes.py`, the one docs route manifest; `site_data.py`, `site_checks.py`, `build_site.py`, `release_channels.py`, `site_sync.py`) that produce typed `_site/data/site-data.json`, `_site/search-index.json`, `llms.txt`, `llms-full.txt`, `sitemap.xml`, Atom feed, and compile pinned gallery Wasm SDKs |
+| `tools/` | Hirsel programs that produce typed `_site/data/site-data.json`, `_site/search-index.json`, `llms.txt`, `llms-full.txt`, `sitemap.xml`, Atom feed, and compile pinned gallery Wasm SDKs |
 | `tests/site_laws.hirsel` | The server's laws (`hirsel test --locked`) covering clean URLs, docs routes and the 404 page, `_headers`, typed HTML + Rocket components, self-hosted `datastar-rocket.js` SHA-256, and live `/_ds/*` SSE endpoints |
 | `editions/` | Published docs editions, one directory per release tag, never edited |
-| `tests/test_site_search.py` | The search index's laws, checked against the built site data and its sources |
+| `tools/checks/` | The search index's laws, checked against the built site data and its sources |
 | `hirsel.hcfg` | The package, pinned `html@2` and `datastar@3` libraries, and the server's limit and grants |
 | `Dockerfile`, `fly.toml`, `.github/workflows/deploy.yml` | The site image and its deployment |
 | `play/`, `.github/workflows/tour.yml` | The Tour evaluator (`play.hirsel.ai`, Fly app `hirsel-play`) and its own build and deployment |
@@ -36,13 +36,20 @@ at a clean checkout of Hirsel `main`. The build verifies and copies frozen editi
 `editions/`. Each edition manifest records the original compiler and site commits.
 
 ```sh
-pip install tree-sitter==0.25.2 cryptography   # also install a C compiler
 installer_dir=$(mktemp -d)
-python3 tools/release_channels.py fetch-installer "$(cat releases/bootstrap-tag)" "$installer_dir/install.sh"
-python3 tools/build_site.py --hirsel-repo ../hirsel --installer "$installer_dir/install.sh" \
+tools/catalog-tool fetch-installer "$(cat releases/bootstrap-tag)" "$installer_dir/install.sh"
+tools/build-site --hirsel-repo ../hirsel --installer "$installer_dir/install.sh" \
     --release-tag main --out _site
-SITE_DIR=_site HIRSEL_REPO=../hirsel RELEASE_TAG=main python3 -m unittest tests/test_site_search.py
+tools/test-tools
+tools/test-site
+node tools/gallery_worker_check.mjs --site _site
 ```
+
+Run the commands from the site root with Bash, Git and the pinned Hirsel kit on PATH.
+Node runs the browser workers against the actual Wasm. The Tour HTTP test also uses
+OpenBSD netcat to bind a test client's source address. The build stages the static
+files, catalog, diagrams, gallery and docs beside the destination. It checks the
+generated links, search index and CLI examples before replacing a previous build.
 
 `docker build .` builds and checks everything from source; pass `--build-arg HIRSEL_DOCS_SHA=…`
 to pin the docs commit. To reuse a toolchain you have already unpacked, pass
@@ -50,14 +57,19 @@ to pin the docs commit. To reuse a toolchain you have already unpacked, pass
 
 `/install.sh` comes from the GitHub release named in `releases/bootstrap-tag`. The build checks
 its bytes against that release's `SHA256SUMS`. The build fails if the installer's platform
-arms differ from the platforms the site's copy names (`SUPPORTED_TARGETS` in
-`tools/build_site.py`); change that copy and the set together.
+arms differ from the hosts in `tools/bundle/rules.hirsel`.
 
-The install selector on `/docs/install/` comes from `tools/install_matrix.py`. It verifies the
+The install selector on `/docs/install/` comes from `tools/catalog/`. It verifies the
 signed release catalog at `hirsel.ai` and reads `releases/qualified.json` for the GitHub
 pre-release archives and the Homebrew tap. Commands appear only for targets that verify; the rest
 are listed with the reason. To render other catalog states, pass `--catalog-fixture DIR` (a local
 copy of the catalog tree) and `--now SECONDS` (the clock used for pointer validity).
+
+## Shared libraries
+
+The gallery, profiler and served-page checks use [HTML fragment events](tools/lib/html_fragment/README.md). The gallery and docs share the [Hirsel highlighter](tools/lib/hirsel_highlight/README.md). The CLI example checks use the [shell word lexer](tools/lib/shlex/README.md). Each package documents its limits, upstream references and tests. The launchers stage the same modules into temporary consumer packages. Run `tools/test-tools` to test all three packages, bundle generation, docs exports and signed catalog fixtures.
+
+The TOML front matter and SVG reader use the locked `hirsel.ai/toml@1` and `hirsel.ai/xml@1` packages.
 
 ## Deployment
 
@@ -66,18 +78,18 @@ copy of the catalog tree) and `--now SECONDS` (the clock used for pointer validi
 requests, scheduled docs updates and manual dispatch. It restores the compressed toolchain archive from the Actions cache, keyed by runner
 platform and the exact pin, and checks it against the release's `SHA256SUMS` and the pinned digest on
 every run. It resolves `main` to one docs commit, fetches only that commit and builds from it. The
-job runs the laws, the Python tests, `site_checks.py`, the gallery workers, the boot smoke and
+job runs `tools/test-site`, catalog and pin checks, `tools/check-site`, the gallery workers, the boot smoke and
 `tools/check_examples.sh` on the runner. It then packages the tested `_site/` and static
-`hirsel-site` into the image (`--build-context site-outputs=DIR`) and boots that image once. The
+`hirsel-site`, the catalog reader and its Hirsel launcher into the image (`--build-context site-outputs=DIR`) and boots that image once. The
 deploy job pushes the image with `FLY_API_TOKEN` and runs the post-deploy checks.
 
 `tour.yml` builds the Tour on pull requests that touch it and on manual dispatch. It deploys on pushes
 to `main` that change `play/`. Because the toolchain pin is mirrored in `play/Dockerfile` and
-`play/curriculum.json` (`tests/test_deploy_pins.py`), a pin bump always changes `play/`. Its build
+`play/curriculum.json` (`tools/check-deploy-pins`), a pin bump always changes `play/`. Its build
 evaluates chapter one inside the new image. Its deploy job uses its own `FLY_PLAY_API_TOKEN`, a
 deploy token scoped to `hirsel-play` (`flyctl tokens create deploy -a hirsel-play`), and fails with
 instructions when that token is missing. It then checks the live `/health` and `/eval`
-(`tools/smoke_tour.py`).
+(`tools/smoke-tour`).
 
 ## Typed HTML, Datastar Rocket & SSE
 
@@ -107,14 +119,14 @@ Every HTML page on the site is rendered directly in Hirsel using `hirsel.ai/html
   themselves are not negotiated.
 - Each release's docs are an immutable edition at `/docs/<tag>/`: HTML pages, Markdown, search
   data, `llms.txt` and `llms-full.txt`, relocated into the tag's space and frozen file by file in
-  `editions/<tag>/manifest.json`. `python3 tools/docs_edition.py publish --site _site --tag TAG
+  `editions/<tag>/manifest.json`. `tools/docs-exporter publish --site _site --tag TAG
   --hirsel-repo PATH` publishes one from a site built for that tag, once; the build refuses an
   edition whose bytes differ from its manifest, the deploy refuses one that differs from the live
   listing (`/docs/editions.json`), and the post-deploy check fetches every file at the Fly origin
   and through Cloudflare, logging the one beacon script Cloudflare may add to HTML. Site-authored
   guides (install, packages) stay live and are linked, not copied.
 - `/profiler/` is the toolchain's `hirsel prof` timeline viewer, copied byte for byte from
-  `crates/hirsel-prof/src/viewer.html` at the docs ref (`tools/site_profiler.py`). It opens blank
+  `crates/hirsel-prof/src/viewer.html` at the docs ref (`tools/docs-export/`). It opens blank
   and reads a timeline only from a file the visitor picks; nothing is sent anywhere. Its response
   carries the page's own policy (hashed inline script and style, `connect-src 'none'`) plus
   `frame-ancestors 'none'` in place of the site's, and `Cache-Control: …, no-transform` so the
@@ -129,7 +141,9 @@ Every HTML page on the site is rendered directly in Hirsel using `hirsel.ai/html
 ```sh
 hirsel test --locked
 hirsel build --release -o hirsel-site
-PORT=8080 python3 tools/site_catalog.py ./hirsel-site
+work=$(mktemp -d)
+tools/catalog-tool build "$work/catalog"
+HIRSEL=$(command -v hirsel) PORT=8080 tools/catalog/start-site "$work/catalog" ./hirsel-site
 ```
 
 Its authority is declared in `hirsel.hcfg`:

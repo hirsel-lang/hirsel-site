@@ -1,0 +1,18 @@
+fn profiler(repo: Dir, out: Dir, mut headers: String) waits {
+    let page = read(repo, "crates/hirsel-prof/src/viewer.html")
+    let policy = viewer.policy(page)
+    let mut i = 0u64
+    while let Some((line, next)) = string.next_line(headers, i) {
+        if string.starts_with(line, "/profiler") {
+            fail("overlapping profiler header rule")
+        }
+        i = next
+    }
+    save(out, "profiler/index.html", page)
+    if read(out, "profiler/index.html") != page {
+        fail("profiler viewer differs from checkout")
+    }
+    string.push(
+        mut headers, "\n/profiler/\n  Content-Security-Policy: \(policy)\n  Cache-Control: public, max-age=0, must-revalidate, no-transform\n  Referrer-Policy: no-referrer\n",
+    )
+}

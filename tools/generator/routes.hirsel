@@ -1,0 +1,823 @@
+type Route {
+    url: String,
+    path: String,
+    alt: String,
+    group: String,
+    kind: String,
+    label: String,
+    slug: String,
+    local: bool,
+    body: String,
+    sub: bool,
+}
+
+type Row {
+    name: String,
+    ext: bool,
+    count: u32,
+    ops: List[String],
+    related: bool,
+}
+
+type Manifest {
+    tag: String,
+    routes: List[Route],
+    rows: List[Row],
+    groups: List[String],
+}
+
+fn leaf(s: String) -> String {
+    if let Some((_, name)) = string.rsplit_once(s, "/") {
+        return string.from(name)
+    }
+    string.from(s)
+}
+
+fn parent(s: String) -> String {
+    if let Some((dir, _)) = string.rsplit_once(s, "/") {
+        return string.from(dir)
+    }
+    string.new()
+}
+
+fn title(body: String, fallback: String) -> String {
+    let mut i = 0u64
+    while let Some((line, next)) = string.next_line(body, i) {
+        if let Some(text) = string.strip_prefix(line, "# ") {
+            return trim(text)
+        }
+        i = next
+    }
+    string.from(fallback)
+}
+
+fn add_guide(
+    mut routes: List[Route],
+    site: Dir,
+    repo: Dir,
+    url: String,
+    path: String,
+    alt: String,
+    group: String,
+    kind: String,
+    label: String,
+    required: bool,
+    local: bool,
+) waits {
+    let d = if local {
+        site
+    } else {
+        repo
+    }
+    let body = if path == "" {
+        string.new()
+    } else if required {
+        read(d, path)
+    } else {
+        optional(d, path)
+    }
+    if !required
+        && (
+            body == ""
+                || (path == "docs/index.md" && !string.starts_with(body, "# Hirsel task map"))
+        ) {
+        return
+    }
+    list.push(
+        mut routes,
+        Route(
+            url: clone(url),
+            path: clone(path),
+            alt: clone(alt),
+            group: clone(group),
+            kind: clone(kind),
+            label: clone(label),
+            slug: leaf(cut(url, 0, n(url) - 1)),
+            local,
+            body: take body,
+            sub: false,
+        ),
+    )
+}
+
+fn guides(site: Dir, repo: Dir) -> List[Route] waits {
+    let mut routes: List[Route] = list.new()
+    add_guide(mut routes, site, repo, "/docs/", "", "", "Start", "site", "Overview", true, true)
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/tasks/",
+        "docs/index.md",
+        "/docs/tasks.md",
+        "Start",
+        "guide",
+        "Task map",
+        false,
+        false,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/why/",
+        "docs/WHY.md",
+        "/docs/why.md",
+        "Start",
+        "guide",
+        "Why Hirsel",
+        false,
+        false,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/status/",
+        "docs/STATUS.md",
+        "/docs/status.md",
+        "Start",
+        "guide",
+        "Status",
+        false,
+        false,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/install/",
+        "content/docs/install.md",
+        "/docs/install.md",
+        "Start",
+        "guide",
+        "Install",
+        true,
+        true,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/quickstart/",
+        "docs/FIRST-DAY.md",
+        "/docs/quickstart.md",
+        "Start",
+        "guide",
+        "Quickstart",
+        false,
+        false,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/with-agents/",
+        "docs/WITH-AGENTS.md",
+        "/docs/with-agents.md",
+        "Start",
+        "guide",
+        "With your agent",
+        false,
+        false,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/editors/",
+        "docs/EDITORS.md",
+        "/docs/editors.md",
+        "Start",
+        "guide",
+        "Editors",
+        false,
+        false,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/faq/",
+        "docs/FAQ.md",
+        "/docs/faq.md",
+        "Start",
+        "guide",
+        "FAQ",
+        false,
+        false,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/language/",
+        "docs/PRIMER.md",
+        "/primer.md",
+        "Build",
+        "guide",
+        "Language",
+        true,
+        false,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/cookbook/",
+        "docs/COOKBOOK.md",
+        "/cookbook.md",
+        "Build",
+        "guide",
+        "Cookbook",
+        true,
+        false,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/places/",
+        "docs/PLACES.md",
+        "/docs/places.md",
+        "Build",
+        "guide",
+        "Places",
+        false,
+        false,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/place-store/",
+        "docs/place-store.md",
+        "/docs/place-store.md",
+        "Build",
+        "guide",
+        "Place Store",
+        true,
+        false,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/fleet-and-scaling/",
+        "docs/fleet-and-scaling.md",
+        "/docs/fleet-and-scaling.md",
+        "Build",
+        "guide",
+        "Fleet and scaling",
+        true,
+        false,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/deploy/",
+        "docs/DEPLOY.md",
+        "/docs/deploy.md",
+        "Build",
+        "guide",
+        "Deploy",
+        false,
+        false,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/packages/",
+        "docs/packages.md",
+        "/docs/packages.md",
+        "Build",
+        "guide",
+        "Packages",
+        true,
+        false,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/foreign/",
+        "docs/foreign.md",
+        "/docs/foreign.md",
+        "Build",
+        "guide",
+        "Foreign code",
+        true,
+        false,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/examples/",
+        "docs/examples.md",
+        "/docs/examples.md",
+        "Build",
+        "guide",
+        "Examples",
+        true,
+        false,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/porting-from-rust/",
+        "docs/PORTING-FROM-RUST.md",
+        "/docs/porting-from-rust.md",
+        "Build",
+        "guide",
+        "Porting from Rust",
+        false,
+        false,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/building/",
+        "docs/building.md",
+        "/docs/building.md",
+        "Tools",
+        "guide",
+        "Building and running",
+        true,
+        false,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/testing-and-simulation/",
+        "docs/testing-and-simulation.md",
+        "/docs/testing-and-simulation.md",
+        "Tools",
+        "guide",
+        "Testing and simulation",
+        true,
+        false,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/recording/",
+        "docs/recording.md",
+        "/docs/recording.md",
+        "Tools",
+        "guide",
+        "Recording and replay",
+        true,
+        false,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/profiler/",
+        "content/docs/profiler.md",
+        "/docs/profiler.md",
+        "Tools",
+        "guide",
+        "Profiler",
+        true,
+        true,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/verification/",
+        "content/docs/verification.md",
+        "/docs/verification.md",
+        "Tools",
+        "guide",
+        "Verification",
+        true,
+        true,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/benchmarks/",
+        "content/docs/benchmarks.md",
+        "/docs/benchmarks.md",
+        "Tools",
+        "guide",
+        "Benchmarks",
+        true,
+        true,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/remote-build-runner/",
+        "docs/remote-build-runner.md",
+        "/docs/remote-build-runner.md",
+        "Tools",
+        "guide",
+        "Remote build runner",
+        false,
+        false,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/store-recovery/",
+        "docs/ops/store-recovery-runbook.md",
+        "/docs/store-recovery.md",
+        "Tools",
+        "guide",
+        "Store recovery",
+        false,
+        false,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/std/",
+        "core/std/API-INDEX.md",
+        "/api-index.md",
+        "Reference",
+        "std",
+        "Standard library",
+        true,
+        false,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/std/capabilities/",
+        "core/std/CAPABILITIES.md",
+        "/docs/std/capabilities.md",
+        "Reference",
+        "guide",
+        "Capability map",
+        true,
+        false,
+    )
+    add_guide(
+        mut routes,
+        site,
+        repo,
+        "/docs/spec/",
+        "docs/spec/index.md",
+        "/docs/spec.md",
+        "Reference",
+        "spec",
+        "Specification",
+        true,
+        false,
+    )
+    take routes
+}
+
+fn alias(s: String) -> String {
+    if s == "#deterministic-simulation-stdsim" {
+        return "#deterministic-simulation-hirsel-test---sim-stdsim"
+    }
+    if s == "#the-dev-supervisor" {
+        return "#the-dev-loop"
+    }
+    if s == "#pack-14-typed-loader-and-code-slots" {
+        return "#pack-14-loading-and-calling-an-entry"
+    }
+    if s == "#pack-15-resident-switch" {
+        return "#pack-15-the-typed-export-adapter"
+    }
+    if s == "#flt-4-placement-and-drain" {
+        return "#flt-4-scoped-takeover-barrier-membership-routing-and-drain"
+    }
+    if s == "#flt-6-place-data-transport" {
+        return "#flt-6-code-trust-revocation-clearance-transport-and-bucket-boundaries"
+    }
+    if s == "#net-16-udp-groups" {
+        return "#net-16-udp-sockets-and-batches"
+    }
+    if s == "#cap-7-monotonic-narrowing" {
+        return "#cap-7-attenuation"
+    }
+    string.from(s)
+}
+
+fn cells(line: String) -> List[String] {
+    let lo = if string.starts_with(line, "|") {
+        1u64
+    } else {
+        0u64
+    }
+    let hi = if string.ends_with(line, "|") && n(line) > lo {
+        n(line) - 1
+    } else {
+        n(line)
+    }
+    let mut out: List[String] = list.new()
+    for c in split(cut(line, lo, hi), "|") {
+        list.push(mut out, trim(c))
+    }
+    take out
+}
+
+fn std_rows(body: String) -> List[Row] {
+    let mut rows: List[Row] = list.new()
+    let mut related = false
+    for line in lines(body) {
+        let s = trim(line)
+        if string.starts_with(s, "## Related module contracts") {
+            related = true
+        }
+        if !(
+            if related {
+                string.starts_with(s, "- [")
+            } else {
+                string.starts_with(s, "| [")
+            }
+        ) {
+            continue
+        }
+        let path = before(before(after(s, "]("), ")"), "#")
+        if !string.starts_with(path, "api/") || !string.ends_with(path, ".md") {
+            fail("bad API module path \(path)")
+        }
+        let name = cut(path, 4, n(path) - 3)
+        let mut row = Row(name: take name, ext: false, count: 0, ops: list.new(), related)
+        if !related {
+            let cs = cells(s)
+            row.ext = cs[1] == "yes"
+            row.count = number(cs[2])
+            for op in split(cs[3], ",") {
+                if trim(op) != "" {
+                    list.push(mut row.ops, trim(op))
+                }
+            }
+        }
+        list.push(mut rows, take row)
+    }
+    take rows
+}
+
+fn files(d: Dir, dir: String) -> List[String] waits {
+    let mut es: List[std.dir.Entry] = list.new()
+    if let Error(_) = std.dir.list(d, mut es, Some(clone(dir))) {
+        fail("cannot list \(dir)")
+    }
+    let mut out: List[String] = list.new()
+    for e in es {
+        if let Some(stem) = string.strip_suffix(e.name, ".md") {
+            list.push(mut out, string.from(stem))
+        }
+    }
+    list.sort(
+        mut out,
+        fn(a: String, b: String) -> Order {
+            order.compare(a, b)
+        },
+    )
+    take out
+}
+
+fn check_entries(repo: Dir, prefix: String, names: List[String]) waits {
+    for stem in files(repo, "core/std/api\(prefix)") {
+        let item = if prefix == "" {
+            clone(stem)
+        } else {
+            "\(tail(prefix, 1))/\(stem)"
+        }
+        if !list.contains(names, item)
+            && !list.contains(["json/budget", "json/glyphs", "sim/control", "zstd_encode"], item) {
+            fail("unlisted std contract \(item)")
+        }
+    }
+}
+
+fn manifest(site: Dir, repo: Dir, tag: String) -> Manifest waits {
+    let mut routes = guides(site, repo)
+    let mut rows: List[Row] = list.new()
+    let mut spec = string.new()
+    for r in routes {
+        if r.kind == "std" {
+            rows = std_rows(r.body)
+        }
+        if r.kind == "spec" {
+            spec = clone(r.body)
+        }
+    }
+    let mut names: List[String] = list.new()
+    let mut parents: List[String] = list.new()
+    let mut groups: List[String] = list.new()
+    for row in rows {
+        if list.contains(names, row.name) {
+            fail("duplicate std contract \(row.name)")
+        }
+        list.push(mut names, clone(row.name))
+        let p = parent(row.name)
+        if p != "" && !list.contains(parents, p) {
+            list.push(mut parents, take p)
+        }
+    }
+    check_entries(repo, "", names)
+    for p in parents {
+        check_entries(repo, "/\(p)", names)
+        if !list.contains(names, p) {
+            list.push(mut groups, clone(p))
+        }
+    }
+    list.sort(
+        mut names,
+        fn(a: String, b: String) -> Order {
+            order.compare(a, b)
+        },
+    )
+    for name in names {
+        let path = "core/std/api/\(name).md"
+        let body = read(repo, path)
+        list.push(
+            mut routes,
+            Route(
+                url: "/docs/std/\(name)/",
+                path: take path,
+                alt: "/docs/std/\(name).md",
+                group: "Reference",
+                kind: "std",
+                label: clone(name),
+                slug: clone(name),
+                local: false,
+                body: take body,
+                sub: true,
+            ),
+        )
+    }
+    let available = files(repo, "docs/spec")
+    let mut chapters: List[String] = list.new()
+    let Ok(
+        take tree,
+    ) = markdown.parse(
+        spec,
+        CommonMark,
+        markdown.ParseBudget(source_bytes: n(spec), work_items: 10000000, nesting: 128),
+    ) else {
+        fail("cannot parse spec index")
+    }
+    for node in tree.nodes {
+        if let Link(dest, _) = node.kind {
+            let path = before(cut(tree.text, dest.start, dest.end), "#")
+            if let Some(stem) = string.strip_suffix(path, ".md") {
+                if lower(stem) == stem
+                    && stem != "index"
+                    && list.contains(available, stem)
+                    && !list.contains(chapters, stem) {
+                    list.push(mut chapters, string.from(stem))
+                }
+            }
+        }
+    }
+    for stem in available {
+        if stem != "index" && !list.contains(chapters, stem) {
+            list.push(mut chapters, clone(stem))
+        }
+    }
+    for name in chapters {
+        let path = "docs/spec/\(name).md"
+        let body = read(repo, path)
+        let label = title(body, name)
+        list.push(
+            mut routes,
+            Route(
+                url: "/docs/spec/\(name)/",
+                path: take path,
+                alt: "/docs/spec/\(name).md",
+                group: "Reference",
+                kind: "spec",
+                label: take label,
+                slug: clone(name),
+                local: false,
+                body: take body,
+                sub: true,
+            ),
+        )
+    }
+    for g in groups {
+        list.push(
+            mut routes,
+            Route(
+                url: "/docs/std/\(g)/",
+                path: "",
+                alt: "",
+                group: "Reference",
+                kind: "std",
+                label: clone(g),
+                slug: clone(g),
+                local: false,
+                body: "",
+                sub: true,
+            ),
+        )
+    }
+    Manifest(tag: clone(tag), routes: take routes, rows: take rows, groups: take groups)
+}
+
+fn resolve_path(base: String, rel: String) -> String {
+    let mut parts: List[String] = list.new()
+    for p in split("\(base)/\(rel)", "/") {
+        if p == "." || p == "" {
+            continue
+        }
+        if p == ".." {
+            if list.len(parts) == 0 {
+                return ""
+            }
+            let _ = list.pop(mut parts)
+        } else {
+            list.push(mut parts, clone(p))
+        }
+    }
+    if string.ends_with(rel, "/") {
+        list.push(mut parts, "")
+    }
+    join(parts, "/")
+}
+
+fn html_id(s: String) -> String {
+    if int.is_ascii_alpha(at(s, 0)) {
+        clone(s)
+    } else {
+        "sec-\(s)"
+    }
+}
+
+fn site_href(h: String) -> String {
+    if let Some((base, frag)) = string.split_once(h, "#") {
+        if frag != ""
+            && (base == "" || (string.starts_with(base, "/") && !string.starts_with(base, "//"))) {
+            return "\(base)#\(html_id(frag))"
+        }
+    }
+    clone(h)
+}
+
+const GH: String = "https://github.com/hirsel-lang/hirsel"
+
+fn resolve(m: Manifest, path: String, href: String, local: bool) -> String {
+    if path == "" || href == "" {
+        return clone(href)
+    }
+    let base = before(href, "#")
+    let frag = alias(tail(href, n(base)))
+    if base == "" {
+        return take frag
+    }
+    let mut target = string.new()
+    let gh = string.starts_with(base, "\(GH)/blob/") || string.starts_with(base, "\(GH)/tree/")
+    if gh {
+        target = after(after(tail(base, n(GH) + 1), "/"), "/")
+    } else if string.starts_with(base, "https://hirsel.ai/")
+        || (string.starts_with(base, "/") && !string.starts_with(base, "//")) {
+        let p = if string.starts_with(base, "/") {
+            clone(base)
+        } else {
+            tail(base, n("https://hirsel.ai"))
+        }
+        for r in m.routes {
+            if p == r.alt || p == r.url {
+                return "\(r.url)\(frag)"
+            }
+        }
+        return "\(p)\(frag)"
+    } else {
+        if local || string.contains(before(base, "/"), ":") || string.starts_with(base, "//") {
+            return clone(href)
+        }
+        target = resolve_path(parent(path), base)
+        if target == "" {
+            return clone(href)
+        }
+    }
+    for r in m.routes {
+        if target == r.path {
+            return "\(r.url)\(frag)"
+        }
+    }
+    if gh {
+        return clone(href)
+    }
+    if target == "core/std/API.md" {
+        return "/docs/std/\(frag)"
+    }
+    let kind = if string.ends_with(target, "/") {
+        "tree"
+    } else {
+        "blob"
+    }
+    "\(GH)/\(kind)/\(m.tag)/\(target)\(frag)"
+}

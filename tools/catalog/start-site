@@ -1,0 +1,14 @@
+#!/bin/sh
+# Wait for the loopback bind before admitting requests. The site replaces
+# PID 1 so Fly's TERM and INT go directly to its graceful shutdown path.
+set -eu
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+mkfifo "$dir/port"
+"${HIRSEL:-/app/hirsel}" launcher run "$1" -- serve >"$dir/port" &
+shift
+IFS= read -r RELEASE_CATALOG_PORT <"$dir/port"
+export RELEASE_CATALOG_PORT
+rm -rf "$dir"
+trap - EXIT
+exec "$@"

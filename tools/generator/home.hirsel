@@ -1,0 +1,303 @@
+type Gallery: codec {
+    gallery_groups: List[model.GalleryGroup],
+    gallery_pages: List[model.GalleryPageData],
+    stage: model.HomeStage,
+}
+
+type Run: codec {
+    seconds: f64
+}
+
+type Runs: codec {
+    cli_check: Run,
+    place_check: Run,
+    audit: Run,
+    cli_test: Run,
+    place_test: Run,
+    place_test_run: Run,
+    cli_build: Run,
+}
+
+type Measured: codec {
+    measured_on: String,
+    runs: Runs
+}
+
+fn seconds(run: Run) -> String {
+    let mut out = string.new()
+    std.float.push_fixed64(
+        mut out,
+        run.seconds,
+        if run.seconds < 1.0 {
+            2u64
+        } else {
+            1u64
+        },
+    )
+    string.push(mut out, " s")
+    take out
+}
+
+fn audit_card(site: Dir) -> model.CodeCard waits {
+    let rows = lines(read(site, "examples/hero/audit-decimal.txt"))
+    let mut i = 0u64
+    while i < list.len(rows) && rows[i] != "  carried authority" {
+        i += 1
+    }
+    if i + 2 >= list.len(rows) || rows[i + 1] != "  reached kinds" {
+        fail("audit lacks empty carried authority")
+    }
+    let mut visible: List[String] = [clone(rows[i]), clone(rows[i + 1]), clone(rows[i + 2])]
+    let start = i + 2
+    i = start
+    while i < list.len(rows) && string.starts_with(rows[i], "    ") {
+        if !string.ends_with(rows[i], ": []") {
+            fail("audit reaches authority \(rows[i])")
+        }
+        i += 1
+    }
+    if i == start || i >= list.len(rows) || rows[i] != "  verdict: pure" {
+        fail("expected pure audit")
+    }
+    if i - start > 1 {
+        list.push(mut visible, "    ⋮ \(i-start-1) more kinds, each []")
+    }
+    list.push(mut visible, clone(rows[i]))
+    let mut card = code_card(visible, "output")
+    card.lang_label = "hirsel audit"
+    if i - start > 1 {
+        card.lines[3].spans[0].cls = "c"
+    }
+    take card
+}
+
+fn home_stats(site: Dir, t: model.HeroTimings) -> List[model.HomeStat] waits {
+    let bench = read(site, "content/docs/benchmarks.md")
+    let cases = number(before(after(bench, "across all "), " cases"))
+    let text = before(bench, " for wall time")
+    let parts = split(text, "**")
+    if !string.contains(bench, " for wall time") || list.len(parts) < 3 {
+        fail("missing wall-time median")
+    }
+    let ratio = parts[list.len(parts) - 2]
+    if !string.ends_with(ratio, "×") {
+        fail("missing wall-time ratio")
+    }
+    let verify = read(site, "content/docs/verification.md")
+    if !string.contains(verify, "rejects any `sorry`") {
+        fail("missing Lean sorry check")
+    }
+    let mut count = 0u64
+    let mut mc = 0u64
+    let mut tc = 0u64
+    let mut caught = 0u32
+    let mut seeded = 0u32
+    let mut modules = 0u32
+    for line in lines(verify) {
+        if !string.starts_with(line, "|") {
+            continue
+        }
+        let cs = cells(line)
+        if count == 0 {
+            if !string.contains(line, "Seeded mutants caught") {
+                continue
+            }
+            count = list.len(cs)
+            for i in 0u64 .. count {
+                if cs[i] == "Seeded mutants caught" {
+                    mc = i
+                }
+                if cs[i] == "TLA+ modules" {
+                    tc = i
+                }
+            }
+            continue
+        }
+        if list.len(cs) != count {
+            break
+        }
+        if string.starts_with(cs[tc], "---") {
+            continue
+        }
+        modules += number(cs[tc])
+        if let Some((a, b)) = string.split_once(cs[mc], " / ") {
+            caught += number(a)
+            seeded += number(before(b, " "))
+        }
+    }
+    if seeded == 0 || seeded != caught {
+        fail("verification reports \(caught) of \(seeded) seeded bugs caught")
+    }
+    [
+        model.HomeStat(
+            value: clone(ratio),
+            label: "median op time vs matched safe Rust across \(cases) Structures benchmarks on Zen 5",
+            href: "/docs/benchmarks/",
+        ),
+        model.HomeStat(
+            value: "5.39×",
+            label: "less added RSS per subscribed session than Rust/Tokio (historical 2026-11-25 snapshot)",
+            href: "/gallery/checkboxes/#bench-title",
+        ),
+        model.HomeStat(
+            value: "\(caught)/\(seeded)",
+            label: "seeded protocol bugs caught across \(modules) TLA+ modules · ownership soundness proved in Lean 4",
+            href: "/docs/verification/",
+        ),
+        model.HomeStat(
+            value: clone(t.cli_check),
+            label: "incremental type, ownership and capability check (\(t.place_test_run) power-cut test)",
+            href: "#hero",
+        ),
+    ]
+}
+
+fn home(site: Dir, take stage: model.HomeStage) -> model.HomeHero waits {
+    let measured: Measured = decode(read(site, "examples/hero/measured.json"), "hero measurements")
+    let r = measured.runs
+    let t = model.HeroTimings(
+        cli_check: seconds(r.cli_check),
+        place_check: seconds(r.place_check),
+        audit: seconds(r.audit),
+        cli_test: seconds(r.cli_test),
+        place_test: seconds(r.place_test),
+        place_test_run: seconds(r.place_test_run),
+        cli_build: seconds(r.cli_build),
+        measured_on: clone(measured.measured_on),
+    )
+    let stats = home_stats(site, t)
+    model.HomeHero(stage: take stage, audit: audit_card(site), stats: take stats, timings: take t)
+}
+
+fn gallery(dest: Dir) -> Gallery waits {
+    let mut g: Gallery = decode(read(dest, "data/gallery.json"), "gallery")
+    for i in 0u64 .. list.len(g.gallery_pages) {
+        for j in 0u64 .. list.len(g.gallery_pages[i].source_tabs) {
+            recolor(mut g.gallery_pages[i].source_tabs[j].code)
+        }
+    }
+    for i in 0u64 .. list.len(g.gallery_groups) {
+        for j in 0u64 .. list.len(g.gallery_groups[i].entries) {
+            if let Some(take c) = clone(g.gallery_groups[i].entries[j].code) {
+                if c.lang_label == "hirsel" {
+                    let mut code = take c
+                    recolor(mut code)
+                    g.gallery_groups[i].entries[j].code = Some(take code)
+                }
+            }
+        }
+    }
+    recolor(mut g.stage.source)
+    recolor(mut g.stage.cap1_source)
+    take g
+}
+
+type Starter: codec {
+    stage: String,
+    code: String,
+    message: String,
+    line: Option[u32],
+    col: Option[u32]
+}
+
+type Reference: codec {
+    steps: u32,
+    minimum_byte_limit: u32
+}
+
+type Chapter: codec {
+    id: u32,
+    slug: String,
+    title: String,
+    prompt: String,
+    starter: String,
+    hint: String,
+    solution: String,
+    input: u64,
+    expected_output: u64,
+    step_limit: u32,
+    byte_limit: u32,
+    what_you_just_felt: String,
+    starter_result: Starter,
+    reference: Reference,
+}
+
+type Curriculum: codec {
+    toolchain: String,
+    revision: String,
+    verified_on: String,
+    chapters: List[Chapter]
+}
+
+fn grouped(x: u32) -> String {
+    let digits = "\(x)"
+    let mut out = string.new()
+    for i in 0u64 .. n(digits) {
+        if i > 0 && (n(digits) - i) % 3 == 0 {
+            string.push(mut out, ",")
+        }
+        string.push(mut out, string.slice(digits, i, i + 1))
+    }
+    take out
+}
+
+fn tour(site: Dir, origin: String) -> model.TourData waits {
+    if origin != "https://play.hirsel.ai" && origin != "http://127.0.0.1:8080" {
+        fail("unsupported play origin \(origin)")
+    }
+    let cur: Curriculum = decode(read(site, "play/curriculum.json"), "curriculum")
+    let mut chapters: List[model.TourChapter] = list.new()
+    for c in cur.chapters {
+        if c.id != int.narrow(list.len(chapters) + 1) {
+            fail("chapter out of order \(c.id)")
+        }
+        let r = c.starter_result
+        let message = if r.code == "GUEST_STEP_LIMIT" {
+            "Step limit reached at \(grouped(c.step_limit))"
+        } else if r.code == "GUEST_BYTE_LIMIT" {
+            "Byte limit reached at \(grouped(c.byte_limit))"
+        } else {
+            clone(r.message)
+        }
+        list.push(
+            mut chapters,
+            model.TourChapter(
+                id: c.id,
+                slug: clone(c.slug),
+                title: clone(c.title),
+                prompt: clone(c.prompt),
+                starter: clone(c.starter),
+                hint: clone(c.hint),
+                solution: clone(c.solution),
+                solution_card: code_card(split(c.solution, "\n"), "hirsel"),
+                input: "\(c.input)",
+                expected: "\(c.expected_output)",
+                step_limit: c.step_limit,
+                byte_limit: c.byte_limit,
+                felt: clone(c.what_you_just_felt),
+                starter_stage: clone(r.stage),
+                starter_code: clone(r.code),
+                starter_message: take message,
+                starter_line: match r.line {
+                    Some(x) => x,
+                    None => 0u32
+                },
+                starter_col: match r.col {
+                    Some(x) => x,
+                    None => 0u32
+                },
+                reference_steps: c.reference.steps,
+                reference_bytes: c.reference.minimum_byte_limit,
+            ),
+        )
+    }
+    model.TourData(
+        css: asset(site, "/tour.css"),
+        js: asset(site, "/tour.js"),
+        eval_origin: clone(origin),
+        toolchain: clone(cur.toolchain),
+        revision: clone(cur.revision),
+        verified_on: clone(cur.verified_on),
+        chapters: take chapters,
+    )
+}

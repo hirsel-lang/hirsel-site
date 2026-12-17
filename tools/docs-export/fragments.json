@@ -1,0 +1,10 @@
+{
+    "#deterministic-simulation-stdsim": "#deterministic-simulation-hirsel-test---sim-stdsim",
+    "#the-dev-supervisor": "#the-dev-loop",
+    "#pack-14-typed-loader-and-code-slots": "#pack-14-loading-and-calling-an-entry",
+    "#pack-15-resident-switch": "#pack-15-the-typed-export-adapter",
+    "#flt-4-placement-and-drain": "#flt-4-scoped-takeover-barrier-membership-routing-and-drain",
+    "#flt-6-place-data-transport": "#flt-6-code-trust-revocation-clearance-transport-and-bucket-boundaries",
+    "#net-16-udp-groups": "#net-16-udp-sockets-and-batches",
+    "#cap-7-monotonic-narrowing": "#cap-7-attenuation"
+}

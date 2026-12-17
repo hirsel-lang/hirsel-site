@@ -1,0 +1,60 @@
+fn canonical(doc: std.json.Json) -> String {
+    let mut s = string.new()
+    result.unwrap(std.json.push_canonical(mut s, doc))
+    s
+}
+
+fn receipt(doc: std.json.Json, course: std.json.Json, chapter: std.json.Json) {
+    contract.exact_object(doc, 11)
+    assert(contract.text(doc, "/engine") == "compiler.evaluate")
+    for path in ["/toolchain", "/compiler_id", "/archive_sha256"] {
+        assert(contract.text(doc, path) == contract.text(course, path))
+    }
+    assert(contract.text(doc, "/curriculum") == contract.text(course, "/revision"))
+    assert(contract.count(doc, "/chapter") == contract.count(chapter, "/id"))
+    let input = contract.count(chapter, "/input")
+    assert(contract.text(doc, "/input") == "\(input)")
+    for path in ["/step_limit", "/byte_limit"] {
+        assert(contract.count(doc, path) == contract.count(chapter, path))
+    }
+    assert(contract.count(doc, "/guest_grants") == 0)
+    assert(contract.text(doc, "/execution") == "compiler-worker")
+}
+
+fn starter(doc: std.json.Json, chapter: std.json.Json) {
+    let False = contract.field(doc, "/ok") else { fail("starter unexpectedly passed") }
+    assert(contract.text(doc, "/stage") == contract.text(chapter, "/starter_result/stage"))
+    let Null = contract.field(doc, "/output") else { fail("unexpected starter output") }
+    let diagnostic = contract.field(doc, "/diagnostics/0")
+    let expected = contract.field(chapter, "/starter_result")
+    contract.exact_object(expected, 5)
+    contract.exact_object(diagnostic, 5)
+    for path in ["/code", "/message", "/line", "/col"] {
+        assert(canonical(contract.field(diagnostic, path)) == canonical(contract.field(expected, path)))
+    }
+    assert(contract.text(diagnostic, "/hint") == contract.text(chapter, "/hint"))
+}
+
+pub fn check(client: wire.Client, course: std.json.Json, out: Stdout) waits {
+    let Arr(chapters) = contract.field(course, "/chapters") else { fail("missing chapters") }
+    assert(seq.len(chapters) == 8)
+    for chapter in chapters {
+        let id = contract.count(chapter, "/id")
+        for path in ["/starter", "/solution"] {
+            let reply = wire.evaluate(client, 10 + id, id, contract.text(chapter, path))
+            if reply.status != 200 { fail("chapter \(id)\(path): HTTP \(reply.status) \(reply.body)") }
+            assert(wire.header(reply, "Access-Control-Allow-Origin") == Some(wire.ORIGIN))
+            assert(wire.header(reply, "Access-Control-Expose-Headers") == Some("Retry-After"))
+            region r {
+                let doc = result.unwrap(std.json.parse(r, reply.body))
+                let Null = contract.field(doc, "/steps_used") else { fail("expected null steps_used") }
+                let Null = contract.field(doc, "/bytes_used") else { fail("expected null bytes_used") }
+                assert(contract.count(doc, "/diagnostics_dropped") == 0)
+                let _ = contract.count(doc, "/duration_ms")
+                receipt(contract.field(doc, "/engine_receipt"), course, chapter)
+                if path == "/starter" { starter(doc, chapter) } else { contract.solution(doc, chapter, course) }
+            }
+        }
+    }
+    result.unwrap(stdout.write_line(out, "16/16 curriculum submissions passed"))
+}

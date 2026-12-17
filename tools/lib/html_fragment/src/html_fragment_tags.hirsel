@@ -1,0 +1,128 @@
+fn space(b: u8) -> bool {
+    b == 32 || b == 9 || b == 10 || b == 12 || b == 13
+}
+
+fn spaces(s: String, mut i: u64) {
+    while space(byte(s, i)) {
+        i += 1
+    }
+}
+
+fn name(s: String, mut i: u64, element: bool) -> Result[String, Problem] {
+    let start = i
+    if element && !int.is_ascii_alpha(byte(s, i)) {
+        return Error(problem(i, "expected element name"))
+    }
+    while i < string.byte_len(s) {
+        let c = byte(s, i)
+        if space(c) || c == b'=' || c == b'/' || c == b'>' {
+            break
+        }
+        if c == b'<' || c == b'\'' || c == b'"' {
+            return Error(problem(i, "invalid character in name"))
+        }
+        i += 1
+    }
+    if i == start {
+        return Error(problem(i, "expected attribute name"))
+    }
+    let mut result = string.from(string.slice(s, start, i))
+    string.make_ascii_lower(mut result)
+    Ok(take result)
+}
+
+fn value(s: String, mut i: u64) -> Result[String, Problem] {
+    let quote = byte(s, i)
+    if quote == b'"' || quote == b'\'' {
+        i += 1
+        let start = i
+        while i < string.byte_len(s) && byte(s, i) != quote {
+            i += 1
+        }
+        if i == string.byte_len(s) {
+            return Error(problem(start - 1, "unterminated quoted attribute"))
+        }
+        let end = i
+        i += 1
+        return decode(string.slice(s, start, end), start)
+    }
+    let start = i
+    while i < string.byte_len(s) && !space(byte(s, i)) && byte(s, i) != b'>' {
+        let c = byte(s, i)
+        if c == b'<' || c == b'\'' || c == b'"' || c == 96 || c == b'=' {
+            return Error(problem(i, "invalid unquoted attribute value"))
+        }
+        i += 1
+    }
+    if start == i {
+        return Error(problem(i, "missing attribute value"))
+    }
+    decode(string.slice(s, start, i), start)
+}
+
+fn void_element(tag: String) -> bool {
+    list.contains(
+        [
+            "area",
+            "base",
+            "br",
+            "col",
+            "embed",
+            "hr",
+            "img",
+            "input",
+            "link",
+            "meta",
+            "param",
+            "source",
+            "track",
+            "wbr",
+        ],
+        tag,
+    )
+}
+
+fn open_tag(s: String, mut i: u64, limit: u64) -> Result[Tag, Problem] {
+    let tag = name(s, mut i, true)?
+    let mut attrs: List[Attribute] = list.new()
+    while true {
+        let before = i
+        spaces(s, mut i)
+        let c = byte(s, i)
+        if c == b'>' || c == b'/' || c == 0 {
+            break
+        }
+        if i == before {
+            return Error(problem(i, "missing space before attribute"))
+        }
+        if list.len(attrs) >= limit {
+            return Error(problem(i, "attribute limit exceeded"))
+        }
+        let start = i
+        let key = name(s, mut i, false)?
+        for a in attrs {
+            if a.name == key {
+                return Error(problem(start, "duplicate attribute \(key)"))
+            }
+        }
+        let mut eq = i
+        spaces(s, mut eq)
+        let mut v: Option[String] = None
+        if byte(s, eq) == b'=' {
+            i = eq + 1
+            spaces(s, mut i)
+            v = Some(value(s, mut i)?)
+        }
+        list.push(mut attrs, Attribute(name: take key, value: take v))
+    }
+    let slash = byte(s, i) == b'/'
+    if slash {
+        i += 1
+    }
+    if byte(s, i) != b'>' {
+        return Error(problem(i, "expected > for <\(tag)>"))
+    }
+    i += 1
+    let empty = slash || void_element(tag)
+    Ok(Tag(name: take tag, attrs: take attrs, empty))
+}

@@ -1,0 +1,141 @@
+fn ident(b: u8) -> bool {
+    int.is_ascii_alpha(b) || int.is_ascii_digit(b) || b == 95
+}
+
+fn quoted_end(s: String, start: u64) -> u64 {
+    let mut i = start + 1
+    while i < n(s) {
+        if at(s, i) == at(s, start) {
+            return i + 1
+        }
+        if at(s, i) == 92 && i + 1 < n(s) {
+            i += 1
+        }
+        i += 1
+    }
+    i
+}
+
+fn shell_comment(s: String) -> u64 {
+    if string.starts_with(string.trim(s), "#") {
+        return 0
+    }
+    let mut i = 0u64
+    while i < n(s) {
+        let b = at(s, i)
+        if b == 39 || b == 34 {
+            i = quoted_end(s, i);
+            continue
+        }
+        if b == 35 && (i == 0 || at(s, i - 1) == 32 || at(s, i - 1) == 9) {
+            return i
+        }
+        i += 1
+    }
+    n(s)
+}
+
+fn hirsel_lines(source: List[String]) -> List[model.CodeLine] {
+    let limits = hirsel_highlight.Limits(max_bytes: 1048576, max_tokens: 131072, max_depth: 1024)
+    let text = join(source, "\n")
+    let ranges = match hirsel_highlight.ranges(text, limits) {
+        Ok(take items) => take items,
+        Error(ByteLimit) => fail("Hirsel code card exceeds byte limit"),
+        Error(TokenLimit) => fail("Hirsel code card exceeds token limit"),
+        Error(DepthLimit) => fail("Hirsel code card exceeds nesting limit"),
+    }
+    let mut result: List[model.CodeLine] = list.new()
+    let mut start = 0u64
+    let mut i = 0u64
+    for s in source {
+        let mut spans: List[model.CodeSpan] = list.new()
+        let end = start + n(s)
+        let mut pos = start
+        while i < list.len(ranges) && ranges[i].start < end {
+            let item = ranges[i]
+            if item.start > pos {
+                list.push(mut spans, model.CodeSpan(cls: "", text: cut(text, pos, item.start)))
+            }
+            list.push(
+                mut spans,
+                model.CodeSpan(
+                    cls: hirsel_highlight.css(item.kind),
+                    text: cut(text, item.start, item.end),
+                ),
+            )
+            pos = item.end
+            i += 1
+        }
+        if pos < end {
+            list.push(mut spans, model.CodeSpan(cls: "", text: cut(text, pos, end)))
+        }
+        list.push(
+            mut result,
+            model.CodeLine(refused: string.contains(s, "// refused:"), spans: take spans),
+        )
+        start = end + 1
+    }
+    take result
+}
+
+fn code_card(source: List[String], info: String) -> model.CodeCard {
+    let tokens = split(compact(info), " ")
+    let lang = if list.len(tokens) == 0 || tokens[0] == "" {
+        "text"
+    } else {
+        clone(tokens[0])
+    }
+    let shell = lang == "sh" || lang == "bash" || lang == "shell"
+    let mut card = model.CodeCard(
+        lang_label: if shell {
+            "shell"
+        } else {
+            clone(lang)
+        },
+        is_output: lang == "out" || list.contains(tokens, "output"),
+        has_refusal: false,
+        lines: list.new(),
+    )
+    if lang == "hirsel" {
+        card.lines = hirsel_lines(source)
+        for line in card.lines {
+            if line.refused {
+                card.has_refusal = true
+                break
+            }
+        }
+        return take card
+    }
+    for s in source {
+        let mut spans: List[model.CodeSpan] = list.new()
+        let k = if shell {
+            shell_comment(s)
+        } else {
+            n(s)
+        }
+        if k > 0 || n(s) == 0 {
+            list.push(mut spans, model.CodeSpan(cls: "", text: cut(s, 0, k)))
+        }
+        if k < n(s) {
+            list.push(mut spans, model.CodeSpan(cls: "c", text: tail(s, k)))
+        }
+        list.push(mut card.lines, model.CodeLine(refused: false, spans: take spans))
+    }
+    take card
+}
+
+fn recolor(mut card: model.CodeCard) {
+    let mut source: List[String] = list.new()
+    for line in card.lines {
+        let mut s = string.new()
+        for span in line.spans {
+            string.push(mut s, span.text)
+        }
+        list.push(mut source, take s)
+    }
+    let mut colored = hirsel_lines(source)
+    for i in 0u64 .. list.len(card.lines) {
+        colored[i].refused = card.lines[i].refused
+    }
+    card.lines = take colored
+}

@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+base=https://hirsel.ai
+origin=https://hirsel-site.fly.dev
+catalog=https://hirsel.ai
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --base) base=$2 ;;
+        --origin) origin=$2 ;;
+        --catalog-origin) catalog=$2 ;;
+        *) echo "usage: tools/smoke-site [--base URL] [--origin URL] [--catalog-origin URL]" >&2; exit 2 ;;
+    esac
+    shift 2
+done
+pkg=$(mktemp -d)
+trap 'rm -rf "$pkg"' EXIT
+cp tools/smoke/deploy.hcfg "$pkg/hirsel.hcfg"
+cp tools/smoke/http.hirsel tools/smoke/deploy.hirsel tools/viewer.hirsel tools/lib/html_fragment/src/*.hirsel tools/catalog/statements.hirsel "$pkg/"
+"${HIRSEL:-hirsel}" run "$pkg" --offline -- "${base%/}" "${origin%/}" "${catalog%/}"
+timeout 300 node tools/gallery_worker_check.mjs --base "${base%/}"

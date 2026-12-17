@@ -1,0 +1,75 @@
+// Every (definition, seed) must occur exactly once in each envelope.
+// Preserve full failure details, including the failing program's stdout.
+fn key(row: std.json.Json) -> Result[String, String] {
+    let Some(name) = std.json.pointer(row, "/definition") else {
+        return Error(string.from("missing test definition"))
+    }
+    let Some(s) = std.json.as_text(name) else {
+        return Error(string.from("invalid test definition"))
+    }
+    if string.is_empty(s) {
+        return Error(string.from("empty test definition"))
+    }
+    let mut k = std.json.quote(s)
+    if let Some(seed) = std.json.pointer(row, "/seed") {
+        match seed {
+            Null => (),
+            _ => {
+                string.push(mut k, " seed ")
+                std.json.push_json(mut k, seed)
+            },
+        }
+    }
+    Ok(take k)
+}
+
+fn rows(raw: String, run: bool) -> Result[List[String], String] {
+    let mut keys: List[String] = list.new()
+    region r {
+        let Ok(doc) = std.json.parse(r, raw) else {
+            return Error(string.from("unreadable test receipt"))
+        }
+        let Some(Arr(tests)) = std.json.pointer(doc, "/result/tests") else {
+            return Error(string.from("test command refused or missing result.tests"))
+        }
+        for row in tests {
+            let k = key(row)?
+            if run {
+                let Some(source) = std.json.pointer(row, "/source") else {
+                    return Error("\(k) missing source")
+                }
+                if std.json.as_text(source) != Some("executed") {
+                    return Error("\(k) was not executed")
+                }
+                let Some(True) = std.json.pointer(row, "/passed") else {
+                    let mut details = string.from("test failed ")
+                    std.json.push_json(mut details, row)
+                    return Error(take details)
+                }
+            }
+            list.push(mut keys, take k)
+        }
+    }
+    list.sort_ordered(mut keys)
+    Ok(take keys)
+}
+
+pub fn check(listed: String, ran: String) -> Result[u64, String] {
+    let expected = rows(listed, false)?
+    let actual = rows(ran, true)?
+    if list.is_empty(expected) {
+        return Error(string.from("hirsel test . lists no laws"))
+    }
+    for i in 0 .. list.len(expected) {
+        if i > 0 && expected[i] == expected[i - 1] {
+            return Error("listed twice \(expected[i])")
+        }
+        if i >= list.len(actual) || expected[i] != actual[i] {
+            return Error("expected exactly one execution of \(expected[i]) at sorted index \(i)")
+        }
+    }
+    if list.len(actual) > list.len(expected) {
+        return Error("unexpected execution \(actual[list.len(expected)])")
+    }
+    Ok(list.len(expected))
+}

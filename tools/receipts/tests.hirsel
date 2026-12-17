@@ -1,0 +1,60 @@
+fn envelope(rows: String) -> String {
+    "{\"result\":{\"tests\":[\(rows)]}}"
+}
+
+const LISTED: String = "{\"definition\":\"a\",\"seed\":7}"
+
+const GOOD: String = "{\"definition\":\"a\",\"seed\":7,\"passed\":true,\"source\":\"executed\"}"
+
+const OTHER: String = "{\"definition\":\"a\",\"seed\":null,\"passed\":true,\"source\":\"executed\"}"
+
+fn rejected(a: String, b: String) -> bool {
+    match laws.check(envelope(a), envelope(b)) {
+        Error(_) => true,
+        Ok(_) => false,
+    }
+}
+
+@test
+fn exact() {
+    let Ok(
+        n,
+    ) = laws.check(
+        envelope("\(LISTED),{\"definition\":\"a\"}"),
+        envelope("\(OTHER),\(GOOD)"),
+    ) else {
+        fail("order must not matter")
+    }
+    assert(n == 2)
+}
+
+@test
+fn missing_extra_and_duplicate() {
+    assert(rejected("", ""))
+    assert(rejected(LISTED, ""))
+    assert(rejected(LISTED, OTHER))
+    assert(rejected(LISTED, "\(GOOD),\(OTHER)"))
+    assert(rejected(LISTED, "\(GOOD),\(GOOD)"))
+    assert(rejected("\(LISTED),\(LISTED)", "\(GOOD),\(GOOD)"))
+}
+
+@test
+fn only_fresh_passes() {
+    assert(rejected(
+        LISTED,
+        "{\"definition\":\"a\",\"seed\":7,\"source\":\"cached\",\"passed\":true}",
+    ))
+    assert(rejected(
+        LISTED,
+        "{\"definition\":\"a\",\"seed\":7,\"source\":\"executed\",\"passed\":false}",
+    ))
+    assert(rejected(
+        LISTED,
+        "{\"definition\":\"a\",\"seed\":7,\"source\":\"executed\",\"passed\":true,\"passed\":false}",
+    ))
+    assert(rejected(LISTED, "{}"))
+    assert(rejected(LISTED, "?"))
+    if let Ok(_) = laws.check("{}", envelope(GOOD)) {
+        fail("missing result")
+    }
+}

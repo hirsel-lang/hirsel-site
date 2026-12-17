@@ -1,0 +1,143 @@
+fn attr(attrs: List[model.AttrPair], name: String) -> String {
+    for pair in attrs {
+        if pair.name == name {
+            return clone(pair.value)
+        }
+    }
+    ""
+}
+
+fn dom(kind: String, tag: String, take text: String) -> model.DomNode {
+    model.DomNode(
+        kind: clone(kind),
+        tag: clone(tag),
+        text: take text,
+        attrs: list.new(),
+        children: list.new(),
+    )
+}
+
+fn visible(nodes: List[model.DomNode]) -> String {
+    let mut out = string.new()
+    for x in nodes {
+        string.push(mut out, x.text)
+        if list.len(x.children) != 0 {
+            string.push(mut out, visible(x.children))
+        }
+    }
+    take out
+}
+
+fn tab_labels(nodes: List[model.DomNode], mut tabs: List[model.SourceTab]) {
+    for x in nodes {
+        if x.tag == "button" && attr(x.attrs, "role") == "tab" {
+            let id = attr(x.attrs, "id")
+            let label = compact(visible(x.children))
+            for k in 0u64 .. list.len(tabs) {
+                if id == "tab-\(tabs[k].id)" {
+                    let suffix = " \(tabs[k].lines)"
+                    tabs[k].label = if string.ends_with(label, suffix) {
+                        cut(label, 0, n(label) - n(suffix))
+                    } else {
+                        clone(label)
+                    }
+                }
+            }
+        }
+        if list.len(x.children) > 0 {
+            tab_labels(x.children, mut tabs)
+        }
+    }
+}
+
+// Typography sees authored quotes only. Entity-encoded quotes must remain literal.
+fn gallery_text(s: String, e: html_fragment.Event, text: String, literal: bool) -> String {
+    let raw = string.slice(s, e.start, e.end)
+    if let Some(at) = string.find(raw, 0, "<") {
+        fail("unescaped < in gallery text at byte \(e.start + at)")
+    }
+    if literal {
+        return clone(text)
+    }
+    if !string.contains(raw, "\"") && !string.contains(raw, "'") {
+        return clone(text)
+    }
+    result.unwrap(html_fragment.unescape(smart(s, e.start, e.end)))
+}
+
+fn gallery_nodes(
+    s: String,
+    events: List[html_fragment.Event],
+    mut i: u64,
+    literal: bool,
+    mut tabs: List[model.SourceTab],
+) -> List[model.DomNode] {
+    let mut nodes: List[model.DomNode] = list.new()
+    while i < list.len(events) {
+        let event = events[i]
+        i += 1
+        match event.token {
+            Close(_) => break,
+            Comment(_) => continue,
+            Text(text) => {
+                list.push(mut nodes, dom("text", "", gallery_text(s, event, text, literal)))
+            },
+            RawText(text) => list.push(mut nodes, dom("text", "", clone(text))),
+            Rcdata(text) => list.push(mut nodes, dom("text", "", clone(text))),
+            Open(element) => {
+                let tag = element.name
+                let mut attrs: List[model.AttrPair] = list.new()
+                for a in element.attrs {
+                    let v = match a.value {
+                        Some(x) => clone(x),
+                        None => string.new(),
+                    }
+                    list.push(mut attrs, model.AttrPair(name: clone(a.name), value: take v))
+                }
+                let mut children: List[model.DomNode] = list.new()
+                if !element.empty {
+                    let code = literal || list.contains(["pre", "code", "kbd", "samp"], tag)
+                    children = gallery_nodes(s, events, mut i, code, mut tabs)
+                }
+                let classes = split(compact(attr(attrs, "class")), " ")
+                if tag == "svg" {
+                    if list.contains(classes, "topo") {
+                        list.push(mut nodes, dom("elem", "topo-svg", ""))
+                    }
+                } else if tag == "div" && list.contains(classes, "code-tabs") {
+                    tab_labels(children, mut tabs)
+                    list.push(mut nodes, dom("code_tabs", "", ""))
+                } else {
+                    let stage = tag == "section"
+                        && list.contains(["stage", "cockpit"], attr(attrs, "id"))
+                    let mut item = dom(
+                        if stage {
+                            "wasm_stage"
+                        } else {
+                            "elem"
+                        },
+                        tag,
+                        "",
+                    )
+                    item.attrs = take attrs
+                    if tag == "textarea" {
+                        item.text = visible(children)
+                    } else {
+                        item.children = take children
+                    }
+                    list.push(mut nodes, take item)
+                }
+            },
+        }
+    }
+    take nodes
+}
+
+fn gallery_html(path: String, s: String, mut tabs: List[model.SourceTab]) -> List[model.DomNode] {
+    let events = match html_fragment.parse(s) {
+        Ok(take parsed) => take parsed,
+        Error(p) => fail("\(path)/page.html at byte \(p.offset): \(p.message)"),
+    }
+    let mut i = 0u64
+    gallery_nodes(s, events, mut i, false, mut tabs)
+}

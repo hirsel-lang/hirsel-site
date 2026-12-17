@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Launch each tool with only the inputs it needs. Keep a previous build until
+# every generator and the checks against the staged tree have succeeded.
+set -euo pipefail
+repo=${HIRSEL_REPO:-}
+kit=${HIRSEL:-hirsel}
+cache=${HIRSEL_GALLERY_CACHE:-/tmp/hirsel-gallery-cache}
+installer=
+out=_site
+ref=main
+play=https://play.hirsel.ai
+catalog=()
+while (($#)); do
+    case "$1" in
+        --hirsel-repo) repo=${2:?} ;;
+        --installer) installer=${2:?} ;;
+        --out) out=${2:?} ;;
+        --release-tag) ref=${2:?} ;;
+        --hirsel) kit=${2:?} ;;
+        --gallery-cache) cache=${2:?} ;;
+        --play-origin) play=${2:?} ;;
+        --catalog-fixture|--now) catalog+=("$1" "${2:?}") ;;
+        *) echo "tools/build-site: unknown option $1" >&2; exit 2 ;;
+    esac
+    shift 2
+done
+: "${repo:?pass --hirsel-repo or set HIRSEL_REPO}" "${installer:?pass --installer PATH}"
+HIRSEL=$(realpath "$(command -v "$kit")")
+HIRSEL_REPO=$(cd "$repo" && pwd -P)
+export HIRSEL HIRSEL_REPO RELEASE_TAG="$ref"
+export PATH="${HIRSEL%/*}:$PATH"
+case "$play" in
+    https://play.hirsel.ai|http://127.0.0.1:8080) ;;
+    *) echo "tools/build-site: invalid Tour origin" >&2; exit 2 ;;
+esac
+if [[ -L $out || -e $out && ! -f $out/data/site-data.json && -n $(ls -A -- "$out") ]]; then
+    echo "tools/build-site: refusing to replace unrelated output $out" >&2
+    exit 2
+fi
+mkdir -p -- "$(dirname -- "$out")"
+work=$(mktemp -d "$(dirname -- "$out")/.site.XXXXXXXX")
+work=$(cd "$work" && pwd -P)
+trap 'rm -rf -- "$work"' EXIT
+dest="$work/_site"
+matrix="$work/install-matrix.json"
+mkdir "$dest"
+cp -- "$installer" "$dest/install.sh"
+
+tools/check-site --check
+bundle() {
+    "$HIRSEL" run tools/bundle --offline --locked --rebind-dir "site=$PWD" --rebind-dir "dest=$dest" -- "$@"
+}
+bundle prepare
+tools/catalog-tool matrix --release-tag "$ref" --installer "$dest/install.sh" --out "$matrix" "${catalog[@]}"
+tools/site-art build --out-dir "$dest"
+tools/build-gallery --out-dir "$dest" --gallery-cache "$cache"
+inputs=(--hirsel-repo "$HIRSEL_REPO" --release-tag "$ref" --out-dir "$dest" --install-matrix "$matrix")
+tools/generate-site "${inputs[@]}" --play-origin "$play"
+rm -- "$dest/data/gallery.json" "$dest/data/xray.json"
+tools/docs-exporter build "${inputs[@]}" --installer "$dest/install.sh"
+bundle finish "$play"
+tools/check-site --check --out-dir "$dest"
+
+# Files written under a builder's restrictive umask must be readable by the
+# unprivileged user in the final image.
+chmod -R a+rX "$dest"
+if [[ -e $out ]]; then mv -- "$out" "$work/previous"; fi
+if ! mv -- "$dest" "$out"; then
+    if [[ -d $work/previous ]]; then mv -- "$work/previous" "$out"; fi
+    exit 1
+fi

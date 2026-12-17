@@ -360,7 +360,7 @@ fn doc_page(
     )
 }
 
-/// A built site that holds only typed data, as tools/build_site.py writes it, so `load`
+/// A built site that holds only typed data, as tools/build-site writes it, so `load`
 /// prerenders every docs route and the 404 page.
 fn data_fixture(root: Dir) -> Site waits {
     result.unwrap(std.dir.create_dir(root, "data"))

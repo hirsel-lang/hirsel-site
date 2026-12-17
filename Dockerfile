@@ -6,21 +6,13 @@
 #
 # A plain `docker build .` builds and checks everything from source. The deploy workflow builds and
 # checks the same outputs on the runner, then passes them as `--build-context site-outputs=DIR`
-# (DIR/_site and DIR/hirsel-site), so the image only packages what was already tested.
+# (DIR/_site, DIR/hirsel-site, DIR/catalog and DIR/hirsel), so the image only packages what was already tested.
 
 # The docs come from HIRSEL_DOCS_REF, at HIRSEL_DOCS_SHA when given.
 ARG HIRSEL_DOCS_REF=main
 ARG HIRSEL_DOCS_SHA=""
 # The hirsel-site commit, shown on the footer's "Inspect this server" card.
 ARG SITE_SHA=""
-
-# ---- The installer, independently pinned to its published release -----------------------
-FROM python:3.12-slim-bookworm AS installer
-WORKDIR /installer
-COPY tools/release_channels.py .
-COPY releases/bootstrap-tag .
-RUN python3 release_channels.py fetch-installer "$(cat bootstrap-tag)" install.sh \
-    && sh -n install.sh
 
 # ---- The Hirsel toolchain, from its GitHub release as releases/hirsel-toolchain pins it -----
 FROM debian:bookworm-slim AS toolchain-download
@@ -41,9 +33,8 @@ ARG HIRSEL_DOCS_REF
 ARG HIRSEL_DOCS_SHA
 ARG SITE_SHA
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates git gcc libc6-dev python3 python3-cryptography python3-pip \
-    && rm -rf /var/lib/apt/lists/* \
-    && pip3 install --break-system-packages --no-cache-dir 'tree-sitter==0.25.2'
+        ca-certificates git curl libc6-dev \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=hirsel-toolchain / /opt/hirsel/
 ENV PATH=/opt/hirsel:$PATH
 RUN set -eu; \
@@ -58,6 +49,8 @@ WORKDIR /work
 COPY hirsel.hcfg hirsel.lock ./
 COPY tools/ tools/
 COPY releases/ releases/
+RUN release=$(sed -n "s/^HIRSEL_RELEASE=//p" releases/hirsel-toolchain) \
+    && git -C /src/hirsel fetch --quiet --depth 1 origin "refs/tags/$release:refs/tags/$release"
 COPY site/ site/
 COPY src/ src/
 COPY content/ content/
@@ -65,12 +58,14 @@ COPY editions/ editions/
 COPY play/curriculum.json play/curriculum.json
 COPY examples/hero/ examples/hero/
 COPY examples/home-stage/ examples/home-stage/
-COPY tests/test_site_search.py tests/test_site_cli.py tests/test_install_matrix.py tests/test_live_catalog.py tests/
 COPY tests/release-catalog/ tests/release-catalog/
-COPY --from=installer /installer/install.sh /installer/install.sh
 ENV HIRSEL_REPO=/src/hirsel HIRSEL=/opt/hirsel/hirsel SITE_SHA=${SITE_SHA}
-RUN python3 tools/build_site.py --release-tag "${HIRSEL_DOCS_REF}" --installer /installer/install.sh --out /out/_site \
-    && SITE_DIR=/out/_site RELEASE_TAG="${HIRSEL_DOCS_REF}" python3 -m unittest tests/test_site_search.py tests/test_site_cli.py tests/test_install_matrix.py tests/test_live_catalog.py
+RUN mkdir -p /installer /out \
+    && tools/catalog-tool fetch-installer "$(cat releases/bootstrap-tag)" /installer/install.sh \
+    && sh -n /installer/install.sh \
+    && tools/test-tools \
+    && tools/build-site --release-tag "${HIRSEL_DOCS_REF}" --installer /installer/install.sh --out /out/_site \
+    && tools/catalog-tool build /out/catalog
 
 # ---- The server: laws, then a release build ---------------------------------------------
 FROM debian:bookworm-slim AS server
@@ -82,7 +77,9 @@ WORKDIR /work
 COPY hirsel.hcfg hirsel.lock ./
 COPY src/ src/
 COPY tests/ tests/
-RUN hirsel test --locked --rerun -j 2 \
+COPY tools/receipts/ tools/receipts/
+COPY tools/test-site tools/
+RUN tools/test-site \
     && mkdir -p /out \
     && hirsel build --locked --release -o /out/hirsel-site
 COPY examples/hero/ examples/hero/
@@ -94,16 +91,20 @@ RUN tools/check_examples.sh
 FROM scratch AS site-outputs
 COPY --from=server /out/hirsel-site /hirsel-site
 COPY --from=site /out/_site /_site
+COPY --from=site /out/catalog /catalog
+COPY --from=hirsel-toolchain /hirsel /hirsel
 
 # ---- Runtime: the site and its local release catalog reader --------------------------------
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates python3-cryptography \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=site-outputs /hirsel-site ./hirsel-site
 COPY --from=site-outputs /_site ./_site
-COPY tools/site_catalog.py tools/install_matrix.py tools/release_channels.py tools/site_routes.py tools/site_paths.py ./tools/
+COPY --from=site-outputs /catalog ./catalog
+COPY --from=site-outputs /hirsel ./hirsel
+COPY tools/catalog/start-site ./start-site
 USER nobody
 ENV PORT=8080
 EXPOSE 8080
-CMD ["python3", "/app/tools/site_catalog.py", "/app/hirsel-site"]
+CMD ["/app/start-site", "/app/catalog", "/app/hirsel-site"]

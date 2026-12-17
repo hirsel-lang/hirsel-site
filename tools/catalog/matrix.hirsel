@@ -1,0 +1,522 @@
+// A qualified archive needs both the committed digest and the live inventory.
+// Homebrew additionally needs the entire qualified set at the tap's selected version.
+type Spec: codec {
+    tag: String,
+    archives: Checksums,
+    homebrew: List[String]
+}
+
+type Qualified {
+    tag: String,
+    archives: Checksums,
+    brew: Checksums,
+    reason: String
+}
+
+fn quoted_field(line: String, prefix: String) -> String {
+    let Some(rest) = string.strip_prefix(line, prefix) else {
+        return ""
+    }
+    let Some((value, _)) = string.split_once(rest, "\"") else {
+        return ""
+    }
+    string.from(value)
+}
+
+fn qualify(spec: Spec, sums: Checksums, formula: String) -> Qualified {
+    let mut archives: Checksums = map.new()
+    for (host, digest) in spec.archives {
+        if listed(sums, "hirsel-\(spec.tag)-\(host).tar.gz", digest) {
+            map.insert(mut archives, string.from(host), string.from(digest))
+        }
+    }
+    let mut version = string.new()
+    let mut url = string.new()
+    let mut brew: Checksums = map.new()
+    let mut at = 0u64
+    while let Some((raw, next)) = string.next_line(formula, at) {
+        at = next
+        let line = string.trim_ascii(raw)
+        if line == "" {
+            continue
+        }
+        if version == "" {
+            version = quoted_field(line, "version \"")
+        }
+        let digest = quoted_field(line, "sha256 \"")
+        if url != "" && hex(digest, 64) {
+            for host in spec.homebrew {
+                if url == "\(DOWNLOAD)/\(spec.tag)/hirsel-\(spec.tag)-\(host).tar.gz"
+                    && listed(archives, host, digest) {
+                    map.insert(mut brew, string.from(host), string.from(digest))
+                }
+            }
+        }
+        url = quoted_field(line, "url \"")
+    }
+    let reason = if "v\(version)" != spec.tag {
+        "the Homebrew tap no longer selects the qualified \(spec.tag)"
+    } else if map.len(brew) != list.len(spec.homebrew) {
+        "the Homebrew tap's \(spec.tag) archives differ from the qualified digests"
+    } else {
+        ""
+    }
+    if reason != "" {
+        brew = map.new()
+    }
+    Qualified(
+        tag: string.from(spec.tag),
+        archives: take archives,
+        brew: take brew,
+        reason: take reason,
+    )
+}
+
+fn resolve_qualified(site: Dir, r: Reader) -> Result[Qualified, String] waits {
+    let spec: Spec = parse(read_file(site, "releases/qualified.json")?)?
+    if !tag_valid(spec.tag, true) {
+        return Error("invalid qualified tag")
+    }
+    let sums = parse_sums(fetch(r, "\(DOWNLOAD)/\(quoted(spec.tag))/SHA256SUMS")?.body)?
+    let formula = fetch(r, FORMULA)?
+    Ok(qualify(spec, sums, formula.body))
+}
+
+const WSL_STEP: String =
+    "In an administrator PowerShell window, install WSL2 with Ubuntu. Restart if prompted, then open Ubuntu to set up your Linux account."
+
+const WSL_CAVEAT: String =
+    "Windows 11 with Ubuntu on WSL2 is pending a desktop smoke test. Keep your project and writable Store under ~/src in Ubuntu."
+
+const WSL_PREREQ: String = "wsl --install -d Ubuntu"
+
+type Choice: codec {
+    dim: String,
+    key: String,
+    label: String,
+    alt_label: String,
+    checked: bool
+}
+
+type Cell: codec {
+    build: String,
+    os: String,
+    arch: String,
+    method: String,
+    available: bool,
+    tag: String,
+    command: String,
+    check: String,
+    expect: String,
+    source: String,
+    digest: String,
+    reason: String,
+    note: String,
+    valid_until: String,
+    valid_until_label: String,
+    expired_reason: String,
+    label: String
+}
+
+type Gap: codec {
+    build: String,
+    target: String,
+    reason: String
+}
+
+type Editor: codec {
+    label: String,
+    sub: String,
+    href: String
+}
+
+type Prose: codec {
+    project_routes: String,
+    place_routes: String,
+    shell_note: String
+}
+
+type Matrix: codec {
+    choices: List[Choice],
+    cells: List[Cell],
+    gaps: List[Gap],
+    wsl_prereq: String,
+    wsl_step: String,
+    wsl_caveat: String,
+    resolved_at: String,
+    resolved_label: String,
+    editors: List[Editor],
+    markdown: String,
+    prose: Prose
+}
+
+fn editors() -> List[Editor] {
+    [
+        Editor(
+            label: "VS Code Marketplace",
+            sub: "hirsel.hirsel",
+            href: "https://marketplace.visualstudio.com/items?itemName=hirsel.hirsel",
+        ),
+        Editor(
+            label: "Open VSX",
+            sub: "Cursor · VSCodium",
+            href: "https://open-vsx.org/extension/hirsel/hirsel",
+        ),
+        Editor(
+            label: "hirsel-0.1.0.vsix",
+            sub: "editor-v0.1.0",
+            href: "\(DOWNLOAD)/editor-v0.1.0/hirsel-0.1.0.vsix",
+        ),
+    ]
+}
+
+fn dimensions() -> List[(String, List[String], String)] {
+    [
+        ("build", ["pre", "canary"], "pre"),
+        ("os", ["macos", "linux", "wsl"], "linux"),
+        ("arch", ["arm64", "x64"], "x64"),
+        ("method", ["shell", "brew", "tarball"], "tarball"),
+    ]
+}
+
+fn display(key: String) -> String {
+    if key == "pre" {
+        return "Pre-release"
+    }
+    if key == "canary" {
+        return "Canary"
+    }
+    if key == "macos" {
+        return "macOS"
+    }
+    if key == "linux" {
+        return "Linux"
+    }
+    if key == "wsl" {
+        return "Windows (WSL2)"
+    }
+    if key == "arm64" {
+        return "ARM64"
+    }
+    if key == "x64" {
+        return "x86-64"
+    }
+    if key == "shell" {
+        return "Shell (curl)"
+    }
+    if key == "brew" {
+        return "Homebrew"
+    }
+    "Tarball"
+}
+
+fn choices() -> List[Choice] {
+    let mut out: List[Choice] = list.new()
+    for (dim, rows, selected) in dimensions() {
+        for key in rows {
+            list.push(
+                mut out,
+                Choice(
+                    dim: string.from(dim),
+                    key: string.from(key),
+                    label: display(key),
+                    alt_label: if key == "arm64" {
+                        "Apple Silicon (ARM64)"
+                    } else {
+                        ""
+                    },
+                    checked: key == selected,
+                ),
+            )
+        }
+    }
+    take out
+}
+
+fn host_for(os: String, arch: String) -> String {
+    if os == "macos" {
+        return if arch == "arm64" {
+            MAC
+        } else {
+            ""
+        }
+    }
+    if arch == "arm64" {
+        ARM
+    } else {
+        X64
+    }
+}
+
+fn requires(host: String) -> String {
+    if host == MAC {
+        return "Needs macOS 26 or later. The macOS binaries carry ad-hoc signatures."
+    }
+    if host == ARM {
+        return "Needs glibc 2.28 or later (musl is unsupported; uses standard system runtime libraries)."
+    }
+    "Needs x86-64-v2 CPU and glibc 2.28 or later (musl is unsupported; uses standard system runtime libraries)."
+}
+
+fn host_digest(channel: Channel, host: String) -> String {
+    if let Some(record) = channel.record {
+        for h in record.hosts {
+            if h.host == host {
+                return string.from(h.sha256)
+            }
+        }
+    }
+    ""
+}
+
+fn selects(installer: String, host: String) -> bool {
+    let line = "target=\(host)"
+    let mut at = 0u64
+    while let Some((raw, next)) = string.next_line(installer, at) {
+        if string.trim_ascii(raw) == line {
+            return true
+        }
+        at = next
+    }
+    false
+}
+
+fn version(tag: String) -> View[String] in tag {
+    string.slice(tag, 1, string.byte_len(tag))
+}
+
+fn enable(mut cell: Cell, host: String, tag: String, digest: String, take source: String) {
+    cell.available = true
+    cell.tag = string.from(tag)
+    cell.digest = string.from(digest)
+    cell.source = take source
+    cell.expect = "hirsel \(version(tag))"
+    let note = if cell.method == "shell" {
+        cell.command = "curl -fsSL https://hirsel.ai/install.sh | env HIRSEL_VERSION=\(tag) sh"
+        "The installer adds Hirsel to your shell profile. Open a new terminal, or run `. \"$HOME/.hirsel/env\"`, before the check."
+    } else if cell.method == "brew" {
+        cell.command = "brew install hirsel-lang/tap/hirsel"
+        "Homebrew puts `hirsel` on `PATH`. The check works in the same terminal."
+    } else {
+        let base = if cell.build == "canary" {
+            asset_base(tag)
+        } else {
+            "\(DOWNLOAD)/$tag"
+        }
+        cell.command = archive_command(tag, [string.from(host)], base, "")
+        "The archive is checked against `SHA256SUMS` and `PATH` is set for this terminal only. To keep it, add `export PATH=\"$HOME/.local/opt/hirsel-\(tag):$PATH\"` to your shell profile."
+    }
+    cell.note = "\(requires(host)) \(note)"
+}
+
+fn pre_cell(
+    mut cell: Cell,
+    host: String,
+    pre: Channel,
+    q: Qualified,
+    bootstrap: String,
+    installer: String,
+) {
+    let name = label(host)
+    let digest = host_digest(pre, host)
+    if cell.method == "shell" {
+        if let None = pre.record {
+            cell.reason = "No signed prerelease was available at qualification time: \(pre.reason)."
+        } else if pre.tag != bootstrap {
+            cell
+                .reason = "The signed pre channel names \(pre.tag), but the hosted installer serves only \(bootstrap)."
+        } else if digest == "" || !selects(installer, host) {
+            cell.reason = "The hosted \(bootstrap) installer has no \(name) build."
+            if host != MAC {
+                string.push(mut cell.reason, " Use Homebrew or the tarball.")
+            }
+        } else {
+            enable(
+                mut cell,
+                host,
+                pre.tag,
+                digest, "Hosted /install.sh · exact bootstrap \(bootstrap)",
+            )
+        }
+    } else if cell.method == "brew" {
+        if host == MAC {
+            cell.reason = "The Hirsel Homebrew tap is Linux-only. Use the shell installer on macOS."
+        } else if let Some(hash) = map.get(q.brew, host) {
+            enable(
+                mut cell,
+                host,
+                q.tag,
+                hash, "Homebrew tap formula \(version(q.tag)) · GitHub \(q.tag) archive, checksum-qualified",
+            )
+        } else {
+            let reason = if q.reason == "" {
+                "no qualified archive"
+            } else {
+                string.from(q.reason)
+            }
+            cell.reason = "Homebrew is unavailable: \(reason)."
+        }
+    } else if let Some(hash) = map.get(q.archives, host) {
+        enable(
+            mut cell,
+            host,
+            q.tag,
+            hash, "GitHub \(q.tag) release archive, checksum-qualified (independent of the signed pre channel)",
+        )
+    } else if digest != "" {
+        enable(
+            mut cell,
+            host,
+            pre.tag,
+            digest, "GitHub \(pre.tag) archive · verified signed record",
+        )
+    } else {
+        cell.reason = "No verified pre-release archive exists for \(name)."
+    }
+}
+
+fn canary_cell(mut cell: Cell, host: String, canary: Channel, installer_tag: String) {
+    let digest = host_digest(canary, host)
+    if let None = canary.record {
+        cell.reason = "Canary is unavailable: \(canary.reason)."
+    } else if digest == "" {
+        cell
+            .reason = "Canary builds publish Linux x86-64 and ARM64 only. \(canary.tag) has no \(label(host)) build."
+    } else if cell.method == "brew" {
+        cell.reason = "The Homebrew tap carries tagged releases only, not canary builds."
+    } else if cell.method == "shell" {
+        cell
+            .reason = "The \(installer_tag) installer refuses the published canary record (unsupported record schema). Use the tarball."
+    } else {
+        let until = iso(canary.expires)
+        if until == "" {
+            cell.reason = "The canary expiry cannot be represented."
+            return
+        }
+        enable(
+            mut cell,
+            host,
+            canary.tag,
+            digest, "dl.hirsel.ai \(canary.tag) archive · verified signed record",
+        )
+        cell.valid_until_label = day(until)
+        cell.valid_until = take until
+        cell
+            .expired_reason = "The signed canary pointer for \(canary.tag) expired at \(cell.valid_until_label). This page lists the next build once it is rebuilt."
+    }
+}
+
+fn build_cells(
+    pre: Channel,
+    canary: Channel,
+    q: Qualified,
+    bootstrap: String,
+    installer: String,
+) -> List[Cell] {
+    let mut cells: List[Cell] = list.new()
+    let dims = dimensions()
+    for build in dims[0].1 {
+        for os in dims[1].1 {
+            for arch in dims[2].1 {
+                let host = host_for(os, arch)
+                for method in dims[3].1 {
+                    let mut cell = Cell(
+                        build: string.from(build),
+                        os: string.from(os),
+                        arch: string.from(arch),
+                        method: string.from(method),
+                        available: false,
+                        tag: "",
+                        command: "",
+                        check: "hirsel --version",
+                        expect: "",
+                        source: "",
+                        digest: "",
+                        reason: "",
+                        note: "",
+                        valid_until: "",
+                        valid_until_label: "",
+                        expired_reason: "",
+                        label: "\(display(build)) · \(display(os)) · \(display(arch)) · \(display(method))",
+                    )
+                    if host == "" {
+                        cell
+                            .reason =
+                            "Hirsel publishes no macOS build for Intel Macs. macOS builds target Apple Silicon only."
+                    } else if build == "pre" {
+                        pre_cell(mut cell, host, pre, q, bootstrap, installer)
+                    } else {
+                        canary_cell(mut cell, host, canary, q.tag)
+                    }
+                    list.push(mut cells, take cell)
+                }
+            }
+        }
+    }
+    take cells
+}
+
+fn sentence(reason: String) -> String {
+    let mut out = string.new()
+    if string.byte_len(reason) >= 2
+        && string.starts_with(reason, "v")
+        && digit(string.as_bytes(reason)[1]) {
+        return "\(reason)."
+    }
+    if let Some((c, next)) = string.next_scalar(reason, 0) {
+        string.push_char_upper(mut out, c)
+        string.push(mut out, string.slice(reason, next, string.byte_len(reason)))
+    }
+    string.push(mut out, ".")
+    take out
+}
+
+fn gaps(pre: Channel, canary: Channel, q: Qualified) -> List[Gap] {
+    let mut rows: List[Gap] = list.new()
+    if map.get(q.archives, MAC) == None {
+        let fallback = if host_digest(pre, MAC) != "" {
+            "macOS installs \(pre.tag) from the signed channel."
+        } else {
+            "No verified macOS build exists for this tag; Apple Silicon users can use the legacy v0.4.2-pre standalone workflow."
+        }
+        list.push(
+            mut rows,
+            Gap(
+                build: "Pre-release",
+                target: "macOS · GitHub \(q.tag)",
+                reason: "The \(q.tag) macOS build is pending qualification. \(fallback)",
+            ),
+        )
+    }
+    if let None = pre.record {
+        list.push(
+            mut rows,
+            Gap(build: "Pre-release", target: "Signed pre channel", reason: sentence(pre.reason)),
+        )
+    } else if host_digest(pre, ARM) == "" {
+        list.push(
+            mut rows,
+            Gap(
+                build: "Pre-release",
+                target: "Linux ARM64 · signed \(pre.tag)",
+                reason: "The signed \(pre.tag) release has no Linux ARM64 build, so the hosted installer cannot install it. Homebrew and the tarball install \(q.tag).",
+            ),
+        )
+    }
+    if let None = canary.record {
+        list.push(
+            mut rows,
+            Gap(build: "Canary", target: "All targets", reason: sentence(canary.reason)),
+        )
+    } else {
+        list.push(
+            mut rows,
+            Gap(
+                build: "Canary",
+                target: "macOS",
+                reason: "Canary builds carry Linux hosts only. \(canary.tag) has no macOS build.",
+            ),
+        )
+    }
+    take rows
+}

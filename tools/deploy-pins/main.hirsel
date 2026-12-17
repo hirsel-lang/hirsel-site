@@ -1,0 +1,90 @@
+// The site and Tour deploy independently. A change to the shared pin must also
+// touch the Tour inputs, and neither workflow may acquire the other's token.
+fn read(root: Dir, path: String) -> String waits {
+    let mut s = string.new()
+    if let Error(_) = std.file.read_string_bounded(root, mut s, path, 1048576) {
+        fail("cannot read \(path)")
+    }
+    s
+}
+
+fn assignment(s: String, prefix: String) -> String {
+    let mut at = 0u64
+    let mut value = string.new()
+    while let Some((line, next)) = std.string.next_line(s, at) {
+        at = next
+        if let Some(v) = std.string.strip_prefix(line, prefix) {
+            if !string.is_empty(value)
+                || string.is_empty(v)
+                || std.string.contains(v, " ")
+                || std.string.contains(v, "\t") {
+                fail("invalid or duplicate \(prefix)")
+            }
+            value = string.from(v)
+        }
+    }
+    if string.is_empty(value) {
+        fail("missing \(prefix)")
+    }
+    value
+}
+
+fn check(root: Dir) -> String waits {
+    let pin = read(root, "releases/hirsel-toolchain")
+    let release = assignment(pin, "HIRSEL_RELEASE=")
+    let digest = assignment(pin, "HIRSEL_RELEASE_SHA256=")
+    let docker = read(root, "play/Dockerfile")
+    let version = assignment(docker, "ARG HIRSEL_VERSION=")
+    if release != "v\(version)" {
+        fail("Tour Dockerfile version differs from the release pin")
+    }
+    if digest != assignment(docker, "ARG HIRSEL_ARCHIVE_SHA256=") {
+        fail("Tour Dockerfile digest differs from the release pin")
+    }
+    let raw = read(root, "play/curriculum.json")
+    region r {
+        let doc = result.unwrap(std.json.parse(r, raw))
+        let Obj(fields) = doc else {
+            fail("expected Tour curriculum object")
+        }
+        if std.json.has_duplicates(std.json.index(fields)) {
+            fail("duplicate curriculum key")
+        }
+        let value = option.unwrap(std.json.pointer(doc, "/toolchain"))
+        if option.unwrap(std.json.as_text(value)) != release {
+            fail("Tour curriculum toolchain differs from the release pin")
+        }
+    }
+    let tour = read(root, ".github/workflows/tour.yml")
+    let site = read(root, ".github/workflows/deploy.yml")
+    if !std.string.contains(tour, "secrets.FLY_PLAY_API_TOKEN")
+        || std.string.contains(tour, "secrets.FLY_API_TOKEN") {
+        fail("Tour deployment must use only its own token")
+    }
+    if std.string.contains(site, "FLY_PLAY_API_TOKEN") || std.string.contains(site, "hirsel-play") {
+        fail("site deployment must not refer to the Tour app or token")
+    }
+    digest
+}
+
+pub fn main(argv: Args, root: Dir, input: Stdin, out: Stdout) -> Result[(), Exit] waits {
+    if args.len(argv) == 0 {
+        result.unwrap(stdout.write_line(out, check(root)))
+    } else {
+        assert(args.len(argv) == 1 && option.unwrap(args.get(argv, 0)) == "--matches")
+        // git grep -z orders matches by path, with no ambiguity from quoting or whitespace.
+        let mut files: Bytes = list.with_capacity(4096)
+        while list.len(files) < 4096 && result.unwrap(stdin.read(input, mut files, Never)) != 0 {}
+        if files != b"play/Dockerfile\x00releases/hirsel-toolchain\x00" {
+            fail(
+                "only play/Dockerfile and releases/hirsel-toolchain may contain the archive digest",
+            )
+        }
+        result
+            .unwrap(stdout.write_line(
+            out,
+            "Tour build, curriculum, digest and deploy tokens match the pin policy",
+        ))
+    }
+    Ok(())
+}

@@ -1,0 +1,75 @@
+type Entry {
+    slug: String,
+    rank: u32,
+    group: String,
+    values: Map[String, String],
+    proofs: u64,
+    links: u64,
+}
+
+fn value(e: Entry, key: String) -> String {
+    if let Some(v) = map.get(e.values, key) {
+        return clone(v)
+    }
+    ""
+}
+
+fn required(e: Entry, key: String) -> String {
+    let v = value(e, key)
+    if trim(v) == "" {
+        fail("\(e.slug).md: missing \(key)")
+    }
+    take v
+}
+
+fn check_prose(slug: String, text: String) {
+    let s = lower(text)
+    let mut i = 0u64
+    while i < n(s) {
+        if !ident(at(s, i)) {
+            i += 1;
+            continue
+        }
+        let start = i
+        while ident(at(s, i)) {
+            i += 1
+        }
+        let word = cut(s, start, i)
+        if list.contains(["fastest", "blazing", "blazingly", "best", "revolutionary"], word) {
+            fail("\(slug).md: \(word) is on the deny-list")
+        }
+    }
+}
+
+fn front(slug: String, raw: String) -> Entry {
+    if !string.starts_with(raw, "+++\n")
+        || !string.ends_with(trim(raw), "\n+++")
+        || string.contains(raw, "{{") {
+        fail("\(slug).md: expected front matter only with all placeholders filled")
+    }
+    let folded = lower(raw)
+    if string.contains(folded, "fly.dev") || string.contains(folded, "github.com/samgalanakis") {
+        fail("\(slug).md: banned link")
+    }
+    let body = trim(raw)
+    let fields = metadata.parse(string.slice(body, 4, n(body) - 4), true)
+    let metadata.Metadata(fields: take values, facts: proofs, links, tags: _) = take fields
+    let mut entry = Entry(
+        slug: clone(slug),
+        rank: 0,
+        group: "",
+        values: take values,
+        proofs: proofs,
+        links: links,
+    )
+    entry.rank = number(required(entry, "order"))
+    for k in ["title", "summary", "status", "order"] {
+        let _ = required(entry, k)
+    }
+    for k in ["title", "summary", "kicker"] {
+        check_prose(slug, value(entry, k))
+    }
+    let group = required(entry, "group")
+    entry.group = take group
+    take entry
+}

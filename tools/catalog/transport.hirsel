@@ -1,0 +1,405 @@
+// Pool redirects are disabled. The catalog never follows a redirect, and asset
+// downloads resolve and check each Location before making another request.
+const CATALOG: String = "https://hirsel.ai/releases/v2"
+
+const DOWNLOAD: String = "https://github.com/hirsel-lang/hirsel/releases/download"
+
+const ROLLING: String = "https://dl.hirsel.ai/assets"
+
+const FORMULA: String =
+    "https://raw.githubusercontent.com/hirsel-lang/homebrew-tap/main/Formula/hirsel.rb"
+
+const LIMIT: u64 = 1048576
+
+type Response {
+    status: u16,
+    body: String,
+    etag: String,
+    location: String,
+    bootstrap: String
+}
+
+type Cache {
+    path: String,
+    validator: String,
+    body: String
+}
+
+type Origin = Live | Fixture(Dir) | Control
+
+type Reader {
+    client: std.http_client.Client,
+    clock: Clock,
+    when: Option[u64],
+    origin: Origin,
+    docs: Map[String, Response],
+    calls: List[(String, String)],
+    cached: Map[String, Cache],
+    accepted: Map[String, Pointer],
+}
+
+fn reader(client: std.http_client.Client, c: Clock) -> Reader {
+    Reader(
+        client: std.http_client.share(client),
+        clock: c,
+        when: None,
+        origin: Live,
+        docs: map.new(),
+        calls: list.new(),
+        cached: map.new(),
+        accepted: map.new(),
+    )
+}
+
+fn now(r: Reader) -> u64 {
+    match r.when {
+        Some(t) => t,
+        None => host.wall_ms(r.clock) / 1000
+    }
+}
+
+fn single(head: std.http_client.ResponseHead, field: Bytes) -> String {
+    let mut found = false
+    let mut out = string.new()
+    for i in 0 .. std.http_client.field_count(head) {
+        let (name, value) = option.unwrap(std.http_client.field_at(head, i))
+        if std.http1.equal_ascii(name, field) {
+            if found {
+                return ""
+            }
+            found = true
+            let Ok(take text) = string.from_utf8(clone(value)) else {
+                return ""
+            }
+            out = take text
+        }
+    }
+    take out
+}
+
+fn valid_etag(tag: String) -> bool {
+    let quoted = match string.strip_prefix(tag, "W/") {
+        Some(s) => s,
+        None => view tag
+    }
+    let Some(rest) = string.strip_prefix(quoted, "\"") else {
+        return false
+    }
+    let Some(value) = string.strip_suffix(rest, "\"") else {
+        return false
+    }
+    for b in string.as_bytes(value) {
+        if b < 33 || b > 126 || b == 34 {
+            return false
+        }
+    }
+    true
+}
+
+fn request(url: String, validator: String) -> std.http_client.Fetch {
+    let mut headers: List[
+        std.http_client.Header,
+    ] = [
+        std.http_client.Header(name: "User-Agent", value: Public(b"Hirsel-Site-Release/1")),
+        std.http_client.Header(name: "Cache-Control", value: Public(b"no-cache")),
+    ]
+    if validator != "" {
+        list.push(
+            mut headers,
+            std.http_client.Header(
+                name: "If-None-Match",
+                value: Public(string.into_bytes(string.from(validator))),
+            ),
+        )
+    }
+    std.http_client.Fetch(
+        method: "GET",
+        url: string.from(url),
+        headers: take headers,
+        body: list.new(),
+    )
+}
+
+fn https(r: Reader, req: std.http_client.Fetch, catalog: bool) -> Result[Response, String] waits {
+    let limit = if catalog {
+        ENVELOPE_LIMIT
+    } else {
+        LIMIT
+    }
+    let deadline = clock.deadline_after_ms(
+        host.mono_ns(r.clock),
+        if catalog {
+            3000
+        } else {
+            30000
+        },
+    )
+    let mut reply = match std.http_client.fetch(r.client, req, deadline) {
+        Ok(take reply) => take reply,
+        Error(Http(e)) => return Error("HTTPS request failed (\(std.show.text(e)))"),
+        Error(Resolve(_)) => return Error("HTTPS name resolution failed"),
+        Error(_) => return Error("HTTPS request failed"),
+    }
+    if std.http_client.fetch_url(reply) != req.url {
+        return Error("response came from another URL")
+    }
+    let (status, take etag, take location, take bootstrap) = {
+        let head = std.http_client.fetch_head(reply)
+        let status = std.http_client.status(head)
+        let etag = single(head, b"etag")
+        let location = single(head, b"location")
+        let bootstrap = single(head, b"x-hirsel-bootstrap-tag")
+        (status, take etag, take location, take bootstrap)
+    }
+    let mut body: Bytes = list.with_capacity(limit + 1)
+    if status == 200 {
+        loop {
+            match std.http_client.fetch_read(mut reply, mut body) {
+                Ok(0) => break,
+                Ok(_) => if list.len(body) > limit {
+                    return Error("response exceeds \(limit) bytes")
+                },
+                Error(_) => return Error("HTTPS response failed"),
+            }
+        }
+    }
+    let text = string.from_utf8(take body) ?=> |_| string.from("invalid UTF-8 response")
+    Ok(Response(
+        status,
+        body: take text,
+        etag: take etag,
+        location: take location,
+        bootstrap: take bootstrap,
+    ))
+}
+
+fn redirect_url(base: String, location: String) -> Result[String, String] {
+    if location == "" {
+        return Error("missing or duplicate redirect location")
+    }
+    let uri = std.uri.parse(base) ?=> |_| string.from("invalid request URL")
+    let dest = std.uri.parse(location) ?=> |_| string.from("invalid redirect")
+    let mut next = string.new()
+    let _ = std.uri.resolve(base, uri, location, dest, mut next)
+        ?=> |_| string.from("invalid redirect")
+    if !string.starts_with(next, "https://") {
+        return Error("refusing a redirect away from HTTPS")
+    }
+    Ok(take next)
+}
+
+fn fetch(r: Reader, url: String) -> Result[Response, String] waits {
+    let mut current = string.from(url)
+    for i in 0u64 .. 6 {
+        let response = https(r, request(current, ""), false)?
+        match response.status {
+            200 => return Ok(take response),
+            301 | 302 | 303 | 307 | 308 => {
+                if i == 5 {
+                    return Error("too many redirects")
+                }
+                current = redirect_url(current, response.location)?
+            },
+            404 => return Error("HTTP Error 404: Not Found"),
+            410 => return Error("HTTP Error 410: Gone"),
+            _ => return Error("HTTP \(response.status) for \(url)"),
+        }
+    }
+    Error("too many redirects")
+}
+
+fn response(status: u16, body: String, etag: String) -> Response {
+    Response(status, body: string.from(body), etag: string.from(etag), location: "", bootstrap: "")
+}
+
+fn catalog_request(
+    mut r: Reader,
+    path: String,
+    validator: String,
+) -> Result[Response, String] waits {
+    let req = request("\(CATALOG)/\(path)", validator)
+    match r.origin {
+        Fixture(d) => {
+            let mut raw = string.new()
+            match std.file.read_string_bounded(d, mut raw, "catalog/\(path)", ENVELOPE_LIMIT) {
+                Ok(()) => return Ok(response(200, raw, "")),
+                Error(ReadError(Io(NotFound))) => return Ok(response(404, "", "")),
+                Error(_) => return Error("cannot read catalog fixture \(path)"),
+            }
+        },
+        Control => {
+            let mut sent = string.new()
+            for h in req.headers {
+                if h.name == "If-None-Match" {
+                    let Public(raw) = h.value else {
+                        return Error("unexpected protected validator")
+                    }
+                    sent = result.unwrap(string.from_utf8(clone(raw)))
+                }
+            }
+            list.push(mut r.calls, (string.from(req.url), string.from(sent)))
+            let Some(doc) = map.get(r.docs, path) else {
+                return Ok(response(404, "", ""))
+            }
+            if doc.status == 200 && sent != "" && sent == doc.etag {
+                return Ok(response(304, "", sent))
+            }
+            return Ok(clone(doc))
+        },
+        Live => {},
+    }
+    https(r, req, true)
+}
+
+// Remove before any I/O. Withdrawal, malformed 304 or transport failure must
+// never leave an old representation usable for a later conditional request.
+fn refresh(mut r: Reader, path: String, slot: String) -> Result[Option[String], String] waits {
+    let previous = map.remove(mut r.cached, slot)
+    let validator = match previous {
+        Some(old) => if old.path == path {
+            string.from(old.validator)
+        } else {
+            ""
+        },
+        None => "",
+    }
+    let doc = catalog_request(mut r, path, validator)?
+    if doc.status == 404 || doc.status == 410 {
+        return Ok(None)
+    }
+    let body = if doc.status == 200 {
+        if string.byte_len(doc.body) > ENVELOPE_LIMIT {
+            return Error("catalog response exceeds 131072 bytes")
+        }
+        string.from(doc.body)
+    } else if doc.status == 304 && validator != "" && validator == doc.etag {
+        let Some(old) = previous else {
+            return Error("unsolicited 304")
+        }
+        string.from(old.body)
+    } else {
+        return Error("catalog returned HTTP \(doc.status) for \(path)")
+    }
+    if valid_etag(doc.etag) {
+        map.insert(
+            mut r.cached,
+            string.from(slot),
+            Cache(
+                path: string.from(path),
+                validator: string.from(doc.etag),
+                body: string.from(body),
+            ),
+        )
+    }
+    Ok(Some(take body))
+}
+
+fn quoted(tag: String) -> String {
+    let mut out = string.new()
+    string.push_replaced(mut out, tag, "+", "%2B")
+    take out
+}
+
+fn asset_base(tag: String) -> String {
+    let kind = tag_class(tag)
+    let base = if kind == "canary" || kind == "nightly" {
+        ROLLING
+    } else {
+        DOWNLOAD
+    }
+    "\(base)/\(quoted(tag))"
+}
+
+type Channel {
+    selector: String,
+    tag: String,
+    record: Option[Record],
+    expires: u64,
+    reason: String
+}
+
+fn unavailable(selector: String, tag: String, reason: String) -> Channel {
+    Channel(
+        selector: string.from(selector),
+        tag: string.from(tag),
+        record: None,
+        expires: 0,
+        reason: string.from(reason),
+    )
+}
+
+fn statements(mut r: Reader) -> Result[(Keys, Channels), String] waits {
+    let Some(take raw) = refresh(mut r, "keys.json", "keys.json")? else {
+        return Error("catalog publishes no signing keys")
+    }
+    let keys = verify_keys(raw)?
+    let tagged: Channels = match refresh(mut r, "channels.json", "channels.json")? {
+        Some(data) => parse(data)?,
+        None => map.new(),
+    }
+    Ok((take keys, take tagged))
+}
+
+fn read_channel(
+    mut r: Reader,
+    keys: Keys,
+    tagged: Channels,
+    selector: String,
+) -> Result[Channel, String] waits {
+    let missing = "no \(selector) release is published"
+    let env = if selector == "canary" || selector == "nightly" {
+        let path = "rolling/\(selector).json"
+        let Some(take raw) = refresh(mut r, path, path)? else {
+            return Ok(unavailable(selector, "", missing))
+        }
+        envelope(raw)?
+    } else {
+        let Some(Some(env)) = map.get(tagged, selector) else {
+            return Ok(unavailable(selector, "", missing))
+        }
+        clone(env)
+    }
+    let p = verify_pointer(env, keys, selector, now(r))?
+    if let Some(old) = map.get(r.accepted, selector) {
+        if p.sequence < old.sequence || (p.sequence == old.sequence && p != old) {
+            return Error("pointer sequence did not advance")
+        }
+    }
+    let Some(take data) = refresh(mut r, "tags/\(quoted(p.tag)).json", "record:\(selector)")? else {
+        return Ok(unavailable(selector, p.tag, "\(p.tag) is withdrawn from the release catalog"))
+    }
+    let record = verify_record(data, keys, p)?
+    let after = now(r)
+    if after < p.valid_from || after >= p.expires {
+        return Error("pointer expired during refresh")
+    }
+    let channel = Channel(
+        selector: string.from(selector),
+        tag: string.from(p.tag),
+        record: Some(take record),
+        expires: p.expires,
+        reason: "",
+    )
+    map.insert(mut r.accepted, string.from(selector), take p)
+    Ok(take channel)
+}
+
+fn observe(mut r: Reader, keys: Keys, tagged: Channels, selector: String) -> Channel waits {
+    match read_channel(mut r, keys, tagged, selector) {
+        Ok(take channel) => take channel,
+        Error(
+            reason,
+        ) => unavailable(selector, "", "the signed \(selector) channel is unavailable (\(reason))"),
+    }
+}
+
+fn read_pair(mut r: Reader, first: String, second: String) -> (Channel, Channel) waits {
+    match statements(mut r) {
+        Error(reason) => (unavailable(first, "", reason), unavailable(second, "", reason)),
+        Ok((keys, tagged)) => {
+            let a = observe(mut r, keys, tagged, first)
+            let b = observe(mut r, keys, tagged, second)
+            (take a, take b)
+        },
+    }
+}
