@@ -32,7 +32,7 @@ All three captures build the package and run it like `hirsel run`. Pass the same
 hirsel prof run . --tasks --out app.hprof -- 20
 ```
 
-A full capture keeps every task, wait and wake from exec to exit, and writes `app.hprof` when the program exits. CPU sampling is on by default. If the host refuses perf events, the capture continues with task evidence only and records the reason.
+A full capture records task activity from exec to exit and writes `app.hprof` when the program exits. Check the coverage report for lost events. CPU sampling is on by default. If the host refuses perf events, the capture continues with task evidence only and records the reason.
 
 ### Rolling capture
 
@@ -55,13 +55,13 @@ Rolling capture records tasks only unless you set a sampling rate. Sampling take
 hirsel prof run . --tasks --set host.prof.recorder_bytes=67108864 --set host.prof.cpu_hz=199 --out app.hprof
 ```
 
-The budget must also cover 70 pages for each online CPU. 64 MiB is enough for a 32-CPU Linux host with 4 KiB pages. A budget that is too small fails before launch. Rolling capture refuses `--mem`, `--pmu` and `--kernel`.
+On Linux the budget must also cover 70 pages for each online CPU. 64 MiB is enough for a 32-CPU Linux host with 4 KiB pages. A budget that is too small fails before launch. Rolling capture refuses `--mem`, `--pmu` and `--kernel`.
 
 ## Save an operation that runs long
 
 During a rolling capture, a UI or host can report timed operations to the profiler and ask it to save history automatically when one runs too long. You arm an operation by sending its `begin` with a `threshold_ns`. Once that much time has passed, the profiler pins the recent history and cuts the runtime evidence, whether or not the operation has ended. A frame that never finishes is caught as well as one that finishes late.
 
-The profiler listens on a private Unix socket. A host it launched finds the path in `HIRSEL_PROFILE_EVENTS`. In rolling mode, another local tool can connect through `app.hprof.control/events`. Each request is one line of JSON, with one line in reply. This client arms a 200 ms threshold on an operation and never ends it:
+The profiler listens on a private Unix socket. A host it launched finds the path in `HIRSEL_PROFILE_EVENTS`. In rolling mode, another local tool can connect through `app.hprof.control/events`. Each request is one line of JSON, with one line in reply. This Linux client sets a 200 ms threshold and leaves the operation open. It uses the same monotonic clock as the profiler.
 
 ```python
 import json, socket, threading, time
@@ -77,6 +77,8 @@ with socket.socket(socket.AF_UNIX) as sock:
         return reply
 
     hello = send(op="hello", version=1)
+    if hello["clock"] != "CLOCK_MONOTONIC" or not hello["rolling"]:
+        raise RuntimeError("expected a rolling capture on CLOCK_MONOTONIC")
     start = time.monotonic_ns()
     send(op="begin", session=hello["session"], pid=hello["pid"], source=hello["source"],
          window=1, sequence=1, kind="frame", start_ns=start,
@@ -108,9 +110,9 @@ Both commands stay on your machine. The viewer page reads the file in the browse
 
 ## Read the timeline
 
-**Waits are recorded, not inferred.** A wait links to the task it waited on only when the runtime saw that task wake it. The viewer never links a task, sample or worker to an event just because they overlap in time.
+**Follow recorded waits.** A wait links to the task it waited on only when the runtime saw that task wake it. The viewer never links a task, sample or worker to an event just because they overlap in time.
 
-**Missing CPU is not idle time.** If sampling was off, the CPU track is absent, and nothing on the page says whether code was running or waiting. If sampling was on and a range has no samples, that still does not prove a wait. *Partial* coverage means the sampler dropped samples, so hot frames undercount. Amber samples have incomplete stacks. Hatched intervals on the loss row are records that were lost, omitted or evicted from the rolling buffer.
+**Check CPU coverage.** If sampling was off, the CPU track is absent, and nothing on the page says whether code was running or waiting. If sampling was on and a range has no samples, that still does not prove a wait. *Partial* coverage means the sampler dropped samples, so hot frames undercount. Amber samples have incomplete stacks. Hatched intervals on the loss row are records that were lost, omitted or evicted from the rolling buffer.
 
 **Open, pending and presented are different states.** An interval still running when the capture was cut is *open at the cut*, with no end. A frame that was submitted but got no presentation callback before the cut is *pending*. *Presented* needs a positive timestamp from the producer, and only then does the viewer compute display latency. *Missing* means the callback came without a usable timestamp, which does not mean the frame was not shown. *Unavailable* means there is no presentation evidence, for example for a `work` operation. A frame's expected time is the target the producer gave, and overlap with the next refresh does not prove a missed frame.
 
