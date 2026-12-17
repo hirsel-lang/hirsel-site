@@ -86,6 +86,13 @@ Every HTML page on the site is rendered directly in Hirsel using `hirsel.ai/html
   listing (`/docs/editions.json`), and the post-deploy check fetches every file at the Fly origin
   and through Cloudflare, logging the one beacon script Cloudflare may add to HTML. Site-authored
   guides (install, packages) stay live and are linked, not copied.
+- `/profiler/` is the toolchain's `hirsel prof` timeline viewer, copied byte for byte from
+  `crates/hirsel-prof/src/viewer.html` at the docs ref (`tools/site_profiler.py`). It opens blank
+  and reads a timeline only from a file the visitor picks; nothing is sent anywhere. Its response
+  carries the page's own policy (hashed inline script and style, `connect-src 'none'`) plus
+  `frame-ancestors 'none'` in place of the site's, and `Cache-Control: …, no-transform` so the
+  edge neither rewrites nor injects into it. The build, the boot smoke and the post-deploy smoke
+  check the bytes and fields.
 - Wasm playgrounds (`/gallery/payment-ledger/` and `/gallery/workflow-engine/`) wrap
   their interactive stages in `data-ignore-morph` so Rocket/Datastar morphing never disturbs live
   worker DOM state.

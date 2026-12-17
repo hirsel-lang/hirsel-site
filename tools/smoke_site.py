@@ -11,6 +11,8 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+import site_profiler
+from docs_edition import FLY_ORIGIN
 from install_matrix import LiveCatalog
 from release_channels import LIVE, RECORDS
 
@@ -76,6 +78,18 @@ def smoke(base):
         assert sent == [tour_csp], f"{path} must send exactly the Tour CSP once, got {len(sent)}"
         assert b'data-eval="https://play.hirsel.ai/eval"' in page or path == "/tour/", f"{path} lacks the evaluator URL"
     print("Tour pages send one CSP that adds only https://play.hirsel.ai to connect-src")
+
+    served = {}
+    for where in (FLY_ORIGIN, base):
+        req = Request(where + site_profiler.ROUTE, headers={"User-Agent": "Hirsel-Site-Deploy/1", "Cache-Control": "no-cache"})
+        with urlopen(req, timeout=30) as response:
+            headers, page = response.headers, response.read()
+        assert not site_profiler.problems(page), f"{where}{site_profiler.ROUTE}: {site_profiler.problems(page)}"
+        assert headers.get_all("Content-Security-Policy", ()) == [site_profiler.header_policy(page)], f"{where}{site_profiler.ROUTE}: CSP"
+        assert headers.get_all("Cache-Control", ()) == [site_profiler.CACHE], f"{where}{site_profiler.ROUTE}: Cache-Control"
+        served[where] = page
+    assert served[FLY_ORIGIN] == served[base], f"the edge changed {site_profiler.ROUTE}"
+    print(f"{site_profiler.ROUTE} serves the viewer unchanged through the edge, under its own policy only")
 
     headers, guide = get("/docs/install/")
     assert 'rel="alternate"; type="text/markdown"' in headers.get("Link", "")

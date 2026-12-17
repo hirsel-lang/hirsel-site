@@ -44,6 +44,7 @@ from site_checks import laws as check_laws
 from site_checks import qid as check_qid
 from site_checks import render_cli_status
 import install_matrix
+import site_profiler
 import site_diagrams
 import site_xray
 import site_routes
@@ -2361,6 +2362,8 @@ def build_search_index(ref: str, docs: DocsBuild, content: "Content", blog_secs:
     for ch in json.loads(CURRICULUM.read_text(encoding="utf-8"))["chapters"]:
         ci = add_page(f"/tour/{ch['id']}/", ch["title"], "docs", "Tour")
         e.append([ci, "", ch["title"], excerpt(ch["prompt"]), "tour", 0, "", ""])
+    vi = add_page(site_profiler.ROUTE, site_profiler.TITLE, "docs", "Tools")
+    e.append([vi, "", site_profiler.TITLE, site_profiler.SUMMARY, "profiler prof timeline trace", FLAG_TOP, "", ""])
     ri = add_page("/releases/", "Releases", "docs", "Releases")
     e.append([ri, "", "Releases", "Toolchain channels, signing keys and tagged releases.", "download", FLAG_TOP, "", ""])
     return {"v": 2, "ref": ref, "n": len(e), "p": p, "e": e}

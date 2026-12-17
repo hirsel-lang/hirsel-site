@@ -28,6 +28,7 @@ from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
 import site_diagrams
+import site_profiler
 import site_routes
 from site_routes import GUIDES
 
@@ -1384,6 +1385,8 @@ def check_internal_hrefs(out_dir: Path, site_data: dict[str, Any]) -> list[str]:
         if rel in ("_headers", "data/site-data.json"):
             continue
         valid_paths.add("/" + rel)
+        if rel == "index.html" or rel.endswith("/index.html"):
+            valid_paths.add("/" + rel[: -len("index.html")])
 
     errs: list[str] = errs_ids
 
@@ -1492,7 +1495,8 @@ GALLERY_HELD = re.compile(r"/gallery/(?:(?:glass|ramshoot)[a-z0-9-]*|js)(?:/|$)|
 def expected_sitemap(ref: str) -> set[str]:
     """The public URL set, from the route manifest and the content directories."""
     man = site_routes.manifest(ref)
-    urls = {"/", "/gallery/", "/blog/", "/releases/", "/llms.txt", "/llms-full.txt", "/install.sh", *tour_routes()}
+    urls = {"/", "/gallery/", "/blog/", "/releases/", "/llms.txt", "/llms-full.txt", "/install.sh",
+            site_profiler.ROUTE, *tour_routes()}
     urls |= {r.route for r in man.routes} | set(man.group_routes()) | {r.alt for r in man.alternates()}
     for post in (ROOT / "content" / "blog").glob("*.md"):
         urls |= {f"/blog/{post.stem}/", f"/blog/{post.stem}.md"}
@@ -1601,9 +1605,11 @@ def tour_policy(global_csp: str, origin: str) -> str:
     return global_csp.replace("connect-src 'self';", f"connect-src 'self' {origin};")
 
 
-def check_tour_csp(where: str, text: str, origin: str, *, allow_editions: bool) -> list[str]:
+def check_tour_csp(where: str, text: str, origin: str, *, allow_editions: bool,
+                   own: dict[str, str] | None = None) -> list[str]:
     """The global `/*` policy names no external origin; the Tour's pages, and only they, carry
-    one complete override that adds exactly the evaluator's origin to connect-src."""
+    one complete override that adds exactly the evaluator's origin to connect-src. A pattern in
+    own carries exactly its given policy (the profiler viewer's, derived from the page)."""
     rules = csp_rules(text)
     global_csp = next((v for pattern, v in rules if pattern == "/*"), "")
     if not global_csp:
@@ -1618,8 +1624,13 @@ def check_tour_csp(where: str, text: str, origin: str, *, allow_editions: bool) 
     for pattern, value in tour.items():
         if value != want:
             errs.append(f"{where}: {pattern} CSP is not the global policy with connect-src 'self' {origin}")
+    own = own or {}
     for pattern, value in rules:
         if pattern == "/*" or pattern.startswith("/tour"):
+            continue
+        if pattern in own:
+            if value != own[pattern]:
+                errs.append(f"{where}: {pattern} CSP is not {own[pattern]!r}")
             continue
         if allow_editions and re.fullmatch(r"/docs/v[^/]+/\*", pattern):
             if "http://" in value or "https://" in value:
@@ -1835,8 +1846,13 @@ def check_built_site(out_dir: Path, hirsel_repo: Path, hirsel: str) -> list[str]
         if data_tag != boot_tag:
             errs.append(f"site-data.json releases.latest_tag={data_tag!r} != releases/bootstrap-tag={boot_tag!r}")
     errs.extend(check_headers_csp())
-    errs.extend(check_tour_csp(f"{out_dir}/_headers", (out_dir / "_headers").read_text(encoding="utf-8"),
-                               site_data["tour"]["eval_origin"], allow_editions=True))
+    headers_text = (out_dir / "_headers").read_text(encoding="utf-8")
+    ref = json.loads((out_dir / "search-index.json").read_text(encoding="utf-8"))["ref"]
+    profiler = site_profiler.check_built(out_dir, hirsel_repo, ref, header_rules(headers_text))
+    errs.extend(profiler)
+    own = {} if profiler else {site_profiler.ROUTE: site_profiler.header_policy((out_dir / site_profiler.FILE).read_bytes())}
+    errs.extend(check_tour_csp(f"{out_dir}/_headers", headers_text,
+                               site_data["tour"]["eval_origin"], allow_editions=True, own=own))
     errs.extend(check_agent_budgets(out_dir))
     errs.extend(check_built_diagrams(out_dir))
     errs.extend(check_built_plates(out_dir, site_data))

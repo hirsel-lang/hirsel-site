@@ -5,13 +5,14 @@
   - the /docs/install/ selector, resolved by tools/install_matrix.py against the signed release
     catalog (or --catalog-fixture DIR at --now SECONDS, to qualify absent and expired states)
   - agent Markdown/XML documents via tools/site_sync.py
+  - the `hirsel prof` viewer at /profiler/, byte for byte from the docs ref, via tools/site_profiler.py
   - the immutable tag editions in editions/ at /docs/<tag>/, verified against their manifests by
     tools/docs_edition.py, /docs/editions.json, and /docs/search.json (the current docs' index)
   - typed JSON content bundle (_site/data/site-data.json), search index (_site/search-index.json),
     images, diagrams, and gallery Wasm SDKs built from pinned upstream repos via tools/site_data.py
 
-Zero HTML files are emitted here — the Hirsel server pre-renders every page at startup via
-hirsel.ai/html + hirsel.ai/datastar Rocket v1.0.5.
+The profiler viewer is the one HTML file emitted here — the Hirsel server pre-renders every
+other page at startup via hirsel.ai/html + hirsel.ai/datastar Rocket v1.0.5.
 
 Usage: tools/build_site.py --hirsel-repo PATH --installer INSTALL_SH [--out _site] [--release-tag TAG] [--hirsel BIN]
                            [--catalog-fixture DIR] [--now SECONDS]
@@ -26,6 +27,7 @@ import tempfile
 from pathlib import Path
 
 import docs_edition
+import site_profiler
 from install_matrix import build_matrix
 from release_channels import RECORDS, etag, installer_targets_of
 from site_data import PLAY_ORIGINS
@@ -121,6 +123,7 @@ def main() -> None:
     edition_rules = docs_edition.install(out)
     with (out / "_headers").open("a", encoding="utf-8") as rules:
         rules.write(edition_rules)
+    site_profiler.install(out, repo, ref)
     shutil.copyfile(out / "search-index.json", out / "docs" / "search.json")
     write_cache_validators(out)
     subprocess.run([

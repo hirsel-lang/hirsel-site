@@ -519,6 +519,14 @@ pub fn render_footer(mut h: html.Writer, ref_name: String, xray: model.Xray) {
                             html.a_text(
                                 mut ln,
                                 fn(mut a) {
+                                    blocks.set_href_safe(mut a, "/profiler/")
+                                },
+                                "Profiler",
+                            )
+                            html.text(mut ln, " · ")
+                            html.a_text(
+                                mut ln,
+                                fn(mut a) {
                                     blocks.set_href_safe(mut a, GITHUB_REPO)
                                 },
                                 "GitHub",

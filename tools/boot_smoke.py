@@ -15,6 +15,8 @@ import tempfile
 import time
 from pathlib import Path
 
+import site_profiler
+
 
 def free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
@@ -61,6 +63,7 @@ def verify_routes(port: int, site_data: dict) -> None:
     home_csp = home_headers.get_all("Content-Security-Policy", ())
     assert len(home_csp) == 1 and "connect-src 'self';" in home_csp[0], f"/: unexpected CSP {home_csp!r}"
     assert "http://" not in home_csp[0] and "https://" not in home_csp[0], f"/: global CSP names external origin"
+    assert b'href="/profiler/"' in home, "/: the footer does not link the profiler viewer"
 
     tour = site_data["tour"]
     eval_origin = tour["eval_origin"]
@@ -104,6 +107,29 @@ def verify_routes(port: int, site_data: dict) -> None:
     assert b"<title>Page not found | Hirsel</title>" in nf_body, "/does-not-exist/: missing 404 title"
 
 
+def verify_profiler(port: int, site_dir: Path) -> None:
+    """/profiler/ answers with the built viewer's exact bytes under the viewer's own policy alone;
+    its other spellings redirect to it."""
+    page = (site_dir / site_profiler.FILE).read_bytes()
+    for path in ("/profiler/", "/profiler/?probe=1"):
+        status, headers, body = fetch(port, path)
+        assert status == 200 and body == page, f"{path}: HTTP {status}, {len(body)} bytes differ from {site_profiler.FILE}"
+        sent = {name: list(headers.get_all(name, ())) for name in
+                ("Content-Type", "Content-Security-Policy", "Cache-Control", "Referrer-Policy", "X-Content-Type-Options", "Content-Encoding")}
+        want = {
+            "Content-Type": ["text/html; charset=utf-8"],
+            "Content-Security-Policy": [site_profiler.header_policy(page)],
+            "Cache-Control": [site_profiler.CACHE],
+            "Referrer-Policy": [site_profiler.REFERRER],
+            "X-Content-Type-Options": ["nosniff"],
+            "Content-Encoding": [],
+        }
+        assert sent == want, f"{path}: fields {sent} != {want}"
+    for path in ("/profiler", "/profiler/index.html"):
+        status, headers, _ = fetch(port, path)
+        assert status == 307 and headers.get("Location") == "/profiler/", f"{path}: HTTP {status} to {headers.get('Location')!r}"
+
+
 def run_smoke(binary: Path, site_dir: Path) -> None:
     binary = binary.resolve()
     site_dir = site_dir.resolve()
@@ -132,6 +158,7 @@ def run_smoke(binary: Path, site_dir: Path) -> None:
             try:
                 wait_ready(proc, port)
                 verify_routes(port, site_data)
+                verify_profiler(port, site_dir)
             except Exception:
                 logs.seek(0)
                 output = logs.read().decode(errors="replace")
@@ -156,7 +183,7 @@ def run_smoke(binary: Path, site_dir: Path) -> None:
 
     chapters = len(site_data["tour"]["chapters"])
     docs_count = len(site_data["doc_pages"])
-    print(f"boot_smoke: ok (booted against site-data.json with {docs_count} docs pages; verified /, /tour/, {chapters}/{chapters} Tour chapters, docs, gallery, blog, releases, markdown negotiation, xray probe, and 404)")
+    print(f"boot_smoke: ok (booted against site-data.json with {docs_count} docs pages; verified /, /tour/, {chapters}/{chapters} Tour chapters, docs, gallery, blog, releases, /profiler/, markdown negotiation, xray probe, and 404)")
 
 
 def main() -> None:

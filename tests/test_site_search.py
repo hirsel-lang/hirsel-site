@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import docs_edition  # noqa: E402
 import site_data  # noqa: E402
+import site_profiler  # noqa: E402
 from site_checks import GALLERY_HELD  # noqa: E402
 
 SITE = Path(os.environ.get("SITE_DIR", ROOT / "_site"))
@@ -68,10 +69,13 @@ class SearchIndexLaws(unittest.TestCase):
         cls.entries = [(cls.pages[e[0]][0], *e[1:]) for e in cls.index["e"]]
 
     def test_zero_python_generated_html_files(self):
-        # The only static HTML is the docs editions: the Hirsel server's own output, frozen
-        # by digest in editions/TAG/manifest.json and copied byte for byte.
+        # The only static HTML is the docs editions, the Hirsel server's own output frozen by
+        # digest in editions/TAG/manifest.json, and the profiler viewer, the docs checkout's own
+        # page; both are copied byte for byte.
         frozen = {f"docs/{tag}/{name}" for tag, manifest, _ in docs_edition.editions()
                   for name in manifest["files"] if name.endswith(".html")}
+        if REPO is not None and (SITE / site_profiler.FILE).read_bytes() == site_profiler.read(REPO, REF):
+            frozen.add(site_profiler.FILE)
         self.assertEqual(sorted(str(p.relative_to(SITE)) for p in SITE.rglob("*.html")
                                 if str(p.relative_to(SITE)) not in frozen), [])
         self.assertTrue((SITE / "data" / "site-data.json").is_file())
