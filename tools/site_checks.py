@@ -998,7 +998,7 @@ LIVE_ROUTES = frozenset({
 })
 SHELL_LANGS = frozenset({"sh", "bash", "shell", "zsh", "console", ""})
 CLI_ENTRY_RE = re.compile(
-    r'"([a-z0-9][a-z0-9 -]*)"\s*,\s*"(?:\\.|[^"\\])*"\s*,\s*"(?:\\.|[^"\\])*"\s*;\s*([^;]+);',
+    r'"([a-z0-9][a-z0-9 -]*)"\s*,\s*(?:"(?:\\.|[^"\\])*"\s*)+,\s*(?:"(?:\\.|[^"\\])*"\s*)+;\s*([^;]+);',
     re.S,
 )
 FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
@@ -1124,8 +1124,12 @@ def _record_hirsel_invocation(
             path += (word,)
         else:
             break
+    alternatives = rest[len(path)].split("|") if path in namespaces and len(rest) > len(path) else []
     if not path:
         errs.append(f"{where}: unknown hirsel command {raw!r}")
+    elif len(alternatives) > 1 and all(a in children.get(path, set()) for a in alternatives):
+        for a in alternatives:
+            commands.setdefault(path + (a,), where)
     elif path in namespaces and len(rest) > len(path) and not (
         rest[len(path)].startswith(("-", "["))
         or PLACEHOLDER_RE.fullmatch(rest[len(path)])
