@@ -114,7 +114,7 @@ pub fn main(
     }
     say(errors, line)
     let (take to, take from): (Sender[u64], Receiver[u64]) = channel.new(1u64)
-    let mut watcher = task.spawn(
+    let watcher = task.spawn(
         tasks,
         bytes 4096u64,
         StopWatch(process: process, clock: c, to: take to),
@@ -132,8 +132,7 @@ pub fn main(
         take loaded,
         take from,
     )
-    task.cancel(mut watcher)
-    let _ = task.join(take watcher)
+    let _ = std.task.cancel_join(take watcher)
     match served {
         Ok(()) => {
             say(errors, string.from("stopped"))
