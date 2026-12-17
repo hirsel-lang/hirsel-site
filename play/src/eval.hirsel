@@ -268,11 +268,7 @@ fn nullable(mut out: String, n: Option[u64]) {
 
 fn diagnostic(row: Diagnostic) -> String {
     // Limit source-derived text on a UTF-8 scalar boundary before escaping it.
-    let message_bytes = string.as_bytes(row.message)
-    let mut end = order.min(list.len(message_bytes), 1024)
-    while end < list.len(message_bytes) && message_bytes[end] >= 128 && message_bytes[end] < 192 {
-        end -= 1
-    }
+    let end = string.floor_boundary(row.message, 1024)
     let mut out = string.from("{\"code\":")
     std.json.push_quoted(mut out, row.code)
     string.push(mut out, ",\"message\":")

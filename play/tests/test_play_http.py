@@ -139,6 +139,11 @@ def check_admission(pid):
     assert request("POST", "/eval", [chunked[:5], chunked[5:]], POST, 31, encode_chunked=True)[2]["ok"]
     wrong = evaluate(1, "pub fn solve(n: u64) -> u64 { 0 }", 32)[2]
     assert wrong["stage"] == "run" and wrong["output"] == "0" and wrong["diagnostics"][0]["code"] == "TOUR_EXPECTED"
+    # Messages are cut to 1024 bytes before escaping; "€" spans bytes 1022-1024, so all of it is dropped.
+    kept = '"\\\n\t' + "x" * 1018
+    message = json.dumps(kept + "€tail", ensure_ascii=False)
+    failed = evaluate(1, f"pub fn solve(n: u64) -> u64 {{ fail({message}) }}", 34)[2]
+    assert failed["stage"] == "run" and failed["diagnostics"][0]["message"] == kept, failed
     assert request("PUT", "/eval", headers={"Origin": ORIGIN})[1]["Allow"] == "POST, OPTIONS"
     assert request("GET", "/other")[0] == 404
     assert request("GET", "/health", headers={f"X-Test-{n}": "x" for n in range(32)})[0] == 431
