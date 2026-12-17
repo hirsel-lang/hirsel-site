@@ -100,11 +100,14 @@ def llms_header(man: Manifest) -> str:
         for r in man.alternates()
         if (r.kind == "guide" and r.route != "/docs/std/capabilities/") or r.route in ("/docs/std/", "/docs/spec/")
     )
+    task_map = man.by_source("docs/index.md")
+    start = (f" If listed, run `hirsel explain index` for the [task map]({ORIGIN}{task_map.alt})."
+             if task_map else "")
     return f"""# Hirsel
 
 A Place serves typed calls and live queries over durable Store transactions. These web docs track `{man.ref}`.
 
-Start with `hirsel help`. Use `hirsel help COMMAND` for flags. With the offline bundle, run `hirsel docs search QUERY` then `hirsel docs show ID` using an ID from the results. Read `hirsel docs show guide/primer` or `hirsel explain primer` without the bundle.
+Start with `hirsel help`.{start} Use `hirsel help COMMAND` for flags. With the offline bundle, run `hirsel docs search QUERY` then `hirsel docs show ID` using an ID from the results. Read `hirsel docs show guide/primer` or `hirsel explain primer` without the bundle.
 
 ## Match the docs to your toolchain
 

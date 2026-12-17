@@ -166,6 +166,20 @@ class SearchIndexLaws(unittest.TestCase):
                     parser.feed(reply.read().decode("utf-8"))
                 self.assertEqual(sorted(anchors - parser.ids), [])
 
+    def test_task_map_reaches_the_same_guides_from_the_web_and_agent_index(self):
+        if not at_ref("docs/index.md").startswith("# Hirsel task map"):
+            self.assertNotIn("/docs/tasks/", self.by_url)
+            return
+        self.assertIn("/docs/tasks/", self.by_url)
+        for name in ("llms.txt", "llms-full.txt"):
+            text = (SITE / name).read_text()
+            self.assertIn("https://hirsel.ai/docs/tasks.md", text)
+            self.assertIn("`hirsel explain index`", text)
+        tasks = (SITE / "docs/tasks.md").read_text()
+        self.assertIn("[`guide/places`](https://hirsel.ai/docs/places.md)", tasks)
+        self.assertIn("https://hirsel.ai/docs/spec/cli.md#dev-loop", tasks)
+        self.assertIn("RUNNER-SPEC.md#126-claimed-work", tasks)
+
     def test_sitemap_xml_valid_and_complete(self):
         sitemap_path = SITE / "sitemap.xml"
         self.assertTrue(sitemap_path.is_file(), "missing built sitemap.xml")

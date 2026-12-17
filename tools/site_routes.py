@@ -64,13 +64,14 @@ class Route:
 # release may not carry yet; flip them in the change that bumps the pin.
 GUIDES: tuple[Route, ...] = (
     Route("/docs/", "", "", "Start", 0, True, "site", "Overview", "site"),
-    Route("/why/", "docs/WHY.md", "/docs/why.md", "Start", 1, False, "guide", "Why Hirsel"),
-    Route("/docs/status/", "docs/STATUS.md", "/docs/status.md", "Start", 2, False, "guide", "Status"),
-    Route("/docs/install/", "content/docs/install.md", "/docs/install.md", "Start", 3, True, "guide", "Install", "site"),
-    Route("/docs/quickstart/", "docs/FIRST-DAY.md", "/docs/quickstart.md", "Start", 4, False, "guide", "Quickstart"),
-    Route("/docs/with-agents/", "docs/WITH-AGENTS.md", "/docs/with-agents.md", "Start", 5, False, "guide", "With your agent"),
-    Route("/docs/editors/", "docs/EDITORS.md", "/docs/editors.md", "Start", 6, False, "guide", "Editors"),
-    Route("/docs/faq/", "docs/FAQ.md", "/docs/faq.md", "Start", 7, False, "guide", "FAQ"),
+    Route("/docs/tasks/", "docs/index.md", "/docs/tasks.md", "Start", 1, False, "guide", "Task map"),
+    Route("/why/", "docs/WHY.md", "/docs/why.md", "Start", 2, False, "guide", "Why Hirsel"),
+    Route("/docs/status/", "docs/STATUS.md", "/docs/status.md", "Start", 3, False, "guide", "Status"),
+    Route("/docs/install/", "content/docs/install.md", "/docs/install.md", "Start", 4, True, "guide", "Install", "site"),
+    Route("/docs/quickstart/", "docs/FIRST-DAY.md", "/docs/quickstart.md", "Start", 5, False, "guide", "Quickstart"),
+    Route("/docs/with-agents/", "docs/WITH-AGENTS.md", "/docs/with-agents.md", "Start", 6, False, "guide", "With your agent"),
+    Route("/docs/editors/", "docs/EDITORS.md", "/docs/editors.md", "Start", 7, False, "guide", "Editors"),
+    Route("/docs/faq/", "docs/FAQ.md", "/docs/faq.md", "Start", 8, False, "guide", "FAQ"),
     Route("/docs/language/", "docs/PRIMER.md", "/primer.md", "Build", 10, True, "guide", "Language"),
     Route("/docs/cookbook/", "docs/COOKBOOK.md", "/cookbook.md", "Build", 11, True, "guide", "Cookbook"),
     Route("/docs/places/", "docs/PLACES.md", "/docs/places.md", "Build", 12, False, "guide", "Places"),
@@ -300,6 +301,10 @@ def manifest(ref: str) -> Manifest:
             m.routes.append(g)
             continue
         text = read_source(ref, g.source, g.origin)
+        if g.route == "/docs/tasks/" and not (text or "").startswith("# Hirsel task map"):
+            # Earlier refs use docs/index.md as a directory listing.
+            m.pending.append(g)
+            continue
         if text is None:
             if g.required:
                 raise ValueError(f"required docs source {g.source} is missing at {ref}")
@@ -343,7 +348,34 @@ def manifest(ref: str) -> Manifest:
         m.texts[r.route] = text
         m.spec_titles[r.route] = r.label
     m.index()
+    if route := m.by_source("docs/index.md"):
+        m.texts[route.route] = link_task_ids(m)
     return m
+
+
+def link_task_ids(man: Manifest) -> str:
+    """Keep the CLI IDs copyable and link them in both web and Markdown output."""
+    sources = {Path(r.source).stem.lower(): r.source for r in man.of_kind("guide") if r.origin == "hirsel"}
+    sources.update({
+        "std-api": STD_OVERVIEW,
+        "debug-bundle": "docs/debug-bundle.md",
+        "coverage": "docs/coverage.md",
+        "store-spec": "core/programs/store/STORE-SPEC.md",
+        "runner-spec": "core/programs/runner/RUNNER-SPEC.md",
+    })
+
+    def link(match: re.Match) -> str:
+        kind, name, fragment = match.groups()
+        source = f"docs/spec/{name}.md" if kind == "spec" else sources.get(name)
+        if not source:
+            raise ValueError(f"No source for task map ID {match[0]}")
+        # The CLI turns the dot in the section number into a dash. GitHub drops it.
+        if fragment == "#12-6-claimed-work":
+            fragment = "#126-claimed-work"
+        return f"[{match[0]}]({posixpath.relpath(source, 'docs')}{fragment or ''})"
+
+    return re.sub(r"`(guide|spec)/([a-z0-9-]+)(#[a-z0-9-]+)?`", link, man.texts["/docs/tasks/"])
+
 
 
 # ---- One link resolver ------------------------------------------------------------------------

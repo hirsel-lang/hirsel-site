@@ -532,7 +532,8 @@ fn law_typed_html_and_rocket() -> Result[(), ()] {
         || !string.contains(home, "data-rocket:hirsel-copy-button") {
         fail("home missing Rocket declarations")
     }
-    if !string.contains(home, "hirsel help COMMAND")
+    if !string.contains(home, "hirsel explain index")
+        || !string.contains(home, "hirsel help COMMAND")
         || !string.contains(home, "hirsel docs search QUERY")
         || !string.contains(home, "hirsel docs show ID")
         || !string.contains(home, "hirsel explain primer") {

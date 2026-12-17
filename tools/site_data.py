@@ -2220,8 +2220,10 @@ def build_docs(man: site_routes.Manifest, ref: str, install_sh: str, matrix: dic
             cards.append(card(r.label, sub, r.route, r.slug))
         hub_blocks.append(heading_block(group.lower(), group))
         hub_blocks.append(empty_block("nav_cards", cards=cards))
+    task_map = man.by_source("docs/index.md")
+    start = f" Open the [task map]({task_map.route}) or run `hirsel explain index` if listed." if task_map else ""
     agents_md = (
-        "**For coding agents.** Start with `hirsel help`. On current releases, run `hirsel docs search QUERY` "
+        f"**For coding agents.** Start with `hirsel help`.{start} On current releases, run `hirsel docs search QUERY` "
         "and open a result with `hirsel docs show ID`. For language rules, run `hirsel docs show guide/primer`. "
         "Browse the [guide index](/llms.txt) or read the [primer and examples](/llms-full.txt). "
         "Each docs page links its Markdown under the title."
