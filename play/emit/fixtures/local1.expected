@@ -1,0 +1,32 @@
+pub const TOOLCHAIN: String = "v0.5.2-pre"
+pub const REVISION: String = "wave3-v1"
+pub const COMPILER_ID: String = "1d7434d2a870d17c60b5e1a71cbfe35da0b4f7174f7c8ffe05b1cc34dacb4040"
+pub const ARCHIVE_SHA256: String = "664246f47cfb5ddf109f98ca7a6b991df6b7e8380d909e22a5f0fbe0b523ec5c"
+pub const LOCAL: bool = true
+
+pub type Chapter: send {
+    input: u64,
+    expected: u64,
+    steps: u64,
+    room: u64,
+    starter: String,
+    hint: String,
+    starter_code: String
+}
+
+pub fn archive() -> Bytes { b"\x48\x49\x52\x53\x43\x4c\x4f\x53\x01\x06\xaf\x8c\x39\xa5\xd5\x94\x6e\xe0\x56\x13\xc7\x16\x7b\xfe\x2f\xc5\x62\x9f\x70\xe3\x57\x7d\x97\xdb\x5b\xf3\x70\x0e\xcc\x64\x4d\x78\x01\x06\xaf\x8c\x39\xa5\xd5\x94\x6e\xe0\x56\x13\xc7\x16\x7b\xfe\x2f\xc5\x62\x9f\x70\xe3\x57\x7d\x97\xdb\x5b\xf3\x70\x0e\xcc\x64\x4d\x78\x73\x28\xb5\x2f\xfd\x20\x7c\x55\x03\x00\xe2\x85\x15\x18\x70\xdb\x01\xe0\x87\xac\xdc\x92\x5e\x34\x66\x02\x55\x26\xf7\x10\x4f\xbf\x8a\x22\x19\x41\x30\xa5\x5b\x84\x3d\x1b\xec\x89\xe9\x05\x8a\xbc\x96\xa6\x12\x3f\x49\xbd\x27\xd6\x95\xc7\x25\x02\x1b\xbc\x7c\x75\x0e\xf0\xf1\xff\xfd\x3d\xfc\xff\xf3\x31\x31\xab\x94\x66\x11\xbb\xcb\x93\xba\x47\xe9\x6c\x54\x23\xa3\xd7\x4d\x6b\xaa\x47\x3b\x64\x83\x15\x02\x06\x00\xac\x84\x21\x33\x7a\xc0\xd9\x4a\x35\x04\x04\x89\x80\x5b\x06" }
+pub fn self_test_source() -> String { "pub fn solve(timestamp: u64) -> u64 {\n    return timestamp\n}" }
+
+pub fn chapter(id: u64) -> Option[Chapter] {
+    match id {
+        1 => Some(Chapter(input: 41, expected: 41, steps: 20000, room: 65536, starter: "pub fn solve(timestamp: u64) -> u64 {\n    return host.mono_ns()\n}", hint: "The host already sampled the clock. Which argument carries that reading?", starter_code: "CAP-1")),
+        2 => Some(Chapter(input: 41, expected: 2, steps: 20000, room: 65536, starter: "pub fn solve(batch: u64) -> u64 {\n    let labels: List[u64] = [batch, batch + 1]\n    let queue = take labels\n    return list.len(labels)\n}", hint: "After take labels, which name owns the list?", starter_code: "OWN-5")),
+        3 => Some(Chapter(input: 300, expected: 300, steps: 1024, room: 65536, starter: "pub fn solve(items: u64) -> u64 {\n    let mut counted = 0u64\n    for _ in 0 .. items {\n        counted += 1\n    }\n    return counted\n}", hint: "The input already records the batch size.", starter_code: "GUEST_STEP_LIMIT")),
+        4 => Some(Chapter(input: 41, expected: 41, steps: 20000, room: 65536, starter: "pub fn solve(version: u64) -> u64 {\n    let mut log = std.sim.history.new(7)\n    std.sim.history.check(std.sim.history.committed(mut log, b\"order\", version, b\"paid\"))\n    std.sim.history.check(std.sim.history.committed(mut log, b\"order\", version + 1, b\"paid\"))\n    return version\n}", hint: "Look at committed and reply. Which observation can occur twice for the same key?", starter_code: "GUEST_FAILED")),
+        5 => Some(Chapter(input: 41, expected: 41, steps: 20000, room: 65536, starter: "pub fn solve(version: u64) -> u64 {\n    let mut log = std.sim.history.new(7)\n    std.sim.history.check(std.sim.history.committed(mut log, b\"k\", version, b\"ok\"))\n    std.sim.history.check(std.sim.history.reply(mut log, 1, b\"k\", version, Some(b\"ok\")))\n    let reopened = version - 1\n    std.sim.history.check(std.sim.history.recovered(log, reopened))\n    return reopened\n}", hint: "Track the version the caller has already seen.", starter_code: "GUEST_FAILED")),
+        6 => Some(Chapter(input: 128, expected: 128, steps: 20000, room: 4096, starter: "pub fn solve(items: u64) -> u64 {\n    let mut versions: List[u64] = list.new()\n    for i in 0 .. items {\n        list.push(mut versions, i + 1)\n    }\n    return versions[items - 1]\n}", hint: "Keep the current version in one local as you scan.", starter_code: "GUEST_BYTE_LIMIT")),
+        7 => Some(Chapter(input: 41, expected: 42, steps: 20000, room: 65536, starter: "pub fn solve(sequence: u64) -> u64 {\n    let _ = unique.new()\n    return sequence + 1\n}", hint: "The sequence determines the next number. Does the function need a fresh identity?", starter_code: "PACK-3")),
+        8 => Some(Chapter(input: 42, expected: 741, steps: 20000, room: 65536, starter: "fn draw(seed: u64) -> u64 {\n    let mut plan = std.sim.world.plan(seed)\n    return std.sim.world.pick(mut plan, 1000)\n}\n\npub fn solve(seed: u64) -> u64 {\n    let first = draw(seed)\n    let replay = draw(seed + 1)\n    if replay != first {\n        fail(\"decision changed on replay\")\n    }\n    return replay\n}", hint: "Initialize both plans with the recorded seed.", starter_code: "GUEST_FAILED")),
+        _ => None,
+    }
+}

@@ -1,0 +1,43 @@
+// tour_emit CURRICULUM ARCHIVE OUTPUT LOCAL: reads play/curriculum.json and the packed lesson
+// archive below the working directory and writes the evaluator's curriculum module to OUTPUT.
+// LOCAL is 0 or 1. A refusal writes one line to stderr, exits 1 and writes nothing.
+const FAILED: Exit = Exit(status: 1u8)
+const USAGE: Exit = Exit(status: 2u8)
+const CURRICULUM_MAX: u64 = 1048576
+const ARCHIVE_MAX: u64 = 16777216
+
+fn refuse(err: Stderr, line: String) -> Exit waits {
+    let _ = stderr.write_line(err, "tour_emit: \(line)")
+    FAILED
+}
+
+fn arg(argv: Args, i: u64) -> String {
+    match args.get(argv, i) {
+        Some(a) => string.from(a),
+        None => string.new(),
+    }
+}
+
+pub fn main(argv: Args, here: Dir, err: Stderr) -> Result[(), Exit] waits {
+    if args.len(argv) != 4 {
+        let _ = stderr.write_line(err, "usage: tour_emit CURRICULUM ARCHIVE OUTPUT LOCAL")
+        return Error(USAGE)
+    }
+    let curriculum_path = arg(argv, 0)
+    let archive_path = arg(argv, 1)
+    let output_path = arg(argv, 2)
+    let local = emit.mode(arg(argv, 3)) ?=> |r| refuse(err, emit.describe(r))
+    let mut curriculum = string.new()
+    if let Error(_) = std.file.read_string_bounded(here, mut curriculum, curriculum_path, CURRICULUM_MAX) {
+        return Error(refuse(err, "cannot read \(curriculum_path) as UTF-8 of at most \(CURRICULUM_MAX) bytes"))
+    }
+    let mut archive: Bytes = list.new()
+    if let Error(_) = std.file.read_bounded(here, mut archive, archive_path, ARCHIVE_MAX) {
+        return Error(refuse(err, "cannot read \(archive_path) of at most \(ARCHIVE_MAX) bytes"))
+    }
+    let source = emit.emit(curriculum, archive, local) ?=> |r| refuse(err, emit.describe(r))
+    if let Error(_) = std.file.write(here, output_path, string.as_bytes(source)) {
+        return Error(refuse(err, "cannot write \(output_path)"))
+    }
+    Ok(())
+}
