@@ -2334,9 +2334,10 @@ def build_search_index(ref: str, docs: DocsBuild, content: "Content", blog_secs:
             names = [op["name"] for op in page["ops"]]
             summary = f"{len(names)} operations: {', '.join(names)}" if names else inlines_plain(page["lead"])
             e.append([pi, "", page["title"], excerpt(summary), " ".join(names), FLAG_CODE | FLAG_TOP, "", page["title"]])
+            # No terms: the title already holds the module name, and a title hit outscores a term hit.
             for op in page["ops"]:
                 e.append([pi, f"op-{op['name']}", f"{page['title']}.{op['name']}", excerpt(op["name"] + flat_signature(op["signature"])),
-                          page["title"], FLAG_CODE, "", op["name"]])
+                          "", FLAG_CODE, "", op["name"]])
         add_secs(pi, docs.secs[page["route"]], "std")
     for page in by_section["spec"]:
         pi = add_page(page["route"], page["title"], "spec", crumb_text(page["trail"]))
