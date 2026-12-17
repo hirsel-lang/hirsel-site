@@ -1,0 +1,31 @@
+name: Set up the pinned Hirsel toolchain
+description: >-
+  Restores the compressed release archive named by releases/hirsel-toolchain from the Actions cache
+  (keyed by runner platform and the exact pin), verifies it against the release's SHA256SUMS and the
+  pinned digest on every run, cache hit or not, unpacks it and puts it on PATH as HIRSEL_HOME.
+runs:
+  using: composite
+  steps:
+    - id: pin
+      shell: bash
+      run: printf 'key=hirsel-toolchain-%s-%s-%s\n' "$RUNNER_OS" "$RUNNER_ARCH" "$(tools/hirsel_toolchain.sh key)" >> "$GITHUB_OUTPUT"
+    - id: cache
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ runner.temp }}/hirsel-archive
+        key: ${{ steps.pin.outputs.key }}
+    - shell: bash
+      run: |
+        set -euo pipefail
+        root="$RUNNER_TEMP/hirsel-release"
+        tools/hirsel_toolchain.sh extract "$RUNNER_TEMP/hirsel-archive" "$root"
+        printf 'HIRSEL_HOME=%s\n' "$root" >> "$GITHUB_ENV"
+        printf '%s\n' "$root" >> "$GITHUB_PATH"
+    # Saved only after verification, so the cache never holds bytes the pin did not accept.
+    - if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ runner.temp }}/hirsel-archive
+        key: ${{ steps.pin.outputs.key }}
+    - shell: bash
+      run: rm -rf "$RUNNER_TEMP/hirsel-archive"

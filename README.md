@@ -23,12 +23,15 @@ curl -fsSL https://hirsel.ai/install.sh | env HIRSEL_VERSION=v0.4.2-pre sh
 | `editions/` | Published docs editions, one directory per release tag, never edited |
 | `tests/test_site_search.py` | The search index's laws, checked against the built site data and its sources |
 | `hirsel.hcfg` | The package, pinned `html@2` and `datastar@3` libraries, and the server's limit and grants |
-| `Dockerfile`, `fly.toml`, `.github/workflows/deploy.yml` | The image and its deployment |
+| `Dockerfile`, `fly.toml`, `.github/workflows/deploy.yml` | The site image and its deployment |
+| `play/`, `.github/workflows/tour.yml` | The Tour evaluator (`play.hirsel.ai`, Fly app `hirsel-play`) and its own build and deployment |
+| `releases/hirsel-toolchain` | The one Hirsel toolchain pin (release and archive SHA-256) both images build with |
 
 ## Building the site
 
-The release image uses the toolchain pinned in the Dockerfile and takes its docs from
-Hirsel `main`. For a local build, install the pinned toolchain and point `--hirsel-repo`
+The release image uses the toolchain pinned in `releases/hirsel-toolchain` and takes its docs
+from Hirsel `main`. `tools/hirsel_toolchain.sh extract DIR OUT` downloads and verifies that
+toolchain. For a local build, install the pinned toolchain and point `--hirsel-repo`
 at a clean checkout of Hirsel `main`. The build verifies and copies frozen editions from
 `editions/`. Each edition manifest records the original compiler and site commits.
 
@@ -41,6 +44,10 @@ python3 tools/build_site.py --hirsel-repo ../hirsel --installer "$installer_dir/
 SITE_DIR=_site HIRSEL_REPO=../hirsel RELEASE_TAG=main python3 -m unittest tests/test_site_search.py
 ```
 
+`docker build .` builds and checks everything from source; pass `--build-arg HIRSEL_DOCS_SHA=…`
+to pin the docs commit. To reuse a toolchain you have already unpacked, pass
+`--build-context hirsel-toolchain=DIR`.
+
 `/install.sh` comes from the GitHub release named in `releases/bootstrap-tag`. The build checks
 its bytes against that release's `SHA256SUMS`. The build fails if the installer's platform
 arms differ from the platforms the site's copy names (`SUPPORTED_TARGETS` in
@@ -51,6 +58,25 @@ signed release catalog at `hirsel.ai` and reads `releases/qualified.json` for th
 pre-release archives and the Homebrew tap. Commands appear only for targets that verify; the rest
 are listed with the reason. To render other catalog states, pass `--catalog-fixture DIR` (a local
 copy of the catalog tree) and `--now SECONDS` (the clock used for pointer validity).
+
+## Deployment
+
+`deploy.yml` runs on every push to `main`, on pull requests, on a schedule (for docs changes) and on
+manual dispatch. It restores the compressed toolchain archive from the Actions cache, keyed by runner
+platform and the exact pin, and checks it against the release's `SHA256SUMS` and the pinned digest on
+every run. It resolves `main` to one docs commit, fetches only that commit and builds from it. The
+job runs the laws, the Python tests, `site_checks.py`, the gallery workers, the boot smoke and
+`tools/check_examples.sh` on the runner. It then packages the tested `_site/` and static
+`hirsel-site` into the image (`--build-context site-outputs=DIR`) and boots that image once. The
+deploy job pushes the image with `FLY_API_TOKEN` and runs the post-deploy checks.
+
+`tour.yml` builds the Tour on pull requests that touch it and on manual dispatch. It deploys on pushes
+to `main` that change `play/`. Because the toolchain pin is mirrored in `play/Dockerfile` and
+`play/curriculum.json` (`tests/test_deploy_pins.py`), a pin bump always changes `play/`. Its build
+evaluates chapter one inside the new image. Its deploy job uses its own `FLY_PLAY_API_TOKEN`, a
+deploy token scoped to `hirsel-play` (`flyctl tokens create deploy -a hirsel-play`), and fails with
+instructions when that token is missing. It then checks the live `/health` and `/eval`
+(`tools/smoke_tour.py`).
 
 ## Typed HTML, Datastar Rocket & SSE
 

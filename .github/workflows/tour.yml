@@ -1,0 +1,107 @@
+name: Tour
+# The Tour evaluator (play.hirsel.ai, Fly app hirsel-play), built and deployed apart from the site.
+# A push deploys only when the Tour's own inputs under play/ change. The toolchain pin in
+# releases/hirsel-toolchain is mirrored in play/Dockerfile and play/curriculum.json
+# (tests/test_deploy_pins.py), so a pin bump always changes play/ and redeploys the Tour.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'play/**'
+  pull_request:
+    paths:
+      - 'play/**'
+      - 'releases/hirsel-toolchain'
+      - 'tools/hirsel_toolchain.sh'
+      - 'tools/smoke_tour.py'
+      - 'tests/test_deploy_pins.py'
+      - '.github/actions/setup-hirsel/**'
+      - '.github/workflows/tour.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tour-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      play_image: ${{ steps.image.outputs.play_image }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the toolchain pin and its mirrors
+        run: python3 -m unittest tests/test_deploy_pins.py
+      - uses: ./.github/actions/setup-hirsel
+      - name: Build the Tour image with the verified toolchain and evaluate chapter one in it
+        id: image
+        run: |
+          set -euo pipefail
+          PLAY_IMAGE="registry.fly.io/hirsel-play:rel-$(sed -n 's/^HIRSEL_RELEASE=//p' releases/hirsel-toolchain)-${GITHUB_SHA:0:7}"
+          docker build --platform linux/amd64 \
+            --build-context "hirsel-toolchain=${HIRSEL_HOME}" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t "$PLAY_IMAGE" play
+          # The image's copy is what runs; drop the runner's before saving to keep disk headroom.
+          rm -rf "$HIRSEL_HOME"
+          id=$(docker run -d -p 127.0.0.1:18081:8080 "$PLAY_IMAGE")
+          trap 'docker rm -f "$id" >/dev/null' EXIT
+          curl --retry 30 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:18081/health > /dev/null \
+            || { docker logs "$id"; exit 1; }
+          python3 tools/smoke_tour.py --origin http://127.0.0.1:18081 || { docker logs "$id"; exit 1; }
+          if [[ "${{ github.event_name }}" != "pull_request" && "${{ github.ref }}" == "refs/heads/main" ]]; then
+            mkdir -p "$RUNNER_TEMP/images"
+            docker save "$PLAY_IMAGE" | zstd -q -T0 -o "$RUNNER_TEMP/images/hirsel-play.tar.zst"
+          fi
+          printf 'play_image=%s\n' "$PLAY_IMAGE" >> "$GITHUB_OUTPUT"
+      - name: Upload the tested image for the trusted deploy job
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tested-play-image
+          path: ${{ runner.temp }}/images/hirsel-play.tar.zst
+          retention-days: 1
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: deploy-tour
+      cancel-in-progress: false
+    steps:
+      # hirsel-play takes its own deploy token; the site's FLY_API_TOKEN cannot push to it.
+      - name: Require the hirsel-play deploy token
+        env:
+          FLY_PLAY_API_TOKEN: ${{ secrets.FLY_PLAY_API_TOKEN }}
+        run: |
+          if [ -z "$FLY_PLAY_API_TOKEN" ]; then
+            echo "::error title=FLY_PLAY_API_TOKEN is not set::Create a deploy token scoped to the hirsel-play app (flyctl tokens create deploy -a hirsel-play) and add it as the repository secret FLY_PLAY_API_TOKEN, then re-run this workflow. The site's FLY_API_TOKEN is not used for the Tour."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Download the tested image
+        uses: actions/download-artifact@v4
+        with:
+          name: tested-play-image
+          path: ${{ runner.temp }}/images
+      - name: Set up flyctl
+        uses: superfly/flyctl-actions/setup-flyctl@v1
+      - name: Deploy and verify hirsel-play from the tested image
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_PLAY_API_TOKEN }}
+          PLAY_IMAGE: ${{ needs.build.outputs.play_image }}
+        run: |
+          set -euo pipefail
+          zstd -dc "$RUNNER_TEMP/images/hirsel-play.tar.zst" | docker load
+          flyctl auth docker
+          docker push "$PLAY_IMAGE"
+          flyctl deploy -c play/fly.toml --image "$PLAY_IMAGE" --strategy rolling --smoke-checks
+          python3 tools/smoke_tour.py
