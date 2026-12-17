@@ -25,12 +25,13 @@ FROM scratch AS hirsel-toolchain
 COPY --from=toolchain-download /opt/hirsel/ /
 
 FROM debian:bookworm-slim AS build
-RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev python3 \
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=hirsel-toolchain / /opt/hirsel/
 RUN test -x /opt/hirsel/hirsel
 WORKDIR /build
 COPY hirsel.hcfg curriculum.json build.sh ./
+COPY emit/ emit/
 COPY lesson/ lesson/
 COPY src/ src/
 RUN mkdir /out && ./build.sh /opt/hirsel/hirsel /out/hirsel-play && chmod a-w /opt/hirsel/hirsel

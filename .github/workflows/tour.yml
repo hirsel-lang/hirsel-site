@@ -36,6 +36,8 @@ jobs:
       - name: Check the toolchain pin and its mirrors
         run: python3 -m unittest tests/test_deploy_pins.py
       - uses: ./.github/actions/setup-hirsel
+      - name: Check the curriculum emitter against its laws and the recorded generator output
+        run: play/emit/check.sh "$HIRSEL_HOME/hirsel"
       - name: Build the Tour image with the verified toolchain and evaluate chapter one in it
         id: image
         run: |

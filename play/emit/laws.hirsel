@@ -1,0 +1,86 @@
+// Python's json.dumps(s, ensure_ascii=False) spelling, which the Python generator used.
+@test
+fn quotes_like_json_dumps_without_ascii_escaping() -> Result[(), ()] {
+    let mut out = string.new()
+    emit.quote(mut out, "a\"b\\c\n\r\t\u{8}\u{c}\u{1}\u{1f}\u{7f}é\u{2028}/")
+    assert(out == "\"a\\\"b\\\\c\\n\\r\\t\\b\\f\\u0001\\u001f\u{7f}é\u{2028}/\"")
+    Ok(())
+}
+
+// SHA-256 of the empty archive.
+const EMPTY: String = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+
+fn chapter(id: String, extra: String) -> String {
+    "{\"id\":\(id),\"input\":1,\"expected_output\":2,\"step_limit\":3,\"byte_limit\":4,\"starter\":\"s\",\"hint\":\"h\",\"solution\":\"x\",\"starter_result\":{\"code\":\"C\"}\(extra)}"
+}
+
+fn document(sha: String, chapters: List[String]) -> String {
+    let mut s = string.from("{\"toolchain\":\"t\",\"revision\":\"r\",\"compiler_id\":\"c\",\"archive_sha256\":\"\(sha)\",\"chapters\":[")
+    for i in 0u64 .. list.len(chapters) {
+        if i > 0 {
+            string.push(mut s, ",")
+        }
+        string.push(mut s, chapters[i])
+    }
+    string.push(mut s, "]}")
+    take s
+}
+
+fn eight(ids: Inline[String, 8], extra: String) -> List[String] {
+    let mut out: List[String] = list.new()
+    for i in 0u64 .. 8 {
+        list.push(mut out, chapter(ids[i], extra))
+    }
+    take out
+}
+
+const IDS: Inline[String, 8] = ["1", "2", "3", "4", "5", "6", "7", "8"]
+
+fn refused(doc: String) -> emit.Refusal {
+    match emit.emit(doc, list.new(), false) {
+        Ok(_) => fail("accepted"),
+        Error(take r) => take r,
+    }
+}
+
+@test
+fn accepts_the_minimal_curriculum() -> Result[(), ()] {
+    let out = result.unwrap(emit.emit(document(EMPTY, eight(IDS, "")), list.new(), false))
+    assert(string.contains(out, "        8 => Some(Chapter(input: 1, expected: 2, steps: 3, room: 4, starter: \"s\", hint: \"h\", starter_code: \"C\")),\n"))
+    Ok(())
+}
+
+@test
+fn refuses_malformed_curricula() -> Result[(), ()] {
+    assert(refused("{\"toolchain\":") == NotJson)
+    assert(refused("[]") == NotObject("curriculum"))
+    let wrong = "0000000000000000000000000000000000000000000000000000000000000000"
+    assert(refused(document(wrong, eight(IDS, ""))) == ArchiveHash)
+    let upper = "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    assert(refused(document(upper, eight(IDS, ""))) == ArchiveHash)
+    assert(refused(document(EMPTY, eight(["1", "2", "3", "5", "4", "6", "7", "8"], ""))) == ChapterIds)
+    assert(refused(document(EMPTY, eight(["0", "1", "2", "3", "4", "5", "6", "7"], ""))) == ChapterIds)
+    let mut seven = eight(IDS, "")
+    let _ = list.pop(mut seven)
+    assert(refused(document(EMPTY, seven)) == ChapterIds)
+    let mut nine = eight(IDS, "")
+    list.push(mut nine, chapter("9", ""))
+    assert(refused(document(EMPTY, nine)) == ChapterIds)
+    assert(refused(document(EMPTY, eight(["1.0", "2", "3", "4", "5", "6", "7", "8"], ""))) == NotCount("id"))
+    assert(refused(document(EMPTY, eight(IDS, ",\"hint\":\"again\""))) == Duplicate("chapters"))
+    let mut no_hint = eight(IDS, "")
+    no_hint[2] = "{\"id\":3,\"input\":1,\"expected_output\":2,\"step_limit\":3,\"byte_limit\":4,\"starter\":\"s\",\"starter_result\":{\"code\":\"C\"}}"
+    assert(refused(document(EMPTY, no_hint)) == Missing("hint"))
+    let mut text_input = eight(IDS, "")
+    text_input[4] = "{\"id\":5,\"input\":\"1\",\"expected_output\":2,\"step_limit\":3,\"byte_limit\":4,\"starter\":\"s\",\"hint\":\"h\",\"starter_result\":{\"code\":\"C\"}}"
+    assert(refused(document(EMPTY, text_input)) == NotCount("input"))
+    Ok(())
+}
+
+@test
+fn refuses_a_mode_other_than_0_or_1() -> Result[(), ()] {
+    assert(emit.mode("") == Error(Mode))
+    assert(emit.mode("true") == Error(Mode))
+    assert(emit.mode("01") == Error(Mode))
+    Ok(())
+}

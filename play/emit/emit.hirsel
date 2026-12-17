@@ -1,0 +1,226 @@
+// Writes the Tour evaluator's `curriculum` module from play/curriculum.json and the packed
+// lesson archive. Pure: the caller reads both inputs and writes the result.
+
+/// Why an input was refused. Each names the JSON field or check that failed.
+pub type Refusal: key + send =
+    NotJson
+    | Duplicate(String)
+    | Missing(String)
+    | NotText(String)
+    | NotCount(String)
+    | NotObject(String)
+    | ChapterIds
+    | ArchiveHash
+    | Mode
+
+/// One line describing r, without a trailing newline.
+pub fn describe(r: Refusal) -> String {
+    match r {
+        NotJson => string.from("curriculum is not one JSON value"),
+        Duplicate(k) => "curriculum repeats the key `\(k)`",
+        Missing(k) => "curriculum has no `\(k)`",
+        NotText(k) => "curriculum `\(k)` is not a string",
+        NotCount(k) => "curriculum `\(k)` is not a canonical unsigned integer",
+        NotObject(k) => "curriculum `\(k)` is not an object",
+        ChapterIds => string.from("curriculum chapter ids are not 1 to 8 in order"),
+        ArchiveHash => string.from("lesson archive does not match curriculum archive_sha256"),
+        Mode => string.from("local mode is neither 0 nor 1"),
+    }
+}
+
+/// The local mode argument: "0" serves the deployed Tour, "1" a local one.
+pub fn mode(s: String) -> Result[bool, Refusal] noalloc {
+    if s == "0" {
+        Ok(false)
+    } else if s == "1" {
+        Ok(true)
+    } else {
+        Error(Mode)
+    }
+}
+
+const HEX: String = "0123456789abcdef"
+
+fn push_hex(mut out: String, b: u8) {
+    let hi: u64 = int.widen(b >> 4)
+    let lo: u64 = int.widen(b & 15)
+    string.push(mut out, string.slice(HEX, hi, hi + 1))
+    string.push(mut out, string.slice(HEX, lo, lo + 1))
+}
+
+/// Appends s as a double-quoted literal: `"` and `\` and the C0 controls escaped, with
+/// \n \r \t \b \f by name and the rest as \u00xx; every other byte, UTF-8 included, as is.
+/// Hirsel reads this spelling back as s.
+pub fn quote(mut out: String, s: String) {
+    let b = string.as_bytes(s)
+    let n = list.len(b)
+    string.push(mut out, "\"")
+    let mut run = 0u64
+    for i in 0u64 .. n {
+        let c = b[i]
+        if c >= 0x20 && c != b'"' && c != b'\\' {
+            continue
+        }
+        string.push(mut out, string.slice(s, run, i))
+        run = i + 1
+        if c == b'"' {
+            string.push(mut out, "\\\"")
+        } else if c == b'\\' {
+            string.push(mut out, "\\\\")
+        } else if c == b'\n' {
+            string.push(mut out, "\\n")
+        } else if c == b'\r' {
+            string.push(mut out, "\\r")
+        } else if c == b'\t' {
+            string.push(mut out, "\\t")
+        } else if c == 0x08 {
+            string.push(mut out, "\\b")
+        } else if c == 0x0c {
+            string.push(mut out, "\\f")
+        } else {
+            string.push(mut out, "\\u00")
+            push_hex(mut out, c)
+        }
+    }
+    string.push(mut out, string.slice(s, run, n))
+    string.push(mut out, "\"")
+}
+
+fn object[in a](
+    ms: IndexedSpan[std.json.Member] in a, what: String,
+) -> Result[std.json.ObjectIndex[in a], Refusal] {
+    let x = std.json.index(ms)
+    if std.json.has_duplicates(x) {
+        return Error(Duplicate(string.from(what)))
+    }
+    Ok(take x)
+}
+
+fn text[in a](x: std.json.ObjectIndex[in a], k: String) -> Result[String, Refusal] {
+    let Some(v) = std.json.get(x, k) else {
+        return Error(Missing(string.from(k)))
+    }
+    let Some(t) = std.json.as_text(v) else {
+        return Error(NotText(string.from(k)))
+    }
+    Ok(string.from(t))
+}
+
+fn count[in a](x: std.json.ObjectIndex[in a], k: String) -> Result[u64, Refusal] {
+    let Some(v) = std.json.get(x, k) else {
+        return Error(Missing(string.from(k)))
+    }
+    let Some(n) = std.json.as_u64(v) else {
+        return Error(NotCount(string.from(k)))
+    }
+    Ok(n)
+}
+
+fn push_quoted_field(mut out: String, name: String, value: String) {
+    string.push(mut out, name)
+    string.push(mut out, ": ")
+    quote(mut out, value)
+}
+
+fn push_const(mut out: String, name: String, value: String) {
+    string.push(mut out, "pub const \(name): String = ")
+    quote(mut out, value)
+    string.push(mut out, "\n")
+}
+
+const CHAPTERS: u64 = 8
+
+const CHAPTER_TYPE: String = "pub type Chapter: send {\n    input: u64,\n    expected: u64,\n    steps: u64,\n    room: u64,\n    starter: String,\n    hint: String,\n    starter_code: String\n}\n\n"
+
+/// The `curriculum` module source for curriculum (play/curriculum.json's text), the packed
+/// lesson archive and the local mode. Refuses a curriculum whose chapter ids are not 1 to 8
+/// in order, an archive whose SHA-256 differs from archive_sha256, and any missing,
+/// repeated or mistyped field it reads.
+pub fn emit(curriculum: String, archive: Bytes, local: bool) -> Result[String, Refusal] {
+    region r {
+        let doc = std.json.parse(r, curriculum) ?=> |_| NotJson
+        let Obj(top_members) = doc else {
+            return Error(NotObject(string.from("curriculum")))
+        }
+        let top = object(top_members, "curriculum")?
+        let toolchain = text(top, "toolchain")?
+        let revision = text(top, "revision")?
+        let compiler_id = text(top, "compiler_id")?
+        let archive_sha256 = text(top, "archive_sha256")?
+
+        let mut digest = string.with_capacity(64)
+        let sum = std.sha256.hash(archive)
+        for i in 0u64 .. 32 {
+            push_hex(mut digest, sum[i])
+        }
+        if digest != archive_sha256 {
+            return Error(ArchiveHash)
+        }
+
+        let Some(listed) = std.json.get(top, "chapters") else {
+            return Error(Missing(string.from("chapters")))
+        }
+        let Arr(chapters) = listed else {
+            return Error(Missing(string.from("chapters")))
+        }
+        if seq.len(chapters) != CHAPTERS {
+            return Error(ChapterIds)
+        }
+
+        let mut rows = string.new()
+        let mut solution = string.new()
+        let mut want = 1u64
+        for chapter in chapters {
+            let Obj(members) = chapter else {
+                return Error(NotObject(string.from("chapters")))
+            }
+            let c = object(members, "chapters")?
+            if count(c, "id")? != want {
+                return Error(ChapterIds)
+            }
+            let input = count(c, "input")?
+            let expected = count(c, "expected_output")?
+            let steps = count(c, "step_limit")?
+            let room = count(c, "byte_limit")?
+            let starter = text(c, "starter")?
+            let hint = text(c, "hint")?
+            let Some(starter_result) = std.json.get(c, "starter_result") else {
+                return Error(Missing(string.from("starter_result")))
+            }
+            let Obj(result_members) = starter_result else {
+                return Error(NotObject(string.from("starter_result")))
+            }
+            let code = text(object(result_members, "starter_result")?, "code")?
+            if want == 1 {
+                solution = text(c, "solution")?
+            }
+            string.push(mut rows, "        \(want) => Some(Chapter(input: \(input), expected: \(expected), steps: \(steps), room: \(room), ")
+            push_quoted_field(mut rows, "starter", starter)
+            string.push(mut rows, ", ")
+            push_quoted_field(mut rows, "hint", hint)
+            string.push(mut rows, ", ")
+            push_quoted_field(mut rows, "starter_code", code)
+            string.push(mut rows, ")),\n")
+            want += 1
+        }
+
+        let mut out = string.with_capacity(4 * list.len(archive) + string.byte_len(rows) + 1024)
+        push_const(mut out, "TOOLCHAIN", toolchain)
+        push_const(mut out, "REVISION", revision)
+        push_const(mut out, "COMPILER_ID", compiler_id)
+        push_const(mut out, "ARCHIVE_SHA256", archive_sha256)
+        string.push(mut out, if local { "pub const LOCAL: bool = true\n\n" } else { "pub const LOCAL: bool = false\n\n" })
+        string.push(mut out, CHAPTER_TYPE)
+        string.push(mut out, "pub fn archive() -> Bytes { b\"")
+        for i in 0u64 .. list.len(archive) {
+            string.push(mut out, "\\x")
+            push_hex(mut out, archive[i])
+        }
+        string.push(mut out, "\" }\npub fn self_test_source() -> String { ")
+        quote(mut out, solution)
+        string.push(mut out, " }\n\npub fn chapter(id: u64) -> Option[Chapter] {\n    match id {\n")
+        string.push(mut out, rows)
+        string.push(mut out, "        _ => None,\n    }\n}\n")
+        Ok(take out)
+    }
+}
