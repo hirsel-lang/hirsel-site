@@ -124,6 +124,22 @@ class SearchIndexLaws(unittest.TestCase):
                 self.assertIn(f"/docs/std/{mod}/", self.by_url)
                 self.assertEqual(ops_by_url.get(f"/docs/std/{mod}/", []), [(f"op-{op}", op) for op in ops])
 
+    def test_operation_excerpts_retain_the_complete_search_text(self):
+        pages = json.loads((SITE / "data" / "site-data.json").read_bytes())["doc_pages"]
+        expected = {
+            (page["route"], "op-" + op["name"]): site_data.excerpt(
+                op["name"] + site_data.flat_signature(op["signature"])
+            )
+            for page in pages for op in page["ops"]
+        }
+        self.assertTrue(expected)
+        actual = {
+            (url, anchor): symbol + suffix
+            for url, anchor, _, suffix, _, flags, _, symbol in self.entries
+            if flags & site_data.FLAG_CODE and anchor.startswith("op-")
+        }
+        self.assertEqual(actual, expected)
+
     def test_every_post_and_gallery_entry_is_indexed_under_its_title(self):
         for post in sorted((ROOT / "content" / "blog").glob("*.md")):
             with self.subTest(post=post.stem):

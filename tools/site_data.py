@@ -2292,7 +2292,7 @@ QUICK_JUMPS = (
 
 FLAG_CODE = 1
 FLAG_TOP = 2
-SEARCH_BUDGET_RAW = 700 * 1000
+SEARCH_BUDGET_RAW = 640 * 1000
 # Compressed budget, measured with gzip -9: never smaller than brotli for this JSON, so a
 # conservative bound for what the CDN serves.
 SEARCH_BUDGET_COMPRESSED = 200 * 1000
@@ -2337,8 +2337,11 @@ def build_search_index(ref: str, docs: DocsBuild, content: "Content", blog_secs:
             e.append([pi, "", page["title"], excerpt(summary), " ".join(names), FLAG_CODE | FLAG_TOP, "", page["title"]])
             # No terms: the title already holds the module name, and a title hit outscores a term hit.
             for op in page["ops"]:
-                e.append([pi, f"op-{op['name']}", f"{page['title']}.{op['name']}", excerpt(op["name"] + flat_signature(op["signature"])),
-                          "", FLAG_CODE, "", op["name"]])
+                # Clip the complete signature first so restoring the symbol in search.js is lossless.
+                name = op["name"]
+                signature = excerpt(name + flat_signature(op["signature"]))
+                e.append([pi, f"op-{name}", f"{page['title']}.{name}", signature.removeprefix(name),
+                          "", FLAG_CODE, "", name])
         add_secs(pi, docs.secs[page["route"]], "std")
     for page in by_section["spec"]:
         pi = add_page(page["route"], page["title"], "spec", crumb_text(page["trail"]))

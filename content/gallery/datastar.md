@@ -32,8 +32,8 @@ source = "[datastar README](https://github.com/hirsel-lang/datastar#readme)"
 
 [[proof]]
 value  = "3"
-label  = "dependencies: std, store, runner"
-source = "[datastar README](https://github.com/hirsel-lang/datastar#readme)"
+label  = "direct dependencies in 3.0.6 (std, runner, html)"
+source = "[package manifest](https://github.com/hirsel-lang/datastar/blob/030e67407efe7b4aee47eae80ed7fe3377d2a873/hirsel.hcfg)"
 
 [[links]]
 label = "Source"

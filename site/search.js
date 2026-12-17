@@ -60,19 +60,21 @@
     var entries = data.e.map(function (e, i) {
       var page = pages[e[0]];
       var code = (e[5] & 1) !== 0;
+      var excerpt = e[3];
+      if (code && e[1].startsWith("op-") && !excerpt.startsWith(e[7])) excerpt = e[7] + excerpt;
       return {
         order: i,
         page: page,
         url: page.url + (e[1] ? "#" + e[1] : ""),
         title: e[2],
-        excerpt: e[3],
+        excerpt: excerpt,
         code: code,
         top: (e[5] & 2) !== 0,
         rule: e[6],
         crumb: page.crumb + (e[1] && !code ? " › " + page.title : ""),
         l: {
           title: e[2].toLowerCase(),
-          excerpt: e[3].toLowerCase(),
+          excerpt: excerpt.toLowerCase(),
           terms: e[4].toLowerCase(),
           crumb: page.crumb.toLowerCase(),
           rule: e[6].toLowerCase(),

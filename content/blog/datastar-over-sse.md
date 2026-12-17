@@ -27,8 +27,8 @@ source = "[check-audit.py](https://github.com/hirsel-lang/datastar/blob/main/too
 
 [[proof]]
 value  = "3"
-label  = "dependencies: std, store, runner"
-source = "[datastar README](https://github.com/hirsel-lang/datastar#readme)"
+label  = "direct dependencies in 3.0.6 (std, runner, html)"
+source = "[package manifest](https://github.com/hirsel-lang/datastar/blob/030e67407efe7b4aee47eae80ed7fe3377d2a873/hirsel.hcfg)"
 
 [[next]]
 label = "datastar on GitHub"
@@ -52,7 +52,7 @@ href  = "/docs/spec/budgets/"
 
 Two layers share the work cleanly. Runner knows nothing about Datastar: any managed HTTP route can install a `runner.HttpRenderer` that turns an `HttpRenderBatch` into SSE bytes, whether you emit Datastar, HTMX, Turbo Streams, or plain JSON. Runner owns everything reactive behind that hook, including Place query diffing, `Caller` scoping, credential-expiry withdrawal, `bound bytes` / `bound steps` / `isolate` fences around every render call, and durable `Idempotency-Key` command streams so retried writes execute once.
 
-`hirsel.ai/datastar` sits above that hook as a pure-Hirsel adapter (`authority: []`, depending only on `std`, `store`, and `runner`). It translates `HttpRenderBatch` into `datastar-patch-elements` and `datastar-patch-signals` events, maintains the sorted key list a delta needs, and writes escaped HTML with no raw-HTML entry point.[^pkg]
+`hirsel.ai/datastar` sits above that hook as a pure-Hirsel adapter (`authority: []`, with direct dependencies on `std`, `runner` and `hirsel.ai/html@2` in 3.0.6). It translates `HttpRenderBatch` into `datastar-patch-elements` and `datastar-patch-signals` events, maintains the sorted key list a delta needs, and writes escaped HTML with no raw-HTML entry point.[^pkg]
 
 We built it to show that Runner does not tie an application to Hirsel's TypeScript WebSocket client: an off-the-shelf hypermedia client can subscribe to live Place queries over plain HTTP and SSE.
 
