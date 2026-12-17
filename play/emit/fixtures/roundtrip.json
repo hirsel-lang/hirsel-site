@@ -1,0 +1,112 @@
+{
+  "toolchain": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f\u007f\"\\\\(1)\\u{41}\u2028\u00e9\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u202f\u2070end",
+  "revision": "r",
+  "compiler_id": "c",
+  "archive_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "chapters": [
+    {
+      "id": 1,
+      "input": 1,
+      "expected_output": 2,
+      "step_limit": 3,
+      "byte_limit": 4,
+      "starter": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f\u007f\"\\\\(1)\\u{41}\u2028\u00e9\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u202f\u2070end",
+      "hint": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f\u007f\"\\\\(1)\\u{41}\u2028\u00e9\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u202f\u2070end",
+      "solution": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f\u007f\"\\\\(1)\\u{41}\u2028\u00e9\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u202f\u2070end",
+      "starter_result": {
+        "code": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f\u007f\"\\\\(1)\\u{41}\u2028\u00e9\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u202f\u2070end"
+      }
+    },
+    {
+      "id": 2,
+      "input": 2,
+      "expected_output": 3,
+      "step_limit": 3,
+      "byte_limit": 4,
+      "starter": "s",
+      "hint": "h",
+      "solution": "x",
+      "starter_result": {
+        "code": "C"
+      }
+    },
+    {
+      "id": 3,
+      "input": 3,
+      "expected_output": 4,
+      "step_limit": 3,
+      "byte_limit": 4,
+      "starter": "s",
+      "hint": "h",
+      "solution": "x",
+      "starter_result": {
+        "code": "C"
+      }
+    },
+    {
+      "id": 4,
+      "input": 4,
+      "expected_output": 5,
+      "step_limit": 3,
+      "byte_limit": 4,
+      "starter": "s",
+      "hint": "h",
+      "solution": "x",
+      "starter_result": {
+        "code": "C"
+      }
+    },
+    {
+      "id": 5,
+      "input": 5,
+      "expected_output": 6,
+      "step_limit": 3,
+      "byte_limit": 4,
+      "starter": "s",
+      "hint": "h",
+      "solution": "x",
+      "starter_result": {
+        "code": "C"
+      }
+    },
+    {
+      "id": 6,
+      "input": 6,
+      "expected_output": 7,
+      "step_limit": 3,
+      "byte_limit": 4,
+      "starter": "s",
+      "hint": "h",
+      "solution": "x",
+      "starter_result": {
+        "code": "C"
+      }
+    },
+    {
+      "id": 7,
+      "input": 7,
+      "expected_output": 8,
+      "step_limit": 3,
+      "byte_limit": 4,
+      "starter": "s",
+      "hint": "h",
+      "solution": "x",
+      "starter_result": {
+        "code": "C"
+      }
+    },
+    {
+      "id": 8,
+      "input": 8,
+      "expected_output": 9,
+      "step_limit": 3,
+      "byte_limit": 4,
+      "starter": "s",
+      "hint": "h",
+      "solution": "x",
+      "starter_result": {
+        "code": "C"
+      }
+    }
+  ]
+}

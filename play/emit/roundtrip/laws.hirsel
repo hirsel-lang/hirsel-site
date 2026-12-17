@@ -1,0 +1,24 @@
+// check.sh writes curriculum.hirsel here with tour_emit from fixtures/roundtrip.json, whose
+// toolchain, chapter 1 texts and solution are all the string below. Compiling these laws
+// compiles that generated source, and each law reads a literal back.
+
+// Every control, `"`, `\`, text that looks like an interpolation and an escape, a line
+// separator, non-ASCII, every Bidi_Control scalar, and two scalars next to them that are not.
+const S: String = "\u{0}\u{1}\u{2}\u{3}\u{4}\u{5}\u{6}\u{7}\u{8}\u{9}\u{a}\u{b}\u{c}\u{d}\u{e}\u{f}\u{10}\u{11}\u{12}\u{13}\u{14}\u{15}\u{16}\u{17}\u{18}\u{19}\u{1a}\u{1b}\u{1c}\u{1d}\u{1e}\u{1f}\u{7f}\"\\\\(1)\\u{41}\u{2028}\u{e9}\u{61c}\u{200e}\u{200f}\u{202a}\u{202b}\u{202c}\u{202d}\u{202e}\u{2066}\u{2067}\u{2068}\u{2069}\u{202f}\u{2070}end"
+
+@test
+fn generated_literals_denote_the_curriculum_text() -> Result[(), ()] {
+    assert(curriculum.TOOLCHAIN == S)
+    assert(curriculum.self_test_source() == S)
+    let first = option.unwrap(curriculum.chapter(1))
+    assert(first.starter == S)
+    assert(first.hint == S)
+    assert(first.starter_code == S)
+    assert(first.input == 1 && first.expected == 2)
+    assert(!curriculum.LOCAL)
+    for id in 2u64 .. 9 {
+        assert(option.unwrap(curriculum.chapter(id)).input == id)
+    }
+    assert(option.is_none(curriculum.chapter(9)))
+    Ok(())
+}

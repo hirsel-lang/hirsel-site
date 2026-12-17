@@ -48,39 +48,64 @@ fn push_hex(mut out: String, b: u8) {
     string.push(mut out, string.slice(HEX, lo, lo + 1))
 }
 
-/// Appends s as a double-quoted literal: `"` and `\` and the C0 controls escaped, with
-/// \n \r \t \b \f by name and the rest as \u00xx; every other byte, UTF-8 included, as is.
-/// Hirsel reads this spelling back as s.
+// The Bidi_Control scalar whose UTF-8 encoding starts at b[i], or 0: U+061C, U+200E-U+200F,
+// U+202A-U+202E and U+2066-U+2069, which a Hirsel string literal may not hold as written.
+fn bidi_control(b: Bytes, i: u64) -> u32 noalloc {
+    let n = list.len(b)
+    if b[i] == 0xd8 && i + 1 < n && b[i + 1] == 0x9c {
+        return 0x61c
+    }
+    if b[i] != 0xe2 || i + 2 >= n {
+        return 0
+    }
+    let last: u32 = int.widen(b[i + 2] & 0x3f)
+    let lead = b[i + 1]
+    let cp: u32 = if lead == 0x80 { 0x2000 | last } else if lead == 0x81 { 0x2040 | last } else { 0 }
+    if cp == 0x200e || cp == 0x200f || (cp >= 0x202a && cp <= 0x202e) || (cp >= 0x2066 && cp <= 0x2069) {
+        cp
+    } else {
+        0
+    }
+}
+
+/// Appends s as a Hirsel string literal (syntax.md LANG-3) that denotes s: `"` and `\`
+/// escaped, LF, CR and tab as \n \r \t, the other controls U+0000-U+001F and U+007F as
+/// \xHH, Bidi_Control scalars as \u{..}, and every other scalar as written.
 pub fn quote(mut out: String, s: String) {
     let b = string.as_bytes(s)
     let n = list.len(b)
     string.push(mut out, "\"")
     let mut run = 0u64
-    for i in 0u64 .. n {
+    let mut i = 0u64
+    while i < n {
         let c = b[i]
-        if c >= 0x20 && c != b'"' && c != b'\\' {
+        let bidi = if c >= 0x80 { bidi_control(b, i) } else { 0 }
+        if bidi == 0 && c >= 0x20 && c != 0x7f && c != b'"' && c != b'\\' {
+            i += 1
             continue
         }
         string.push(mut out, string.slice(s, run, i))
-        run = i + 1
-        if c == b'"' {
-            string.push(mut out, "\\\"")
-        } else if c == b'\\' {
-            string.push(mut out, "\\\\")
-        } else if c == b'\n' {
-            string.push(mut out, "\\n")
-        } else if c == b'\r' {
-            string.push(mut out, "\\r")
-        } else if c == b'\t' {
-            string.push(mut out, "\\t")
-        } else if c == 0x08 {
-            string.push(mut out, "\\b")
-        } else if c == 0x0c {
-            string.push(mut out, "\\f")
+        if bidi != 0 {
+            string.push(mut out, "\\u{\(bidi:x)}")
+            i += if bidi == 0x61c { 2u64 } else { 3u64 }
         } else {
-            string.push(mut out, "\\u00")
-            push_hex(mut out, c)
+            if c == b'"' {
+                string.push(mut out, "\\\"")
+            } else if c == b'\\' {
+                string.push(mut out, "\\\\")
+            } else if c == b'\n' {
+                string.push(mut out, "\\n")
+            } else if c == b'\r' {
+                string.push(mut out, "\\r")
+            } else if c == b'\t' {
+                string.push(mut out, "\\t")
+            } else {
+                string.push(mut out, "\\x")
+                push_hex(mut out, c)
+            }
+            i += 1
         }
+        run = i
     }
     string.push(mut out, string.slice(s, run, n))
     string.push(mut out, "\"")

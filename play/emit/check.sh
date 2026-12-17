@@ -1,6 +1,7 @@
 #!/bin/sh
 # check.sh ABSOLUTE_HIRSEL_PATH: runs the emitter's laws, then checks the built tour_emit
-# against the Python generator's recorded output in fixtures/ and its refusals.
+# against the Python generator's recorded output in fixtures/, compiles its output for
+# fixtures/roundtrip.json against roundtrip/laws.hirsel, and checks its refusals.
 set -eu
 
 if [ "$#" -ne 1 ]; then
@@ -11,10 +12,10 @@ compiler=$1
 cd "$(dirname "$0")"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cp -R hirsel.hcfg emit.hirsel main.hirsel laws.hirsel "$work/"
+cp -R hirsel.hcfg emit.hirsel main.hirsel laws.hirsel roundtrip "$work/"
 "$compiler" test "$work" --offline --test-timeout 300
 "$compiler" build "$work" --offline -o "$work/tour_emit"
-cp fixtures/curriculum.json fixtures/lesson.hpkg "$work/"
+cp fixtures/curriculum.json fixtures/lesson.hpkg fixtures/roundtrip.json "$work/"
 cd "$work"
 
 fail() {
@@ -27,6 +28,11 @@ for mode in 0 1; do
     cmp out.hirsel "$OLDPWD/fixtures/local$mode.expected" || fail "local mode $mode differs from fixtures/local$mode.expected"
     rm out.hirsel
 done
+
+# The generated module compiles and its literals read back as the curriculum's text.
+: > empty.hpkg
+./tour_emit roundtrip.json empty.hpkg roundtrip/curriculum.hirsel 0
+"$compiler" test roundtrip --offline --test-timeout 300
 
 # refuses ARGS... STATUS: tour_emit exits STATUS and writes no out.hirsel.
 refuses() {
@@ -46,4 +52,4 @@ refuses 2 curriculum.json lesson.hpkg out.hirsel
 refuses 1 missing.json lesson.hpkg out.hirsel 0
 printf 'x' >> lesson.hpkg
 refuses 1 curriculum.json lesson.hpkg out.hirsel 0
-echo "check.sh: laws pass; both local modes match fixtures; refusals hold"
+echo "check.sh: laws pass; both local modes match fixtures; roundtrip compiles; refusals hold"
