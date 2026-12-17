@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import site_checks  # noqa: E402
 import site_data  # noqa: E402
+import site_routes  # noqa: E402
 import site_sync  # noqa: E402
 
 
@@ -84,6 +85,17 @@ class SiteCliTest(unittest.TestCase):
     def check_current_copy(self, copy):
         (self.out / "guide.md").write_text(copy + "\nRead `hirsel docs show guide/primer`.\n")
         return self.check({"ref_name": "main"})
+
+    def test_agent_index_follows_available_guides(self):
+        extra = site_routes.Route("/docs/new/", "docs/NEW.md", "/docs/new.md", "Start", 8, False, "guide", "New guide")
+        man = site_routes.Manifest("main", pending=[extra])
+        self.assertNotIn(extra.alt, site_sync.llms_header(man))
+        man.routes.append(man.pending.pop())
+        header = site_sync.llms_header(man)
+        self.assertIn("[New guide](https://hirsel.ai/docs/new.md)", header)
+        intro = header.split("##", 1)[0]
+        for command in ("hirsel help", "hirsel docs search QUERY", "hirsel docs show ID", "hirsel explain primer"):
+            self.assertIn(f"`{command}`", intro)
 
     def test_agent_byte_budgets_include_multibyte_text(self):
         for name, limit in (("llms.txt", 7_000), ("llms-full.txt", 45_000)):

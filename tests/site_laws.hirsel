@@ -532,6 +532,12 @@ fn law_typed_html_and_rocket() -> Result[(), ()] {
         || !string.contains(home, "data-rocket:hirsel-copy-button") {
         fail("home missing Rocket declarations")
     }
+    if !string.contains(home, "hirsel help COMMAND")
+        || !string.contains(home, "hirsel docs search QUERY")
+        || !string.contains(home, "hirsel docs show ID")
+        || !string.contains(home, "hirsel explain primer") {
+        fail("agent copy must cover offline discovery and the built-in primer")
+    }
     if !string.contains(home, "data-ignore-morph") {
         fail("home missing morph-safe boundary on canvas stage")
     }

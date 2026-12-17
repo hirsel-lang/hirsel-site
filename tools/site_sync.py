@@ -95,19 +95,16 @@ def alt_file(alt: str) -> str:
 
 
 def llms_header(man: Manifest) -> str:
-    guide_paths = {
-        "/why/", "/docs/status/", "/docs/install/", "/docs/quickstart/", "/docs/with-agents/",
-        "/docs/editors/", "/docs/faq/", "/docs/language/", "/docs/cookbook/", "/docs/places/",
-        "/docs/place-store/", "/docs/fleet-and-scaling/", "/docs/deploy/", "/docs/packages/",
-        "/docs/foreign/", "/docs/examples/", "/docs/porting-from-rust/", "/docs/building/",
-        "/docs/testing-and-simulation/", "/docs/recording/", "/docs/profiler/",
-        "/docs/verification/", "/docs/benchmarks/", "/docs/remote-build-runner/",
-        "/docs/store-recovery/", "/docs/std/", "/docs/spec/",
-    }
-    guides = "\n".join(f"- [{r.label}]({ORIGIN}{r.alt})" for r in man.routes if r.route in guide_paths)
+    guides = "\n".join(
+        f"- [{r.label}]({ORIGIN}{r.alt})"
+        for r in man.alternates()
+        if (r.kind == "guide" and r.route != "/docs/std/capabilities/") or r.route in ("/docs/std/", "/docs/spec/")
+    )
     return f"""# Hirsel
 
 A Place serves typed calls and live queries over durable Store transactions. These web docs track `{man.ref}`.
+
+Start with `hirsel help`. Use `hirsel help COMMAND` for flags. With the offline bundle, run `hirsel docs search QUERY` then `hirsel docs show ID` using an ID from the results. Read `hirsel docs show guide/primer` or `hirsel explain primer` without the bundle.
 
 ## Match the docs to your toolchain
 
