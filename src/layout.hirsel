@@ -1276,7 +1276,8 @@ pub fn render_shell(
     lead: scoped fn(mut html.Writer),
     body: scoped fn(mut html.Writer),
 ) -> Result[(), html.Error] {
-    let reading = chrome.shell_mode == "reading"
+    let stage = chrome.shell_mode == "stage"
+    let reading = stage || chrome.shell_mode == "reading"
     html.document(
         mut out,
         LANG_EN,
@@ -1322,16 +1323,18 @@ pub fn render_shell(
                             },
                             fn(mut m) {
                                 body(mut m)
-                                html.div(
-                                    mut m,
-                                    fn(mut a) {
-                                        html.class(mut a, "col read-end")
-                                    },
-                                    fn(mut re) {
-                                        render_pager(mut re, chrome.prev, chrome.next)
-                                        render_footer(mut re, chrome.ref_name, data.xray)
-                                    },
-                                )
+                                if !stage {
+                                    html.div(
+                                        mut m,
+                                        fn(mut a) {
+                                            html.class(mut a, "col read-end")
+                                        },
+                                        fn(mut re) {
+                                            render_pager(mut re, chrome.prev, chrome.next)
+                                            render_footer(mut re, chrome.ref_name, data.xray)
+                                        },
+                                    )
+                                }
                             },
                         )
                     } else {

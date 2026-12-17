@@ -1252,6 +1252,31 @@ fn body_has(a: Answer, needle: String) -> bool {
     string.contains(result.unwrap(string.from_utf8(std.http.copy_bytes(a.body))), needle)
 }
 
+// The 404's own content, apart from the shared header and search palette: the ram art, then
+// exactly two ways out (home and the docs), with no jump list, pager or footer.
+fn is_recovery_404(a: Answer) -> bool {
+    let page = result.unwrap(string.from_utf8(std.http.copy_bytes(a.body)))
+    let Some(open) = string.find(page, 0, "<main") else {
+        return false
+    }
+    let Some(close) = string.find(page, open, "</main>") else {
+        return false
+    }
+    let content = string.slice(page, open, close)
+    let mut links = 0u64
+    let mut at = 0u64
+    while let Some(i) = string.find(content, at, "<a ") {
+        links = links + 1u64
+        at = i + 3u64
+    }
+    links == 2u64
+        && string.contains(content, "class=\"nf-art\"")
+        && string.contains(content, "aria-label=\"404\"")
+        && string.contains(content, "href=\"/\"")
+        && string.contains(content, "href=\"/docs/\"")
+        && !string.contains(page, "read-end")
+}
+
 // Docs routes law: every manifest route is prerendered under its own path, and every other
 // path, `/404.html` included, answers 404 with the styled page and is never cached.
 @test
@@ -1289,7 +1314,7 @@ fn law_docs_routes(
             || !has(got, "cache-control: no-store")
             || !has(got, "content-type: text/html; charset=utf-8")
             || !body_has(got, "<title>Page not found | Hirsel</title>")
-            || !body_has(got, "href=\"/docs/language/\"") {
+            || !is_recovery_404(got) {
             let mut line = string.from("GET ")
             string.push(mut line, path)
             string.push(mut line, " is not the styled 404")

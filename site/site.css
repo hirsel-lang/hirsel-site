@@ -131,10 +131,55 @@ main.doc p:target{background:rgb(var(--red-rgb) / .07);box-shadow:-10px 0 0 rgb(
 .hub-cards .nav-card .sub{font-size:var(--fs-small);line-height:1.45;color:var(--body)}
 @media (max-width:640px){.hub-cards{grid-template-columns:1fr}}
 .anchor-target{display:block;height:0}
-.not-found .col{padding-top:48px}
-.not-found .kicker{font:600 var(--fs-meta)/1 var(--mono);letter-spacing:.08em;color:var(--red);margin:0 0 12px}
-.nf-links{margin:24px 0 0;padding-left:20px}
-.nf-links li{margin:6px 0}
+/* 404: the art's top third is headroom for the ram's perch on the right four; the bottom padding
+   balances it so the landed figure and its copy sit centred */
+main.doc.read.not-found{--nf-w:min(100vw - 48px,520px);display:grid;place-items:center;min-height:calc(100svh - var(--top));padding:24px 24px calc(var(--nf-w) * .33 + 40px)}
+.nf{display:flex;flex-direction:column;align-items:center;width:100%;text-align:center}
+.nf-art{display:block;width:var(--nf-w);height:auto;margin:0 0 clamp(24px,4vw,36px)}
+.nf h1{margin:0 0 10px;font-family:var(--display);font-weight:400;font-synthesis:none;font-size:clamp(30px,4.4vw,44px);line-height:1.06;letter-spacing:-.03em;color:var(--ink);text-wrap:balance}
+.nf .lead{margin:0 0 28px;font-size:var(--fs-prose);line-height:1.5;color:var(--body)}
+.nf-go{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:14px 26px}
+.nf-four{fill:var(--ink);stroke:var(--ink);stroke-width:4;stroke-linejoin:round;fill-rule:evenodd}
+.nf-ram{fill:var(--red)}
+.nf-ground{stroke:var(--rule-strong);stroke-width:1px;vector-effect:non-scaling-stroke}
+.nf-mote{fill:var(--mute);opacity:0}
+.nf-art{--nf-t:1500ms;--nf-d:450ms}
+.nf-hop,.nf-rise,.nf-body,.nf-mote{transform-box:fill-box}
+.nf-body{transform-origin:50% 100%}
+.nf-hop{animation:nf-hop var(--nf-t) linear var(--nf-d) both}
+.nf-rise{animation:nf-rise var(--nf-t) linear var(--nf-d) both}
+.nf-body{animation:nf-body var(--nf-t) linear var(--nf-d) both}
+.nf-mote{animation:nf-mote var(--nf-t) linear var(--nf-d) both}
+.nf-m1{--dx:-34px}.nf-m2{--dx:-52px}.nf-m3{--dx:34px}.nf-m4{--dx:52px}
+@keyframes nf-hop{
+  0%,20%{transform:translateX(243px);animation-timing-function:cubic-bezier(.3,.1,.6,1)}
+  56%,100%{transform:none}
+}
+@keyframes nf-rise{
+  0%,20%{transform:translateY(-200px);animation-timing-function:cubic-bezier(.2,.6,.4,1)}
+  33%{transform:translateY(-226px);animation-timing-function:cubic-bezier(.6,0,1,.6)}
+  56%,100%{transform:none}
+}
+@keyframes nf-body{
+  0%,8%{transform:none;animation-timing-function:cubic-bezier(.3,0,.5,1)}
+  17%{transform:scale(1.05,.88)}
+  23%{transform:rotate(4deg) scale(.97,1.05)}
+  44%{transform:rotate(-7deg)}
+  56%{transform:none;animation-timing-function:cubic-bezier(.16,1,.3,1)}
+  62%{transform:scale(1.1,.84);animation-timing-function:cubic-bezier(.3,0,.4,1)}
+  73%{transform:scale(.98,1.03)}
+  84%,100%{transform:none}
+}
+@keyframes nf-mote{
+  0%,56%{opacity:0;transform:translate(0,0) scale(.3)}
+  61%{opacity:.9;transform:translate(calc(var(--dx) * .45),-9px) scale(1)}
+  100%{opacity:0;transform:translate(var(--dx),-1px) scale(.6)}
+}
+@media (prefers-reduced-motion:reduce){
+  main.doc.read.not-found{padding-bottom:40px}
+  .nf-art{margin-top:calc(var(--nf-w) * -.33)}
+  .nf-hop,.nf-rise,.nf-body,.nf-mote{animation:none}
+}
 
 /* Two-column docs shell */
 .shell{display:flex;align-items:flex-start;max-width:1360px;margin:0 auto}

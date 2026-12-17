@@ -9,6 +9,8 @@ const ARIA_HASPOPUP: html.Name = option.unwrap(html.name("haspopup"))
 
 const ARIA_PRESSED: html.Name = option.unwrap(html.name("aria-pressed"))
 
+const ROLE_IMG: html.Name = option.unwrap(html.name("img"))
+
 const ROLE_GROUP: html.Name = option.unwrap(html.name("group"))
 
 const ROLE_REGION: html.Name = option.unwrap(html.name("region"))
@@ -2831,7 +2833,7 @@ pub fn render_not_found(mut out: Bytes, data: model.SiteData) -> Result[(), html
         path: "",
         description: "This page does not exist on hirsel.ai.",
         nav_key: "",
-        shell_mode: "reading",
+        shell_mode: "stage",
         main_class: "not-found",
         ref_name: string.from(data.ref_name),
         trail: list.new(),
@@ -2853,63 +2855,161 @@ pub fn render_not_found(mut out: Bytes, data: model.SiteData) -> Result[(), html
             html.div(
                 mut m,
                 fn(mut a) {
-                    html.class(mut a, "col")
+                    html.class(mut a, "nf")
                 },
                 fn(mut c) {
-                    html.p_text(
-                        mut c,
-                        fn(mut a) {
-                            html.class(mut a, "kicker")
-                        },
-                        "404",
-                    )
+                    render_not_found_art(mut c)
                     html.h1_text(mut c, html.plain, "Page not found")
-                    html.p(
+                    html.p_text(
                         mut c,
                         fn(mut a) {
                             html.class(mut a, "lead")
                         },
-                        fn(mut p) {
-                            html.text(mut p, "Nothing lives at this address. Search the site with ")
-                            html.kbd_text(mut p, html.plain, "/")
-                            html.text(mut p, ", or start from one of these pages.")
-                        },
+                        "Nothing lives at this address.",
                     )
-                    html.ul(
+                    html.div(
                         mut c,
                         fn(mut a) {
-                            html.class(mut a, "nf-links")
+                            html.class(mut a, "nf-go")
                         },
-                        fn(mut ul) {
-                            for j in data.quick_jumps {
-                                if string.byte_len(j.href) > 0 {
-                                    html.li(
-                                        mut ul,
-                                        html.plain,
-                                        fn(mut li) {
-                                            html.a_text(
-                                                mut li,
-                                                fn(mut a) {
-                                                    blocks.set_href_safe(mut a, j.href)
-                                                },
-                                                j.title,
-                                            )
-                                            html.text(mut li, ": ")
-                                            html.text(mut li, j.excerpt)
-                                        },
-                                    )
-                                }
-                            }
-                            html.li(
-                                mut ul,
-                                html.plain,
-                                fn(mut li) {
-                                    html.a_text(
-                                        mut li,
+                        fn(mut go) {
+                            html.a_text(
+                                mut go,
+                                fn(mut a) {
+                                    html.class(mut a, "go-link")
+                                    blocks.set_href_safe(mut a, "/")
+                                },
+                                "Go home",
+                            )
+                            html.a_text(
+                                mut go,
+                                fn(mut a) {
+                                    html.class(mut a, "post-cta-sec")
+                                    blocks.set_href_safe(mut a, "/docs/")
+                                },
+                                "Read the docs",
+                            )
+                        },
+                    )
+                },
+            )
+        },
+    )
+}
+
+fn four_outline(mut p: html.svg.Path) {
+    html.svg.move_to(mut p, 88.0, 0.0)
+    html.svg.line_to(mut p, 140.0, 0.0)
+    html.svg.line_to(mut p, 140.0, 124.0)
+    html.svg.line_to(mut p, 152.0, 124.0)
+    html.svg.line_to(mut p, 152.0, 164.0)
+    html.svg.line_to(mut p, 140.0, 164.0)
+    html.svg.line_to(mut p, 140.0, 200.0)
+    html.svg.line_to(mut p, 96.0, 200.0)
+    html.svg.line_to(mut p, 96.0, 164.0)
+    html.svg.line_to(mut p, 0.0, 164.0)
+    html.svg.line_to(mut p, 0.0, 128.0)
+    html.svg.close(mut p)
+    html.svg.move_to(mut p, 96.0, 58.0)
+    html.svg.line_to(mut p, 96.0, 128.0)
+    html.svg.line_to(mut p, 48.0, 128.0)
+    html.svg.close(mut p)
+}
+
+fn four_glyph(mut h: html.Writer, x: f64) {
+    html.svg.path(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "nf-four")
+            html.svg.d(mut a, four_outline)
+            html.svg.transform(
+                mut a,
+                fn(mut t) {
+                    html.svg.translate(mut t, x, 40.0)
+                },
+            )
+        },
+        html.empty,
+    )
+}
+
+fn dust_mote(mut h: html.Writer, cls: String, x: f64, size: f64) {
+    html.svg.rect(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, cls)
+            html.svg.num(mut a, X, x)
+            html.svg.num(mut a, Y, 240.0 - size)
+            html.svg.num(mut a, Width, size)
+            html.svg.num(mut a, Height, size)
+        },
+        html.empty,
+    )
+}
+
+// The resting pose is placed on a parent group: the hop's CSS transforms on the inner groups
+// would replace a transform attribute on the same element.
+fn render_not_found_art(mut h: html.Writer) {
+    html.svg.svg(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "nf-art")
+            html.svg.view_box(mut a, -50.0, -230.0, 700.0, 480.0)
+            html.role(mut a, ROLE_IMG)
+            html.aria(mut a, ARIA_LABEL, "404")
+        },
+        fn(mut c) {
+            html.svg.line(
+                mut c,
+                fn(mut a) {
+                    html.class(mut a, "nf-ground")
+                    html.svg.num(mut a, X1, -50.0)
+                    html.svg.num(mut a, Y1, 241.0)
+                    html.svg.num(mut a, X2, 650.0)
+                    html.svg.num(mut a, Y2, 241.0)
+                },
+                html.empty,
+            )
+            four_glyph(mut c, 22.0)
+            four_glyph(mut c, 428.0)
+            html.svg.g(
+                mut c,
+                fn(mut a) {
+                    html.svg.transform(
+                        mut a,
+                        fn(mut t) {
+                            html.svg.translate(mut t, 172.0, -0.56)
+                        },
+                    )
+                },
+                fn(mut place) {
+                    html.svg.g(
+                        mut place,
+                        fn(mut a) {
+                            html.class(mut a, "nf-hop")
+                        },
+                        fn(mut hop) {
+                            html.svg.g(
+                                mut hop,
+                                fn(mut a) {
+                                    html.class(mut a, "nf-rise")
+                                },
+                                fn(mut rise) {
+                                    html.svg.g(
+                                        mut rise,
                                         fn(mut a) {
-                                            blocks.set_href_safe(mut a, "/")
+                                            html.class(mut a, "nf-body")
                                         },
-                                        "Home",
+                                        fn(mut body) {
+                                            html.svg.path(
+                                                mut body,
+                                                fn(mut a) {
+                                                    html.class(mut a, "nf-ram")
+                                                    html.svg.d(mut a, icons.ram_outline)
+                                                },
+                                                html.empty,
+                                            )
+                                        },
                                     )
                                 },
                             )
@@ -2917,6 +3017,10 @@ pub fn render_not_found(mut out: Bytes, data: model.SiteData) -> Result[(), html
                     )
                 },
             )
+            dust_mote(mut c, "nf-mote nf-m1", 274.0, 7.0)
+            dust_mote(mut c, "nf-mote nf-m2", 264.0, 5.0)
+            dust_mote(mut c, "nf-mote nf-m3", 320.0, 7.0)
+            dust_mote(mut c, "nf-mote nf-m4", 332.0, 5.0)
         },
     )
 }

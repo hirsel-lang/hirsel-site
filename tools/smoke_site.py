@@ -114,7 +114,11 @@ def smoke(base):
         assert headers.get("Cache-Control") == "no-store"
         assert headers.get_content_type() == "text/html"
         assert b"<title>Page not found | Hirsel</title>" in page
-        assert b'href="/docs/language/"' in page
+        content = page[page.index(b"<main"):page.index(b"</main>")]
+        assert b'class="nf-art"' in content and b'aria-label="404"' in content, f"{path}: no ram 404 art"
+        links = re.findall(rb'<a [^>]*href="([^"]*)"', content)
+        assert links == [b"/", b"/docs/"], f"{path}: 404 offers {links}, not just home and the docs"
+        assert b"read-end" not in page, f"{path}: 404 still renders the pager and footer"
     print("Explicit and missing docs paths serve the styled no-store 404")
 
     for path in ("/", "/blog/", "/docs/install/", "/gallery/"):
