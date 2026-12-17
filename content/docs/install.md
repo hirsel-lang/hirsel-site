@@ -1,6 +1,6 @@
 # Install
 
-One toolchain bundles Cranelift, LLVM, the standard library, the simulation runtime, the profiler and a link kit, alongside `store@1` and `runner@1`.
+One toolchain bundles Cranelift, LLVM, `hirsel-worker` (on `main`/v0.6+ builds), the standard library, the simulation runtime, the profiler and a link kit, alongside `store@1`, `runner@1`, and `platform@1`.
 
 ## Start locally
 
@@ -22,7 +22,7 @@ hirsel build --release --set build.root_limit=67108864 -o hello
 
 ## Your first Place
 
-Requires `{{release_tag}}` or later{{place_routes}}. Run `hirsel new app --place` to scaffold a Place with a durable notes table, a live browser view, a local sign-in issuer and tests. `hirsel dev` generates the browser SDK on start:
+Requires `v0.4.4-pre` or later{{place_routes}}. Run `hirsel new app --place` to scaffold a Place with a durable notes table, a live browser view, a local sign-in issuer and tests. `hirsel dev` generates the browser SDK on start:
 
 ```sh
 hirsel new app --place

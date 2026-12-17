@@ -79,8 +79,8 @@ ARCHIVE_PLATFORMS = {
 # What a host needs before any route installs on it (the release's own platform floor).
 REQUIRES = {
     "aarch64-apple-darwin": "Needs macOS 26 or later. The macOS binaries carry ad-hoc signatures.",
-    "aarch64-unknown-linux-gnu": "Needs glibc 2.28 or later.",
-    "x86_64-unknown-linux-gnu": "Needs glibc 2.28 or later.",
+    "aarch64-unknown-linux-gnu": "Needs glibc 2.28 or later (musl is unsupported; uses standard system runtime libraries).",
+    "x86_64-unknown-linux-gnu": "Needs x86-64-v2 CPU and glibc 2.28 or later (musl is unsupported; uses standard system runtime libraries).",
 }
 WSL_PREREQ = "wsl --install -d Ubuntu"
 VERSION_CHECK = "hirsel --version"
@@ -659,7 +659,7 @@ def gaps(pre: Channel, canary: Channel, q: Qualified) -> list[dict]:
     out = []
     if "aarch64-apple-darwin" not in q.archives:
         fallback = (f"macOS installs {pre.tag} from the signed channel." if pre.host("aarch64-apple-darwin")
-                    else "No verified pre-release is available for macOS.")
+                    else "No verified macOS build exists for this tag; Apple Silicon users can use the legacy v0.4.2-pre standalone workflow.")
         out.append({"build": "Pre-release", "target": f"macOS · GitHub {q.tag}",
                     "reason": f"The {q.tag} macOS build is pending qualification. {fallback}"})
     if pre.record is not None and pre.host("aarch64-unknown-linux-gnu") is None:

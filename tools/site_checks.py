@@ -687,26 +687,6 @@ CHAPTERS = {
             1,
         ),
     ],
-    'regex': [
-        Q(
-            'Pattern `a|ab` searches the text `ab`. Which match is returned?',
-            [
-                ('`ab`: the longest match wins.', 'That is POSIX leftmost-longest, which this engine does not use.'),
-                ('`a`.', 'Matching is leftmost-first, and alternatives are preferred in order.'),
-                ('Both, as two matches.', 'A search returns one match.'),
-            ],
-            1,
-        ),
-        Q(
-            'The same search runs under one step bound with a warm cache, then a cold one. Must both finish?',
-            [
-                ('Yes: steps depend only on pattern and text.', "They also depend on the cache's contents."),
-                ('No.', 'A warm cache saves the steps of building states, so one bound can pass one and stop the other.'),
-                ('Yes: cache work is not counted.', 'Std code takes steps like any other code.'),
-            ],
-            1,
-        ),
-    ],
     'registry': [
         Q(
             'What does a client need in order to verify a release?',
@@ -968,6 +948,12 @@ def laws(trails: dict[str, list[str]] | None = None) -> list[str]:
     for slug in DOCS:
         if slug not in guide_slugs:
             errs.append(f"DOCS: no docs guide has the slug {slug!r} (tools/site_routes.py GUIDES)")
+    spec_dir = site_routes.hirsel_root() / "docs" / "spec"
+    if spec_dir.is_dir():
+        chapter_slugs = {p.stem for p in spec_dir.glob("*.md") if p.name != "index.md"}
+        for slug in CHAPTERS:
+            if slug not in chapter_slugs:
+                errs.append(f"CHAPTERS: no spec chapter has the slug {slug!r} (docs/spec/*.md)")
     for where, qs in docs_pages.items():
         if not 1 <= len(qs) <= 4:
             errs.append(f"{where}: {len(qs)} questions, want 1-4")

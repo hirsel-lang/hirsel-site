@@ -80,12 +80,15 @@ GUIDES: tuple[Route, ...] = (
     Route("/docs/packages/", "docs/packages.md", "/docs/packages.md", "Build", 16, True, "guide", "Packages"),
     Route("/docs/foreign/", "docs/foreign.md", "/docs/foreign.md", "Build", 17, True, "guide", "Foreign code"),
     Route("/docs/examples/", "docs/examples.md", "/docs/examples.md", "Build", 18, True, "guide", "Examples"),
+    Route("/docs/porting-from-rust/", "docs/PORTING-FROM-RUST.md", "/docs/porting-from-rust.md", "Build", 19, False, "guide", "Porting from Rust"),
     Route("/docs/building/", "docs/building.md", "/docs/building.md", "Tools", 20, True, "guide", "Building and running"),
     Route("/docs/testing-and-simulation/", "docs/testing-and-simulation.md", "/docs/testing-and-simulation.md", "Tools", 21, True, "guide", "Testing and simulation"),
     Route("/docs/recording/", "docs/recording.md", "/docs/recording.md", "Tools", 22, True, "guide", "Recording and replay"),
     Route("/docs/profiler/", "content/docs/profiler.md", "/docs/profiler.md", "Tools", 23, True, "guide", "Profiler", "site"),
     Route("/docs/verification/", "content/docs/verification.md", "/docs/verification.md", "Tools", 24, True, "guide", "Verification", "site"),
     Route("/docs/benchmarks/", "content/docs/benchmarks.md", "/docs/benchmarks.md", "Tools", 25, True, "guide", "Benchmarks", "site"),
+    Route("/docs/remote-build-runner/", "docs/remote-build-runner.md", "/docs/remote-build-runner.md", "Tools", 26, False, "guide", "Remote build runner"),
+    Route("/docs/store-recovery/", "docs/ops/store-recovery-runbook.md", "/docs/store-recovery.md", "Tools", 27, False, "guide", "Store recovery"),
     Route("/docs/std/", STD_INDEX, "/api-index.md", "Reference", 30, True, "std", "Standard library"),
     Route("/docs/std/capabilities/", "core/std/CAPABILITIES.md", "/docs/std/capabilities.md", "Reference", 31, True, "guide", "Capability map"),
     Route("/docs/spec/", SPEC_INDEX, "/docs/spec.md", "Reference", 40, True, "spec", "Specification"),
@@ -346,7 +349,13 @@ def manifest(ref: str) -> Manifest:
 # ---- One link resolver ------------------------------------------------------------------------
 
 def github_url(ref: str, path: str, frag: str = "") -> str:
-    kind = "tree" if path.endswith("/") or "." not in posixpath.basename(path) else "blob"
+    is_dir = path.endswith("/")
+    if not is_dir and "." not in posixpath.basename(path):
+        try:
+            is_dir = (hirsel_root() / path).is_dir()
+        except Exception:
+            is_dir = False
+    kind = "tree" if is_dir else "blob"
     return f"{GITHUB_REPO}/{kind}/{ref}/{path}{frag}"
 
 

@@ -96,9 +96,13 @@ def alt_file(alt: str) -> str:
 
 def llms_header(man: Manifest) -> str:
     guide_paths = {
-        "/why/", "/docs/install/", "/docs/quickstart/", "/docs/with-agents/", "/docs/language/", "/docs/cookbook/",
-        "/docs/places/", "/docs/place-store/", "/docs/fleet-and-scaling/", "/docs/deploy/",
-        "/docs/testing-and-simulation/", "/docs/packages/", "/docs/foreign/", "/docs/std/", "/docs/spec/",
+        "/why/", "/docs/status/", "/docs/install/", "/docs/quickstart/", "/docs/with-agents/",
+        "/docs/editors/", "/docs/faq/", "/docs/language/", "/docs/cookbook/", "/docs/places/",
+        "/docs/place-store/", "/docs/fleet-and-scaling/", "/docs/deploy/", "/docs/packages/",
+        "/docs/foreign/", "/docs/examples/", "/docs/porting-from-rust/", "/docs/building/",
+        "/docs/testing-and-simulation/", "/docs/recording/", "/docs/profiler/",
+        "/docs/verification/", "/docs/benchmarks/", "/docs/remote-build-runner/",
+        "/docs/store-recovery/", "/docs/std/", "/docs/spec/",
     }
     guides = "\n".join(f"- [{r.label}]({ORIGIN}{r.alt})" for r in man.routes if r.route in guide_paths)
     return f"""# Hirsel

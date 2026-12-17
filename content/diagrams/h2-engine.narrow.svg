@@ -13,7 +13,7 @@
 <path d="M200 272V180" marker-end="url(#h2-engine-narrow-arrow)"/>
 </g>
 <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="currentColor">
-<text class="mute" x="22" y="30">conn: reaches Net · Clock · Tasks</text>
+<text class="mute" x="22" y="30">conn: reaches Net · Clock · Tasks · Secret</text>
 <text x="34" y="66" font-weight="700">reader task</text>
 <text class="mute" x="34" y="84">owns ReadHalf</text>
 <text x="190" y="66" font-weight="700">writer task</text>

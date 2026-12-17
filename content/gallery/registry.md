@@ -10,8 +10,8 @@ post    = "package-registry"
 [visual]
 kind    = "screenshot"
 src     = "img/registry/math-package-page.webp"
-alt     = "The pkg.hirsel.ai page for hirsel.ai/math@1: the package name, its summary, version 1.0.0 published 29 Nov 2026, section tabs, a search box and the first install step, Trust this preview registry (once)."
-caption = "A package page. Installing starts by trusting the preview registry's pinned route once."
+alt     = "The pkg.hirsel.ai page for hirsel.ai/math@1: the package name, its summary, version 1.0.0 published 29 Nov 2026, section tabs, a search box and the earlier manual trust step from Nov 2026."
+caption = "A package page (captured 2026-11-29). Current toolchains ship a built-in pinned route to pkg.hirsel.ai, so no manual trust step is needed."
 source  = "pkg.hirsel.ai/p/hirsel.ai/math@1, captured 2026-11-29"
 
 [[proof]]

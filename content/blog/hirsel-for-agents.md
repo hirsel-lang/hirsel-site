@@ -104,8 +104,8 @@ Because `wedge.brain.tick` takes no capability parameter, it cannot touch socket
 
 On `main`, the runtime extends that model to untrusted Hirsel *source code* compiled on the fly (`core/core/compiler.hirsel`, `std.guest`):
 
-- `compiler.evaluate(closure, guest, abi, input, step_limit, byte_limit)` checks guest source against a host-pinned package closure inside a compiler worker, enforces a closed call graph, and runs the entry under the caller's step and byte caps. It returns either the typed result or a structured diagnostic `Report`, with no stored native module and deterministic step counts across hosts.
-- `compiler.compile_module(closure, guest, abi)` compiles verified guest source into a cached native `Code[F]` handle when the host wants repeated native-speed calls.
+- `compiler.evaluate(closure, guest, abi, input, step_limit, byte_limit)` checks guest source against a host-pinned package closure inside a compiler worker, enforces a closed call graph, and runs the entry under the caller's step and byte caps. It takes and returns encoded bytes as `Result[Bytes, EvaluateError]` (use `std.guest.evaluate` for a typed result), with no stored native module and deterministic step counts across hosts.
+- `compiler.compile_module(closure, guest, abi)` compiles verified guest source into a `compiler.ExportRef[F]` handle; pass it through `compiler.admit_module` and `code.load` to obtain a cached native `Code[F]` handle when the host wants repeated native-speed calls.
 
 ::: ffi
 In-process bounds enforce capability confinement, logical memory caps, and step limits for single-owner workloads and plugins. They do not protect against hardware timing side channels across mutually distrusting tenants: two customers' code, or untrusted code that must never share an address space with host `Secret` keys, still belongs in separate OS processes.

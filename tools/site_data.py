@@ -1238,9 +1238,9 @@ def build_home_stats(runs: dict) -> list[dict]:
     return [
         {"value": m[2], "label": f"median op time vs matched safe Rust across {m[1]} Structures benchmarks on Zen 5",
          "href": "/docs/benchmarks/"},
-        {"value": "5.39×", "label": "less added RSS per subscribed session than Rust/Tokio, in one matched run on 2026-11-25",
+        {"value": "5.39×", "label": "less added RSS per subscribed session than Rust/Tokio (historical 2026-11-25 snapshot)",
          "href": "/gallery/checkboxes/#bench-title"},
-        {"value": f"{caught}/{seeded}", "label": f"seeded protocol bugs caught by {modules} TLA+ models · ownership soundness proved in Lean 4",
+        {"value": f"{caught}/{seeded}", "label": f"seeded protocol bugs caught across {modules} TLA+ modules · ownership soundness proved in Lean 4",
          "href": "/docs/verification/"},
         {"value": seconds(runs["cli_check"]["seconds"]),
          "label": f"incremental type, ownership and capability check ({seconds(runs['place_test_run']['seconds'])} power-cut test)",
@@ -2224,7 +2224,7 @@ def build_docs(man: site_routes.Manifest, ref: str, install_sh: str, matrix: dic
         "**For coding agents.** Start from [`llms.txt`](/llms.txt), or read the primer and working reference in "
         "[`llms-full.txt`](/llms-full.txt). The language, the cookbook and the std index are plain Markdown at "
         "[`/primer.md`](/primer.md), [`/cookbook.md`](/cookbook.md) and [`/api-index.md`](/api-index.md), and "
-        "every docs page links its own Markdown under its title. On v0.5.1-pre, read the installed primer with `hirsel docs show guide/primer`."
+        "every docs page links its own Markdown under its title. On current releases, read the installed primer with `hirsel docs show guide/primer`."
     )
     hub_blocks.append(empty_block("callout", text="callout note", blocks=[empty_block("para", inlines=parse_inlines(agents_md, ref))]))
     pages["/docs/"] = page(
@@ -2292,7 +2292,7 @@ QUICK_JUMPS = (
 
 FLAG_CODE = 1
 FLAG_TOP = 2
-SEARCH_BUDGET_RAW = 640 * 1000
+SEARCH_BUDGET_RAW = 700 * 1000
 # Compressed budget, measured with gzip -9: never smaller than brotli for this JSON, so a
 # conservative bound for what the CDN serves.
 SEARCH_BUDGET_COMPRESSED = 200 * 1000

@@ -1402,7 +1402,7 @@ fn render_im_cell(mut h: html.Writer, m: model.InstallMatrix, cell: model.Instal
                         if cell.build == "canary" {
                             string.push(mut badge, " · latest main")
                         } else if cell.tag == "v0.4.2-pre" {
-                            string.push(mut badge, " · CLI only")
+                            string.push(mut badge, " · standalone workflow")
                         } else {
                             string.push(mut badge, " · CLI + Places")
                         }

@@ -664,6 +664,11 @@ fn law_home_json_ld_version() -> Result[(), ()] {
     let mut home_buf: Bytes = list.new()
     result.unwrap(pages.render_home(mut home_buf, data))
     let home = result.unwrap(string.from_utf8(take home_buf))
+    if !string.contains(home, "href=\"#content\"")
+        || !string.contains(home, "id=\"content\"")
+        || !string.contains(home, "tabindex=\"-1\"") {
+        fail("home page skip link #content has no focusable target")
+    }
     let open_tag = "<script type=\"application/ld+json\">"
     let Some(start) = string.find(home, 0, open_tag) else {
         fail("home missing application/ld+json script")

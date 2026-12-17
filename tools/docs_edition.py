@@ -57,10 +57,14 @@ UA = {"User-Agent": "Hirsel-Site-Deploy/1"}
 PAGE_CACHE = "public, max-age=0, must-revalidate"
 FLY_ORIGIN = "https://hirsel-site.fly.dev"
 
-# Site-authored guides stay live: an edition links to them, never copies them.
-LIVE_GUIDES = {r.route for r in GUIDES if r.origin == "site" and r.source} | {
-    r.alt for r in GUIDES if r.origin == "site" and r.alt
-}
+# Site-authored guides and non-/docs/ pages (such as /why/ and its /docs/why.md alternate) stay
+# live: an edition links to them, never copies them.
+LIVE_GUIDES = (
+    {r.route for r in GUIDES if r.origin == "site" and r.source}
+    | {r.alt for r in GUIDES if r.origin == "site" and r.alt}
+    | {r.route for r in GUIDES if not r.route.startswith("/docs/")}
+    | {r.alt for r in GUIDES if not r.route.startswith("/docs/") and r.alt}
+)
 
 ATTR_RE = re.compile(r'((?:href|src|data-index)=")(/[^"#?]*)(\?[^"#]*)?(#[^"]*)?(")')
 ABS_RE = re.compile(r"(https://hirsel\.ai)(/[^\s\"'<>()\[\]#?&`]*)(#[^\s\"'<>()\[\]&`]*)?")

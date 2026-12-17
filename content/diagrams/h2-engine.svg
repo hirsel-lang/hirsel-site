@@ -21,7 +21,7 @@
 <text class="mute" x="548" y="64">owns WriteHalf</text>
 <text class="mute" x="190" y="42">chunks</text>
 <text class="mute" x="454" y="42">out</text>
-<text class="mute" x="24" y="108">conn: reaches Net · Clock · Tasks</text>
+<text class="mute" x="24" y="108">conn: reaches Net · Clock · Tasks · Secret</text>
 <text x="322" y="142" text-anchor="end">receive(bytes)</text>
 <text x="398" y="142">Event + out bytes</text>
 <text class="on-accent" x="256" y="188" font-weight="700">engine</text>

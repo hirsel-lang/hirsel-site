@@ -72,12 +72,12 @@ fn write_home_json_ld(mut h: html.Writer, latest_tag: String) {
     std.json.push_quoted(mut json, language_description)
     string.push(
         mut json,
-        ",\"sameAs\":[\"https://github.com/hirsel-lang/hirsel\",\"https://x.com/hirselai\"]},{\"@type\":\"SoftwareApplication\",\"@id\":\"https://hirsel.ai/#toolchain\",\"name\":\"Hirsel\",\"applicationCategory\":\"DeveloperApplication\",\"operatingSystem\":\"Linux (x86_64, glibc 2.28+), macOS 26+ (Apple Silicon)\",\"softwareVersion\":",
+        ",\"sameAs\":[\"https://github.com/hirsel-lang/hirsel\",\"https://x.com/hirselai\"]},{\"@type\":\"SoftwareApplication\",\"@id\":\"https://hirsel.ai/#toolchain\",\"name\":\"Hirsel\",\"applicationCategory\":\"DeveloperApplication\",\"operatingSystem\":\"Linux (x86_64 and ARM64, glibc 2.28+), macOS 26+ (Apple Silicon standalone)\",\"softwareVersion\":",
     )
     std.json.push_quoted(mut json, ver)
     string.push(
         mut json,
-        ",\"url\":\"https://hirsel.ai/\",\"downloadUrl\":\"https://hirsel.ai/install.sh\",\"codeRepository\":\"https://github.com/hirsel-lang/hirsel\",\"license\":\"https://github.com/hirsel-lang/hirsel/blob/main/LICENSE\",\"description\":\"One toolchain bundles Cranelift, LLVM, the standard library, the simulation runtime, the profiler, and a link kit alongside store@1 and runner@1.\",\"offers\":{\"@type\":\"Offer\",\"price\":\"0\",\"priceCurrency\":\"USD\"}}]}",
+        ",\"url\":\"https://hirsel.ai/\",\"downloadUrl\":\"https://hirsel.ai/docs/install/\",\"codeRepository\":\"https://github.com/hirsel-lang/hirsel\",\"license\":\"https://github.com/hirsel-lang/hirsel/blob/main/LICENSE\",\"description\":\"One toolchain bundles Cranelift, LLVM, the standard library, the simulation runtime, the profiler, and a link kit alongside store@1, runner@1, and platform@1.\",\"offers\":{\"@type\":\"Offer\",\"price\":\"0\",\"priceCurrency\":\"USD\"}}]}",
     )
     html.script_json_ld(mut h, json)
 }
@@ -259,6 +259,8 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                         mut ln,
                                         fn(mut a) {
                                             html.class(mut a, "wmfont")
+                                            blocks.set_id_safe(mut a, "content")
+                                            html.tabindex(mut a, -1)
                                         },
                                         "hirsel",
                                     )
@@ -1831,7 +1833,7 @@ fn render_home_agents(mut h: html.Writer) {
                     agent_row(
                         mut ul,
                         "pkg.hirsel.ai/mcp",
-                        "The registry as an MCP server for Claude Code, Codex or Cursor: package cards, exports and authority ceilings.",
+                        "The unwitnessed preview registry as an MCP server for Claude Code, Codex or Cursor: package cards, exports and authority ceilings.",
                     )
                     agent_row(
                         mut ul,
@@ -1880,7 +1882,7 @@ fn render_home_proofs(mut h: html.Writer) {
                         fn(mut a) {
                             html.class(mut a, "home-proofs-sub")
                         },
-                        "Two full Places compiled to WebAssembly in your browser, a robot arena that proves one runaway bot cannot spoil another, and one live board shared by every browser that opens it.",
+                        "Two interactive Wasm Place simulations running production kernels in your browser, a robot arena that proves one runaway bot cannot spoil another, and one live board shared by every browser that opens it.",
                     )
                 },
             )
@@ -2081,7 +2083,7 @@ fn render_home_about(mut h: html.Writer, stats: List[model.HomeStat]) {
                         fn(mut p) {
                             html.text(
                                 mut p,
-                                "Move Places across hosts and roll out new builds with Fleet on hardware you control. Generate typed TypeScript and Swift SDKs directly from Place schemas, and pull signed libraries from ",
+                                "Move Places across hosts and roll out new builds with Fleet (preview) on hardware you control. Generate typed TypeScript, Swift, Rust, and Hirsel SDKs directly from Place schemas, and pull signed libraries from the unwitnessed preview registry at ",
                             )
                             html.a_text(
                                 mut p,
@@ -2101,7 +2103,7 @@ fn render_home_about(mut h: html.Writer, stats: List[model.HomeStat]) {
                         fn(mut p) {
                             html.text(
                                 mut p,
-                                "Complete function signatures let a reader verify ownership and authority without chasing transitive call graphs. On v0.5.1-pre, run ",
+                                "Complete function signatures let a reader verify ownership and authority without chasing transitive call graphs. On current releases, run ",
                             )
                             html.code_text(mut p, html.plain, "hirsel docs show guide/primer")
                             html.text(
@@ -2611,7 +2613,7 @@ fn fit_cases() -> List[FitCase] {
             label: "High-density multi-tenant Places",
             verdict: "Fit, on hosts you run",
             fits: true,
-            body: "Several Places can share one process, and Fleet moves them between hosts when load shifts. You operate the Linux hosts with systemd and cgroup v2 yourself; there is no managed service yet.",
+            body: "Several Places can share one process, and multi-host Fleet (preview) moves them between hosts when load shifts. You operate the Linux hosts with systemd and cgroup v2 yourself; there is no managed service yet.",
             link: "Fleet and scaling",
             href: "/docs/fleet-and-scaling/",
         ),
@@ -4414,7 +4416,7 @@ pub fn render_releases_page(
                                                 fn(mut a) {
                                                     blocks.set_href_safe(
                                                         mut a,
-                                                        "https://github.com/hirsel-lang/hirsel/blob/main/docs/spec/release-statements.md",
+                                                        "/docs/spec/release-statements/",
                                                     )
                                                 },
                                                 "Signed release statements",

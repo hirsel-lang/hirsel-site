@@ -27,7 +27,7 @@ source = "[main.hirsel at e3b3f1b](https://github.com/hirsel-lang/checkboxes/blo
 [[proof]]
 value  = "39,616 B"
 label  = "added RSS per subscribed session; Rust/Tokio 213,632 B"
-source = "[matched run, 2026-11-25](/gallery/checkboxes/#bench-title)"
+source = "[historical matched run, 2026-11-25 (stale)](/gallery/checkboxes/#bench-title)"
 
 [[proof]]
 value  = "1 GB"

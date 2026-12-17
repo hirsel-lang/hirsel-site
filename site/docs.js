@@ -217,8 +217,8 @@
           (ok ? "installs " + cur.getAttribute("data-tag") : "not available");
       }
     };
-    /* Start on the visitor's own OS: the server defaults to Linux tarball (v0.4.4-pre with Places),
-       while macOS visitors switch to the 1-line shell installer. Phones and tablets keep the default. */
+    /* Start on the visitor's own OS: the server defaults to the Linux pre-release tarball,
+       while macOS visitors switch to the shell installer (when available). Phones and tablets keep the default. */
     var nav = window.navigator;
     var plat = (nav.userAgentData && nav.userAgentData.platform) || nav.platform || "";
     var own = /^mac/i.test(plat) && !(nav.maxTouchPoints > 1) ? "macos" : /^win/i.test(plat) ? "wsl" : "";

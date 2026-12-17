@@ -159,7 +159,7 @@
         <h3>Why one Place per merchant</h3>
         <ul class="seams">
           <li><b>The invariants are per merchant.</b> A merchant's balances only need to serialize against that merchant's own postings, which is why ledgers are commonly partitioned by merchant or account. No global lock is needed, even for a split: section 03 shows how holds carry money between merchants.</li>
-          <li><b>A Place is cheap enough to give each merchant one.</b> On the usual stack a shard costs a partition, a lease and a cache namespace. A Place carries its own Store, and the packing target for an idle Place is at most 512 B resident.</li>
+          <li><b>A Place is cheap enough to give each merchant one.</b> On the usual stack a shard costs a partition, a lease and a cache namespace. A Place carries its own Store, and 64 idle packed Places measured ~777 KiB PSS (~651 KiB private dirty) per Place in the <code>3f5e5e9c</code> density baseline.</li>
           <li><b>One transaction covers every seam above.</b> Inside the Place, <code>transfer</code> reads the receipt, applies the double-entry update, appends to the journal and writes the statement row in one Store transaction. Runner registers it with <code>transact_recovered</code> and serves the statement as a live <code>query</code>.</li>
           <li><b>One core, two targets.</b> 945 lines of Place code sit on 919 lines of pure core. The same core compiles to the Linux executables and to the Wasm module on this page.</li>
         </ul>

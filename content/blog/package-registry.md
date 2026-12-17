@@ -35,7 +35,7 @@ href  = "/docs/spec/packages/"
 +++
 ## What it is today
 
-`pkg.hirsel.ai` runs as an unwitnessed preview: one operator signs its log, no independent witness countersigns it, and the whole index can be wiped.[^banner] Using it takes one explicit step: you trust its pinned route once in `~/.config/hirsel/config.hcfg` (each package page prints the exact lines), then run `hirsel add <scope>/<pkg>@1` and `hirsel audit` to inspect what the library reaches.
+`pkg.hirsel.ai` runs as an unwitnessed preview: one operator signs its log, no independent witness countersigns it, and the whole index can be wiped.[^banner] At launch on 2026-11-29, using it required trusting its pinned route once in `~/.config/hirsel/config.hcfg`; current toolchains now ship that Global `Preview` route built in, so you can run `hirsel add <scope>/<pkg>@1` directly and `hirsel audit` to inspect what the library reaches.
 
 [^banner]: Banner on pkg.hirsel.ai, read 2026-11-29: "single-operator signed-log wipeable preview (quorum 0), unwitnessed". Setup steps come from the [hirsel-lang/hirsel README](https://github.com/hirsel-lang/hirsel#readme).
 

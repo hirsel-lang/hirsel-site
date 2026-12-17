@@ -3,9 +3,9 @@
 The website of the [Hirsel](https://github.com/hirsel-lang/hirsel) programming language, and
 the Hirsel program that serves it. It runs on [Fly.io](https://fly.io).
 
-See the [install guide](https://hirsel.ai/docs/install/) for the Linux x86_64 and ARM64
-GitHub archives. The hosted installer can pin `v0.4.2-pre` on Linux x86_64 and macOS 26+
-on Apple Silicon.
+See the [install guide](https://hirsel.ai/docs/install/) for current Linux x86_64 and ARM64
+prereleases. The legacy hosted bootstrap script is pinned to `v0.4.2-pre` on Linux x86_64 and
+macOS 26+ on Apple Silicon (standalone workflow).
 
 ```sh
 curl -fsSL https://hirsel.ai/install.sh | env HIRSEL_VERSION=v0.4.2-pre sh
@@ -136,5 +136,5 @@ Its authority is declared in `hirsel.hcfg`:
 
 - `Net=Listen 0.0.0.0/0`, `Net=Connect 127.0.0.1/32`
 - the `_site` directory
-- `Env` for `PORT` (default `8080`), `BUCKET_NAME` and `AWS_ENDPOINT_URL_S3`
+- `Env` for `PORT` (default `8080`), `BUCKET_NAME`, `AWS_ENDPOINT_URL_S3`, and `RELEASE_CATALOG_PORT`
 - `Clock`, `Tasks`, `Process` (for SIGTERM) and `Stderr`

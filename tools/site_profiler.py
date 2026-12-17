@@ -1,7 +1,8 @@
 """The profiler viewer at /profiler/: the toolchain's own `hirsel prof` viewer page, byte for byte.
 
 The page is crates/hirsel-prof/src/viewer.html from the --hirsel-repo checkout at the docs ref,
-unsubstituted, so it opens blank and reads a timeline only from a file the visitor picks. Its
+unsubstituted, so it opens blank and reads a timeline from a visitor-picked file (or its built-in
+synthetic `#example` sample). Its
 own meta policy allows its inline script and style by hash and nothing else; the response sends
 that policy plus `frame-ancestors 'none'` in place of the site's, with `no-transform` so the
 edge serves the bytes unchanged.
