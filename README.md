@@ -61,8 +61,9 @@ copy of the catalog tree) and `--now SECONDS` (the clock used for pointer validi
 
 ## Deployment
 
-`deploy.yml` runs on every push to `main`, on pull requests, on a schedule (for docs changes) and on
-manual dispatch. It restores the compressed toolchain archive from the Actions cache, keyed by runner
+`deploy.yml` skips pushes to `main` that only change the evaluator under `play/`. The site embeds
+`play/curriculum.json`, so curriculum changes deploy both apps. The site also builds on pull
+requests, scheduled docs updates and manual dispatch. It restores the compressed toolchain archive from the Actions cache, keyed by runner
 platform and the exact pin, and checks it against the release's `SHA256SUMS` and the pinned digest on
 every run. It resolves `main` to one docs commit, fetches only that commit and builds from it. The
 job runs the laws, the Python tests, `site_checks.py`, the gallery workers, the boot smoke and

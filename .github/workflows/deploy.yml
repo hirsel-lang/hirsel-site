@@ -2,6 +2,11 @@ name: Deploy
 on:
   push:
     branches: [main]
+    # The site embeds the curriculum. Changes to the evaluator alone belong to Tour.
+    paths:
+      - '**'
+      - '!play/**'
+      - 'play/curriculum.json'
   pull_request:
   workflow_dispatch:
   schedule:
