@@ -83,6 +83,22 @@ fn declarations() {
 }
 
 @test
+fn secret_declarations() {
+    expect(
+        "pkg secret fn sign(key: Secret[Bytes], text: Bytes) -> Signature",
+        "{k:pkg} {k:secret} {k:fn} {d:sign}{o:(}key{o::} {t:Secret}{o:[}{t:Bytes}{o:]}{o:,} text{o::} {t:Bytes}{o:)} {o:->} {t:Signature}",
+    )
+    expect(
+        "pub secret // account\nfn rotate(mut slot: Secret[Session])",
+        "{k:pub} {k:secret} {c:// account}\n{k:fn} {d:rotate}{o:(}{k:mut} slot{o::} {t:Secret}{o:[}{t:Session}{o:]}{o:)}",
+    )
+    expect(
+        "fn secret(secret: Secret[Bytes]) { secret.share(value.secret) }",
+        "{k:fn} {d:secret}{o:(}secret{o::} {t:Secret}{o:[}{t:Bytes}{o:]}{o:)} {o:{} secret{o:.}share{o:(}value{o:.}secret{o:)} {o:}}",
+    )
+}
+
+@test
 fn contextual_names() {
     expect(
         "let limit = job.type(steps: clone(x)); while i < limit limit 4 {}",

@@ -82,12 +82,15 @@ fn attribute_end(source: String, tokens: List[Token], i: u64) -> u64 {
 }
 
 fn contextual(word: String, prev: String, next: String, after: String, ctx: Context) -> bool {
+    if word == "secret" {
+        return ctx.group == Root && next == "fn"
+    }
     if word == "cold" {
         return next == "fn"
     }
     if word == "pkg" {
         return list.contains(
-            ["fn", "cold", "type", "opaque", "resource", "scoped", "const", "bound"],
+            ["fn", "cold", "secret", "type", "opaque", "resource", "scoped", "const", "bound"],
             next,
         )
     }
