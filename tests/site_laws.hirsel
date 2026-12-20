@@ -622,12 +622,16 @@ fn law_home_tiles_and_gallery_journal() -> Result[(), ()] {
     let mut at = 0u64
     for part in [
         "<main id=\"content\" tabindex=\"-1\"",
+        "id=\"land\"",
+        "Good fences make fast systems.",
+        "Software rarely fails inside the boxes. It fails in the seams between them. Hirsel puts explicit capabilities, hard resource budgets, an ACID store, and deterministic crash testing into one GC-free compiled language.",
+        "id=\"walkIn\"",
         "href=\"#tiles\"",
+        "How Hirsel works",
         "href=\"/docs/quickstart/\"",
         "id=\"animal\"",
         "id=\"track\"",
         "id=\"stride\"",
-        "id=\"walkIn\"",
         "id=\"pTitle\" tabindex=\"-1\"",
         "id=\"bPrev\"",
         "id=\"bNow\"",

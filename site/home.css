@@ -367,15 +367,12 @@ header .menu:active{background:rgb(var(--ink-rgb) / .06)}
   @starting-style{.lean[open]{transform:none}}
 }
 
-/* Atlas cover. The drawing is stationary until a reader asks for a crossing. */
-:root{--cover:clamp(670px,100svh,1240px);--foot:clamp(62px,8svh,98px);--topsize:clamp(72px,9svh,94px);
+/* Atlas cover. The landscape meets the feature gallery at its lower edge. */
+:root{--cover:clamp(610px,88svh,1140px);--topsize:clamp(72px,9svh,94px);
  --gutter:clamp(2rem,5vw,5rem);--space:clamp(3.5rem,5.6vw,6rem)}
-.land{position:absolute}
 .land .actions{align-items:center;flex-wrap:wrap}
 .land .actions>*{display:inline-flex;align-items:center;text-decoration:none;transition:background-color var(--t-state) var(--ease),color var(--t-state) var(--ease)}
 .land .chip{display:grid;place-items:center}
-.cue{text-decoration:none}
-.cue svg{width:16px;height:16px}
 #track{fill:none;stroke:var(--vermilion);stroke-width:2.1;stroke-dasharray:4 5}
 #range>circle,#leader{fill:var(--vermilion)}
 #flock{fill:currentColor}
@@ -387,13 +384,17 @@ header .menu:active{background:rgb(var(--ink-rgb) / .06)}
 #stage .stack-box[aria-pressed=true] .sl{color:var(--pine)}
 :root:not(.walk-mode) header.top.home-top{gap:clamp(32px,3.2vw,60px);height:var(--topsize)}
 :root:not(.walk-mode) .home-top::after{content:'';position:absolute;inset:auto var(--edge) 0;height:1px;background:var(--rule)}
-:root:not(.walk-mode) .home-top .brand .lettering,:root:not(.walk-mode) #heroStage>canvas,:root:not(.walk-mode) #grain,.walk-mode #plate,.walk-mode #walkIn{display:none}
-:root:not(.walk-mode) #heroStage{height:var(--cover);background:var(--cream)}
+:root:not(.walk-mode) .home-top .brand .lettering,:root:not(.walk-mode) #heroStage>canvas,:root:not(.walk-mode) #grain,.walk-mode #plate{display:none}
+:root:not(.walk-mode) #heroStage{
+ position:relative;height:auto;min-height:var(--cover);background:var(--cream);
+ display:grid;align-items:center;padding-block:calc(var(--topsize) + 32px) calc(var(--topsize) + 32px + var(--cover)*.12)
+}
 :root:not(.walk-mode) #heroStage::after{content:'';position:absolute;inset:0;pointer-events:none;background:url(/grain.png?v=3786180b753f);mix-blend-mode:multiply;opacity:.018;z-index:2}
 :root[data-theme=dark]:not(.walk-mode) #heroStage::after{mix-blend-mode:screen}
-:root:not(.walk-mode) #heroStage .land{inset:41.5% auto auto var(--edge);text-align:left;width:40%;max-width:none;margin:0;padding:0;transform:translateY(-50%);z-index:3}
+:root:not(.walk-mode) #heroStage .land{position:relative;text-align:left;width:40%;max-width:none;margin-inline:var(--edge);padding:0;z-index:3}
 #heroStage .land h1{width:auto;margin:0 0 0 -.046em;font:590 clamp(5rem,min(10.65vw,17svh),10.75rem)/.97 var(--sans);letter-spacing:-.04em;white-space:nowrap}
-#heroStage .land .tag{font:var(--read) clamp(1.125rem,1.46vw,1.5rem)/1.47 var(--sans);letter-spacing:-.015em;max-width:36ch;margin:clamp(22px,3.2svh,38px) 0 0;text-wrap:pretty;color:var(--body)}
+#heroStage .land .tagline{font:550 clamp(1.25rem,2.1vw,2.125rem)/1.15 var(--sans);letter-spacing:-.032em;margin:clamp(16px,2.5svh,28px) 0 0;text-wrap:balance}
+#heroStage .land .tag{font:var(--read) clamp(1.0625rem,1.32vw,1.375rem)/1.46 var(--sans);letter-spacing:-.012em;max-width:46ch;margin:14px 0 0;text-wrap:pretty;color:var(--body)}
 #heroStage .land .actions{display:flex;margin:clamp(28px,4svh,42px) 0 0;justify-content:flex-start;gap:14px}
 #heroStage .land .actions>*{border-radius:3px;font:510 1rem/1.2 var(--sans);letter-spacing:-.012em;min-height:48px;box-shadow:none;backdrop-filter:none;transform:none}
 #heroStage .land .go-link{justify-content:center;color:var(--cream);background:var(--pine);padding:0 20px;gap:16px}
@@ -402,17 +403,11 @@ header .menu:active{background:rgb(var(--ink-rgb) / .06)}
 #heroStage .land .act-sec{background:none;color:var(--ink);border:0;padding-inline:12px}
 #heroStage .land .act-sec:hover{color:var(--pine);text-decoration:underline;text-underline-offset:.28em}
 #plate,#range,.earth{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#plate{top:auto;bottom:var(--foot);height:min(calc(100% - var(--foot) - var(--topsize)*.52),60vw);color:var(--ink);overflow:hidden;isolation:isolate}
+#plate{top:auto;bottom:0;height:min(calc(100% - var(--topsize)*.52),60vw);color:var(--ink);overflow:hidden;isolation:isolate}
 .earth{background:linear-gradient(180deg,var(--sky) 0%,var(--ridge) 68%,var(--ink) 100%);mask:url(/land.webp?v=a3ea5282e4d5) center/100% 100% no-repeat}
 .sun{position:absolute;top:21%;left:64.6%;transform:translate(-50%,-50%);width:min(7vw,13svh);aspect-ratio:1;border-radius:50%;background:var(--sun)}
 #range{pointer-events:auto}
 #range.over-ram{cursor:pointer}
-:root:not(.walk-mode) #heroStage::before{content:"";position:absolute;bottom:var(--foot);inset-inline:var(--edge);border-top:1px solid var(--ink);z-index:3;pointer-events:none}
-#walkIn{display:flex;align-items:center;min-height:44px;font:470 .9375rem/1.35 var(--sans);color:var(--body);letter-spacing:-.01em}
-#walkIn:hover{color:var(--pine);text-decoration:underline;text-underline-offset:.28em}
-#walkIn{position:absolute;left:var(--edge);bottom:0;transform:none;margin:0;width:auto;height:var(--foot);z-index:5;gap:8px;animation:none;border-radius:0}
-#walkIn::before{display:none}
-#walkIn svg{animation:none}
 .walk-mode header.top.home-top{background:var(--cream);backdrop-filter:none}
 .walk-mode header.top.home-top #wm{display:flex;align-items:center;gap:8px;min-height:44px;font:510 .9375rem var(--sans);letter-spacing:-.01em}
 #wm svg{transform:rotate(180deg)}
@@ -439,15 +434,14 @@ header .menu:active{background:rgb(var(--ink-rgb) / .06)}
  #heroStage .land .go-link{padding-inline:15px;gap:11px}
 }
 @media(max-width:740px),(max-aspect-ratio:1/1){
- :root{--edge:6.25vw;--foot:58px;--cover:clamp(720px,100svh,1250px);--topsize:64px}
+ :root{--edge:6.25vw;--cover:clamp(645px,91svh,1150px);--topsize:64px}
  :root:not(.walk-mode) header.top.home-top{gap:9px}
- :root:not(.walk-mode) #heroStage .land{inset:calc(var(--topsize) + clamp(32px,5.1svh,63px)) auto auto var(--edge);transform:none;width:87.5%}
+ :root:not(.walk-mode) #heroStage .land{width:87.5%}
  #heroStage .land h1{font-size:min(22vw,13svh,8rem)}
- #heroStage .land .tag{font-size:clamp(1rem,4.35vw,1.25rem);max-width:37ch;margin-top:20px;line-height:1.46}
+ #heroStage .land .tag{font-size:clamp(1rem,4.35vw,1.25rem);max-width:44ch;margin-top:12px;line-height:1.46}
  #heroStage .land .actions{margin-top:24px;gap:10px}
- #plate{left:-86%;width:210%;height:calc((var(--cover) - var(--foot)) * .56)}
+ #plate{left:-86%;width:210%;height:calc(var(--cover) * .56)}
  .sun{width:min(13.5vw,8svh);top:22%;left:66%}
- #walkIn{font-size:.875rem}
 }
 @media(max-aspect-ratio:1/1) and (min-width:540px){
  #plate{width:max(138%,100svh);left:calc(50% - max(86.25%,62.5svh))}
@@ -459,14 +453,12 @@ header .menu:active{background:rgb(var(--ink-rgb) / .06)}
 }
 @media(max-width:740px) and (max-height:785px){
  #heroStage .land .actions{margin-top:19px}
- :root:not(.walk-mode) #heroStage .land{top:91px}
  #heroStage .land h1{font-size:min(21vw,88px)}
  #plate{height:51%}
  .sun{top:23%;width:13vw}
 }
 @media(max-height:705px) and (max-width:740px){
- :root{--cover:max(630px,100svh);--foot:49px;--topsize:57px}
- :root:not(.walk-mode) #heroStage .land{top:79px}
+ :root{--cover:max(570px,92svh);--topsize:57px}
  #heroStage .land h1{font-size:min(21vw,75px)}
  #heroStage .land .tag{font-size:1rem;line-height:1.38;margin-top:12px}
  #heroStage .land .actions{margin-top:16px}
@@ -475,22 +467,17 @@ header .menu:active{background:rgb(var(--ink-rgb) / .06)}
 }
 @media(max-width:370px){
  #heroStage .land .actions{gap:2px}
- #heroStage .land .actions>*,#walkIn{font-size:.8125rem}
-}
-@media(max-width:359px){
- #walkIn{gap:4px}
+ #heroStage .land .actions>*{font-size:.8125rem}
 }
 /* Allow the type and illustration to take their own space when text grows. */
 @media(max-width:740px),(max-aspect-ratio:1/1){
  :root:not(.walk-mode) #heroStage{
-  --art-height:calc((var(--cover) - var(--foot)) * .56);
+  --art-height:calc(var(--cover) * .56);
   --land-start:calc(var(--topsize) + clamp(32px,5.1svh,63px));
-  position:relative;height:auto;min-height:var(--cover);
-  padding-block:var(--land-start) calc(var(--foot) + var(--art-height) * .79 + min(7vw,4svh) + 22px)
+  display:block;
+  padding-block:var(--land-start) calc(var(--art-height) * .79 + min(7vw,4svh) + 22px)
  }
- :root:not(.walk-mode) #heroStage .land{position:relative;inset:auto;margin-inline:var(--edge)}
  #plate{height:var(--art-height)}
- :root:not(.walk-mode) #tiles{margin-top:0}
 }
 @media(max-width:740px) and (max-height:785px){
  :root:not(.walk-mode) #heroStage{--land-start:91px;--art-height:calc(var(--cover) * .51)}
@@ -498,7 +485,6 @@ header .menu:active{background:rgb(var(--ink-rgb) / .06)}
 @media(max-width:740px) and (max-height:705px){
  :root:not(.walk-mode) #heroStage{--land-start:79px;--art-height:calc(var(--cover) * .48)}
 }
-@media(max-width:370px){#walkIn{font-size:clamp(13px,.8125rem,5.65vw)}}
 /* Reading */
 #hero{padding:0 var(--edge);grid-template-columns:minmax(0,1fr);justify-items:center;gap:0}
 #hero,#fences,#agents,#proofs,#about,.home-footer{padding-inline:var(--edge)}
@@ -658,9 +644,8 @@ details[open]>:is(#ledger,summary) svg{transform:rotate(-90deg)}
 #ledger svg,.more-info summary svg{transition:transform 180ms var(--ease)}
 #balances td:last-child{transition:color var(--t-state) var(--ease)}
 @media(prefers-reduced-motion:no-preference){
- .proof-card h3 svg,.home-more svg,.about-link-row svg,.proofs-more svg,.cue svg{transition:transform 180ms var(--ease)}
+ .proof-card h3 svg,.home-more svg,.about-link-row svg,.proofs-more svg{transition:transform 180ms var(--ease)}
  .proof-card:is(:hover,:focus-visible) h3 svg,:is(.home-more,.about-link-row,.proofs-more) a:is(:hover,:focus-visible) svg{transform:translateX(3px)}
- .cue:is(:hover,:focus-visible) svg{transform:translateY(3px)}
 }
 @media(prefers-reduced-motion:reduce){#ledger svg,.more-info summary svg{transition:none}}
 
@@ -694,12 +679,11 @@ details[open]>:is(#ledger,summary) svg{transform:rotate(-90deg)}
 }
 
 /* The cover is absolute on wide displays and in flow on narrow displays. */
-#tiles{margin-top:var(--cover);position:relative}
+#tiles{position:relative}
 #tiles>*,#serving .plate-head{max-width:72rem;margin-inline:auto}
 #tilesFallback{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:1rem}
 #tilesFallback h2{grid-column:1/-1}
 #tilesFallback svg,.inspect-server svg,.home-next svg{width:1em;height:1em;vertical-align:middle}
-#walkIn{border:0;background:none;padding:0;cursor:pointer}
 #heroStage .land .go-link svg{width:1em;height:1em}
 #serving{padding-block:var(--space);padding-inline:var(--edge)}
 #serving p{font-size:1.0625rem;line-height:1.6;margin:0;color:var(--body)}

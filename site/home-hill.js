@@ -2982,7 +2982,7 @@ function renderDom(v, quiet) {
   document.documentElement.classList.toggle('walk-mode', !hill);
   document.body.classList.toggle('in-walk', !hill);
   if (!hill) resize();
-  $('wm').hidden = hill; $('land').hidden = !hill; $('walkIn').hidden = !hill; $('about').hidden = !hill;
+  $('wm').hidden = hill; $('land').hidden = !hill; $('about').hidden = !hill;
   for (const id of ['tiles', 'serving', 'proofs']) if ($(id)) $(id).hidden = !hill;
   if ($('homeFooter')) $('homeFooter').hidden = !hill;
   $('panel').hidden = hill; $('bar').hidden = hill;
@@ -3046,7 +3046,8 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fo
 
 $('wm').setAttribute('aria-keyshortcuts', 'Escape');
 $('wm').addEventListener('click', () => setView('hill'));
-$('walkIn').addEventListener('click', e => setView(ENTRY[e.currentTarget.dataset.t]));
+// With no script the same link leads into the server-rendered feature list.
+$('walkIn').setAttribute('href', '#stack/' + ENTRY.stack);
 $('handBtn').addEventListener('click', () => go(1));
 $('bPrev').addEventListener('click', () => go(-1));
 $('bNext').addEventListener('click', () => go(1));

@@ -100,7 +100,9 @@ Hirsel opens on an engraved hillside. A single ram with a red saddle marks a pat
 through the gate. The visitor can follow that ram through a guided explanation,
 go straight to Quickstart or scroll to eight illustrated features. Each tile
 opens a shareable explanation with code and a link to the documentation or
-source. The full index is searchable by subject or number.
+source. The eight drawings respond to focus and pointer input. Open one to
+change its inputs and see the effect. The thumbnail strip links the eight
+examples. Searching or filtering by topic keeps Previous and Next within the results.
 
 The shared tokens live in `site/site.css`. Check that file first when these notes
 and the implementation diverge. The cover and guided walk use `site/home.css`.
@@ -108,10 +110,11 @@ The feature index uses `site/tiles.css`. The hands-on language lessons at `/tour
 
 ## Cover and illustration
 
-Keep the lowercase wordmark, description and two actions together on the left.
+Keep the lowercase wordmark, “Good fences make fast systems.” and the full
+homepage description together on the left, above “How Hirsel works” and Quickstart.
+Use the same description on the cover and in the page metadata.
 The drawing rises to the right, with a clear patch of sky around the sun. On
-phones, stack the drawing below the actions. Align the header, wordmark and
-bottom rule to the same edge.
+phones, stack the drawing below the actions. Align the header and wordmark. The engraving runs straight into the feature gallery.
 
 Use the paths in `src/icons.hirsel` for the ram silhouettes. Only the leader
 wears a saddle. Each other ram has one continuous outline, including the back.
@@ -158,7 +161,7 @@ a tap with a change in the shadow under the ram.
 
 Each stop in the guided walk has a URL, a heading and a caption. Keep the
 reader’s choice of words, code or quiz when changing stops. Back retraces the
-walk and returns focus to Guided walk on exit. On small screens, keep the
+walk and returns focus to “How Hirsel works” on exit. On small screens, keep the
 illustration above the text and the stop selector within reach. Use a single
 key frame per stop for reduced motion.
 

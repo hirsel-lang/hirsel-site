@@ -211,9 +211,16 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                             html.p_text(
                                                 mut ln,
                                                 fn(mut a) {
+                                                    html.class(mut a, "tagline")
+                                                },
+                                                "Good fences make fast systems.",
+                                            )
+                                            html.p_text(
+                                                mut ln,
+                                                fn(mut a) {
                                                     html.class(mut a, "tag")
                                                 },
-                                                "A compiled systems language with a built‑in transactional store, hard resource limits and deterministic replay.",
+                                                HOME_DESCRIPTION,
                                             )
                                             html.div(
                                                 mut ln,
@@ -225,10 +232,11 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                                         mut ac,
                                                         fn(mut a) {
                                                             html.class(mut a, "go-link")
+                                                            blocks.set_id_safe(mut a, "walkIn")
                                                             blocks.set_href_safe(mut a, "#tiles")
                                                         },
                                                         fn(mut b) {
-                                                            html.text(mut b, "Explore Hirsel")
+                                                            html.text(mut b, "How Hirsel works")
                                                             html.span(
                                                                 mut b,
                                                                 fn(mut a) {
@@ -256,19 +264,6 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                         },
                                     )
                                     render_crossing(mut st)
-                                    html.button(
-                                        mut st,
-                                        fn(mut a) {
-                                            html.class(mut a, "cue")
-                                            blocks.set_id_safe(mut a, "walkIn")
-                                            html.button_type(mut a, Button)
-                                            html.data(mut a, option.unwrap(html.name("t")), "stack")
-                                        },
-                                        fn(mut c) {
-                                            html.text(mut c, "Guided walk")
-                                            icons.arrow_right(mut c)
-                                        },
-                                    )
                                 },
                             )
                             html.section(
