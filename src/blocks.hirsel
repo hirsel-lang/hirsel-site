@@ -146,6 +146,8 @@ pub fn render_code_card(mut h: html.Writer, card: model.CodeCard) {
                 mut a,
                 if card.is_output {
                     "code-block is-output"
+                } else if card.lang_label == "shell" || card.lang_label == "powershell" {
+                    "code-block terminal"
                 } else {
                     "code-block"
                 },

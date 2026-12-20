@@ -286,7 +286,6 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                 fn(mut a) {
                                     html.class(mut a, "panel")
                                     blocks.set_id_safe(mut a, "panel")
-                                    html.aria(mut a, ARIA_LIVE, "polite")
                                     html.flag(mut a, Hidden, true)
                                     datastar.ignore_morph(mut a)
                                 },

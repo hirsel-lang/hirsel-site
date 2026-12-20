@@ -698,10 +698,10 @@ function note(txt, x, y, a, o) {
   }
   ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   const halo = (t, yy, al) => { ctx.globalAlpha = al; ctx.strokeStyle = BG; ctx.lineWidth = 5; ctx.strokeText(t, x, yy); };
-  halo(txt, y, a * .92); ctx.globalAlpha = a * (col === INK ? .84 : 1); ctx.fillStyle = col; ctx.fillText(txt, x, y);
+  halo(txt, y, a * .92); ctx.globalAlpha = a; ctx.fillStyle = col; ctx.fillText(txt, x, y);
   if (o.sub && (o.subA ?? 1) > .01) {
     const sy = y + size + 3, sa = a * (o.subA ?? 1); ctx.font = f2;
-    halo(o.sub, sy, sa * .92); ctx.globalAlpha = sa * .72; ctx.fillStyle = INK; ctx.fillText(o.sub, x, sy);
+    halo(o.sub, sy, sa * .92); ctx.globalAlpha = sa * .9; ctx.fillStyle = INK; ctx.fillText(o.sub, x, sy);
   }
   ctx.restore(); ctx.globalAlpha = 1;
   return w;
@@ -1748,6 +1748,10 @@ function gauge(x, y, w, f, a, label) {
 }
 /* the window round a stop: the world points it frames, and room in pixels it keeps above and below */
 function stackFrame(S, packed) {
+  if (S === 0) return {
+    pts: [SPATH(D_START - .4), [2.4, -1.4], [4.1, 2]],
+    top: compact() ? 28 : 48, bot: 10, side: MOB ? 28 : 36, max: MOB ? 100 : 208 * VS
+  };
   const close = [[-1.2, 0], [3, -.3], [5.2, .2], [4.8, 2.2], [0, 2.4], SPATH(D_START - .4)];
   const proc = [[PROC[0], PROC[1]], [PROC[2], PROC[1]], [PROC[2], PROC[3]], [PROC[0], PROC[3]], SPATH(D_FORK - .3)];
   const fleet = [[HOST_W[0], HOST_W[1]], [HOST_W[2], HOST_W[3]], [HOST_W[0], HOST_W[3]], [HOST_W[2], HOST_W[1]], [HOST_E[2], HOST_E[1]], [HOST_E[2], HOST_E[3]], [CTRL[0], CTRL[1] - 1.4], [CTRL[2], CTRL[1] - 1.4], SPATH(D_FORK - .3), qpt(FORK, BEND, GATE_E, .5)];
@@ -1773,7 +1777,7 @@ function stackScene(S) {
     const o = { from: null };
     const camNow = () => o.from ? lerpCam(o.from.cam, cam, ease(Math.min(1, trR))) : cam;
     const sNow = () => o.from ? lerp(o.from.s, S, ease(Math.min(1, trR))) : S;
-    const K = camK(cam), sz = c => Math.max(MOB ? 8 : 10, Math.min(40 * VS, c.ts * .42));
+    const K = camK(cam), sz = c => Math.max(MOB ? 8 : 10, Math.min((S === 0 ? 56 : 44) * VS, c.ts * .44));
     /* the slots: the caller always; the subscribers at their stops; a sheep in each Place once there are several */
     const slots = [];
     const home = S === 6 ? FORK : S >= 5 ? SPATH(D_FORK) : SPATH(D_START);
@@ -1979,7 +1983,7 @@ function stackDraw(c, s, S, st, t, a, layer, packed, isolate) {
       } }
     /* the road: the call's way in to Place A's gate */
     { const rv = a * lvis(s, 0) * (s > 5.5 ? 1 - cl01(s - 5.5) : 1);
-      if (rv > .01) dashed([K(...SPATH(S >= 5 || s > 4.5 ? D_FORK : D_START - .2)), K(...SPATH(.1))], rv * .32); }
+      if (rv > .01) dashed([K(...SPATH(S >= 5 || s > 4.5 ? D_FORK : D_START - .2)), K(...SPATH(.1))], rv * .5); }
     /* Reactive: each subscriber's line of sight to its own row */
     { const rv = lown(s, 3) * a + (S === 4 ? .5 * lvis(s, 3) * a * (1 - cl01(s - 4)) : 0);
       if (rv > .01 && near > .05) {
@@ -2490,7 +2494,7 @@ function resize() {
   const w = stage ? stage.clientWidth : innerWidth, h = stage ? stage.clientHeight : innerHeight;
   if (d === DPR && w === W && h === H) return false;
   DPR = d; W = w; H = h; capTxt = null;
-  MOB = W <= 700; STACK = W <= 900; VS = Math.max(1, Math.min(1.3, W / 1280, H / 900));
+  MOB = W <= 700; STACK = W <= 900; VS = Math.max(1, Math.min(1.3, W / 1220, H / 795));
   for (const c of [hcv, cv]) { c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); }
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   hillAt = ''; strips = null;
@@ -2595,6 +2599,7 @@ function setView(v, fromUrl = false, again = false) {
     for (const el of leaving) el.remove();
     leaving = [];
     scene = null;
+    clearTimeout(sayT); $('status').textContent = '';
     $('cap').hidden = true;
     capTxt = null;
     syncClock();
@@ -2602,6 +2607,10 @@ function setView(v, fromUrl = false, again = false) {
       $('walkIn').focus({ preventScroll: true });
     }
     return;
+  }
+  if (!again) {
+    const trail = trailOf(v), stops = TRAILS[trail];
+    say(TNAME[trail] + ' trail. ' + COPY[v][0] + ', ' + (stops.indexOf(v) + 1) + ' of ' + stops.length + '.');
   }
   if (wasHill || fromUrl || document.activeElement === document.body) $('pTitle').focus({preventScroll: true});
   if (wasHill) {
@@ -2764,7 +2773,7 @@ motion.addEventListener('change', () => {
 /* ---------- page ---------- */
 const $ = id => document.getElementById(id);
 /* In words, in code or as a quiz: words on every load, then the reader's choice holds from view to view */
-let reading = 'words';
+let reading = 'words', sayT = 0;
 const list = $('list'), listBtns = () => [...list.querySelectorAll('ol button')], leanD = $('lean');
 /* the stops whose run can be wound back and walked again */
 const REPLAYS = { deterministic: DET };
@@ -2980,6 +2989,7 @@ addEventListener('resize', rebuild);
 /* headings reflow when the web fonts arrive; re-measure the panel and landing block then */
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fontGen++; if (tr >= 1) rebuild(); else refit = true; });
 
+$('wm').setAttribute('aria-keyshortcuts', 'Escape');
 $('wm').addEventListener('click', () => setView('hill'));
 {
   const cue = $('cue');
@@ -3084,7 +3094,6 @@ function act(name) {
 }
 $('acts').addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (!b) return; if (b.dataset.a === 'lean') openLean(b); else act(b.dataset.a); });
 /* what a control did, said once for a screen reader */
-let sayT = 0;
 function say(t) { const el = $('status'); el.textContent = ''; clearTimeout(sayT); sayT = setTimeout(() => { el.textContent = t; }, 60); }
 let ptrFocus = null;
 $('panel').addEventListener('pointerdown', e => { ptrFocus = e.target.closest('button,a'); });

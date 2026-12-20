@@ -417,6 +417,14 @@ header .menu:active{background:rgb(var(--ink-rgb) / .06)}
 .walk-mode header.top.home-top{background:var(--cream);backdrop-filter:none}
 .walk-mode header.top.home-top #wm{display:flex;align-items:center;gap:8px;min-height:44px;font:510 .9375rem var(--sans);letter-spacing:-.01em}
 #wm svg{transform:rotate(180deg)}
+@media(min-width:961px){
+ #wm::after{content:"Esc";border:1px solid var(--rule-strong);border-radius:3px;padding:3px 5px;color:var(--mute);font:450 .75rem/1 var(--sans)}
+}
+@media(max-width:960px){
+ .deep button,.views button,.det button{min-width:44px;min-height:44px}
+ .deep button::before{display:none}
+}
+
 .walk-mode .panel h1{font-family:var(--sans);font-weight:540;letter-spacing:-.03em}
 .walk-mode .acts button,#about .go-link{border-radius:3px}
 .walk-mode .acts button{min-height:44px;padding:6px 12px}
@@ -673,6 +681,12 @@ details[open]>:is(#ledger,summary) svg{transform:rotate(-90deg)}
  :is(.home-more,.proofs-more,.about-link-row) a{display:inline-flex;align-items:center;gap:.24em;min-height:44px}
 }
 @media(min-width:701px) and (max-width:900px){.panel{bottom:calc(var(--bar) + 10px);margin-inline:auto}}
+@media(max-width:700px) and (min-height:780px){
+ .panel h1{font-size:clamp(1.7rem,7.4vw,2rem)}
+ .panel .body{font-size:1rem;line-height:1.55}
+ .cap{font-size:.875rem}
+ .acts{margin-top:16px}
+}
 @media(max-width:700px) and (max-height:640px){
  .panel{max-height:clamp(170px,calc(100dvh - 276px),53dvh);bottom:calc(var(--bar) + var(--sab) + 4px)}
  .panel h1{font-size:1.32rem}

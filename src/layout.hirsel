@@ -1027,6 +1027,15 @@ fn nav_items(
     )
 }
 
+fn current_group(items: List[model.NavItem], route: String) -> bool {
+    for item in items {
+        if item.href == route || (list.len(item.children) > 0 && within(route, item.href)) {
+            return true
+        }
+    }
+    false
+}
+
 /// The docs sidebar: one manifest of groups for every docs route. Std and Spec fold into
 /// trees that are open only on their own pages; the current page lists its sections.
 pub fn render_nav(
@@ -1044,13 +1053,14 @@ pub fn render_nav(
         false,
         fn(mut s) {
             for g in nav {
-                html.div(
+                html.details(
                     mut s,
                     fn(mut a) {
                         html.class(mut a, "side-group")
+                        html.flag(mut a, Open, current_group(g.items, route))
                     },
                     fn(mut d) {
-                        html.p_text(
+                        html.summary_text(
                             mut d,
                             fn(mut a) {
                                 html.class(mut a, "side-label")

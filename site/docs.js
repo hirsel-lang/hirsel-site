@@ -86,6 +86,7 @@
   function outside() {
     return [
       doc.querySelector("header.top"),
+      doc.getElementById("docContents"),
       doc.getElementById("content"),
       doc.getElementById("heroStage"),
       doc.getElementById("hero"),
@@ -104,7 +105,7 @@
     openers.forEach(function (b) { b.setAttribute("aria-expanded", open ? "true" : "false"); });
     outside().forEach(function (el) { el.inert = open; });
     if (open) {
-      var cur = sidebar.querySelector('a[aria-current="page"]');
+      var cur = sidebar.querySelector('.side-group:not(.side-site-nav) a[aria-current="page"]') || sidebar.querySelector('a[aria-current="page"]');
       (cur || closeBtn || sidebar).focus();
     } else if (restore && opener && opener.focus) {
       opener.focus();
@@ -139,7 +140,7 @@
 
   /* ---- The current page in the sidebar --------------------------------------------------- */
   if (sidebar) {
-    var current = sidebar.querySelector('a[aria-current="page"]');
+    var current = sidebar.querySelector('.side-group:not(.side-site-nav) a[aria-current="page"]');
     if (current) {
       var box = sidebar.getBoundingClientRect();
       var at = current.getBoundingClientRect();
@@ -149,38 +150,88 @@
     }
   }
 
-  /* ---- Scroll-spy over the current page's sections ---------------------------------------- */
-  var links = sidebar ? Array.prototype.slice.call(sidebar.querySelectorAll('.toc-sub a[href^="#"]')) : [];
-  var targets = [];
-  links.forEach(function (a) {
-    var id = decodeURIComponent(a.getAttribute("href").slice(1));
-    var el = doc.getElementById(id);
-    if (el) targets.push({ el: el, link: a });
+  /* One list of real section targets drives both the desktop rail and the
+     compact Contents menu. Keep the active heading until the next reaches
+     the sticky controls, even across a long listing or an anchor jump. */
+  const sections = [];
+  sidebar?.querySelectorAll('.toc-sub a[href^="#"]').forEach(link => {
+    const heading = doc.getElementById(decodeURIComponent(link.hash.slice(1)));
+    if (heading) sections.push({heading, link});
   });
-  if (targets.length && "IntersectionObserver" in window) {
-    var visible = new Set();
-    var mark = function () {
-      var pick = null;
-      for (var i = 0; i < targets.length; i++) {
-        if (visible.has(targets[i].el)) { pick = targets[i]; break; }
+  if (sections.length) {
+    const contents = doc.createElement("details"), summary = doc.createElement("summary");
+    const title = doc.createElement("span"), nav = doc.createElement("nav");
+    contents.id = "docContents";
+    summary.append("Contents ", title);
+    nav.setAttribute("aria-label", "On this page");
+    for (const section of sections) {
+      section.jump = section.link.cloneNode(true);
+      nav.append(section.jump);
+    }
+    contents.append(summary, nav);
+    doc.querySelector("header.top").after(contents);
+    let active;
+    function markSection() {
+      const threshold = narrow.matches ? 124 : 86;
+      let lo = 0, hi = sections.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (sections[mid].heading.getBoundingClientRect().top <= threshold) lo = mid + 1;
+        else hi = mid;
       }
-      if (!pick) {
-        for (var j = targets.length - 1; j >= 0; j--) {
-          if (targets[j].el.getBoundingClientRect().top < 120) { pick = targets[j]; break; }
-        }
-      }
-      targets.forEach(function (t) {
-        if (t === pick) t.link.setAttribute("aria-current", "location");
-        else t.link.removeAttribute("aria-current");
-      });
-    };
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        if (en.isIntersecting) visible.add(en.target); else visible.delete(en.target);
-      });
-      mark();
-    }, { rootMargin: "-72px 0px -60% 0px" });
-    targets.forEach(function (t) { io.observe(t.el); });
+      const last = window.scrollY + innerHeight >= doc.documentElement.scrollHeight - 1;
+      const next = last ? sections.at(-1) : sections[Math.max(0, lo - 1)];
+      if (next === active) return;
+      active?.link.removeAttribute("aria-current");
+      active?.jump.removeAttribute("aria-current");
+      active = next;
+      active.link.setAttribute("aria-current", "location");
+      active.jump.setAttribute("aria-current", "location");
+      title.textContent = active.link.textContent;
+    }
+    markSection();
+    window.addEventListener("scroll", markSection, {passive:true});
+    window.addEventListener("resize", markSection);
+    doc.fonts.ready.then(markSection);
+    contents.addEventListener("toggle", () => {
+      if (contents.open) nav.scrollTop = active.jump.offsetTop - nav.clientHeight / 3;
+    });
+    nav.addEventListener("click", e => {
+      const link = e.target.closest("a");
+      if (!link) return;
+      contents.open = false;
+      const heading = sections.find(s => s.jump === link).heading;
+      heading.tabIndex = -1;
+      heading.focus({preventScroll:true});
+    });
+    doc.addEventListener("keydown", e => {
+      if (e.key !== "Escape" || !contents.open || e.defaultPrevented) return;
+      contents.open = false;
+      summary.focus({preventScroll:true});
+    });
+    const closeOutside = e => { if (!contents.contains(e.target)) contents.open = false; };
+    doc.addEventListener("pointerdown", closeOutside);
+    doc.addEventListener("focusin", closeOutside);
+  }
+
+  /* Keep a terminal command on one line. Show a cue only if more text lies
+     beyond an edge, including after a tab switch or font load. */
+  const commands = doc.querySelectorAll("main.doc .terminal pre");
+  if (commands.length && "ResizeObserver" in window) {
+    function cue(pre) {
+      const more = pre.scrollLeft + pre.clientWidth < pre.scrollWidth - 1;
+      const before = pre.scrollLeft > 1, block = pre.closest(".terminal");
+      block.classList.toggle("more-right", more);
+      block.classList.toggle("more-left", before);
+      if (before || more) pre.tabIndex = 0;
+      else pre.removeAttribute("tabindex");
+    }
+    const observer = new ResizeObserver(entries => entries.forEach(e => cue(e.target)));
+    commands.forEach(pre => {
+      observer.observe(pre);
+      pre.addEventListener("scroll", () => cue(pre), {passive:true});
+    });
+    doc.fonts.ready.then(() => commands.forEach(cue));
   }
 
   /* ---- Std module filter ----------------------------------------------------------------- */
