@@ -114,7 +114,8 @@ Keep the lowercase wordmark, “Good fences make fast systems.” and the full
 homepage description together on the left, above “How Hirsel works” and Quickstart.
 Use the same description on the cover and in the page metadata.
 The drawing rises to the right, with a clear patch of sky around the sun. On
-phones, stack the drawing below the actions. Align the header and wordmark. The engraving runs straight into the feature gallery.
+phones, stack the drawing below the actions. Align the header and wordmark. The engraving fills the viewport.
+A chevron over the bottom of the landscape points to the feature gallery and links to it.
 
 Use the paths in `src/icons.hirsel` for the ram silhouettes. Only the leader
 wears a saddle. Each other ram has one continuous outline, including the back.
@@ -154,7 +155,7 @@ first and provide links in both directions between it and the source.
 ## Interaction
 
 The leader walks through the gate once when the cover comes into view.
-The other rams graze where they stand. Hover over one ram or tap among
+The other rams wander a few steps along the slope between bites. Hover over one ram or tap among
 the flock to see the nearest ones react. Pause the scene out of view.
 Reduced motion keeps the leader at the end of the trail and acknowledges
 a tap with a change in the shadow under the ram.

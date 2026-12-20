@@ -2403,7 +2403,7 @@ function crossing() {
     const body = shape(group, 'g', {});
     const mark = shape(body, 'g', {transform: 'scale(' + direction + ' 1) translate(-128 -241)'});
     const glyph = shape(mark, 'use', {href: '#animal', transform: 'translate(128 241) scale(.475) translate(-314 -555)'});
-    return {group, shadow, body, mark, glyph, x, y, h, direction};
+    return {group, shadow, body, mark, glyph, x, y, h, direction, homeX: x, homeY: y};
   });
   const lead = {group: leader, shadow: leader.querySelector('ellipse'), body: stride, direction: 1};
   const animals = [...rams, lead];
@@ -2429,15 +2429,58 @@ function crossing() {
     for (const ram of rams) place(ram, ram.h / 225);
     walk();
   }
+  // A few steps along the contour, then a long pause. Reserve a clear patch
+  // before turning, so the flock keeps its spacing and the gate stays open.
+  const moving = new Set();
+  function wander(ram) {
+    if (moving.has(ram) || ram.bite || ram.body.getAnimations().length) return;
+    const sign = ram.x === ram.homeX ? -ram.direction : Math.sign(ram.homeX - ram.x);
+    for (const dir of [sign, -sign]) {
+      const x = ram.homeX + dir * ram.h * (.65 + Math.random() * .65);
+      const y = ram.homeY - .27 * (x - ram.homeX);
+      if (Math.abs(x - ram.x) < ram.h * .5) continue;
+      if (x > 893 && x < 992 && y > 640) continue;
+      if (rams.some(other => other !== ram &&
+        Math.hypot((moving.has(other) ? other.toX : other.x) - x, (moving.has(other) ? other.toY : other.y) - y) < (ram.h + other.h) * .75)) continue;
+      ram.direction = -dir;
+      ram.mark.setAttribute('transform', 'scale(' + ram.direction + ' 1) translate(-128 -241)');
+      ram.fromX = ram.x;
+      ram.toX = x;
+      ram.toY = y;
+      ram.steps = Math.ceil(3 * Math.abs(x - ram.x) / ram.h);
+      ram.progress = 0;
+      moving.add(ram);
+      if (!frame) frame = requestAnimationFrame(tick);
+      return true;
+    }
+  }
   function tick(now) {
-    elapsed = Math.min(4100, elapsed + (last ? Math.min(64, now - last) : 0));
+    const dt = last ? Math.min(64, now - last) : 0;
     last = now;
-    walk();
-    if (elapsed < 4100) frame = requestAnimationFrame(tick);
+    if (elapsed < 4100) {
+      elapsed = Math.min(4100, elapsed + dt);
+      walk();
+    }
+    for (const ram of moving) {
+      if (ram.body.getAnimations().length) continue; // land after a tap before taking another step
+      ram.progress = Math.min(1, ram.progress + dt / (ram.steps * 520));
+      const u = ram.progress, t = u * u * (3 - 2 * u);
+      ram.x = ram.fromX + (ram.toX - ram.fromX) * t;
+      ram.y = ram.homeY - .27 * (ram.x - ram.homeX);
+      place(ram, ram.h / 225);
+      const step = Math.sin(Math.PI * ram.steps * t);
+      ram.body.setAttribute('transform', 'translate(0 ' + -Math.abs(step) * 11 + ') rotate(' + 3 * step + ')');
+      if (u === 1) {
+        moving.delete(ram);
+        ram.body.removeAttribute('transform');
+      }
+    }
+    frame = elapsed < 4100 || moving.size ? requestAnimationFrame(tick) : null;
+    if (!frame) last = 0;
   }
   function graze() {
     const ram = rams[(6 + 7 * grazing++) % rams.length];
-    if (!ram.bite && !ram.body.getAnimations().length) {
+    if (!moving.has(ram) && !ram.bite && !ram.body.getAnimations().length) {
       const low = 'translate(-43px, 66px) translate(86px, 85px) rotate(-26deg) translate(-86px, -85px)';
       // Keep the original, unbroken silhouette between bites.
       const torso = shape(ram.mark, 'g', {'clip-path':'url(#ramBody)'});
@@ -2452,18 +2495,29 @@ function crossing() {
         ram.bite = null;
       };
     }
+    // Try a neighbour if the first choice has no room to move.
+    const first = 8 + 11 * (grazing - 1);
+    for (let i = 0; i < rams.length; i++) {
+      if (wander(rams[(first + i) % rams.length])) break;
+    }
     timer = setTimeout(graze, 1550 + grazing % 3 * 480);
   }
   function sync() {
     cancelAnimationFrame(frame);
+    frame = null;
     clearTimeout(timer);
     last = 0;
-    if (motion.matches) { elapsed = 4100; walk(); }
+    if (motion.matches) {
+      elapsed = 4100;
+      walk();
+      for (const ram of moving) ram.body.removeAttribute('transform');
+      moving.clear();
+    }
     if (!visible || document.hidden || motion.matches) {
       for (const a of svg.getAnimations({subtree:true})) a.cancel();
       return;
     }
-    if (elapsed < 4100) frame = requestAnimationFrame(tick);
+    if (elapsed < 4100 || moving.size) frame = requestAnimationFrame(tick);
     timer = setTimeout(graze, 1350);
   }
   // Distances are in screen pixels so even the small rams have a forgiving touch area.

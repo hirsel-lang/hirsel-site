@@ -368,7 +368,7 @@ header .menu:active{background:rgb(var(--ink-rgb) / .06)}
 }
 
 /* Atlas cover. The landscape meets the feature gallery at its lower edge. */
-:root{--cover:clamp(610px,88svh,1140px);--topsize:clamp(72px,9svh,94px);
+:root{--topsize:clamp(72px,9svh,94px);
  --gutter:clamp(2rem,5vw,5rem);--space:clamp(3.5rem,5.6vw,6rem)}
 .land .actions{align-items:center;flex-wrap:wrap}
 .land .actions>*{display:inline-flex;align-items:center;text-decoration:none;transition:background-color var(--t-state) var(--ease),color var(--t-state) var(--ease)}
@@ -386,8 +386,8 @@ header .menu:active{background:rgb(var(--ink-rgb) / .06)}
 :root:not(.walk-mode) .home-top::after{content:'';position:absolute;inset:auto var(--edge) 0;height:1px;background:var(--rule)}
 :root:not(.walk-mode) .home-top .brand .lettering,:root:not(.walk-mode) #heroStage>canvas,:root:not(.walk-mode) #grain,.walk-mode #plate{display:none}
 :root:not(.walk-mode) #heroStage{
- position:relative;height:auto;min-height:var(--cover);background:var(--cream);
- display:grid;align-items:center;padding-block:calc(var(--topsize) + 32px) calc(var(--topsize) + 32px + var(--cover)*.12)
+ position:relative;height:auto;min-height:100vh;min-height:100dvh;background:var(--cream);
+ display:grid;align-items:center;padding-block:calc(var(--topsize) + 32px) calc(var(--topsize) + 32px + 12svh)
 }
 :root:not(.walk-mode) #heroStage::after{content:'';position:absolute;inset:0;pointer-events:none;background:url(/grain.png?v=3786180b753f);mix-blend-mode:multiply;opacity:.018;z-index:2}
 :root[data-theme=dark]:not(.walk-mode) #heroStage::after{mix-blend-mode:screen}
@@ -408,6 +408,18 @@ header .menu:active{background:rgb(var(--ink-rgb) / .06)}
 .sun{position:absolute;top:21%;left:64.6%;transform:translate(-50%,-50%);width:min(7vw,13svh);aspect-ratio:1;border-radius:50%;background:var(--sun)}
 #range{pointer-events:auto}
 #range.over-ram{cursor:pointer}
+.scroll-cue{
+ position:absolute;z-index:3;left:50%;bottom:max(6px,var(--sab));transform:translateX(-50%);
+ display:grid;place-items:center;width:48px;height:48px;color:var(--ink);
+ background:radial-gradient(closest-side,var(--cream) 45%,transparent);border-radius:50%
+}
+.scroll-cue svg{width:26px;height:26px}
+.scroll-cue:is(:hover,:focus-visible){color:var(--pine);background:var(--cream)}
+.walk-mode .scroll-cue{display:none}
+@media(prefers-reduced-motion:no-preference){
+ .scroll-cue svg{animation:indicate-scroll 1.65s 1.2s 2 ease-in-out}
+}
+@keyframes indicate-scroll{0%,70%,100%{transform:translateY(-1px)}35%{transform:translateY(5px)}}
 .walk-mode header.top.home-top{background:var(--cream);backdrop-filter:none}
 .walk-mode header.top.home-top #wm{display:flex;align-items:center;gap:8px;min-height:44px;font:510 .9375rem var(--sans);letter-spacing:-.01em}
 #wm svg{transform:rotate(180deg)}
@@ -434,13 +446,18 @@ header .menu:active{background:rgb(var(--ink-rgb) / .06)}
  #heroStage .land .go-link{padding-inline:15px;gap:11px}
 }
 @media(max-width:740px),(max-aspect-ratio:1/1){
- :root{--edge:6.25vw;--cover:clamp(645px,91svh,1150px);--topsize:64px}
+ :root{--edge:6.25vw;--topsize:64px}
  :root:not(.walk-mode) header.top.home-top{gap:9px}
  :root:not(.walk-mode) #heroStage .land{width:87.5%}
  #heroStage .land h1{font-size:min(22vw,13svh,8rem)}
  #heroStage .land .tag{font-size:clamp(1rem,4.35vw,1.25rem);max-width:44ch;margin-top:12px;line-height:1.46}
  #heroStage .land .actions{margin-top:24px;gap:10px}
- #plate{left:-86%;width:210%;height:calc(var(--cover) * .56)}
+ /* Let the illustration take the remaining space and grow the cover if type needs it. */
+ :root:not(.walk-mode) #heroStage{
+  grid-template-rows:auto minmax(238px,1fr);
+  padding-block:calc(var(--topsize) + clamp(32px,5.1svh,63px)) 0
+ }
+ #plate{position:relative;align-self:stretch;height:auto;left:-86%;width:210%;margin-top:-24px}
  .sun{width:min(13.5vw,8svh);top:22%;left:66%}
 }
 @media(max-aspect-ratio:1/1) and (min-width:540px){
@@ -448,42 +465,25 @@ header .menu:active{background:rgb(var(--ink-rgb) / .06)}
  .sun{top:21%;left:62%}
 }
 @media(max-width:740px) and (min-aspect-ratio:1/1){
- :root{--cover:760px}
  #plate{width:135%;left:-33%}
 }
 @media(max-width:740px) and (max-height:785px){
  #heroStage .land .actions{margin-top:19px}
  #heroStage .land h1{font-size:min(21vw,88px)}
- #plate{height:51%}
+ :root:not(.walk-mode) #heroStage{padding-top:91px}
  .sun{top:23%;width:13vw}
 }
 @media(max-height:705px) and (max-width:740px){
- :root{--cover:max(570px,92svh);--topsize:57px}
+ :root{--topsize:57px}
  #heroStage .land h1{font-size:min(21vw,75px)}
  #heroStage .land .tag{font-size:1rem;line-height:1.38;margin-top:12px}
  #heroStage .land .actions{margin-top:16px}
- #plate{height:48%}
+ :root:not(.walk-mode) #heroStage{padding-top:79px}
  .sun{top:22%;width:44px}
 }
 @media(max-width:370px){
  #heroStage .land .actions{gap:2px}
  #heroStage .land .actions>*{font-size:.8125rem}
-}
-/* Allow the type and illustration to take their own space when text grows. */
-@media(max-width:740px),(max-aspect-ratio:1/1){
- :root:not(.walk-mode) #heroStage{
-  --art-height:calc(var(--cover) * .56);
-  --land-start:calc(var(--topsize) + clamp(32px,5.1svh,63px));
-  display:block;
-  padding-block:var(--land-start) calc(var(--art-height) * .79 + min(7vw,4svh) + 22px)
- }
- #plate{height:var(--art-height)}
-}
-@media(max-width:740px) and (max-height:785px){
- :root:not(.walk-mode) #heroStage{--land-start:91px;--art-height:calc(var(--cover) * .51)}
-}
-@media(max-width:740px) and (max-height:705px){
- :root:not(.walk-mode) #heroStage{--land-start:79px;--art-height:calc(var(--cover) * .48)}
 }
 /* Reading */
 #hero{padding:0 var(--edge);grid-template-columns:minmax(0,1fr);justify-items:center;gap:0}
@@ -678,7 +678,7 @@ details[open]>:is(#ledger,summary) svg{transform:rotate(-90deg)}
  .cap{font-size:.75rem}
 }
 
-/* The cover is absolute on wide displays and in flow on narrow displays. */
+/* Features follow the full-height cover in document flow. */
 #tiles{position:relative}
 #tiles>*,#serving .plate-head{max-width:72rem;margin-inline:auto}
 #tilesFallback{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:1rem}

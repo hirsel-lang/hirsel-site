@@ -264,6 +264,17 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                         },
                                     )
                                     render_crossing(mut st)
+                                    html.a(
+                                        mut st,
+                                        fn(mut a) {
+                                            html.class(mut a, "scroll-cue")
+                                            blocks.set_href_safe(mut a, "#tiles")
+                                            html.aria(mut a, ARIA_LABEL, "Explore Hirsel features")
+                                        },
+                                        fn(mut c) {
+                                            icons.chevron_scroll(mut c)
+                                        },
+                                    )
                                 },
                             )
                             html.section(
