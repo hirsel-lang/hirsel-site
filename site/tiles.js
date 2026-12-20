@@ -1,355 +1,1161 @@
-// Hirsel feature wall: eight illustrated tiles, a searchable index of all 128, and a
-// shareable detail view at #tile/<id>. Needs tiles-data.js (window.HIRSEL_TILES) first.
-// Glyphs: Lucide (ISC), see tiles-LICENSE.txt.
-(function () {
+// Homepage feature explorer. The drawings are small, illustrative examples.
+// Glyphs: Lucide (ISC), see tiles-LICENSE.txt. Data is supplied by tiles-data.js.
+;(function () {
   'use strict'
-  const data = window.HIRSEL_TILES
-  const root = document.getElementById('tiles')
-  const fallback = document.getElementById('tilesFallback')
-  const title = document.getElementById('tilesTitle')
-  if (!data || !root || !fallback || !title) return
-
-  const SVG = 'http://www.w3.org/2000/svg'
-  const cards = data.cards
-  const byId = new Map(cards.map(c => [c.id, c]))
-  const picks = [1, 49, 58, 19, 124, 77, 95, 87]
-  const labels = { 1: 'Fork the database', 49: 'Explicit capabilities', 58: 'Limit compute', 19: 'Live queries', 124: 'Region arenas', 77: 'Code identity', 95: 'Stateful Wasm', 87: 'Cache proof runs' }
-  const more = {
-    1: ['/docs/place-store/#branches-pins-and-exact-version-forks', 'Try adopting a branch'],
-    49: ['/tour/1/', 'Try the clock lesson'],
-    58: ['/tour/3/', 'Try the budget lesson'],
-    19: ['/blog/datastar-over-sse/', 'Read about live queries'],
-    95: ['/gallery/', 'Explore browser demos'],
-    29: ['/gallery/payment-ledger/', 'Related ledger demo']
+  const $ = (id) => document.getElementById(id)
+  const root = $('tiles'),
+    fallback = $('tilesFallback')
+  if (!window.HIRSEL_TILES || !root || !fallback) return
+  const { cards, chapters, icons } = window.HIRSEL_TILES
+  const rail = document.createElement('div')
+  rail.id = 'tile-browser'
+  rail.innerHTML =
+    '<svg width="0" height="0" aria-hidden="true" class="tile-inks"><defs><pattern id="tileHatch" width="4.3" height="4.3" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path d="M0 0V5" stroke="var(--pine)" stroke-opacity=".6" stroke-width="1.25"/></pattern><pattern id="tileGrain" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(63)"><path d="M0 0V4" stroke="currentColor" stroke-width=".8"/></pattern></defs></svg><div id="topics" role="tablist" aria-label="Categories"></div><div id="category" role="tabpanel"><div id="features" role="tablist" aria-label="Features"></div><div id="focus" role="tabpanel"></div></div>'
+  const title = $('tilesTitle')
+  title.textContent = 'Interactive features'
+  title.classList.add('sr-only')
+  fallback.replaceWith(title, rail)
+  const names = [
+    'Store',
+    'Data',
+    'Places',
+    'Durable',
+    'Simulation',
+    'Verification',
+    'Capabilities',
+    'Budgets',
+    'Secrets',
+    'Code identity',
+    'Build cache',
+    'Wasm',
+    'Fleet',
+    'Placement',
+    'Networking',
+    'Native',
+  ]
+  // Default feature number in each category, with its own interactive drawing.
+  const initial = [1, 15, 19, 27, 35, 42, 49, 58, 68, 77, 82, 95, 103, 109, 116, 124]
+  const toggles = [
+    null,
+    null,
+    null,
+    [
+      'Release funds',
+      'Reserve $30',
+      'The buyer still owns $100. Only $70 is available to spend.',
+      'Aborting releases the $30 reservation. The full balance is available.',
+    ],
+    null,
+    [
+      'Shrink the input',
+      'Restore the input',
+      'A sample law rejects lists containing a negative number.',
+      'The smaller list still fails the same law. Only −2 remains.',
+    ],
+    [
+      'Grant Clock',
+      'Remove Clock',
+      'The function cannot read the time without a Clock parameter.',
+      'The function can read the clock it was handed.',
+    ],
+    null,
+    null,
+    [
+      'Edit the callee',
+      'Undo the edit',
+      'Three callers depend on the function at the left.',
+      'New revisions propagate through the call graph. The isolated node keeps its revision.',
+    ],
+    [
+      'Edit one partition',
+      'Restore inputs',
+      'Every partition has a matching build artifact.',
+      'Only the changed partition needs compiling. The client links locally.',
+    ],
+    [
+      'Apply an edit',
+      'Undo the edit',
+      'The document has two lines in its current view.',
+      'The next view reads three lines from the same machine.',
+    ],
+    [
+      'Move writer to B',
+      'Move writer to A',
+      'Host A holds the writer. Host B is ready.',
+      'Host B now holds the writer. The previous writer is fenced.',
+    ],
+    [
+      'Lose one host',
+      'Restore the host',
+      'Three hosts offer two slots each. Five Places fit.',
+      'Only four slots remain. The fifth Place has no backup slot.',
+    ],
+    [
+      'Block direct path',
+      'Restore direct path',
+      'Two peers can reach each other directly.',
+      'The peers use the permitted relay when the direct path is unavailable.',
+    ],
+    [
+      'End the block',
+      'Enter the block',
+      'Four highlighted allocations share one region.',
+      'The region releases all four allocations together.',
+    ],
+  ]
+  const repeat = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('')
+  const path = (d, c = '') => '<path class="' + c + '" d="' + d + '"/>'
+  const circle = (x, y, r, c = 'face') => '<circle class="' + c + '" cx="' + x + '" cy="' + y + '" r="' + r + '"/>'
+  const box = (x, y, w, h, c = 'face', r = 1) =>
+    '<rect class="' + c + '" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + r + '"/>'
+  const label = (x, y, t, c = '') => '<text class="' + c + '" x="' + x + '" y="' + y + '">' + t + '</text>'
+  const oval = (x, y, rx, ry, c = 'face') =>
+    '<ellipse class="' + c + '" cx="' + x + '" cy="' + y + '" rx="' + rx + '" ry="' + ry + '"/>'
+  const group = (x, y, d, scale = 1) =>
+    '<g transform="translate(' + x + ' ' + y + ') scale(' + scale + ')">' + d + '</g>'
+  const wire = (d, on) => path(d, on ? 'path' : 'soft')
+  function db(x, y, v, active = false, s = 1) {
+    return group(
+      x,
+      y,
+      path('M-42 0v48a42 13 0 0 0 84 0V0Z', 'face') +
+        path('M-42 0v48a42 13 0 0 0 84 0V0Z', 'hatch') +
+        repeat(3, (i) => path('M-42 ' + 16 * i + 'a42 13 0 0 0 84 0', 'thin')) +
+        (active ? path('M-42 16a42 13 0 0 0 84 0v13a42 13 0 0 1-84 0Z', 'lit new') : '') +
+        oval(0, 0, 42, 14) +
+        label(0, 6, v, 'amount'),
+      s,
+    )
   }
-
-  // ---- custom drawings (fixed literal markup, no user data) ----
-  const repeat = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('')
-  const path = (d, c = '') => `<path class="${c}" d="${d}"/>`
-  const dot = (x, y, r, c = '') => `<circle class="${c}" cx="${x}" cy="${y}" r="${r}"/>`
-  const box = (x, y, w, h, c = '') => `<rect class="${c}" x="${x}" y="${y}" width="${w}" height="${h}"/>`
-  const cylinder = (x, y, r) => `<g transform="translate(${x} ${y})">${path('M-' + r + ' 0v22a' + r + ' 7 0 0 0 ' + (r * 2) + ' 0V0', 'hatch')}${repeat(3, i => path('M-' + r + ' ' + (i * 7) + 'a' + r + ' 7 0 0 0 ' + (r * 2) + ' 0', 'fine'))}<ellipse rx="${r}" ry="7" class="clear"/></g>`
-  // Each pair describes a deliberately small, illustrative example.
-  const scenes = {
-    1: [['Change branch price', 'Main and the new branch both read $12.'], ['Undo the edit', 'The branch reads $15. Main still reads $12.']],
-    49: [['Grant Clock', 'No Clock parameter. The checker refuses the read.'], ['Remove Clock', 'The function can read the clock it was given.']],
-    19: [['Update row 3', 'Three subscribers have the same five rows.'], ['Undo the update', 'Only the changed row travels to each subscriber.']],
-    124: [['End the block', 'The highlighted allocations share one region.'], ['Enter the block', 'The region releases all its allocations together.']],
-    77: [['Edit the dependency', 'The function on the left has three direct callers.'], ['Undo the edit', 'The callers get new revisions. The independent function stays the same.']],
-    95: [['Apply an edit', 'The document starts with two lines.'], ['Undo the edit', 'The next view reads three lines from the same machine.']],
-    87: [['Change an input', 'The inputs match a trusted run. Reuse its verdict.'], ['Restore inputs', 'The previous verdict no longer applies. Run the proof again.']]
+  function screen(x, y, v, on) {
+    return group(
+      x,
+      y,
+      box(-36, -21, 72, 42, 'face', 3) +
+        path('M-36 -12H36M-7 21l-2 6h18l-2-6', 'thin') +
+        circle(-29, -16, 1.3, 'lit') +
+        label(0, 11, v, 'amount' + (on ? ' accent new' : '')),
+    )
   }
-  const group = (cls, body) => `<g class="${cls}">${body}</g>`
-  const label = (x, y, text, cls = '') => `<text class="${cls}" x="${x}" y="${y}">${text}</text>`
-  function drawing(n) {
+  function iso(x, y, w, c) {
+    return path('M' + x + ' ' + y + 'l' + w + ' ' + w / 2 + ' -' + w + ' ' + w / 2 + ' -' + w + ' -' + w / 2 + 'Z', c)
+  }
+  let byte = 36,
+    phase = 0,
+    amount = 9,
+    row = 6,
+    uses = 3,
+    flipped = new Set()
+
+  function diagram(i) {
+    const on = flipped.has(i)
     let d = ''
-    if (n === 1) {
-      d = path('M80 79V63Q80 52 68 52H42Q34 52 34 44V33M80 65Q80 52 92 52H118Q126 52 126 44V33')
-        + cylinder(80, 72, 24) + cylinder(34, 11, 23) + cylinder(126, 11, 23)
-        + path('M80 66Q80 52 92 52H118Q126 52 126 44V33', 'red flow')
-        + dot(80, 54, 4, 'lit') + label(34, 14, '$12')
-        + label(126, 14, '$12', 'before') + label(126, 14, '$15', 'after')
-        + group('after', path('M103 20a23 7 0 0 0 46 0v8a23 7 0 0 1-46 0Z', 'lit'))
+    if (i === 0) d = fork()
+    if (i === 1 || i === 2) {
+      d =
+        label(85, 26, i === 1 ? 'orders' : 'source') +
+        repeat(
+          5,
+          (k) =>
+            box(28, 38 + k * 32, 116, 27, k === 2 ? 'lit' : 'face') +
+            label(57, 56 + k * 32, '0' + (k + 1), k === 2 ? 'ink' : '') +
+            label(114, 56 + k * 32, [2, 7, row, 4, 8][k], k === 2 ? 'amount ink' : 'amount'),
+        )
+      if (i === 1)
+        d +=
+          wire('M144 116H248', true) +
+          circle(199, 116, 18) +
+          path('M190 116h18M199 107v18') +
+          db(296, 93, row + 21, true, 1.33) +
+          label(296, 55, 'total')
+      else
+        d +=
+          repeat(
+            3,
+            (k) =>
+              wire(
+                'M144 116H206Q220 116 220 ' +
+                  (116 + (k - 1) * 15) +
+                  'V' +
+                  (116 + (k - 1) * 54) +
+                  'Q220 ' +
+                  (116 + (k - 1) * 70) +
+                  ' 236 ' +
+                  (116 + (k - 1) * 70) +
+                  'H294',
+                true,
+              ) + screen(327, 116 + (k - 1) * 70, row, true),
+          ) + circle(220, 116, 4, 'lit')
     }
-    if (n === 49) {
-      d = dot(44, 54, 34, 'hatch') + dot(44, 54, 29, 'clear')
-        + repeat(12, i => `<path transform="rotate(${i * 30} 44 54)" d="M44 28v3"/>`)
-        + path('M44 54L56 61') + path('M44 54V35', 'hand') + dot(44, 54, 2, 'lit')
-        + path('M78 54H118', 'dash') + path('M126 24h-10v60h10M139 24h10v60h-10')
-        + path('M126 47l13 14m0-14l-13 14', 'red before') + path('M124 54l6 6 11-13', 'after')
-        + dot(89, 54, 5, 'lit grant')
+    if (i === 3 || i === 8) {
+      const n = i === 3 ? 10 : 3,
+        active = i === 3 ? (on ? 10 : 7) : uses
+      d =
+        label(200, 40, i === 3 ? 'available to spend' : 'permitted uses') +
+        repeat(n, (k) => box(42 + (k * 320) / n, 68, 320 / n - 5, 86, k < active ? 'hatch' : 'lit', 3)) +
+        label(200, 192, i === 3 ? '$' + active * 10 + ' of $100' : active + ' of 3', 'amount')
     }
-    if (n === 58) {
-      d = repeat(14, i => box(10+i*10, 78-i*4.5, 5, 13+i*4.5, 'tiles-bar' + (i < 9 ? ' solid' : ' fine dash')))
-        + path('M6 91H154') + group('limit', path('M97 13V99','red') + path('M92 10h10l-5 7Z','lit'))
+    if (i === 4) {
+      d =
+        label(200, 46, 'simulated disk') +
+        byte
+          .toString(2)
+          .padStart(8, '0')
+          .split('')
+          .map((v, k) =>
+            group(
+              60 + k * 40,
+              107,
+              box(-18, -31, 36, 62, (byte ^ 36) & (128 >> k) ? 'lit' : 'hatch') +
+                box(-14, -18, 28, 36) +
+                label(0, 6, v, 'amount') +
+                label(0, 52, 7 - k),
+            ),
+          )
+          .join('') +
+        label(200, 210, byte, 'amount')
     }
-    if (n === 19) {
-      d = repeat(5, i => box(10, 20+i*15, 44, 10, i === 2 ? 'lit' : 'fine'))
-        + repeat(3, i => {
-          const y = 21+i*34
-          return path('M54 55H68Q82 55 82 '+(55+(i-1)*15)+'V'+(55+(i-1)*19)+'Q82 '+y+' 96 '+y+'H111','flow')
-            + box(111,y-13,38,26,'clear') + repeat(5, j => path('M116 '+(y-8+j*4)+'h28',j===2?'red':'fine'))
-            + box(115,y-2,30,4,'lit after')
-        }) + dot(82,55,3,'solid')
+    if (i === 5) {
+      const vals = [3, 7, -2, 8, 2, 6]
+      d =
+        label(200, 46, 'input') +
+        vals
+          .map((v, k) =>
+            on && k !== 2
+              ? ''
+              : group(
+                  on ? 200 : 40 + (320 / vals.length) * (k + 0.5),
+                  107,
+                  box(-18, -31, 36, 62, k === 2 ? 'lit' : 'hatch') + box(-14, -18, 28, 36) + label(0, 6, v, 'amount'),
+                ),
+          )
+          .join('') +
+        label(200, 186, 'failed', 'amount')
     }
-    if (n === 124) {
-      const slab = path('M14 48l66 32 66-32v8L80 88 14 56Z','hatch') + path('M14 48L80 16l66 32-66 32Z','clear')
-      d = '<g transform="translate(0 16)">'+slab+'</g><g transform="translate(0 8)">'+slab+'</g>'+slab
-        + repeat(8, i => path('M'+(14+i*8.25)+' '+(48-i*4)+'l66 32M'+(14+i*8.25)+' '+(48+i*4)+'l66 -32','fine'))
-        + group('before release', [[80,28],[55.25,40],[88.25,48],[71.75,56]].map(([x,y])=>path('M'+x+' '+y+'l16.5 8-16.5 8-16.5 -8Z','lit')).join(''))
+    if (i === 6) {
+      d =
+        circle(93, 113, 68, 'hatch') +
+        circle(93, 113, 60) +
+        repeat(12, (k) => '<g transform="rotate(' + k * 30 + ' 93 113)">' + path('M93 60v6') + '</g>') +
+        path(on ? 'M93 76v37l34-14' : 'M93 76v37l27 17') +
+        circle(93, 113, 4, 'lit') +
+        wire('M161 113H263', on) +
+        circle(on ? 247 : 182, 113, 7, 'lit') +
+        path('M284 60h-20v106h20M348 60h20v106h-20') +
+        path(on ? 'M292 114l16 16 31-36' : 'M298 95l36 36m0-36-36 36', 'check') +
+        label(93, 212, 'Clock') +
+        label(316, 212, on ? 'granted' : 'refused')
     }
-    if (n === 77) {
-      d = path('M16 53L58 17 106 29 144 53 106 81 58 89 16 53H58L106 29M58 53L106 81','flow')
-        + dot(16,53,8,'lit') + dot(144,53,8,'clear')
-        + [[58,17],[58,53],[58,89],[106,29],[106,81]].map(([x,y])=>dot(x,y,8,'hatch')).join('')
-        + group('after', [[58,17],[58,53],[58,89],[106,29],[106,81],[144,53]].map(([x,y])=>dot(x,y,8,'lit')).join(''))
-        + dot(144,94,7,'clear')
+    if (i === 7) {
+      const limit = amount,
+        x = 25 + limit * 25
+      d =
+        repeat(14, (k) => box(29 + k * 25, 170 - 10 * k, 16, 24 + 10 * k, k < limit ? 'hatch' : 'thin soft')) +
+        path('M19 194H381') +
+        path('M' + x + ' 22V207', 'path') +
+        path('M' + (x - 8) + ' 16h16l-8 12Z', 'lit') +
+        label(200, 226, limit + ' / 14 steps')
     }
-    if (n === 95) {
-      d = repeat(3, i => `<g transform="translate(${12+i*18} ${37-i*13})">${box(0,0,100,62,i===2?'clear':'hatch')}${path('M0 11H100','fine')}${dot(7,5,1,'solid')}${dot(12,5,1,'solid')}</g>`)
-        + path('M60 34h36M60 44h67') + path('M60 54h46','red after') + path('M60 50v8','red caret')
+    if (i === 9 || i === 14) {
+      const coords =
+        i === 9
+          ? [
+              [38, 115],
+              [139, 41],
+              [139, 115],
+              [139, 189],
+              [246, 65],
+              [246, 165],
+              [358, 115],
+            ]
+          : [
+              [48, 150],
+              [200, 55],
+              [352, 150],
+            ]
+      d =
+        i === 9
+          ? wire('M38 115L139 41 246 65 358 115 246 165 139 189 38 115H139L246 65M139 115L246 165', on) +
+            circle(358, 193, 15) +
+            label(358, 224, 'other')
+          : wire('M48 150L200 55 352 150', on) +
+            wire('M48 150H352', !on) +
+            label(200, 20, 'relay') +
+            label(48, 201, 'peer A') +
+            label(352, 201, 'peer B')
+      d += coords
+        .map(([x, y], j) => circle(x, y, 18, 'face') + circle(x, y, 16, on || !j ? 'lit signal' : 'hatch'))
+        .join('')
     }
-    if (n === 87) {
-      d = repeat(4, i => path('M20 '+(77-i*9)+'l50 -31 62 25 -50 31Z', i===3?'clear':'hatch'))
-        + repeat(5, i => path('M'+(40+i*6)+' '+(46-i*3.65)+'l30 12','fine'))
-        + path('M52 56l22 9','red after')
-        + group('seal', dot(117,35,25,'clear') + dot(117,35,21,'fine') + path('M106 35l8 8 15 -18','red before') + path('M109 27l16 16m0-16l-16 16','red after'))
+    if (i === 10) {
+      d = repeat(3, (k) =>
+        group(
+          80 + 120 * k,
+          30,
+          box(-36, 0, 72, 48, 'hatch') +
+            box(-28, 8, 56, 32) +
+            label(0, 29, 'part ' + (k + 1)) +
+            wire('M0 48V122', on && k === 1) +
+            circle(0, 86, 17) +
+            path(on && k === 1 ? 'M-6 80l12 12m0-12-12 12' : 'M-7 86l5 6 10-12', on && k === 1 ? 'check' : '') +
+            db(0, 132, on && k === 1 ? 'miss' : 'hit', on && k === 1, 0.78),
+        ),
+      )
     }
-    const t = document.createElement('template')
-    t.innerHTML = `<svg xmlns="${SVG}" class="tiles-sketch" aria-hidden="true" focusable="false" viewBox="0 -3 160 118" stroke="currentColor" fill="none" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round">${d}</svg>`
-    return t.content.firstChild
-  }
-  function svgEl(tag, attrs) {
-    const el = document.createElementNS(SVG, tag)
-    for (const k in attrs) el.setAttribute(k, attrs[k])
-    return el
-  }
-  function glyph(icon) {
-    const svg = svgEl('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false', class: 'tiles-icon' })
-    for (const [tag, attrs] of data.icons[icon] || []) svg.append(svgEl(tag, attrs))
-    return svg
-  }
-  function h(tag, props, ...kids) {
-    const el = document.createElement(tag)
-    for (const k in props || {}) {
-      if (k === 'text') el.textContent = props[k]
-      else if (k === 'class') el.className = props[k]
-      else if (k.startsWith('on')) el.addEventListener(k.slice(2), props[k])
-      else if (props[k] !== false && props[k] != null) el.setAttribute(k, props[k] === true ? '' : props[k])
+    if (i === 11) {
+      d =
+        repeat(3, (k) =>
+          group(
+            40 + k * 50,
+            90 - k * 32,
+            box(0, 0, 216, 114, 'face', 4) +
+              box(0, 0, 216, 114, 'hatch', 4) +
+              box(8, 8, 200, 98) +
+              path('M8 25H208', 'thin') +
+              circle(19, 16, 2, 'lit') +
+              circle(28, 16, 2, 'soft'),
+          ),
+        ) +
+        path('M165 75H241M165 95H323') +
+        (on ? path('M165 115H279', 'path') : '') +
+        label(210, 230, on ? '3 lines' : '2 lines', 'amount')
     }
-    el.append(...kids.filter(Boolean))
-    return el
-  }
-  const number = n => String(n).padStart(3, '0')
-  const statusOf = c => c.status || data.chapters[c.ch].status || ''
-  const featured = picks.map(n => cards[n-1])
+    if (i === 12 || i === 13) {
+      d =
+        repeat(3, (k) =>
+          group(
+            38 + k * 120,
+            80,
+            box(0, 0, 84, 86, 'hatch') +
+              repeat(2, (j) =>
+                box(
+                  6,
+                  7 + j * 38,
+                  72,
+                  34,
+                  i === 12
+                    ? j === 0 && k === Number(on)
+                      ? 'lit'
+                      : 'face'
+                    : on && k === 2
+                      ? 'face'
+                      : k === 2 && j === 1
+                        ? 'face'
+                        : 'lit',
+                ),
+              ) +
+              label(42, 112, 'host ' + 'ABC'[k]),
+          ),
+        ) +
+        wire('M80 80V43H320V80M200 43V80', true) +
+        circle(200, 43, 5, 'lit') +
+        (i === 13 && on ? path('M274 72l92 104m0-104-92 104', 'path') : '')
+    }
+    if (i === 15) {
+      d =
+        repeat(3, (j) =>
+          group(0, 40 - j * 15, path('M48 94l152 76 152-76v15l-152 76L48 109Z', 'hatch') + iso(200, 18, 152, 'face')),
+        ) +
+        repeat(7, (k) =>
+          path(
+            'M' +
+              (67 + 19 * k) +
+              ' ' +
+              (94.5 - 9.5 * k) +
+              'l152 76M' +
+              (67 + 19 * k) +
+              ' ' +
+              (113.5 + 9.5 * k) +
+              'l152-76',
+            'thin',
+          ),
+        ) +
+        (on
+          ? ''
+          : [
+              [200, 47],
+              [143, 75.5],
+              [238, 104],
+              [181, 132.5],
+            ]
+              .map(([x, y]) => iso(x, y, 38, 'lit'))
+              .join(''))
+    }
 
-  // ---- build ----
-  const hatch = svgEl('svg', { class: 'tiles-defs', width: 0, height: 0, 'aria-hidden': 'true', focusable: 'false' })
-  const defs = svgEl('defs', {}), pat = svgEl('pattern', { id: 'tilesHatch', width: 3.8, height: 3.8, patternTransform: 'rotate(32)', patternUnits: 'userSpaceOnUse' })
-  pat.append(svgEl('path', { d: 'M0 0V4', 'stroke-width': 1.2 }))
-  const reverse = pat.cloneNode(true)
-  reverse.id = 'tilesHatchReverse'
-  defs.append(pat, reverse)
-  hatch.append(defs)
-
-  const allBtn = h('button', { type: 'button', class: 'tiles-all', 'aria-expanded': 'false', 'aria-controls': 'tilesCatalog', text: 'Browse all 128' })
-  const samples = h('div', { class: 'tiles-samples' })
-  const query = h('input', { type: 'search', class: 'tiles-query', id: 'tilesQuery', placeholder: 'Search by feature or number', 'aria-label': 'Search all 128 tiles', autocomplete: 'off' })
-  const matches = h('span', { class: 'tiles-matches', 'aria-live': 'polite' })
-  const library = h('ul', { class: 'tiles-library', 'aria-label': 'All tiles' })
-  const catalog = h('div', { class: 'tiles-catalog', id: 'tilesCatalog', hidden: true }, h('div', { class: 'tiles-spread' }, query, matches), library)
-  const wall = h('div', { class: 'tiles-wall' }, h('div', { class: 'tiles-spread tiles-head' }, title, allBtn), samples, catalog,
-    h('div', { class: 'tiles-foot' }, h('a', { href: '/docs/', text: 'Read the docs →' }), h('a', { href: '/gallery/', text: 'See what people have built →' })))
-
-  const back = h('button', { type: 'button', class: 'tiles-back', text: '← Back to tiles' })
-  const prev = h('button', { type: 'button', class: 'tiles-step', text: '← Previous' })
-  const next = h('button', { type: 'button', class: 'tiles-step', text: 'Next →' })
-  const art = h('figure', { class: 'tiles-art' })
-  const tag = h('p', { class: 'tiles-tag' })
-  const name = h('h3', { class: 'tiles-name', id: 'tilesDetailName' })
-  const copy = h('p', { class: 'tiles-copy' })
-  const code = h('code')
-  const extra = h('span', { class: 'tiles-extra' })
-  const doc = h('a', { class: 'tiles-doc' })
-  const scope = h('p', { class: 'tiles-scope' })
-  const detail = h('div', { class: 'tiles-detail', role: 'region', 'aria-labelledby': 'tilesDetailName', hidden: true },
-    h('div', { class: 'tiles-spread tiles-nav' }, back, h('div', { class: 'tiles-row' }, prev, next)),
-    h('div', { class: 'tiles-feature', role: 'group', 'aria-labelledby': 'tilesDetailName', tabindex: '-1' }, art, h('div', { class: 'tiles-body' }, tag, name, copy, h('pre', { class: 'tiles-code' }, code), h('div', { class: 'tiles-row tiles-links' }, extra, doc), scope)))
-
-  // ---- state ----
-  let current = null, launch = null, returnY = null
-
-  for (const n of picks) {
-    const c = cards[n - 1]
-    samples.append(h('a', { class: 'tiles-sheet', href: '#tile/' + c.id, 'data-n': n, 'aria-label': labels[n] + ', tile ' + number(n) },
-      h('i', { text: number(n) }), drawing(n), h('b', { text: labels[n] })))
+    return '<svg aria-hidden="true" class="diagram" viewBox="0 -6 400 246">' + d + '</svg>'
   }
 
-  // Preserve the collection when a reader opens a feature from a filtered index.
-  let collection = featured
-  const topics = h('select', {class:'tiles-topics','aria-label':'Filter by topic'},
-    h('option',{value:'',text:'All topics'}),
-    ...data.chapters.map((chapter, i) => h('option',{value:i,text:chapter.name})))
-  query.after(topics)
-  const strip = h('div', {class:'tiles-strip',role:'group','aria-label':'Illustrated features'})
-  for (const n of picks) {
-    const link = h('a', {href:'#tile/'+cards[n-1].id, 'data-n':n, 'aria-label':labels[n], title:labels[n]}, drawing(n))
-    strip.append(link)
+  const svg = (d, size = 16) =>
+    '<svg viewBox="0 0 ' +
+    size +
+    ' ' +
+    size +
+    '" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    d +
+    '</svg>'
+  const palette = [
+    ['#dce7df', '#1e5446'],
+    ['#ede3cd', '#6b542d'],
+    ['#dce6eb', '#31546b'],
+    ['#f1dbcc', '#8c4937'],
+  ]
+  function stamp(i) {
+    const g = (d) => '<g stroke-width="1.65">' + d + '</g>'
+    const shadow = (d) => path(d, 'etch')
+    const strata = (x, y, n = 3) => repeat(n, (k) => iso(x, y + 6 * (n - 1 - k), 19, 'face'))
+    const cylinder = (x, y) =>
+      group(
+        x,
+        y,
+        path('M-16 0v21a16 6 0 0 0 32 0V0Z', 'face') +
+          shadow('M-16 0v21a16 6 0 0 0 32 0V0Z') +
+          path('M-16 7a16 6 0 0 0 32 0M-16 14a16 6 0 0 0 32 0') +
+          oval(0, 0, 16, 6),
+      )
+    const icons = [
+      cylinder(32, 21) + path('M27 21h10', 'thin'),
+      repeat(5, (j) => box(13 + j * 8, 40 - 6 * j, 5, 9 + 6 * j, j < 3 ? 'etch' : 'face')) + path('M11 49H54'),
+      path('M17 32h10q5 0 5-5v-6q0-5 5-5h7M27 32q5 0 5 5v6q0 5 5 5h7M27 32h17') +
+        circle(16, 32, 6, 'etch') +
+        repeat(3, (j) => circle(46, 16 + j * 16, 5)),
+      repeat(3, (j) => oval(32, 39 - 7 * j, 17, 9, j === 2 ? 'face' : 'etch')) + path('M26 25h12m-6-4v8'),
+      repeat(4, (j) => box(11 + j * 11, 18, 8, 28, j === 1 ? 'lit' : 'etch')),
+      path('M12 12h40L37 33v13l-10 6V33Z', 'etch') + path('M19 22h26'),
+      circle(32, 32, 20, 'etch') + circle(32, 32, 16) + path('M32 20v12l9 5') + circle(32, 32, 1, 'lit'),
+      path('M12 44a22 22 0 1 1 40 0') +
+        path('M18 41a15 15 0 1 1 28 0') +
+        path('M32 39l10-17') +
+        circle(32, 39, 3, 'lit'),
+      box(16, 26, 32, 24, 'etch', 3) + path('M22 26v-5a10 10 0 0 1 20 0v5') + circle(32, 36, 5) + path('M32 41v4'),
+      path('M13 32L32 13 51 32 32 51ZM13 32h38') +
+        [
+          [13, 32],
+          [32, 13],
+          [51, 32],
+          [32, 51],
+          [32, 32],
+        ]
+          .map(([x, y]) => circle(x, y, 5))
+          .join(''),
+      strata(32, 12, 4),
+      repeat(3, (j) => box(10 + 5 * j, 22 - 5 * j, 33, 27, j < 2 ? 'etch' : 'face', 2)) +
+        path('M20 20h33M27 26h11M27 31h18'),
+      repeat(
+        3,
+        (j) =>
+          box(12, 12 + 14 * j, 40, 11, 'face', 1.5) +
+          circle(19, 17.5 + 14 * j, 1.8, 'lit') +
+          path('M28 ' + (17.5 + 14 * j) + 'h18'),
+      ),
+      iso(32, 8, 11, 'etch') + iso(19, 22, 11, 'face') + iso(45, 22, 11, 'face') + iso(32, 36, 11, 'etch'),
+      path('M11 42Q32-4 53 42M11 42H53') + circle(32, 19, 5, 'etch') + circle(14, 42, 5) + circle(50, 42, 5),
+      strata(32, 16, 2) + iso(32, 16, 19, 'etch') + path('M22 21l19 9M41 21 22 30'),
+    ]
+    return svg(g(icons[i]), 64)
   }
-  detail.append(strip)
-  function illustration(c) {
-    const n = c.n
-    art.replaceChildren()
-    art.dataset.n = n
-    art.classList.remove('changed')
-    if (!picks.includes(n)) {
-      art.append(glyph(c.icon))
-      return
+  function fork() {
+    const stack = (x, y, title) => {
+      const plate = (dy, c) =>
+        path('M-69 ' + dy + 'l69 32 69-32v8L0 ' + (dy + 40) + 'l-69-32Z', c) + iso(0, dy - 32, 69, 'face')
+      return (
+        '<g class="' +
+        (title === 'Branch' ? 'branch' : 'main-stack') +
+        '">' +
+        group(
+          x,
+          y,
+          '<g class="slabs">' +
+            repeat(5, (k) => plate((4 - k) * 10, k === 3 ? 'etch layer' : k === 0 ? 'side' : 'etch')) +
+            path('M-54 0 0-25 54 0 0 25Z', 'thin soft') +
+            '<g transform="translate(-14 -11) scale(.046 .039)"><use href="#animal" fill="currentColor" stroke="none"/></g></g>' +
+            label(0, 108, title) +
+            label(0, 133, '$12', 'price'),
+        ) +
+        '</g>'
+      )
     }
-    const svg = drawing(n)
-    const result = h('output', { 'aria-live': 'polite' })
-    if (n === 58) {
-      const range = h('input', {type:'range', min:1, max:14, value:9, 'aria-label':'Step limit'})
-      const value = h('span')
-      const bars = svg.querySelectorAll('.tiles-bar')
-      const marker = svg.querySelector('.limit')
-      function limit() {
-        const steps = range.valueAsNumber
-        value.textContent = 'Step limit · '+steps
-        marker.setAttribute('transform','translate('+((steps-9)*10)+' 0)')
-        bars.forEach((bar,i) => bar.setAttribute('class',i<steps?'tiles-bar solid':'tiles-bar fine dash'))
-        result.textContent = steps === bars.length ? 'All 14 steps finish.' : 'OutOfTime after ' + steps + (steps === 1 ? ' step.' : ' steps.') + ' The task needs 14.'
+    return (
+      path('M178 83H226', 'soft') +
+      path('M168 83H231m-8-6 8 6-8 6', 'path') +
+      stack(93, 56, 'Main') +
+      stack(307, 56, 'Branch')
+    )
+  }
+  // Leave both stacks in place. Only the stack receiving a write should respond.
+  function updateFork(art) {
+    const main = art.querySelector('.main-stack'),
+      branch = art.querySelector('.branch')
+    for (const stack of [main, branch]) {
+      const edited = stack === main ? phase === 2 : phase === 1
+      const price = stack.querySelector('.price')
+      const text = phase === 2 || (phase === 1 && stack === branch) ? '$15' : '$12'
+      if (price.textContent !== text) price.textContent = text
+      stack.classList.toggle('updated', edited)
+    }
+    art.querySelector('.path').setAttribute('d', phase === 2 ? 'M231 83H168m8-6-8 6 8 6' : 'M168 83H231m-8-6 8 6-8 6')
+  }
+  const down = matchMedia('(prefers-reduced-motion: reduce)')
+  const small = matchMedia('(max-width:720px)')
+  let current = 0
+  function state(i) {
+    if (i === 0)
+      return [
+        ['Change the branch price', 'Tap the branch to try a new price while main keeps serving the original.'],
+        ['Adopt the branch', 'The branch reads $15. Main still serves $12. Tap again to adopt the branch.'],
+        ['Try again', 'Main now serves $15. The branch was adopted in one step.'],
+      ][phase]
+    if (i === 1)
+      return ['Row 3', 'The total updates as you edit the third order. The five orders add up to $' + (21 + row) + '.']
+    if (i === 2) return ['Row 3', 'All three subscribers see ' + row + ' in the changed row.']
+    if (i === 4) return ['Tap a bit to flip it', 'This byte has a decimal value of ' + byte + '.']
+    if (i === 7)
+      return [
+        'Steps',
+        amount === 14
+          ? 'All 14 steps finished.'
+          : 'The task stops after ' + amount + (amount === 1 ? ' step' : ' steps') + '. It needs 14.',
+      ]
+    if (i === 8)
+      return [
+        uses ? 'Use the grant' : 'Renew the grant',
+        uses ? 'The grant permits ' + uses + ' more ' + (uses === 1 ? 'call.' : 'calls.') : 'The next call is refused.',
+      ]
+    const k = +flipped.has(i)
+    return [toggles[i][k], toggles[i][k + 2]]
+  }
+  function make(tag, cls = '', txt = '') {
+    let e = document.createElement(tag)
+    e.className = cls
+    if (txt) e.textContent = txt
+    return e
+  }
+  function exhibit(i) {
+    const demo = make('section', 'demo')
+    demo.dataset.i = i
+    const result = make('output')
+    result.setAttribute('aria-live', 'polite')
+    const range = [1, 2, 7].includes(i),
+      bits = i === 4
+    const play = make(range || bits ? 'div' : 'button', 'play')
+    const art = make('span', 'art')
+    play.append(art)
+    demo.append(play, result)
+    function update() {
+      const [action, note] = state(i)
+      if (i !== 0 || !art.firstChild) {
+        art.querySelector('svg')?.remove()
+        art.insertAdjacentHTML('afterbegin', diagram(i))
       }
-      range.addEventListener('input', limit)
-      limit()
-      art.append(svg, h('label', {class:'tiles-limit'}, value, range), result)
+      if (i === 0) updateFork(art)
+      result.textContent = note
+      if (!range) {
+        if (bits)
+          for (const [k, b] of art.querySelectorAll('button').entries())
+            b.setAttribute('aria-pressed', Boolean(byte & (128 >> k)))
+        if (!bits) play.setAttribute('aria-label', action)
+      }
+    }
+
+    if (range) {
+      const lab = make('label'),
+        input = make('input')
+      input.type = 'range'
+      input.min = 1
+      input.max = i === 7 ? 14 : 20
+      input.value = i === 7 ? amount : row
+      input.setAttribute('aria-label', i === 7 ? 'Step limit' : cards[initial[i] - 1].title + ' row 3')
+      lab.append(state(i)[0], input)
+      play.append(lab)
+      input.oninput = () => {
+        if (i === 7) amount = +input.value
+        else row = +input.value
+        update()
+      }
+    } else if (bits) {
+      const keys = make('span', 'bits')
+      for (let j = 7; j >= 0; j--) {
+        const b = make('button')
+        b.setAttribute('aria-label', 'Flip bit ' + j)
+        b.onclick = () => {
+          byte ^= 1 << j
+          update()
+        }
+        keys.append(b)
+      }
+      art.append(keys)
+      play.append(make('span', 'hint', state(i)[0]))
     } else {
-      const action = h('button', {type:'button',class:'tiles-action'})
-      function change(changed) {
-        art.classList.toggle('changed', changed)
-        const [verb, note] = scenes[n][Number(changed)]
-        action.textContent = verb
-        result.textContent = note
+      play.onclick = () => {
+        if (i === 0) phase = (phase + 1) % 3
+        else if (i === 8) uses = uses ? uses - 1 : 3
+        else if (flipped.has(i)) flipped.delete(i)
+        else flipped.add(i)
+        update()
       }
-      action.addEventListener('click', () => change(!art.classList.contains('changed')))
-      svg.addEventListener('click', () => action.click())
-      change(false)
-      art.append(svg, action, result)
+    }
+    update()
+    return demo
+  }
+
+  // Each remaining example has one action, three starting labels and three resulting labels.
+  const scenes = {
+    2: ['Restart the Store', 'v12', 'Pin', 'Saved', 'v12', 'Pin', 'Retained'],
+    3: ['Move main first', 'Main v1', 'Branch v2', 'Adopted', 'Main v3', 'Branch v2', 'Diverged'],
+    4: ['Abort the write', 'Rows', 'Tag', 'Pending', 'No rows', 'No tag', 'Aborted'],
+    5: ['Start a child', 'Parent', 'Commit 7', '—', 'Parent', 'Commit 7', 'Child'],
+    6: ['Preview rename', 'Old field', 'Offline', 'Old field', 'Old field', 'Rename', 'Unchanged'],
+    7: ['Add a default', 'Row v1', 'Read', 'Row v1', 'Row v1', 'Default', 'View v2'],
+    8: ['Restore backup', 'Original', 'Backup', '—', 'Original', 'Backup', 'New Place'],
+    9: ['Abort transfer', '$30', 'Pending', '$20', '$30', 'Aborted', '$20'],
+    10: ['Encode a row', 'Key', 'Value', '—', '42', '“Ada”', 'Row 42'],
+    11: ['Find key 8', 'Root', 'Keys 5–9', 'Leaf', 'Root', 'Keys 5–9', 'Row 8'],
+    12: ['Insert Ada again', 'Ada', 'Unique', 'Saved', 'Ada', 'Duplicate', 'Conflict'],
+    13: ['Sweep expired rows', 'Live', 'Expired', 'Live', 'Live', 'Removed', 'Live'],
+    14: ['Append an event', 'Event 1', 'Event 2', '—', 'Event 1', 'Event 2', 'Event 3'],
+    16: ['Read cold page', 'Disk', 'Page 7', '—', 'Disk', 'Page 7', 'In RAM'],
+    17: ['Send an update', 'Client', 'Actor', 'Count 1', 'Add one', 'Actor', 'Count 2'],
+    18: ['Request key A again', 'Key A', 'Hub', 'Created', 'Key A', 'Hub', 'Exists'],
+    20: ['Leave the room', 'Alice', 'Room', 'Bob', 'Alice', 'Room', 'Offline'],
+    21: ['Commit order', 'Order', 'Job', 'Pending', 'Order', 'Job', 'Saved'],
+    22: ['Advance a minute', '12:00', 'Trigger', 'Job 1', '12:01', 'Trigger', 'Job 2'],
+    23: ['Generate clients', 'Entry', 'Query', 'Schema', 'TypeScript', 'Swift', 'Rust'],
+    24: ['Reconcile with server', 'Local 3', 'Preview', 'Server 2', 'Local 2', 'Synced', 'Server 2'],
+    25: ['Save decision', 'Order', 'Payment', 'Stock', 'Saved', 'Settle', 'Settle'],
+    26: ['Commit order', 'Order', 'Delivery', 'Pending', 'Order', 'Delivery', 'Stored'],
+    28: ['Save decision', 'Receipts', 'Pending', 'Waiting', 'Receipts', 'Saved', 'Settle'],
+    29: ['Restart coordinator', 'Order', 'Decision', 'Offline', 'Order', 'Decision', 'Resume'],
+    30: ['Look up receipt', 'Hold $30', 'Restart', '—', 'Hold $30', 'Lookup', 'Receipt'],
+    31: ['Repeat settlement', 'Paid $30', 'Receipt', '$30', 'Retry', 'Receipt', '$30'],
+    32: ['Pass the deadline', '$70 free', '$30 held', 'Waiting', '$100 free', 'Released', 'Abort'],
+    33: ['Cut power', 'Saved', 'Writing', 'Online', 'Saved', 'Interrupted', 'Offline'],
+    34: ['Tear the write', '4 KiB', '4 KiB', '4 KiB', 'Written', 'Written', 'Old data'],
+    36: ['Advance time', '10:00', '10:00', '10:00', '11:00', '11:01', '10:59'],
+    37: ['Cut A to B', 'A to B', 'Open', 'B to A', 'Blocked', 'One way', 'Open'],
+    38: ['Change seed', 'A', 'B', 'C', 'C', 'A', 'B'],
+    39: ['Replay token', 'Step 1', 'Step 2', 'Failure', 'Step 1', 'Step 2', 'Same fault'],
+    40: ['Record a call', 'Host', 'Clock', '12:15', 'Host', 'Clock', 'Tape'],
+    41: ['Disconnect host', 'Host', 'Tape', '12:15', 'Offline', 'Tape', '12:15'],
+    43: ['Check an empty case', 'Cases', 'Law', 'Checked', 'No cases', 'Law', 'Vacuous'],
+    44: ['Explore one level', 'Start', 'Depth 0', '1 state', 'Start', 'Depth 1', '3 states'],
+    45: ['Check invalid trace', 'A', 'B', 'Allowed', 'A', 'C', 'Rejected'],
+    46: ['Include crashes', 'Store', 'Retain', 'Bounded', 'Store', 'Crash', 'Bounded'],
+    47: ['Show proof scope', 'CoreIR', 'Ownership', 'Lean 4', 'Model', 'Property', 'Proved'],
+    48: ['Move the writer', 'Host A', 'Epoch 1', 'A writes', 'Host B', 'Epoch 2', 'A fenced'],
+    50: ['Grant file access', 'File', 'Network', 'Clock', 'Allowed', 'No grant', 'No grant'],
+    51: ['Narrow to read only', 'Read', 'Write', 'Directory', 'Read', 'Denied', 'Directory'],
+    52: ['Request network', 'Files', 'Files only', 'Allowed', 'Network', 'Files only', 'Refused'],
+    53: ['Spawn a task', 'Scope', '8 KiB', '—', 'Scope', '6 KiB', 'Task 2 KiB'],
+    54: ['Reach checkpoint', 'Loop', 'Cancel', 'Running', 'Loop', 'Check', 'Stopped'],
+    55: ['Trigger a failure', 'Caller', 'Closure', 'Write', 'Caller', 'Error', 'Write stays'],
+    56: ['Reserve 4 KiB', 'Parent', '12 KiB', '—', 'Parent', '8 KiB', 'Task 4 KiB'],
+    57: ['Request 9 KiB', '8 KiB cap', '4 KiB', 'Allowed', '8 KiB cap', '9 KiB', 'Capacity'],
+    59: ['Spend 3 steps', 'Scope 10', 'Child 0', '10 left', 'Scope 10', 'Child 3', '7 left'],
+    60: ['Size eight items', '1 item', '4 B each', '4 B', '8 items', '4 B each', '32 B'],
+    61: ['Give task 2 KiB', 'Pool', '8 KiB', 'Task 2 KiB', 'Pool', '6 KiB', 'Task 4 KiB'],
+    62: ['Take another step', 'Step 5', '5 of 5', 'Done', 'Step 6', '5 of 5', 'OutOfTime'],
+    63: ['Exhaust task grant', 'Task', '2 left', 'Reserved', 'Task', '0 left', 'Cleanup'],
+    64: ['Allocate in cleanup', 'noalloc', 'Cleanup', 'Allowed', 'noalloc', 'Allocate', 'Refused'],
+    65: ['Pass the secret', 'Secret', '••••', 'Caller', 'Caller', '••••', 'Callee'],
+    66: ['Try without a grant', 'secret fn', 'Grant', 'Call', 'secret fn', 'No grant', 'Refused'],
+    67: ['Format diagnostic', 'Secret', 'Format', '—', 'Secret', 'Format', 'Redacted'],
+    69: ['Seal the vault', 'Host', 'Empty', 'Offline', 'Host', 'Sealed', 'Ready'],
+    70: ['Remove a binding', 'Manifest', 'Vault', 'Match', 'Manifest', 'Missing', 'Mismatch'],
+    71: ['Stage next key', 'Key 1', 'Active', 'Process 1', 'Key 2', 'Staged', 'Process 1'],
+    72: ['Add recovery key', 'Backup', 'No key', 'Locked', 'Backup', 'Key', 'Recovered'],
+    73: ['Change the body', 'Body A', 'Callee', 'Rev A', 'Body B', 'Callee', 'Rev B'],
+    74: ['Describe index', 'Function', 'Revision', '—', 'Function', 'Revision', 'Descriptor'],
+    75: ['Read revision', 'Function', 'Running', '—', 'Function', 'Running', '32 bytes'],
+    76: ['Edit a comment', 'Code A', 'Comment', 'Rev A', 'Code A', 'Recheck', 'Rev A'],
+    78: ['Edit the body', 'cart.add', 'Body A', 'Rev A', 'cart.add', 'Body B', 'Rev B'],
+    79: ['Run another check', 'Inputs', 'Checked', 'Stored', 'Same', 'Unchanged', 'Reused'],
+    80: ['Change target', 'Function', 'Target A', 'Reused', 'Function', 'Target B', 'Build'],
+    81: ['Build a missing part', 'Client', 'Builder', 'Depot', 'Miss', 'Compile', 'Signed'],
+    83: ['Fetch artifact', 'Builder', 'Signed', 'Depot', 'Depot', 'Verify', 'Client'],
+    84: ['Send test suite', 'Client', 'Worker A', 'Worker B', 'Tests', 'Run', 'Run'],
+    85: ['Edit an input', 'Eligible', 'Same', 'Reused', 'Eligible', 'Changed', 'Rerun'],
+    86: ['Ask why it ran', 'Test', 'Rerun', '—', 'Test', 'Inputs', 'Changed'],
+    87: ['Reuse trusted result', 'Lean', 'Checked', 'Saved', 'Lean', 'Matched', 'Reused'],
+    88: ['Change the model', 'TLC', 'Same', 'Reused', 'TLC', 'Changed', 'Rerun'],
+    89: ['Run in browser', 'Compute', 'Wasm', 'Tab', 'Input 2', 'Double', 'Output 4'],
+    90: ['Generate bindings', 'Export', 'Type', '—', 'Export', 'Binding', 'TypeScript'],
+    91: ['Start streaming', 'Server', 'Wasm', 'Tab', 'Server', 'Stream', 'Compile'],
+    92: ['Request a third page', '64 KiB', '64 KiB', 'Fixed', '64 KiB', '64 KiB', 'Refused'],
+    93: ['Recurse again', 'Frame 1', 'Frame 2', 'Limit 2', 'Frame 1', 'Frame 2', 'Stack'],
+    94: ['Send 9 KiB', '8 KiB cap', '7 KiB', 'Fits', '8 KiB cap', '9 KiB', 'Too large'],
+    96: ['Compare results', 'Input 2', 'Native', 'Wasm', 'Double', '4', '4'],
+    97: ['Assign a Place', 'S3', 'Host A', 'Host B', 'S3', 'Place A', 'Host B'],
+    98: ['Reuse invitation', 'Token', 'Join', 'Accepted', 'Token', 'Used', 'Refused'],
+    99: ['Join with token', 'New host', 'Token', 'Controller', 'New host', 'Pinned', 'Enrolled'],
+    100: ['Assign group', 'Group A', 'Admitted', 'Idle', 'Group A', 'Assigned', 'Host B'],
+    101: ['Remove evidence', 'Serving', 'Fresh', 'Exit 0', 'Unknown', 'Missing', 'Exit 75'],
+    102: ['Drain host A', 'Host A', 'Place A', 'Host B', 'Closed', 'Move', 'Place A'],
+    104: ['Try old writer', 'Epoch 2', 'Writer B', 'Allowed', 'Epoch 2', 'Writer A', 'Fenced'],
+    105: ['Rank by load', 'Host A', 'Host B', 'Host C', '20%', '50%', '80%'],
+    106: ['Wait for both', '12 ms', '20 ms', 'Stage', 'Done', 'Done', '20 ms'],
+    107: ['Admit two more', '5 slots', '2 used', '3 free', '5 slots', '4 used', '1 free'],
+    108: ['Group by affinity', 'Place A', 'Place B', 'Place C', 'Unit 1', 'Unit 1', 'Unit 2'],
+    110: ['Cut storage link', 'Site', 'Live', 'Holder', 'Site', 'Offline', 'Infeasible'],
+    111: ['Wait 30 more seconds', 'Benefit', 'Benefit', 'Waiting', 'Benefit', 'Benefit', 'Advise'],
+    112: ['Wait for target', 'Commit', 'Pending', 'Ticket', 'Commit', 'Reached', 'Ready'],
+    113: ['Open a connection', 'Peer A', 'iroh', 'Peer B', 'Peer A', 'QUIC', 'Peer B'],
+    114: ['Dial known peer', 'Peer A', 'Peer ID', 'Peer B', 'Peer A', 'TLS 1.3', 'Peer B'],
+    115: ['Schedule a probe', 'Round 1', 'Waiting', 'Timer', 'Round 1', 'Probe', 'Challenge'],
+    117: ['Enable both ends', 'Offered', 'Off', 'One path', 'Offered', 'Offered', 'Multipath'],
+    118: ['Add a loss penalty', '12 ms', '15 ms', 'Path A', '22 ms', '15 ms', 'Path B'],
+    119: ['Improve B by 1 ms', 'A 20 ms', 'Gap 5 ms', 'B 19 ms', 'A stays', 'Gap 5 ms', 'B 18 ms'],
+    120: ['Select path B', 'Path A', 'Stream', 'B ready', 'A ready', 'Stream', 'Path B'],
+    121: ['Use a moved value', 'Owner A', 'Move', 'Owner B', 'Refused', 'Moved', 'Owner B'],
+    122: ['Leave scope', 'Scope', 'Resource', 'In use', 'Scope', 'Cleanup', 'Released'],
+    123: ['Take ownership', 'Caller', 'View', 'Caller', 'Caller', 'Take', 'Callee'],
+    125: ['Compile for development', 'Source', 'Cranelift', '—', 'Source', 'Cranelift', 'Native'],
+    126: ['Show the measurement', 'Warm', '7 edits', 'Median', '5950X', '7 runs', '0.34 s'],
+    127: ['Build release', 'Source', 'LLVM', '—', 'Source', 'LLVM', 'Native'],
+    128: ['Show the median', '0.54×', '30 cases', '1.21×', '0.54×', '0.94×', '1.21×'],
+  }
+  const concise = {
+    3: 'A branch can replace main in one step if main has stayed at the original commit since the fork.',
+    5: 'Start a child Place at a labelled commit. It gets its own Store identity and writer.',
+    6: 'See which fields would change and whether you could roll back. The offline Store stays untouched.',
+    7: 'A new field with a default can appear when you read an old row, without rewriting the row.',
+    8: 'Restore a backup into a new Place. The original keeps its history and identity.',
+    10: 'Declare key and value types once. A codec keeps the stored rows in that shape.',
+    11: 'B+ trees keep keys in order across 4 KiB pages. Large values spill into separate immutable frames.',
+    12: 'A duplicate key in a unique index returns a conflict. The transaction must then abort.',
+    16: 'Tiered tables can exceed RAM. Read a cold page and the Store brings it in from disk or S3.',
+    25: 'Each Place commits locally. A saved checkout decision tells all three how to settle.',
+    33: 'Give the Store a simulated disk and cut the power halfway through a write.',
+    46: 'TLC explored up to 3,662,469 states in a bounded model of Store retention, including crashes.',
+    49: 'A function needs a Clock parameter to read the time. Without one, the checker refuses the call.',
+    89: 'Compile a compute function to Wasm and run it inside a browser tab.',
+    105: 'Fleet ranks eligible hosts by load and, with complete latency data, expected completion time.',
+    108: 'Fleet estimates the cost of moving tightly coupled Places as a group. The operator decides.',
+    109: 'Every Place needs a backup on another node and enough capacity to survive losing the largest group of hosts.',
+    111: 'Three consecutive 30-second windows of net benefit trigger a recommendation. Placement stays the same.',
+    114: 'Dial a known peer by its public key. Both endpoints authenticate over QUIC.',
+    115: 'A state machine schedules probes, tracks challenges and decides when to back off.',
+    116: 'If a direct connection fails, peers can use a verified relay. Inbound grants still apply.',
+    117: 'Both peers have to offer multipath. The application supplies the address of each path.',
+  }
+  const list = $('topics'),
+    features = $('features'),
+    focusArea = $('focus')
+  const saved = initial.slice()
+
+  function glyph(c) {
+    return (
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      icons[c.icon]
+        .map(
+          ([t, a]) =>
+            '<' +
+            t +
+            ' ' +
+            Object.entries(a)
+              .map(([k, v]) => k + '="' + v + '"')
+              .join(' ') +
+            '/>',
+        )
+        .join('') +
+      '</svg>'
+    )
+  }
+  const redraw = new Set()
+  function study(c) {
+    const scene = scenes[c.n],
+      demo = make('section', 'demo'),
+      play = make('button', 'play'),
+      art = make('span', 'art'),
+      out = make('output')
+    demo.append(play, out)
+    play.append(art)
+    function paint() {
+      const on = redraw.has(c.n),
+        labels = scene.slice(on ? 4 : 1, on ? 7 : 4)
+      const plate = (x, y, n, active) =>
+        group(
+          x,
+          y,
+          repeat(n, (k) =>
+            group(
+              0,
+              -k * 11,
+              path('M-42 0l42 21 42-21v8L0 29l-42-21Z', active && k === n - 1 ? 'lit' : 'etch') +
+                iso(0, -21, 42, 'face'),
+            ),
+          ),
+        )
+      const card = (x, y, active) =>
+        group(
+          x,
+          y,
+          repeat(3, (j) => group(j * 5 - 5, -j * 6 + 5, box(-30, -31, 60, 70, j === 2 ? 'face' : 'etch', 2))) +
+            path('M-14 -18H23M-14 -6H23M-14 6H14M-14 18H20', active ? 'check' : ''),
+        )
+      const unit = (x, y, active) =>
+        group(
+          x,
+          y,
+          box(-39, -28, 78, 56, 'face', 3) +
+            box(-39, -28, 78, 56, 'etch', 3) +
+            box(-32, -21, 64, 42) +
+            repeat(4, (k) => path('M-22 30v7M-22 -30v-7'.replaceAll('-22', -21 + k * 14))) +
+            circle(0, 0, 9, active ? 'lit' : 'hatch'),
+        )
+      const host = (x, y, active) =>
+        group(
+          x,
+          y,
+          repeat(
+            3,
+            (k) =>
+              box(-39, -35 + k * 24, 78, 21, 'face', 2) +
+              circle(-28, -25 + k * 24, 3, active && k === 2 ? 'lit' : 'hatch') +
+              path('M-14 ' + (-25 + k * 24) + 'h41', 'thin'),
+          ),
+        )
+      const node = (x, y, active) =>
+        group(
+          x,
+          y,
+          circle(0, 0, 38, 'hatch') +
+            circle(0, 0, 30) +
+            repeat(3, (j) => circle(-13 + j * 13, 0, 3, active ? 'lit' : 'side')),
+        )
+      const disk = (x, y, active) => db(x, y - 24, '', active, 0.94)
+      const stack = (x, y, active) => plate(x, y + 12, 4, active)
+      const kinds = [
+        [stack, disk],
+        [card, disk],
+        [node, stack],
+        [card, card],
+        [host, host],
+        [card, unit],
+        [node, unit],
+        [unit, unit],
+        [node, card],
+        [card, stack],
+        [unit, host],
+        [unit, stack],
+        [host, host],
+        [host, host],
+        [node, node],
+        [card, unit],
+      ][c.ch]
+      const end = (k, x) => kinds[k / 2](x, 101, on && labels[k] !== scene[k + 1])
+      const centre = group(
+        200,
+        100,
+        circle(0, 0, 49, 'etch') +
+          circle(0, 0, 43) +
+          group(-23, -23, glyph(c).replace('<svg ', '<svg width="46" height="46" ')),
+      )
+      const lines = repeat(2, (j) => group(j ? 249 : 100, 100, path('M0 0H50m-6-5 6 5-6 5', on ? 'path' : 'soft')))
+      art.innerHTML =
+        '<svg class="diagram" viewBox="0 -6 400 246" aria-hidden="true">' +
+        lines +
+        end(0, 51) +
+        end(2, 349) +
+        centre +
+        labels
+          .map((v, k) =>
+            label([54, 200, 346][k], 190, v, 'sceneTitle' + (on && v !== scene[k + 1] ? ' new accent' : '')),
+          )
+          .join('') +
+        '</svg>'
+      play.setAttribute('aria-label', (on ? 'Reset example' : scene[0]) + ' · ' + labels.join(', '))
+      if (!out.textContent) out.textContent = concise[c.n] || c.what
+    }
+    play.onclick = () => {
+      if (redraw.has(c.n)) redraw.delete(c.n)
+      else redraw.add(c.n)
+      paint()
+      announce()
+    }
+    paint()
+    return demo
+  }
+  const live = make('div', 'sr-only')
+  live.setAttribute('role', 'status')
+  root.append(live)
+  function announce() {
+    live.textContent = Array.from(focusArea.querySelectorAll('svg text'))
+      .map((e) => e.textContent)
+      .join(', ')
+  }
+  // Some entries describe a measured result or a model, rather than a code sample.
+  const references = new Map([
+    [25, 'Checkout sequence'],
+    [46, 'Model check'],
+    [47, 'Proof'],
+    [48, 'Proof'],
+    [67, 'Diagnostic'],
+    [92, 'Configuration'],
+    [93, 'Configuration'],
+    [94, 'Configuration'],
+    [104, 'HTTP request'],
+    [115, 'Package'],
+    [116, 'Packages'],
+    [126, 'Measurement'],
+    [128, 'Measurement'],
+  ])
+  function sourceInfo(c) {
+    const note = c.code.split('\n').every((line) => line.trimStart().startsWith('//'))
+    const reference = references.get(c.n) || (note ? 'Implementation note' : null)
+    const command = /^(?:sudo )?hirsel /.test(c.code)
+    const kind = reference || (command ? 'Shell' : [19, 89, 95].includes(c.n) ? 'JavaScript' : 'Hirsel')
+    const fragment = c.code.includes('…')
+    return {
+      copy: !reference,
+      title: kind + (fragment && !reference ? ' excerpt' : ''),
+      text: note ? c.code.replace(/^\/\/ ?/gm, '') : c.code,
     }
   }
-
-  function adjacent(step) {
-    const index = collection.findIndex(c => c.n === current)
-    return collection[(index + step + collection.length) % collection.length]
+  // Keep text and newlines intact for selection and clipboard recovery.
+  function snippet(info) {
+    const block = make('div', 'code-block'),
+      bar = make('div', 'code-bar')
+    const pre = make('pre'),
+      code = make('code')
+    bar.append(make('span', 'code-lang', info.title))
+    if (info.copy) {
+      const copy = make('button', 'code-copy', 'Copy')
+      copy.setAttribute('aria-live', 'polite')
+      const mark = (state) => {
+        copy.textContent = state === 'copied' ? 'Copied' : state === 'failed' ? 'Retry copy' : 'Copy'
+      }
+      copy.onclick = () =>
+        copy.dispatchEvent(new CustomEvent('hirsel:copy', { bubbles: true, detail: { fromCode: true, mark } }))
+      bar.append(copy)
+      const tokens =
+        /(\/\/[^\n]*|"(?:[^"\\]|\\.)*"|'[^'\n]*'|\b(?:fn|pub|let|mut|take|match|if|bound|region|secret|import|from|const|await|hirsel)\b|\b(?:[A-Z]\w*|u\d+|\d+)\b)/g
+      info.text.split(tokens).forEach((value, i) => {
+        if (i % 2 === 0) code.append(value)
+        else
+          code.append(
+            make(
+              'span',
+              value.startsWith('//') ? 'c' : /^["']/.test(value) ? 'v' : /^[A-Z0-9]|^u\d/.test(value) ? 't' : 'k',
+              value,
+            ),
+          )
+      })
+    } else code.textContent = info.text
+    pre.append(code)
+    block.append(bar, pre)
+    return block
   }
 
-  function filter() {
-    const q = query.value.toLowerCase().trim()
-    const hits = cards.filter(c => (topics.value === '' || c.ch === Number(topics.value)) && (!q || [c.title, c.what, c.detail, number(c.n), String(c.n), data.chapters[c.ch].name, labels[c.n] || '', statusOf(c)].join(' ').toLowerCase().includes(q)))
-    matches.textContent = hits.length ? hits.length + ' of ' + cards.length : 'No matches. Change the topic or search term.'
-    library.replaceChildren(...hits.map(c => {
-      const s = statusOf(c)
-      return h('li', {}, h('a', { href: '#tile/' + c.id, 'data-n': c.n }, glyph(c.icon),
-        h('span', { class: 'tiles-entry' }, h('span', { class: 'tiles-line', text: number(c.n) + (s ? ' · ' + s : '') }), document.createTextNode(c.title))))
-    }))
-  }
-  function expand(open) {
-    catalog.hidden = !open
-    samples.hidden = open
-    allBtn.setAttribute('aria-expanded', String(open))
-    allBtn.textContent = open ? 'Show featured' : 'Browse all 128'
-    if (open) { filter(); query.focus({ preventScroll: true }) }
-    root.scrollIntoView({ block: 'start' })
-  }
-
-  function render(c) {
-    const s = statusOf(c), chap = data.chapters[c.ch]
-    current = c.n
-    tag.textContent = number(c.n) + ' / ' + chap.name + (s ? ' · ' + s : '')
-    name.textContent = c.title
-    copy.textContent = c.what
-    code.textContent = c.code
-    scope.textContent = c.note || chap.note || ''
-    doc.href = c.n === 1 ? '/docs/place-store/' : c.doc
-    doc.textContent = c.ext ? 'Inspect source ↗' : 'Read the docs →'
-    if (c.ext) { doc.target = '_blank'; doc.rel = 'noopener' } else { doc.removeAttribute('target'); doc.removeAttribute('rel') }
-    illustration(c)
-    for (const thumb of strip.children) {
-      if (+thumb.dataset.n === c.n) thumb.setAttribute('aria-current','true')
-      else thumb.removeAttribute('aria-current')
+  let reading = false
+  function share(c) {
+    const url = '#tile/' + c.id + (reading ? '/code' : '')
+    if (routing || location.hash === url) return
+    // Rapid key repeats can exceed the browser's history update quota.
+    try {
+      history.replaceState(history.state, '', url)
+    } catch (error) {
+      if (error.name !== 'SecurityError') throw error
     }
-    const m = more[c.n]
-    extra.replaceChildren(...(m ? [h('a', { class: 'tiles-more', href: m[0], text: m[1] + ' →' })] : []))
-    prev.setAttribute('aria-label', 'Previous tile: ' + adjacent(-1).title)
-    next.setAttribute('aria-label', 'Next tile: ' + adjacent(1).title)
   }
-
-  function show(c, focus) {
-    if (!collection.includes(c)) collection = picks.includes(c.n) ? featured : cards
-    render(c)
-    prev.disabled = next.disabled = collection.length < 2
-    wall.hidden = true
-    detail.hidden = false
-    root.classList.add('tiles-open')
-    const selected = strip.querySelector('[aria-current]')
-    if (selected) strip.scrollLeft = selected.offsetLeft - (strip.clientWidth-selected.offsetWidth)/2
-    if (focus) { detail.querySelector('.tiles-feature').focus({ preventScroll: true }); root.scrollIntoView({ block: 'start' }) }
-  }
-  function hideDetail(restore) {
-    const wasOpen = !detail.hidden
-    detail.hidden = true
-    wall.hidden = false
-    root.classList.remove('tiles-open')
-    if (!wasOpen || !restore) return
-    const target = launch && launch.isConnected ? launch : samples.querySelector('[data-n="' + current + '"]') || library.querySelector('[data-n="' + current + '"]')
-    const y = returnY
-    returnY = null
-    // Fragment traversal (#tiles) resets focus and scroll after popstate, so apply twice:
-    // now, and again on the next frame once the browser is done.
-    const put = () => {
-      if (y !== null) window.scrollTo(0, y)
-      if (target) { target.focus({ preventScroll: y !== null }); if (y === null) target.scrollIntoView({ block: 'center' }) }
+  function show(c) {
+    const i = c.ch,
+      special = c.n === initial[i],
+      demo = special ? exhibit(i) : study(c)
+    const heading = make('h3', '', c.title)
+    const play = demo.querySelector('.play'),
+      output = demo.querySelector('output')
+    const stage = make('div', 'tile-stage'),
+      info = sourceInfo(c)
+    const actions = make('div', 'tile-actions'),
+      toggle = make('button', 'tile-mode')
+    const status = c.status || chapters[i].status
+    const link = make(
+      'a',
+      'docs',
+      c.doc.endsWith('secret.md') ? 'Read the spec' : c.doc.endsWith('.hirsel') ? 'View source' : 'Read the docs',
+    )
+    link.insertAdjacentHTML('beforeend', svg(path('M3 13 13 3M4 3h9v9')))
+    link.href = c.doc
+    link.target = '_blank'
+    link.rel = 'noopener'
+    stage.id = 'tile-example'
+    toggle.setAttribute('aria-controls', stage.id)
+    actions.append(toggle, link)
+    demo.replaceChildren(heading, stage, output)
+    const description = make('p', 'tile-description', concise[c.n] || c.what)
+    demo.append(description, actions)
+    if (status)
+      demo.append(
+        make(
+          'small',
+          '',
+          status === 'preview' ? 'Fleet preview' : status === 'in development' ? 'In development' : status,
+        ),
+      )
+    function mode() {
+      stage.replaceChildren(reading ? snippet(info) : play)
+      output.hidden = reading
+      description.hidden = !reading
+      const label = reading ? 'Diagram' : info.copy ? 'Code' : 'Details'
+      toggle.replaceChildren(make('span', '', label))
+      toggle.insertAdjacentHTML(
+        'afterbegin',
+        svg(
+          path(
+            reading
+              ? 'M1 8l7-4 7 4-7 4zM1 11l7 4 7-4'
+              : info.copy
+                ? 'M5 4 1 8l4 4M11 4l4 4-4 4M9 2 7 14'
+                : 'M2 3h12M2 8h12M2 13h8',
+          ),
+        ),
+      )
     }
-    put()
-    requestAnimationFrame(put)
-  }
-
-  function route(focus) {
-    const hash = location.hash.slice(1)
-    if (hash.startsWith('tile/')) {
-      const c = byId.get(hash.slice(5)) || (/^\d+$/.test(hash.slice(5)) ? cards[+hash.slice(5) - 1] : null)
-      if (c) { show(c, focus); return }
+    toggle.onclick = () => {
+      reading = !reading
+      mode()
+      share(c)
+      live.textContent = (reading ? info.title : 'Diagram') + ' for ' + c.title
     }
-    hideDetail(focus)
-    if (hash === 'tiles' && focus) root.scrollIntoView({ block: 'start' })
+    mode()
+    focusArea.setAttribute('aria-labelledby', 'feature' + c.n)
+    focusArea.replaceChildren(demo)
   }
-  function go(c) { history.replaceState(history.state, '', '#tile/' + c.id); route(true) }
-  function goBack() {
-    // Return to the page the reader came from when they opened the tile here; otherwise to #tiles.
-    if (history.state && history.state.tilesFrom) history.back()
-    else { history.pushState(null, '', '#tiles'); route(true) }
+  function fade(rail) {
+    const pos = small.matches ? rail.scrollLeft : rail.scrollTop,
+      total = small.matches ? rail.scrollWidth - rail.clientWidth : rail.scrollHeight - rail.clientHeight
+    const size = small.matches ? 22 : 36
+    rail.style.setProperty('--top', Math.min(size, Math.max(0, pos)) + 'px')
+    rail.style.setProperty('--bottom', Math.min(size, Math.max(0, total - pos)) + 'px')
   }
-
-  root.addEventListener('click', e => {
-    const a = e.target.closest('a[href^="#tile/"]')
-    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-    e.preventDefault()
-    if (strip.contains(a)) {
-      collection = featured
-      go(cards[+a.dataset.n - 1])
+  function position(rail, b, instant) {
+    const horiz = small.matches,
+      mid = horiz ? b.offsetLeft + b.offsetWidth / 2 : b.offsetTop + b.offsetHeight / 2
+    if (
+      !horiz &&
+      !instant &&
+      b.offsetTop >= rail.scrollTop + 34 &&
+      b.offsetTop + b.offsetHeight <= rail.scrollTop + rail.clientHeight - 34
+    )
       return
+    const dest = mid - (horiz ? rail.clientWidth : rail.clientHeight) / 2
+    rail.scrollTo({
+      left: horiz ? dest : 0,
+      top: horiz ? 0 : dest,
+      behavior: instant || down.matches ? 'instant' : 'smooth',
+    })
+    fade(rail)
+  }
+  function select(rail, b, keyboard = false, instant = false) {
+    for (const el of rail.children) {
+      el.tabIndex = el === b ? 0 : -1
+      el.setAttribute('aria-selected', el === b)
     }
-    collection = samples.contains(a) ? featured : Array.from(library.querySelectorAll('a'), link=>cards[+link.dataset.n-1])
-    launch = a
-    if (returnY === null) returnY = window.scrollY
-    history.pushState({ tilesFrom: true }, '', a.getAttribute('href'))
-    route(true)
-  })
-  allBtn.addEventListener('click', () => expand(catalog.hidden))
-  topics.addEventListener('change', filter)
-  query.addEventListener('input', filter)
-  query.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { const first = library.querySelector('a'); if (first) { e.preventDefault(); first.click() } }
-    else if (e.key === 'Escape' && query.value) { e.preventDefault(); query.value = ''; filter() }
-  })
-  prev.addEventListener('click', () => go(adjacent(-1)))
-  next.addEventListener('click', () => go(adjacent(1)))
-  back.addEventListener('click', goBack)
-  detail.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { e.preventDefault(); goBack() }
-    else if (e.target.closest('input,button,select') && !e.target.matches('.tiles-step')) return
-    else if (!e.altKey && !e.ctrlKey && !e.metaKey && !e.target.closest('pre')) {
-      if (e.key === 'ArrowLeft') { e.preventDefault(); prev.click() }
-      if (e.key === 'ArrowRight') { e.preventDefault(); next.click() }
+    if (keyboard) b.focus({ preventScroll: true })
+    position(rail, b, instant || keyboard)
+  }
+  function choose(n, keyboard = false, instant = false) {
+    saved[current] = n
+    select(features, $('feature' + n), keyboard, instant)
+    const c = cards[n - 1]
+    show(c)
+    share(c)
+  }
+  function tab(cls, id, controls, on) {
+    const b = make('button', cls)
+    b.id = id
+    b.setAttribute('role', 'tab')
+    b.setAttribute('aria-controls', controls)
+    b.onclick = () => on(false)
+    b.activate = on
+    return b
+  }
+  function category(i, keyboard = false, instant = false) {
+    current = i
+    select(list, $('topic' + i), keyboard, instant)
+    $('category').setAttribute('aria-labelledby', 'topic' + i)
+    features.setAttribute('aria-label', names[i] + ' features')
+    features.replaceChildren()
+    for (const c of cards.filter((c) => c.ch === i)) {
+      const b = tab('feature', 'feature' + c.n, 'focus', (key) => choose(c.n, key))
+      b.innerHTML = glyph(c)
+      b.append(make('span', '', c.title))
+      features.append(b)
     }
+    choose(saved[i], false, true)
+  }
+  names.forEach((name, i) => {
+    const b = tab('stamp', 'topic' + i, 'category', (key) => category(i, key))
+    const [tint, tone] = palette[[0, 1, 2, 3, 2, 0, 1, 3, 1, 2, 0, 3, 2, 1, 0, 3][i]]
+    b.style.setProperty('--tone', tone)
+    b.style.setProperty('--tint', tint)
+    b.innerHTML = '<span class="tile">' + stamp(i) + '</span>'
+    b.append(make('span', '', name))
+    list.append(b)
   })
-  // popstate also fires for typed or linked fragment changes, so it covers hashchange.
-  window.addEventListener('popstate', () => route(true))
-
-  // Swap the server-rendered fallback for the live wall; the h2 moves, it is not recreated.
-  fallback.replaceWith(hatch, wall, detail)
-  root.classList.add('tiles-ready')
-  const initial = location.hash.slice(1)
-  if (initial.startsWith('tile/') || initial === 'tiles') route(true)
+  for (const rail of [list, features]) {
+    rail.addEventListener('scroll', () => fade(rail), { passive: true })
+    rail.onkeydown = (e) => {
+      const items = Array.from(rail.children),
+        i = items.indexOf(e.target)
+      if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return
+      const step = small.matches ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown']
+      if (!['Home', 'End', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(e.key)) return
+      e.preventDefault()
+      const across = small.matches ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight']
+      if (across.includes(e.key)) {
+        const target = e.key === across[0] ? list : features
+        if (rail !== target) target.querySelector('[aria-selected=true]').focus({ preventScroll: true })
+        return
+      }
+      const next =
+        e.key === 'Home'
+          ? 0
+          : e.key === 'End'
+            ? items.length - 1
+            : (i + items.length + (e.key === step[0] ? -1 : 1)) % items.length
+      items[next].activate(true)
+    }
+  }
+  function adapt() {
+    for (const rail of [list, features]) {
+      rail.setAttribute('aria-orientation', small.matches ? 'horizontal' : 'vertical')
+      position(rail, rail.querySelector('[aria-selected=true]'), true)
+    }
+  }
+  // Resolve old numeric links as well as the human-readable URLs.
+  let routing = false
+  function route() {
+    const [, id, mode] = location.hash.match(/^#tile\/([^/]+)(\/code)?$/) || []
+    const entry = cards.find((c) => c.id === id) || (/^\d+$/.test(id) ? cards[Number(id) - 1] : null)
+    if (entry) {
+      saved[entry.ch] = entry.n
+      reading = Boolean(mode)
+    }
+    routing = true
+    category(entry?.ch ?? current, false, true)
+    routing = false
+    adapt()
+    if (entry) {
+      root.scrollIntoView({ block: 'start' })
+      $('feature' + entry.n).focus({ preventScroll: true })
+    }
+  }
+  route()
+  addEventListener('hashchange', () => {
+    if (location.hash.startsWith('#tile/')) route()
+  })
+  // A copy peels off main as the first example enters view.
+  if ('IntersectionObserver' in window) {
+    const once = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return
+        if (!reading && !down.matches && phase === 0) focusArea.querySelector('.branch')?.classList.add('forking')
+        once.disconnect()
+      },
+      { threshold: 0.48 },
+    )
+    once.observe(focusArea)
+  }
+  document.fonts.ready.then(adapt)
+  addEventListener('resize', adapt)
 })()

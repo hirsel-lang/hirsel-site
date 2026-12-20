@@ -98,11 +98,13 @@ components:
 
 Hirsel opens on an engraved hillside. A single ram with a red saddle marks a path
 through the gate. The visitor can follow that ram through a guided explanation,
-go straight to Quickstart or scroll to eight illustrated features. Each tile
-opens a shareable explanation with code and a link to the documentation or
-source. The eight drawings respond to focus and pointer input. Open one to
-change its inputs and see the effect. The thumbnail strip links the eight
-examples. Searching or filtering by topic keeps Previous and Next within the results.
+go straight to Quickstart or scroll to the illustrated features. The first strip picks a category
+and the second picks a feature. They run horizontally on phones. One interactive
+drawing sits beside a short explanation and a direct reference. Activate the
+drawing itself to change the example. Each category remembers its selection.
+Homepage search and shared links open the same feature in place. The optional Code view
+keeps its place as you browse and links directly to the snippet. Measurements
+and other non-code entries use Details.
 
 The shared tokens live in `site/site.css`. Check that file first when these notes
 and the implementation diverge. The cover and guided walk use `site/home.css`.

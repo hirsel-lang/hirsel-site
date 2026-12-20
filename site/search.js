@@ -54,6 +54,18 @@
   }
 
   function prepare(data) {
+    // On the homepage the feature explorer shares this search and its keyboard shortcut.
+    var tiles = window.HIRSEL_TILES;
+    if (tiles) {
+      var start = data.p.length;
+      tiles.chapters.forEach(function (chapter) {
+        data.p.push(["/", chapter.name, "gallery", "Features"]);
+      });
+      tiles.cards.forEach(function (card) {
+        var terms = String(card.n).padStart(3, "0") + " " + card.detail;
+        data.e.push([start + card.ch, "tile/" + card.id, card.title, card.what, terms, 0, "", ""]);
+      });
+    }
     var pages = data.p.map(function (p) {
       return { url: p[0], title: p[1], cat: p[2], crumb: p[3], ops: [] };
     });
