@@ -1,3 +1,9 @@
+// Keep links to runs shared before the experiment moved into the Gallery.
+if (new URLSearchParams(location.search).has('replay') ||
+    ['#stage', '#atkCut', '#stageSrc', '#ledger', '#hero', '#workbench'].includes(location.hash)) {
+  location.replace('/gallery/journal/' + location.search + location.hash);
+}
+
 /* ---------- content ---------- */
 const TRAILS = {
   stack: ['handler', 'places', 'store', 'reactive', 'durable', 'packing', 'fleet', 'simulation', 'packages'],
@@ -2927,8 +2933,8 @@ function renderDom(v, quiet) {
   document.documentElement.classList.toggle('walk-mode', !hill);
   document.body.classList.toggle('in-walk', !hill);
   if (!hill) resize();
-  $('wm').hidden = hill; $('land').hidden = !hill; $('cue').hidden = !hill; $('hero').hidden = !hill; $('about').hidden = !hill;
-  for (const id of ['fences', 'agents', 'proofs']) if ($(id)) $(id).hidden = !hill;
+  $('wm').hidden = hill; $('land').hidden = !hill; $('walkIn').hidden = !hill; $('about').hidden = !hill;
+  for (const id of ['tiles', 'serving', 'proofs']) if ($(id)) $(id).hidden = !hill;
   if ($('homeFooter')) $('homeFooter').hidden = !hill;
   $('panel').hidden = hill; $('bar').hidden = hill;
   listBtns().forEach(b => { const on = b.dataset.v === v; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
@@ -2991,11 +2997,6 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fo
 
 $('wm').setAttribute('aria-keyshortcuts', 'Escape');
 $('wm').addEventListener('click', () => setView('hill'));
-{
-  const cue = $('cue');
-  cue.addEventListener('click', e => { e.preventDefault(); $('heroTitle').focus({preventScroll:true}); $('hero').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' }); });
-
-}
 $('walkIn').addEventListener('click', e => setView(ENTRY[e.currentTarget.dataset.t]));
 $('handBtn').addEventListener('click', () => go(1));
 $('bPrev').addEventListener('click', () => go(-1));

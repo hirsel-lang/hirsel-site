@@ -98,11 +98,13 @@ components:
 
 Hirsel opens on an engraved hillside. A single ram with a red saddle marks a path
 through the gate. The visitor can follow that ram through a guided explanation,
-go straight to Quickstart or scroll to test how a payment survives a power cut.
+go straight to Quickstart or scroll to eight illustrated features. Each tile
+opens a shareable explanation with code and a link to the documentation or
+source. The full index is searchable by subject or number.
 
 The shared tokens live in `site/site.css`. Check that file first when these notes
 and the implementation diverge. The cover and guided walk use `site/home.css`.
-The hands-on language lessons at `/tour/` use `site/tour.css`.
+The feature index uses `site/tiles.css`. The hands-on language lessons at `/tour/` use `site/tour.css`.
 
 ## Cover and illustration
 
@@ -137,7 +139,7 @@ to 1.66. Use JetBrains Mono for source, identifiers and technical data. Keep
 amounts in tabular figures and align decimals in comparison tables.
 
 Lead with the subject of each section. Keep explanations next to the example
-they describe. Pair the live payment example with its ledger, seed, source
+they describe. In the Gallery, pair the live payment example with its ledger, seed, source
 and replay link so readers can check the result. Distinguish recorded runs
 from live ones in the visible caption.
 

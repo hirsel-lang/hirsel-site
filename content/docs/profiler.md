@@ -2,7 +2,7 @@
 
 `hirsel prof` records what a native Hirsel program did over time: task lifetimes, waits and wakes, CPU stacks, and timed operations reported by a UI or host. The [timeline viewer](/profiler/) lines that evidence up around the moment something went wrong, so you can tell whether a slow frame or request was running, waiting on another task, or waiting for a worker.
 
-For finding the hottest functions in a CPU profile, start with the cookbook recipe [Find the hot spot with `hirsel prof`](/docs/cookbook/#find-the-hot-spot-with-hirsel-prof). This page covers task capture, rolling capture and the timeline.
+For finding the hottest functions in a CPU profile, start with the cookbook recipe [Find the hot spot](/docs/cookbook/#find-the-hot-spot). This page covers task capture, rolling capture and the timeline.
 
 ## Which toolchain has it
 

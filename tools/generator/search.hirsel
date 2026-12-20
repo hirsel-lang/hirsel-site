@@ -254,6 +254,17 @@ fn search_index(
             entry(mut idx, e.slug, e.title, excerpt(summary), "", 0, "", "")
         }
     }
+    search_page(mut idx, "/gallery/journal/", "Did we pay twice?", "gallery", "Gallery")
+    entry(
+        mut idx,
+        "",
+        "Did we pay twice?",
+        "Interrupt a journal write, recover and retry a payment.",
+        "atomic store power cut receipt",
+        2,
+        "",
+        "",
+    )
     for p in g.gallery_pages {
         search_page(mut idx, "/gallery/\(p.slug)/", p.title, "gallery", "Gallery")
         entry(mut idx, "", p.title, excerpt(p.description), "", 2, "", "")

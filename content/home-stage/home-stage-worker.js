@@ -36,10 +36,10 @@ function state() {
     retry: receipt(report.retry),
   };
 }
-function measureSteps(seed, mode) {
-  const key = `${seed}:${mode}`;
+function measureSteps(seed, mode, complete) {
+  const key = `${seed}:${mode}:${complete}`;
   if (stepCache.has(key)) return stepCache.get(key);
-  const args = [seed, mode === 'naive', false];
+  const args = [seed, mode === 'naive', complete];
   const replay = binding.call.modules.browser.entries.metered_replay;
   const fits = steps => returned(replay(...args, BigInt(steps), limits)).tag === 'Some';
   // The least inner step budget that reopens, retries and queries this case, by bisection.
@@ -53,11 +53,11 @@ function measureSteps(seed, mode) {
   stepCache.set(key, lo);
   return lo;
 }
-function openMachine(seed, mode, measure) {
+function openMachine(seed, mode, measure, complete = false) {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error('seed must be a uint32');
   if (mode !== 'naive' && mode !== 'hirsel') throw new Error('mode must be naive or hirsel');
-  const step_count = measure ? measureSteps(seed, mode) : 0;
-  const next = returned(binding.open.modules.browser.entries.open(seed, mode === 'naive', false, limits));
+  const step_count = measure ? measureSteps(seed, mode, complete) : 0;
+  const next = returned(binding.open.modules.browser.entries.open(seed, mode === 'naive', complete, limits));
   machine?.close();
   machine = next;
   cut = {seed, mode, step_count, execution: 'wasm_store_journal_replay'};
@@ -66,6 +66,7 @@ function openMachine(seed, mode, measure) {
 function dispatch(data) {
   switch (data.kind) {
     case 'cut_power': return openMachine(data.seed ?? 42, data.mode ?? 'hirsel', true);
+    case 'finish_write': return openMachine(data.seed ?? 42, data.mode ?? 'hirsel', true, true);
     case 'query': return state();
     case 'attack_fence': {
       if (data.attack === 'cap1') return {execution: 'recorded_compiler_check', receipt: refusal};

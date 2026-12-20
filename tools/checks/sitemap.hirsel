@@ -159,6 +159,7 @@ fn search_laws(
     for path in [
         "/",
         "/gallery/",
+        "/gallery/journal/",
         "/blog/",
         "/releases/",
         "/llms.txt",

@@ -113,6 +113,7 @@ fn sitemap(site: Site, date: String) -> String {
         gallery = clone(date)
     }
     row(mut xml, "/gallery/", gallery, "weekly", "0.9")
+    row(mut xml, "/gallery/journal/", date, "monthly", "0.8")
     for page in site.gallery_pages {
         row(mut xml, "/gallery/\(page.slug)/", date, "monthly", "0.8")
     }

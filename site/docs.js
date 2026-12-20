@@ -356,3 +356,47 @@
     update(false);
   }
 })();
+
+/* A schematic beside the Store's adoption contract. The original guide is complete on its own. */
+(() => {
+  const section = document.getElementById('branches-pins-and-exact-version-forks');
+  if (!section || location.pathname !== '/docs/place-store/') return;
+  const figure = document.createElement('div');
+  figure.className = 'branch-study';
+  figure.innerHTML = `
+    <div><div class="branch-tag">Interactive diagram · store.adopt</div>
+      <h3>Adopt a branch</h3>
+      <div class="options" role="group" aria-label="Change main after the fork">
+        <button type="button">Leave main</button><button type="button">Write to main</button>
+      </div>
+      <p aria-live="polite"></p>
+    </div>
+    <div>
+      <svg viewBox="0 0 365 172" aria-hidden="true">
+        <path d="M20 50H100Q130 50 145 87T190 126H327"/>
+        <text x="14" y="28">main</text><text x="185" y="157">try-reprice</text>
+        <circle cx="90" cy="50" r="7"/><circle cx="215" cy="126" r="7"/><circle cx="327" cy="126" r="7"/>
+        <g><path d="M100 50H327"/><circle class="new-order" cx="327" cy="50" r="7"/>
+          <text x="226" y="28">new order</text><path d="M327 68V108" stroke-dasharray="3 4"/>
+          <path class="new-order" d="M320 81l14 14m-14 0 14-14"/></g>
+        <g><path d="M100 50H278Q327 50 327 112M319 104l8 8 8-8" stroke-dasharray="4 3"/>
+          <text x="198" y="28">fast-forward</text></g>
+      </svg><output></output>
+    </div>`;
+  const [leave, write] = figure.querySelectorAll('button');
+  const [blocked, allowed] = figure.querySelectorAll('g');
+  function choose(moved) {
+    leave.setAttribute('aria-pressed', String(!moved));
+    write.setAttribute('aria-pressed', String(moved));
+    blocked.setAttribute('display', moved ? 'inline' : 'none');
+    allowed.setAttribute('display', moved ? 'none' : 'inline');
+    figure.querySelector('p').textContent = moved
+      ? 'An order landed on main while you changed prices on the branch. The Store refuses to discard that order.'
+      : 'Main has stayed put since the fork. The Store can advance it to the new price list in one step.';
+    figure.querySelector('output').textContent = moved ? 'Diverged(branch)' : 'Main advances to try-reprice';
+  }
+  leave.addEventListener('click', () => choose(false));
+  write.addEventListener('click', () => choose(true));
+  choose(true);
+  section.after(figure);
+})();

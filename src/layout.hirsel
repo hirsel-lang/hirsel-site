@@ -53,6 +53,21 @@ pub type PageChrome {
     next: Option[PagerLink],
 }
 
+pub fn tiles_assets(mut h: html.Writer, data: model.SiteData) {
+    if let Some(
+        take css,
+    ) = html.asset(bytebuf.freeze(std.http.copy_bytes(string.as_bytes(data.tiles_css)))) {
+        html.link(mut h, Stylesheet, take css)
+    }
+    for path in [clone(data.tiles_data), clone(data.tiles_js)] {
+        if let Some(
+            take js,
+        ) = html.asset(bytebuf.freeze(std.http.copy_bytes(string.as_bytes(path)))) {
+            html.script_src(mut h, take js, Defer)
+        }
+    }
+}
+
 fn versioned_script(mut h: html.Writer, path: String, digest: String) {
     let mut url = string.from(path)
     string.push(mut url, "?v=")

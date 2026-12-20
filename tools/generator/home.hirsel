@@ -147,7 +147,7 @@ fn home_stats(site: Dir, t: model.HeroTimings) -> List[model.HomeStat] waits {
         model.HomeStat(
             value: clone(t.cli_check),
             label: "incremental type, ownership and capability check (\(t.place_test_run) power-cut test)",
-            href: "#hero",
+            href: "/gallery/journal/#ledger",
         ),
     ]
 }

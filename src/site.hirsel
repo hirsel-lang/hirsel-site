@@ -356,6 +356,10 @@ fn prerender_all(mut files: Map[String, Asset], data: model.SiteData) -> Result[
         return Error(string.from("failed to render /gallery/"))
     }
     insert_html(mut files, "gallery/index.html", replace(mut buf, list.with_capacity(32768)))
+    if let Error(_) = pages.render_journal(mut buf, data) {
+        return Error(string.from("failed to render /gallery/journal/"))
+    }
+    insert_html(mut files, "gallery/journal/index.html", replace(mut buf, list.with_capacity(32768)))
     if let Error(_) = pages.render_tour_index(mut buf, data) {
         return Error(string.from("failed to render /tour/"))
     }

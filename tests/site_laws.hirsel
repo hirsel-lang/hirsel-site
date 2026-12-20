@@ -222,6 +222,9 @@ fn sample_site_data() -> model.SiteData {
         css_digest: "a0b1c2d3e4f5",
         home_css: "/home.css?v=0123456789ab",
         home_js: "/home-hill.js?v=0123456789ab",
+        tiles_css: "/tiles.css?v=0123456789ab",
+        tiles_data: "/tiles-data.js?v=0123456789ab",
+        tiles_js: "/tiles.js?v=0123456789ab",
         gallery_groups: list.new(),
         gallery_pages: [take gp],
         blog_posts: list.new(),
@@ -611,7 +614,7 @@ fn law_social_metadata() -> Result[(), ()] {
 // The crossing and tour share SVG paths. The trial uses the same worker and
 // source that readers can inspect in the ledger, including without JavaScript.
 @test
-fn law_home_crossing_and_ledger() -> Result[(), ()] {
+fn law_home_tiles_and_gallery_journal() -> Result[(), ()] {
     let data = sample_site_data()
     let mut buf: Bytes = list.new()
     result.unwrap(pages.render_home(mut buf, data))
@@ -619,13 +622,13 @@ fn law_home_crossing_and_ledger() -> Result[(), ()] {
     let mut at = 0u64
     for part in [
         "<main id=\"content\" tabindex=\"-1\"",
-        "id=\"walkIn\"",
+        "href=\"#tiles\"",
         "href=\"/docs/quickstart/\"",
         "id=\"animal\"",
         "id=\"track\"",
         "id=\"stride\"",
         "id=\"cross\"",
-        "id=\"cue\" href=\"#hero\"",
+        "id=\"walkIn\"",
         "id=\"pTitle\" tabindex=\"-1\"",
         "id=\"bPrev\"",
         "id=\"bNow\"",
@@ -633,7 +636,37 @@ fn law_home_crossing_and_ledger() -> Result[(), ()] {
         "All stops",
         "id=\"bNext\"",
         "id=\"listItems\"",
+        "id=\"tiles\"",
+        "id=\"tilesTitle\"",
+        "One system.",
+        "id=\"proofs\"",
+        "id=\"serving\"",
+        "id=\"about\"",
+    ] {
+        let Some(found) = string.find(home, at, part) else {
+            fail("out of order or missing from home: \(part)")
+        }
+        at = found + string.byte_len(part)
+    }
+    if string.contains(home, "id=\"stage\"")
+        || string.contains(home, "home-stage.js")
+        || !string.contains(home, "/tiles.css?v=0123456789ab")
+        || !string.contains(home, "/tiles-data.js?v=0123456789ab")
+        || !string.contains(home, "/tiles.js?v=0123456789ab") {
+        fail("home must ship the tile index and leave the ledger worker in Gallery")
+    }
+    let mut gallery: Bytes = list.new()
+    result.unwrap(pages.render_gallery_index(mut gallery, data))
+    if !string.contains(result.unwrap(string.from_utf8(take gallery)), "/gallery/journal/") {
+        fail("Gallery must link the payment experiment")
+    }
+    let mut journal: Bytes = list.new()
+    result.unwrap(pages.render_journal(mut journal, data))
+    let page = result.unwrap(string.from_utf8(take journal))
+    at = 0u64
+    for part in [
         "id=\"heroTitle\" tabindex=\"-1\"",
+        "id=\"finishWrite\"",
         "id=\"interrupt\"",
         "id=\"balances\"",
         "<details id=\"workbench\"",
@@ -644,15 +677,15 @@ fn law_home_crossing_and_ledger() -> Result[(), ()] {
         "</details>",
         "</main>",
     ] {
-        let Some(found) = string.find(home, at, part) else {
-            fail("out of order or missing from home: \(part)")
+        let Some(found) = string.find(page, at, part) else {
+            fail("out of order or missing from journal: \(part)")
         }
         at = found + string.byte_len(part)
     }
     Ok(())
 }
 
-// Verify the homepage stage prints the module facts and seed-42 verdicts it is given, not
+// Verify the Gallery journal prints the module facts and seed-42 verdicts it is given, not
 // numbers of its own, and that its container keeps Datastar morphs away from the live state
 // site/home-stage.js writes into it.
 @test
@@ -678,15 +711,15 @@ fn law_stage_prints_its_measured_receipts() -> Result[(), ()] {
         ),
     ]
     let mut buf: Bytes = list.new()
-    result.unwrap(pages.render_home(mut buf, data))
-    let home = result.unwrap(string.from_utf8(take buf))
-    let Some(stage) = string.find(home, 0, "id=\"stage\"") else {
-        fail("home has no #stage")
+    result.unwrap(pages.render_journal(mut buf, data))
+    let journal = result.unwrap(string.from_utf8(take buf))
+    let Some(stage) = string.find(journal, 0, "id=\"stage\"") else {
+        fail("journal has no #stage")
     }
-    let Some(open_end) = string.find(home, stage, ">") else {
+    let Some(open_end) = string.find(journal, stage, ">") else {
         fail("#stage tag is not closed")
     }
-    let tag = string.from(string.slice(home, stage, open_end))
+    let tag = string.from(string.slice(journal, stage, open_end))
     if !string.contains(tag, "data-ignore-morph")
         || !string.contains(
             tag,
@@ -695,11 +728,11 @@ fn law_stage_prints_its_measured_receipts() -> Result[(), ()] {
         fail("#stage must ignore morphs and name its versioned worker")
     }
     for want in ["7,654,321 B", "c0ffee123456", "byte 61 of 97 at offset 150", "INVARIANT BROKEN"] {
-        if let None = string.find(home, stage, want) {
+        if let None = string.find(journal, stage, want) {
             fail("the stage does not print a measured receipt it was given")
         }
     }
-    if string.contains(home, "INVARIANT HELD") {
+    if string.contains(journal, "INVARIANT HELD") {
         fail("the stage printed a verdict no recorded cut gave")
     }
     Ok(())

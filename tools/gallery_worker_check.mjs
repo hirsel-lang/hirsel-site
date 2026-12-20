@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs the two gallery Wasm workers and the homepage stage's worker exactly as a browser would: the served worker script, the
+// Runs the two gallery Wasm workers and the Gallery journal's worker exactly as a browser would: the served worker script, the
 // served SDK loader and the served compute.wasm, driven through the worker's own message protocol.
 // It checks what each stage exists to show, from values derived by hand, not from earlier runs:
 //
@@ -12,10 +12,10 @@
 //   workflow-engine  the worker reaches ready with order 41 admitted; one step advances the tick
 //                    and changes the view; the crash fault never applies a second charge.
 //
-//   home-stage       the homepage stage's worker (examples/home-stage): seed 42 cut at byte 78 of
-//                    the 106-byte frame at segment offset 150. The naive writer posts the payment
+//   home-stage       the Gallery journal's worker (examples/home-stage): seed 42 cut at byte 191 of
+//                    the 258-byte atomic frame at segment offset 263. The naive writer posts the payment
 //                    twice (receipt ordinal 0 then 1, invariant broken); Hirsel posts it once (0
-//                    then 0, held). Both cuts must equal receipts/seed-42.json, which the homepage
+//                    then 0, held). Both cuts must equal receipts/seed-42.json, which the journal page
 //                    prints without script. The busy loop stops with OutOfTime at 1,000 steps and
 //                    a follow-up query still reads one posting. CAP-1 is the committed receipt.
 //
@@ -228,7 +228,7 @@ for (const g of GALLERIES) {
   }
 }
 
-// ---- The homepage stage -------------------------------------------------------------------
+// ---- The Gallery journal -------------------------------------------------------------------
 const HOME_STAGE = {slug: 'home-stage', worker: 'home-stage-worker.js', entries: 5};
 const STAGE_FILES = ['home-stage-worker.js', 'index.js', 'codec.js', 'compute.wasm', 'metadata.json',
   'cap1-refusal.json', 'stack-collapse.json'];
@@ -236,7 +236,7 @@ const RECEIPTS = join(dirname(fileURLToPath(import.meta.url)), '..', 'examples',
 
 async function homeStage() {
   const g = HOME_STAGE;
-  console.log(`-- / (home-stage) from ${base || where}`);
+  console.log(`-- /gallery/journal/ (home-stage) from ${base || where}`);
   const dir = mkdtempSync(join(tmpdir(), 'home-stage-'));
   writeFileSync(join(dir, 'package.json'), '{"type":"module"}\n');
   try {
@@ -263,6 +263,12 @@ async function homeStage() {
         frame_offset: c.frame_offset, frame_bytes: c.frame_bytes, original: c.original, retry: c.retry,
         posting_count: c.posting_count, from_balance: c.from_balance, to_balance: c.to_balance,
         discrepancy: c.discrepancy, invariant_held: c.invariant_held});
+      for (const mode of ['naive', 'hirsel']) {
+        const full = (await send({kind: 'finish_write', seed: 42, mode})).result;
+        check(full.frame_offset === full.frame_bytes && full.invariant_held &&
+          full.posting_count === 1 && full.from_balance === 750 && full.to_balance === 750 &&
+          full.original.ordinal === full.retry.ordinal, mode + ': a complete write survives retry exactly once');
+      }
       const cuts = {};
       for (const mode of ['naive', 'hirsel']) {
         const c = (await send({kind: 'cut_power', seed: 42, mode})).result;
@@ -291,7 +297,7 @@ async function homeStage() {
     }
     // The page's receipt bar and the stage's worker link.
     let page;
-    if (base) page = new TextDecoder().decode(await fetchBytes(`${base}/`));
+    if (base) page = new TextDecoder().decode(await fetchBytes(`${base}/gallery/journal/`));
     else page = JSON.stringify(JSON.parse(readFileSync(join(where, 'data', 'site-data.json'), 'utf8')).home.stage);
     const size = wasm.byteLength.toLocaleString('en-US');
     check(page.includes(size), `${g.slug}: the page shows the served size ${size} B`);
@@ -317,5 +323,5 @@ if (failures.length) {
   console.error(`gallery_worker_check: ${failures.length} failure(s)`);
   process.exit(1);
 }
-console.log('gallery_worker_check: both gallery workers and the homepage stage load, act and replay');
+console.log('gallery_worker_check: both gallery workers and the Gallery journal load, act and replay');
 process.exit(0);

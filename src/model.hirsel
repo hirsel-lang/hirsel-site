@@ -409,7 +409,7 @@ pub type QuickJump: codec + shareable + send {
     excerpt: String,
 }
 
-// The homepage hero: the live stage built from examples/home-stage/, the Decimal audit excerpt,
+// The Gallery journal: the live stage built from examples/home-stage/, the Decimal audit excerpt,
 // and the Verification Loop timings measured on the examples in examples/hero/.
 pub type StageService: codec + shareable + send {
     service: String,
@@ -531,6 +531,9 @@ pub type SiteData: codec + shareable + send {
     // the homepage's stylesheet and script URLs, keyed by content digest
     home_css: String,
     home_js: String,
+    tiles_css: String,
+    tiles_data: String,
+    tiles_js: String,
     gallery_groups: List[GalleryGroup],
     gallery_pages: List[GalleryPageData],
     blog_posts: List[BlogPost],

@@ -89,6 +89,7 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
         HOME_TITLE,
         fn(mut hd) {
             layout.write_head(mut hd, data, HOME_DESCRIPTION, data.home_css, data.home_js, true)
+            layout.tiles_assets(mut hd, data)
             layout.write_social_meta(mut hd, HOME_TITLE, HOME_DESCRIPTION, "/")
             write_home_json_ld(mut hd, data.releases.latest_tag)
         },
@@ -220,17 +221,11 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                                     html.class(mut a, "actions")
                                                 },
                                                 fn(mut ac) {
-                                                    html.button(
+                                                    html.a(
                                                         mut ac,
                                                         fn(mut a) {
                                                             html.class(mut a, "go-link")
-                                                            blocks.set_id_safe(mut a, "walkIn")
-                                                            html.button_type(mut a, Button)
-                                                            html.data(
-                                                                mut a,
-                                                                option.unwrap(html.name("t")),
-                                                                "stack",
-                                                            )
+                                                            blocks.set_href_safe(mut a, "#tiles")
                                                         },
                                                         fn(mut b) {
                                                             html.text(mut b, "Explore Hirsel")
@@ -261,22 +256,17 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                         },
                                     )
                                     render_crossing(mut st)
-                                    html.a(
+                                    html.button(
                                         mut st,
                                         fn(mut a) {
                                             html.class(mut a, "cue")
-                                            blocks.set_id_safe(mut a, "cue")
-                                            blocks.set_href_safe(mut a, "#hero")
-                                            html.aria(mut a, ARIA_LABEL, "Explore the live demo")
-                                            html.idref(
-                                                mut a,
-                                                Describedby,
-                                                option.unwrap(html.id(string.from("heroTitle"))),
-                                            )
+                                            blocks.set_id_safe(mut a, "walkIn")
+                                            html.button_type(mut a, Button)
+                                            html.data(mut a, option.unwrap(html.name("t")), "stack")
                                         },
                                         fn(mut c) {
-                                            html.text(mut c, "Live demo")
-                                            icons.chevron_scroll(mut c)
+                                            html.text(mut c, "Guided walk")
+                                            icons.arrow_right(mut c)
                                         },
                                     )
                                 },
@@ -695,10 +685,9 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                     )
                                 },
                             )
-                            render_hero(mut page, data.home)
-                            render_home_fences(mut page)
-                            render_home_agents(mut page)
+                            render_tiles(mut page)
                             render_home_proofs(mut page)
+                            render_server(mut page, data.xray)
                             render_home_about(mut page, data.home.stats)
                         },
                     )
@@ -719,7 +708,7 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
     )
 }
 
-// ---- The hero: the live stage, the Decimal audit and the Verification Loop ------------------
+// ---- The Gallery journal, the Decimal audit and the Verification Loop ------------------
 // The stage is examples/home-stage built to Wasm (tools/build-gallery measures its bytes, digest,
 // imports and entries from the served module). Without script it shows the Place and the seed-42
 // cuts recorded in receipts/seed-42.json; site/home-stage.js runs the same cuts live in a worker.
@@ -998,7 +987,7 @@ fn render_stage_cut(mut h: html.Writer, stage: model.HomeStage) {
                                 html.plain,
                                 fn(mut tr) {
                                     html.th_text(mut tr, html.plain, "Writer")
-                                    html.th_text(mut tr, html.plain, "Power cut")
+                                    html.th_text(mut tr, html.plain, "Frame position")
                                     html.th_text(mut tr, html.plain, "Postings")
                                     html.th_text(mut tr, html.plain, "Receipt")
                                     html.th_text(mut tr, html.plain, "Verdict")
@@ -1028,7 +1017,7 @@ fn render_stage_cut(mut h: html.Writer, stage: model.HomeStage) {
                 fn(mut p) {
                     html.text(
                         mut p,
-                        "One 250 transfer from 1,000 / 500, one retry. Naive posts it twice (500 / 1,000); Hirsel discards the torn frame, commits once on retry (750 / 750), and replays the same receipt.",
+                        "In the recorded interruption, the separate receipt was lost. The first ledger paid twice. Hirsel discarded the torn frame and posted once on retry.",
                     )
                 },
             )
@@ -1362,20 +1351,20 @@ fn render_trial(mut h: html.Writer) {
                             html.class(mut a, "summary")
                         },
                         fn(mut wording) {
-                            html.h2_text(
+                            html.h1_text(
                                 mut wording,
                                 fn(mut a) {
                                     blocks.set_id_safe(mut a, "heroTitle")
                                     html.tabindex(mut a, -1)
                                 },
-                                "Atomic writes",
+                                "Did we pay twice?",
                             )
                             html.p_text(
                                 mut wording,
                                 fn(mut a) {
                                     html.class(mut a, "preface")
                                 },
-                                "Hirsel commits a payment and its receipt in one transaction.",
+                                "Transfer 250 and retry the same request after recovery. One writer saves the receipt separately. Hirsel commits it with the payment.",
                             )
                             html.p_text(
                                 mut wording,
@@ -1393,6 +1382,13 @@ fn render_trial(mut h: html.Writer) {
                             html.class(mut a, "controls")
                         },
                         fn(mut controls) {
+                            stage_button(
+                                mut controls,
+                                "finishWrite",
+                                "finish-write",
+                                "Finish the write",
+                                true,
+                            )
                             html.button(
                                 mut controls,
                                 fn(mut a) {
@@ -1447,6 +1443,36 @@ fn render_trial(mut h: html.Writer) {
                     )
                 },
             )
+        },
+    )
+}
+
+pub fn render_journal(mut out: Bytes, data: model.SiteData) -> Result[(), html.Error] {
+    let chrome = layout.PageChrome(
+        title: "Did we pay twice? — Hirsel gallery",
+        path: "/gallery/journal/",
+        description: "Interrupt a journal write and compare two ways to record a payment and its receipt.",
+        nav_key: "gallery",
+        shell_mode: "reading",
+        main_class: "journal-page",
+        ref_name: string.from(data.ref_name),
+        trail: list.new(),
+        crumb: "",
+        extra_css: string.from(data.home_css),
+        extra_js: "",
+        prev: Some(layout.PagerLink(href: "/gallery/", title: "Gallery")),
+        next: Some(layout.PagerLink(href: "/tour/4/", title: "Edit the retry lesson")),
+    )
+    layout.render_shell(
+        mut out,
+        data,
+        chrome,
+        html.empty,
+        "",
+        "",
+        html.empty,
+        fn(mut m) {
+            render_hero(mut m, data.home)
         },
     )
 }
@@ -1704,27 +1730,110 @@ fn proof_card(mut h: html.Writer, badge: String, title: String, summary: String,
     )
 }
 
-// ---- The bridge: four compiler rules and the services they stand in for ---------------------
-fn fence_row(
-    mut h: html.Writer,
-    title: String,
-    rule: scoped fn(mut html.Writer),
-    replaces: String,
-) {
-    html.li(
+fn render_tiles(mut h: html.Writer) {
+    html.section(
         mut h,
-        html.plain,
-        fn(mut li) {
-            html.h3_text(mut li, html.plain, title)
-            html.p(mut li, html.plain, rule)
-            html.p(
-                mut li,
+        fn(mut a) {
+            blocks.set_id_safe(mut a, "tiles")
+            html.idref(mut a, Labelledby, option.unwrap(html.id(string.from("tilesTitle"))))
+            datastar.ignore_morph(mut a)
+        },
+        fn(mut root) {
+            html.div(
+                mut root,
                 fn(mut a) {
-                    html.class(mut a, "fence-in-place")
+                    blocks.set_id_safe(mut a, "tilesFallback")
                 },
-                fn(mut p) {
-                    html.span_text(mut p, html.plain, "In place of ")
-                    html.text(mut p, replaces)
+                fn(mut wall) {
+                    html.h2_text(
+                        mut wall,
+                        fn(mut a) {
+                            blocks.set_id_safe(mut a, "tilesTitle")
+                        },
+                        "One system.",
+                    )
+                    for (
+                        title,
+                        href,
+                    ) in [
+                        (
+                            "Fork a database",
+                            "/docs/place-store/#branches-pins-and-exact-version-forks",
+                        ),
+                        (
+                            "Explicit capabilities",
+                            "/docs/spec/capabilities/#cap-1-authority-is-explicit",
+                        ),
+                        ("Limit compute", "/docs/spec/budgets/#mem-30-step-bounds"),
+                        ("Live queries", "/docs/places/"),
+                        ("Region arenas", "/docs/examples/"),
+                        ("Code identity", "/docs/spec/programs/#prog-5-code-identity"),
+                        ("Stateful Wasm", "/docs/spec/sdk/#machines"),
+                        ("Cache proof runs", "/docs/verification/"),
+                    ] {
+                        section_link(mut wall, href, title)
+                    }
+                },
+            )
+        },
+    )
+}
+
+fn render_server(mut h: html.Writer, x: model.Xray) {
+    html.section(
+        mut h,
+        fn(mut a) {
+            blocks.set_id_safe(mut a, "serving")
+            html.class(mut a, "home-proofs")
+        },
+        fn(mut sec) {
+            html.div(
+                mut sec,
+                fn(mut a) {
+                    html.class(mut a, "plate-head")
+                },
+                fn(mut body) {
+                    html.h2_text(mut body, html.plain, "How this page is served")
+                    html.div(
+                        mut body,
+                        html.plain,
+                        fn(mut detail) {
+                            html.p_text(
+                                mut detail,
+                                html.plain,
+                                "A compiled Hirsel program served this page. See what it can read, which connections it can open and what happens when a task runs out of steps.",
+                            )
+                            html.button(
+                                mut detail,
+                                fn(mut a) {
+                                    html.class(mut a, "inspect-server")
+                                    html.button_type(mut a, Button)
+                                    html.aria(mut a, ARIA_HASPOPUP, "dialog")
+                                    html.idref(
+                                        mut a,
+                                        AriaControls,
+                                        option.unwrap(html.id(string.from("xray"))),
+                                    )
+                                    datastar.on(
+                                        mut a,
+                                        CLICK,
+                                        fn(mut e) {
+                                            html.js(
+                                                mut e,
+                                                b"document.getElementById('xray').showModal(); @get('/_xray/state')",
+                                            )
+                                        },
+                                    )
+                                },
+                                fn(mut b) {
+                                    html.text(mut b, "Inspect ")
+                                    html.text_u64(mut b, list.len(x.grants))
+                                    html.text(mut b, " grants")
+                                    icons.arrow_right(mut b)
+                                },
+                            )
+                        },
+                    )
                 },
             )
         },
@@ -1744,113 +1853,6 @@ fn section_link(mut h: html.Writer, href: String, label: String) {
     )
 }
 
-fn render_home_fences(mut h: html.Writer) {
-    html.section(
-        mut h,
-        fn(mut a) {
-            html.class(mut a, "home-fences")
-            blocks.set_id_safe(mut a, "fences")
-            html.idref(mut a, Labelledby, option.unwrap(html.id(string.from("fencesTitle"))))
-        },
-        fn(mut sec) {
-            html.div(
-                mut sec,
-                fn(mut a) {
-                    html.class(mut a, "plate-head")
-                },
-                fn(mut hd) {
-                    html.h2_text(
-                        mut hd,
-                        fn(mut a) {
-                            blocks.set_id_safe(mut a, "fencesTitle")
-                        },
-                        "Four compiler rules. Nine fewer services.",
-                    )
-                    html.p_text(
-                        mut hd,
-                        fn(mut a) {
-                            html.class(mut a, "home-fences-sub")
-                        },
-                        "Each rule is checked across the whole program, so the promise a service used to keep is kept by the build. Count the ones your application can drop; backups and host operations stay in the plan.",
-                    )
-                },
-            )
-            html.ol(
-                mut sec,
-                fn(mut a) {
-                    html.class(mut a, "fence-rows")
-                },
-                fn(mut ol) {
-                    fence_row(
-                        mut ol,
-                        "Capabilities",
-                        fn(mut p) {
-                            html.text(
-                                mut p,
-                                "Code starts with zero ambient authority. A socket, file, secret or clock arrives as a parameter, and ",
-                            )
-                            html.code_text(mut p, html.plain, "hirsel audit --since")
-                            html.text(
-                                mut p,
-                                " shows any new authority an export reaches, with the call path.",
-                            )
-                        },
-                        "an egress allowlist proxy",
-                    )
-                    fence_row(
-                        mut ol,
-                        "Budgets and no GC",
-                        fn(mut p) {
-                            html.code_text(mut p, html.plain, "bound steps")
-                            html.text(mut p, " and ")
-                            html.code_text(mut p, html.plain, "bound bytes")
-                            html.text(
-                                mut p,
-                                " cap work in process, and a runaway caller gets the fault back as a value. Ownership frees memory at a known point, with no collector.",
-                            )
-                        },
-                        "a plugin sandbox process and a watchdog that restarts runaway workers",
-                    )
-                    fence_row(
-                        mut ol,
-                        "Embedded ACID Store and live queries",
-                        fn(mut p) {
-                            html.text(
-                                mut p,
-                                "A handler commits a row and its request receipt in one transaction, and subscribers see the committed change. The tables live in the program.",
-                            )
-                        },
-                        "a database, a cache, an outbox relay, a message broker and a realtime fan-out server",
-                    )
-                    fence_row(
-                        mut ol,
-                        "Deterministic simulation",
-                        fn(mut p) {
-                            html.code_text(mut p, html.plain, "std.sim")
-                            html.text(
-                                mut p,
-                                " runs the production handler and Store on a simulated disk, cuts power at a seeded point, reopens and checks what the retry sees. The same seed replays the same failure.",
-                            )
-                        },
-                        "a fault-injection staging cluster",
-                    )
-                },
-            )
-            html.p(
-                mut sec,
-                fn(mut a) {
-                    html.class(mut a, "home-more")
-                },
-                fn(mut p) {
-                    section_link(mut p, "/why/", "Why Hirsel")
-                    section_link(mut p, "/why/#when-not-to-use-hirsel", "When not to use Hirsel")
-                },
-            )
-        },
-    )
-}
-
-// ---- Built for coding agents: discovery, references and the authority audit ------------------
 fn agent_row(mut h: html.Writer, cmd: String, body: String) {
     html.li(
         mut h,
@@ -1954,14 +1956,14 @@ fn render_home_proofs(mut h: html.Writer) {
                         fn(mut a) {
                             blocks.set_id_safe(mut a, "proofsTitle")
                         },
-                        "Running systems you can inspect",
+                        "Built in Hirsel",
                     )
                     html.p_text(
                         mut hd,
                         fn(mut a) {
                             html.class(mut a, "home-proofs-sub")
                         },
-                        "Two interactive Wasm Place simulations running production kernels in your browser, a robot arena that proves one runaway bot cannot spoil another, and one live board shared by every browser that opens it.",
+                        "Explore the programs, read their source and see how they run.",
                     )
                 },
             )
@@ -1973,31 +1975,24 @@ fn render_home_proofs(mut h: html.Writer) {
                 fn(mut gr) {
                     proof_card(
                         mut gr,
-                        "Interactive Wasm",
-                        "Double-entry payment ledger",
-                        "One Place per merchant with two-phase marketplace splits and host failover. Drop replies, kill hosts, and verify conservation live.",
-                        "/gallery/payment-ledger/",
-                    )
-                    proof_card(
-                        mut gr,
-                        "Interactive Wasm",
-                        "Durable workflow and job engine",
-                        "Keyed durable steps, a provider concurrency quota, dead-letter fanout, and a versioned outbox compiled to a browser Wasm module.",
-                        "/gallery/workflow-engine/",
-                    )
-                    proof_card(
-                        mut gr,
-                        "Deterministic containment",
-                        "Can a runaway bot spoil another bot's tick?",
-                        "Brownout runs every bot's code in the server on a step and byte budget. A 10-second drill runs four bots beside three hostile ones, then again with the hostile code idled, and passes only if the four stay bit-for-bit identical.",
+                        "Multiplayer arena",
+                        "Brownout",
+                        "The centre square scores points for your robot, but halves its compute budget. Can your controller keep up?",
                         "/blog/brownout/",
                     )
                     proof_card(
                         mut gr,
-                        "Live shared state",
-                        "One million checkboxes",
-                        "Open checkboxes.hirsel.ai in two browsers and tick a box: one native Hirsel binary commits it to its Store and pushes it to every open tab.",
-                        "/gallery/checkboxes/",
+                        "Networking",
+                        "HTTP/2",
+                        "Follow a frame through a protocol engine that reserves its memory when the connection opens.",
+                        "/blog/http2/",
+                    )
+                    proof_card(
+                        mut gr,
+                        "Browser simulation",
+                        "Durable workflows",
+                        "Recover an order after a worker crashes, then redeliver a failed notification.",
+                        "/gallery/workflow-engine/",
                     )
                 },
             )
@@ -2077,17 +2072,61 @@ fn render_home_about(mut h: html.Writer, stats: List[model.HomeStat]) {
                 fn(mut a) {
                     blocks.set_id_safe(mut a, "aboutTitle")
                 },
-                "Measured and verified",
+                "Get started",
             )
-            html.dl(
+            html.p(
                 mut ab,
                 fn(mut a) {
-                    html.class(mut a, "proof n4 home-stats")
+                    html.class(mut a, "home-next")
                 },
-                fn(mut dl) {
-                    for s in stats {
-                        about_stat(mut dl, s.value, s.label, s.href)
-                    }
+                fn(mut p) {
+                    section_link(mut p, "/docs/quickstart/", "Build your first app")
+                    section_link(mut p, "/tour/", "Try the language online")
+                    section_link(mut p, "/docs/", "Documentation")
+                },
+            )
+            html.details(
+                mut ab,
+                fn(mut a) {
+                    html.class(mut a, "more-info")
+                },
+                fn(mut d) {
+                    html.summary(
+                        mut d,
+                        html.plain,
+                        fn(mut t) {
+                            html.text(mut t, "Working with a coding agent")
+                            icons.arrow_right(mut t)
+                        },
+                    )
+                    render_home_agents(mut d)
+                },
+            )
+            html.details(
+                mut ab,
+                fn(mut a) {
+                    html.class(mut a, "more-info")
+                },
+                fn(mut d) {
+                    html.summary(
+                        mut d,
+                        html.plain,
+                        fn(mut t) {
+                            html.text(mut t, "Measurements and verification")
+                            icons.arrow_right(mut t)
+                        },
+                    )
+                    html.dl(
+                        mut d,
+                        fn(mut a) {
+                            html.class(mut a, "proof n4 home-stats")
+                        },
+                        fn(mut dl) {
+                            for s in stats {
+                                about_stat(mut dl, s.value, s.label, s.href)
+                            }
+                        },
+                    )
                 },
             )
             html.details(
@@ -3160,6 +3199,35 @@ pub fn render_gallery_index(mut out: Bytes, data: model.SiteData) -> Result[(), 
             )
         },
         fn(mut m) {
+            html.div(
+                mut m,
+                fn(mut a) {
+                    html.class(mut a, "gallery-intro")
+                },
+                fn(mut intro) {
+                    html.h2_text(
+                        mut intro,
+                        html.plain,
+                        "The worker died. Did the order go through?",
+                    )
+                    html.p_text(
+                        mut intro,
+                        html.plain,
+                        "The provider has charged the card. The worker never got a reply. Take over order 41 and recover it without charging the customer again.",
+                    )
+                    section_link(mut intro, "/gallery/workflow-engine/", "Open the workflow engine")
+                    html.p(
+                        mut intro,
+                        fn(mut a) {
+                            html.class(mut a, "journal-link")
+                        },
+                        fn(mut p) {
+                            html.text(mut p, "A smaller experiment · ")
+                            section_link(mut p, "/gallery/journal/", "One transfer, two ledgers")
+                        },
+                    )
+                },
+            )
             for gi in 0u64 .. list.len(data.gallery_groups) {
                 let g = data.gallery_groups[gi]
                 html.section(
@@ -3452,6 +3520,49 @@ pub fn render_blog_index(mut out: Bytes, data: model.SiteData) -> Result[(), htm
                             )
                         },
                     )
+                    for post in data.blog_posts {
+                        if post.slug == "brownout" {
+                            if let Some(fig) = post.hero_figure {
+                                html.article(
+                                    mut col,
+                                    fn(mut a) {
+                                        html.class(mut a, "featured-story")
+                                    },
+                                    fn(mut story) {
+                                        blocks.render_figure(mut story, fig)
+                                        html.div(
+                                            mut story,
+                                            html.plain,
+                                            fn(mut wording) {
+                                                html.p_text(
+                                                    mut wording,
+                                                    fn(mut a) {
+                                                        html.class(mut a, "post-meta")
+                                                    },
+                                                    "Runtime limits · Brownout",
+                                                )
+                                                html.h2_text(
+                                                    mut wording,
+                                                    html.plain,
+                                                    "The fastest way to lose half your robot’s brain",
+                                                )
+                                                html.p_text(
+                                                    mut wording,
+                                                    html.plain,
+                                                    "Holding the centre of the arena scores points for your team. It also halves your controller’s step budget. What happens when a bot spends one step too many?",
+                                                )
+                                                section_link(
+                                                    mut wording,
+                                                    "/blog/brownout/",
+                                                    "Read the story",
+                                                )
+                                            },
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                    }
                     html.ol(
                         mut col,
                         fn(mut a) {

@@ -127,6 +127,7 @@ fn links(data: Json, paths: List[String], routes: List[String]) -> Links {
     for path in [
         "/",
         "/gallery/",
+        "/gallery/journal/",
         "/blog/",
         "/releases/",
         "/healthz",
