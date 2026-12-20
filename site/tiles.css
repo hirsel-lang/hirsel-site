@@ -4,9 +4,23 @@
  border-top:1px solid var(--rule);background:var(--cream);color:var(--ink);
  padding:clamp(24px,6svh,78px) 4vw;font:400 16px/1.45 var(--sans);letter-spacing:-.012em
 }
+/* Keep navigation in pine. Match the stamp, feature glyph and drawing by subject. */
+#tiles [data-family="store"]{--tone:var(--pine);--tint:#d5e6d9}
+#tiles [data-family="app"]{--tone:var(--sky);--tint:#d8e6ed}
+#tiles [data-family="authority"]{--tone:var(--replay);--tint:#f6e5bb}
+#tiles [data-family="tests"]{--tone:var(--move);--tint:#e7dff1}
+#tiles [data-family="compiler"]{--tone:#8a452d;--tint:#f4dccc}
+#tiles [data-family="network"]{--tone:#15636b;--tint:#cfe8e6}
+:root[data-theme="dark"] #tiles [data-family="store"]{--tint:#244337}
+:root[data-theme="dark"] #tiles [data-family="app"]{--tint:#283e4a}
+:root[data-theme="dark"] #tiles [data-family="authority"]{--tint:#47371f}
+:root[data-theme="dark"] #tiles [data-family="tests"]{--tint:#383048}
+:root[data-theme="dark"] #tiles [data-family="compiler"]{--tone:#efaa87;--tint:#492f26}
+:root[data-theme="dark"] #tiles [data-family="network"]{--tone:#86d3d4;--tint:#203e40}
+#tiles #tile-browser{--surface:color-mix(in srgb,var(--tint) 38%,var(--cream))}
 #tiles .tile-inks{position:absolute;overflow:hidden}
 #tiles .docs:hover{ text-decoration-color:currentColor }
-#tiles #features [aria-selected=true] svg{fill:rgb(var(--pine-rgb)/.10)}
+#tiles #features [aria-selected=true] svg{fill:var(--tint)}
 #tiles .demo :focus-visible{outline-offset:2px}
 #tiles .demo h3{font-family:var(--sans);color:var(--ink)}
 #tiles .tile-description{margin-bottom:0}
@@ -23,20 +37,21 @@
 #tiles .demo{min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;--width:560px}
 #tiles .demo h3{line-height:1.1;letter-spacing:-.04em;text-wrap:balance}
 
-#tiles .demo .play{color:var(--pine);display:flex;flex-direction:column;justify-content:center;align-items:center;width:100%;max-width:var(--width);position:relative}
+#tiles .demo .play{color:var(--tone);display:flex;flex-direction:column;justify-content:center;align-items:center;width:100%;max-width:var(--width);position:relative}
 #tiles .art{display:block;width:100%;position:relative;line-height:0}
 #tiles .diagram{display:block;width:100%;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
 #tiles .diagram text{font:15px var(--sans);font-weight:470;letter-spacing:-.02em;text-anchor:middle;stroke:none;fill:currentColor}
 #tiles .diagram text.amount{font:550 19px var(--sans);letter-spacing:-.03em}
 #tiles .diagram .ink{fill:var(--cream)}
-#tiles .diagram .lit:has(+.ink){fill:var(--refusal);stroke:var(--refusal)}
+#tiles .diagram .lit:has(+.ink){fill:var(--tone);stroke:var(--tone)}
 #tiles .diagram .lit{stroke:var(--accent);fill:var(--accent)}
 #tiles .diagram .path{stroke:var(--accent);stroke-width:2;stroke-dasharray:3 5}
 #tiles .diagram .face{fill:var(--surface)}
 #tiles .diagram .soft{opacity:.55}
 #tiles .diagram .thin{stroke-width:.9}
 #tiles .diagram .check{stroke:var(--accent);stroke-width:3}
-#tiles .diagram .accent{fill:var(--refusal)}
+#tiles .diagram .accent{fill:var(--tone);font-weight:650}
+#tiles .diagram .allowed{stroke:var(--ok);stroke-width:3}
 #tiles .diagram .hatch{fill:url(#tileHatch)}
 #tiles .diagram .etch{fill:url(#tileGrain)}
 #tiles .diagram .side{fill:currentColor}
@@ -61,10 +76,10 @@
 #tiles .tile{display:grid;place-items:center;flex:none;aspect-ratio:1;overflow:hidden;background:var(--tint);color:var(--tone);--surface:var(--tint);--accent:var(--tone)}
 
 #tiles .tile svg{width:90%;height:90%}
-#tiles .stamp[aria-selected=true] .tile{--tone:#fcf9eb;--tint:#1d5346;--accent:#ff8662}
+#tiles .stamp[aria-selected=true] .tile{background:var(--tone);color:var(--cream);--surface:var(--tone);--accent:var(--cream)}
 #tiles .stamp[aria-selected=true] .tile{outline:1.5px solid var(--pine);outline-offset:3px}
 
-#tiles #tile-browser{display:grid;grid-template-columns:clamp(170px,17vw,224px) 1fr;align-items:center;margin:auto;max-width:1280px;--height:clamp(464px,80svh,576px);padding:30px 0}
+#tiles #tile-browser{display:grid;grid-template-columns:clamp(180px,18vw,238px) 1fr;align-items:center;margin:auto;max-width:1280px;--height:clamp(464px,80svh,576px);padding:30px 0}
 
 #tiles #category{display:grid;grid-template-columns:clamp(224px,22vw,286px) 1fr;align-items:center;min-width:0}
 #tiles #topics,#tiles #features{display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--rule) transparent;min-width:0;max-height:var(--height);position:relative;scroll-snap-type:y proximity}
@@ -75,14 +90,14 @@
 #tiles [role=tab][aria-selected=true]{font-weight:575;color:var(--ink)}
 #tiles [role=tab]:hover{color:var(--ink)}
 #tiles .stamp{padding-left:6px;gap:clamp(8px,1vw,15px)}
-#tiles .stamp::after{content:'';margin-inline:auto 7%;width:7px;height:7px;transform:rotate(45deg);border-right:1.5px solid;border-top:1.5px solid;opacity:0}
+#tiles .stamp::after{content:'';margin-inline:auto 4%;width:7px;height:7px;transform:rotate(45deg);border-right:1.5px solid;border-top:1.5px solid;opacity:0}
 #tiles .stamp[aria-selected=true]::after{opacity:1;color:var(--pine)}
 #tiles .stamp .tile{width:clamp(38px,3.8vw,48px);border-radius:8px}
 #tiles .stamp[aria-selected=false]:not(:hover) .tile{opacity:.84}
 #tiles #features button{gap:12px;padding:8px 10px;min-height:calc(var(--height) / 8.6);text-wrap:balance}
 #tiles #features svg{width:19px;height:19px;flex:none}
 #tiles #features [aria-selected=true]{color:var(--pine)}
-#tiles #features [aria-selected=true] svg{color:var(--pine);stroke-width:2.4}
+#tiles #features [aria-selected=true] svg{color:var(--tone);stroke-width:2.4}
 #tiles #features button:hover span{text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--rule)}
 #tiles #focus{min-width:0;padding-left:clamp(18px,3vw,54px)}
 #tiles .demo h3{font-size:clamp(30px,3.5vw,46px);font-weight:520}
@@ -126,6 +141,7 @@
 }
 @media(min-width:721px){
  #tiles #features{height:var(--height)}
+ #tiles #features button{min-height:calc(var(--height) / max(8.6,var(--count)))}
 
  #tiles #topics{scroll-snap-type:none}
 }
@@ -133,7 +149,6 @@
  #tiles .demo :is(output,.tile-description){font-size:14px}
  #tiles .demo h3{font-size:28px}
 }
-:root[data-theme="dark"] #tiles .stamp[aria-selected=false] .tile{background:color-mix(in srgb,var(--tint) 16%,var(--cream));color:var(--tint);--surface:color-mix(in srgb,var(--tint) 16%,var(--cream));--accent:var(--tint)}
 
 @media (hover:hover) and (prefers-reduced-motion:no-preference){
  #tiles button.play .art{transition:transform .24s var(--ease)}

@@ -10,31 +10,13 @@
   const rail = document.createElement('div')
   rail.id = 'tile-browser'
   rail.innerHTML =
-    '<svg width="0" height="0" aria-hidden="true" class="tile-inks"><defs><pattern id="tileHatch" width="4.3" height="4.3" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path d="M0 0V5" stroke="var(--pine)" stroke-opacity=".6" stroke-width="1.25"/></pattern><pattern id="tileGrain" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(63)"><path d="M0 0V4" stroke="currentColor" stroke-width=".8"/></pattern></defs></svg><div id="topics" role="tablist" aria-label="Categories"></div><div id="category" role="tabpanel"><div id="features" role="tablist" aria-label="Features"></div><div id="focus" role="tabpanel"></div></div>'
+    '<svg width="0" height="0" aria-hidden="true" class="tile-inks"><defs><pattern id="tileHatch" width="4.3" height="4.3" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path d="M0 0V5" stroke="var(--tone)" stroke-opacity=".6" stroke-width="1.25"/></pattern><pattern id="tileGrain" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(63)"><path d="M0 0V4" stroke="currentColor" stroke-width=".8"/></pattern></defs></svg><div id="topics" role="tablist" aria-label="Categories"></div><div id="category" role="tabpanel"><div id="features" role="tablist" aria-label="Features"></div><div id="focus" role="tabpanel"></div></div>'
   const title = $('tilesTitle')
   title.textContent = 'Interactive features'
   title.classList.add('sr-only')
   fallback.replaceWith(title, rail)
-  const names = [
-    'Store',
-    'Data',
-    'Places',
-    'Durable',
-    'Simulation',
-    'Verification',
-    'Capabilities',
-    'Budgets',
-    'Secrets',
-    'Code identity',
-    'Build cache',
-    'Wasm',
-    'Fleet',
-    'Placement',
-    'Networking',
-    'Native',
-  ]
-  // Default feature number in each category, with its own interactive drawing.
-  const initial = [1, 15, 19, 27, 35, 42, 49, 58, 68, 77, 82, 95, 103, 109, 116, 124]
+  // Interactive drawings are keyed to stable feature numbers, independent of navigation order.
+  const illustrated = [1, 15, 19, 27, 35, 42, 49, 58, 68, 77, 82, 95, 103, 109, 116, 124]
   const toggles = [
     null,
     null,
@@ -144,7 +126,6 @@
     phase = 0,
     amount = 9,
     row = 6,
-    uses = 3,
     flipped = new Set()
 
   function diagram(i) {
@@ -187,13 +168,29 @@
               ) + screen(327, 116 + (k - 1) * 70, row, true),
           ) + circle(220, 116, 4, 'lit')
     }
-    if (i === 3 || i === 8) {
-      const n = i === 3 ? 10 : 3,
-        active = i === 3 ? (on ? 10 : 7) : uses
+    if (i === 8) {
       d =
-        label(200, 40, i === 3 ? 'available to spend' : 'permitted uses') +
+        label(200, 24, 'permitted hostnames') +
+        ['api.example', 'mail.example', 'cdn.example']
+          .map((host, k) => {
+            const allowed = !on || k === 0,
+              y = 44 + k * 52
+            return (
+              box(74, y, 252, 42, allowed ? 'face' : 'soft', 3) +
+              label(183, y + 27, host, allowed ? 'amount' : '') +
+              group(297, y + 21, allowed ? path('M-8 0l6 6 11-13', 'allowed') : path('M-6-6 6 6M-6 6 6-6', 'check'))
+            )
+          })
+          .join('') +
+        label(200, 228, on ? '1 of 3 hosts' : '3 of 3 hosts')
+    }
+    if (i === 3) {
+      const n = 10,
+        active = on ? 10 : 7
+      d =
+        label(200, 40, 'available to spend') +
         repeat(n, (k) => box(42 + (k * 320) / n, 68, 320 / n - 5, 86, k < active ? 'hatch' : 'lit', 3)) +
-        label(200, 192, i === 3 ? '$' + active * 10 + ' of $100' : active + ' of 3', 'amount')
+        label(200, 192, '$' + active * 10 + ' of $100', 'amount')
     }
     if (i === 4) {
       d =
@@ -393,12 +390,6 @@
     '" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
     d +
     '</svg>'
-  const palette = [
-    ['#dce7df', '#1e5446'],
-    ['#ede3cd', '#6b542d'],
-    ['#dce6eb', '#31546b'],
-    ['#f1dbcc', '#8c4937'],
-  ]
   function stamp(i) {
     const g = (d) => '<g stroke-width="1.65">' + d + '</g>'
     const shadow = (d) => path(d, 'etch')
@@ -413,7 +404,10 @@
           oval(0, 0, 16, 6),
       )
     const icons = [
-      cylinder(32, 21) + path('M27 21h10', 'thin'),
+      path('M20 46V18M20 37C20 26 44 37 44 21') +
+        circle(20, 15, 5) +
+        circle(20, 49, 5, 'etch') +
+        circle(44, 17, 5, 'etch'),
       repeat(5, (j) => box(13 + j * 8, 40 - 6 * j, 5, 9 + 6 * j, j < 3 ? 'etch' : 'face')) + path('M11 49H54'),
       path('M17 32h10q5 0 5-5v-6q0-5 5-5h7M27 32q5 0 5 5v6q0 5 5 5h7M27 32h17') +
         circle(16, 32, 6, 'etch') +
@@ -450,6 +444,10 @@
       iso(32, 8, 11, 'etch') + iso(19, 22, 11, 'face') + iso(45, 22, 11, 'face') + iso(32, 36, 11, 'etch'),
       path('M11 42Q32-4 53 42M11 42H53') + circle(32, 19, 5, 'etch') + circle(14, 42, 5) + circle(50, 42, 5),
       strata(32, 16, 2) + iso(32, 16, 19, 'etch') + path('M22 21l19 9M41 21 22 30'),
+      cylinder(32, 21) + path('M27 21h10', 'thin'),
+      path('M32 17v12M16 40V29h32v11M32 29v11') +
+        box(25, 9, 14, 12, 'etch', 2) +
+        repeat(3, (j) => box(10 + j * 16, 40, 12, 12, 'face', 2)),
     ]
     return svg(g(icons[i]), 64)
   }
@@ -505,21 +503,38 @@
         ['Try again', 'Main now serves $15. The branch was adopted in one step.'],
       ][phase]
     if (i === 1)
-      return ['Row 3', 'The total updates as you edit the third order. The five orders add up to $' + (21 + row) + '.']
-    if (i === 2) return ['Row 3', 'All three subscribers see ' + row + ' in the changed row.']
-    if (i === 4) return ['Tap a bit to flip it', 'This byte has a decimal value of ' + byte + '.']
+      return [
+        'Row 3',
+        'The five orders add up to $' +
+          (21 + row) +
+          '. Editing row 3 updates the sum without rereading all five orders.',
+      ]
+    if (i === 2)
+      return ['Row 3', 'All three subscribers see ' + row + ' in row 3. Each update sends only the changed row.']
+    if (i === 4)
+      return [
+        'Tap a bit to flip it',
+        byte === 36
+          ? 'The stored byte starts at 36. Each bit you flip changes what the Store reads from disk.'
+          : 'The disk now reads ' + byte + ' instead of 36. The highlighted bits differ from the original byte.',
+      ]
     if (i === 7)
       return [
         'Steps',
         amount === 14
-          ? 'All 14 steps finished.'
-          : 'The task stops after ' + amount + (amount === 1 ? ' step' : ' steps') + '. It needs 14.',
+          ? 'All 14 steps finished within the compute budget.'
+          : 'The task stops after ' + amount + (amount === 1 ? ' step' : ' steps') + '. It needs 14 to finish.',
       ]
     if (i === 8)
-      return [
-        uses ? 'Use the grant' : 'Renew the grant',
-        uses ? 'The grant permits ' + uses + ' more ' + (uses === 1 ? 'call.' : 'calls.') : 'The next call is refused.',
-      ]
+      return flipped.has(i)
+        ? [
+            'Reset example',
+            'The new grant covers only api.example. The original holder keeps its three permitted hosts.',
+          ]
+        : [
+            'Restrict access to api.example',
+            'This key can identify a client to three hosts. Narrow the grant before passing it on.',
+          ]
     const k = +flipped.has(i)
     return [toggles[i][k], toggles[i][k + 2]]
   }
@@ -563,7 +578,7 @@
       input.min = 1
       input.max = i === 7 ? 14 : 20
       input.value = i === 7 ? amount : row
-      input.setAttribute('aria-label', i === 7 ? 'Step limit' : cards[initial[i] - 1].title + ' row 3')
+      input.setAttribute('aria-label', i === 7 ? 'Step limit' : cards[illustrated[i] - 1].title + ' row 3')
       lab.append(state(i)[0], input)
       play.append(lab)
       input.oninput = () => {
@@ -587,7 +602,6 @@
     } else {
       play.onclick = () => {
         if (i === 0) phase = (phase + 1) % 3
-        else if (i === 8) uses = uses ? uses - 1 : 3
         else if (flipped.has(i)) flipped.delete(i)
         else flipped.add(i)
         update()
@@ -739,7 +753,7 @@
   const list = $('topics'),
     features = $('features'),
     focusArea = $('focus')
-  const saved = initial.slice()
+  const saved = chapters.map((chapter) => chapter.first)
 
   function glyph(c) {
     return (
@@ -840,7 +854,9 @@
         [host, host],
         [node, node],
         [card, unit],
-      ][c.ch]
+        [disk, stack],
+        [unit, node],
+      ][chapters[c.ch].art]
       const end = (k, x) => kinds[k / 2](x, 101, on && labels[k] !== scene[k + 1])
       const centre = group(
         200,
@@ -863,13 +879,12 @@
           .join('') +
         '</svg>'
       play.setAttribute('aria-label', (on ? 'Reset example' : scene[0]) + ' · ' + labels.join(', '))
-      if (!out.textContent) out.textContent = concise[c.n] || c.what
+      out.textContent = on ? c.outcome : concise[c.n] || c.what
     }
     play.onclick = () => {
       if (redraw.has(c.n)) redraw.delete(c.n)
       else redraw.add(c.n)
       paint()
-      announce()
     }
     paint()
     return demo
@@ -877,37 +892,51 @@
   const live = make('div', 'sr-only')
   live.setAttribute('role', 'status')
   root.append(live)
-  function announce() {
-    live.textContent = Array.from(focusArea.querySelectorAll('svg text'))
-      .map((e) => e.textContent)
-      .join(', ')
-  }
   // Some entries describe a measured result or a model, rather than a code sample.
   const references = new Map([
     [25, 'Checkout sequence'],
+    [29, 'Recovery'],
+    [31, 'Payment receipt'],
     [46, 'Model check'],
     [47, 'Proof'],
     [48, 'Proof'],
+    [63, 'Cleanup budget'],
     [67, 'Diagnostic'],
+    [78, 'Public name'],
+    [79, 'Incremental checks'],
+    [80, 'Object reuse'],
+    [83, 'Signed cache'],
+    [87, 'Proof cache'],
+    [88, 'Model cache'],
+    [91, 'HTTP response'],
     [92, 'Configuration'],
     [93, 'Configuration'],
     [94, 'Configuration'],
     [104, 'HTTP request'],
+    [113, 'Wire protocol'],
+    [114, 'Connection'],
     [115, 'Package'],
     [116, 'Packages'],
     [126, 'Measurement'],
     [128, 'Measurement'],
   ])
   function sourceInfo(c) {
-    const note = c.code.split('\n').every((line) => line.trimStart().startsWith('//'))
-    const reference = references.get(c.n) || (note ? 'Implementation note' : null)
+    const reference = references.get(c.n)
     const command = /^(?:sudo )?hirsel /.test(c.code)
-    const kind = reference || (command ? 'Shell' : [19, 89, 95].includes(c.n) ? 'JavaScript' : 'Hirsel')
+    const kind =
+      reference ||
+      (c.n === 121
+        ? 'Hirsel · rejected example'
+        : command
+          ? 'Shell'
+          : [19, 24, 89, 95].includes(c.n)
+            ? 'JavaScript'
+            : 'Hirsel')
     const fragment = c.code.includes('…')
     return {
       copy: !reference,
       title: kind + (fragment && !reference ? ' excerpt' : ''),
-      text: note ? c.code.replace(/^\/\/ ?/gm, '') : c.code,
+      text: c.code,
     }
   }
   // Keep text and newlines intact for selection and clipboard recovery.
@@ -957,8 +986,8 @@
     }
   }
   function show(c) {
-    const i = c.ch,
-      special = c.n === initial[i],
+    const i = chapters[c.ch].art,
+      special = c.n === illustrated[i],
       demo = special ? exhibit(i) : study(c)
     const heading = make('h3', '', c.title)
     const play = demo.querySelector('.play'),
@@ -967,7 +996,7 @@
       info = sourceInfo(c)
     const actions = make('div', 'tile-actions'),
       toggle = make('button', 'tile-mode')
-    const status = c.status || chapters[i].status
+    const status = c.status || chapters[c.ch].status
     const link = make(
       'a',
       'docs',
@@ -981,7 +1010,7 @@
     toggle.setAttribute('aria-controls', stage.id)
     actions.append(toggle, link)
     demo.replaceChildren(heading, stage, output)
-    const description = make('p', 'tile-description', concise[c.n] || c.what)
+    const description = make('p', 'tile-description', c.explanation || concise[c.n] || c.what)
     demo.append(description, actions)
     if (status)
       demo.append(
@@ -1073,7 +1102,8 @@
     current = i
     select(list, $('topic' + i), keyboard, instant)
     $('category').setAttribute('aria-labelledby', 'topic' + i)
-    features.setAttribute('aria-label', names[i] + ' features')
+    features.setAttribute('aria-label', chapters[i].name + ' features')
+    rail.dataset.family = chapters[i].family
     features.replaceChildren()
     for (const c of cards.filter((c) => c.ch === i)) {
       const b = tab('feature', 'feature' + c.n, 'focus', (key) => choose(c.n, key))
@@ -1081,14 +1111,13 @@
       b.append(make('span', '', c.title))
       features.append(b)
     }
+    features.style.setProperty('--count', features.childElementCount)
     choose(saved[i], false, true)
   }
-  names.forEach((name, i) => {
+  chapters.forEach(({ name, art, family }, i) => {
     const b = tab('stamp', 'topic' + i, 'category', (key) => category(i, key))
-    const [tint, tone] = palette[[0, 1, 2, 3, 2, 0, 1, 3, 1, 2, 0, 3, 2, 1, 0, 3][i]]
-    b.style.setProperty('--tone', tone)
-    b.style.setProperty('--tint', tint)
-    b.innerHTML = '<span class="tile">' + stamp(i) + '</span>'
+    b.dataset.family = family
+    b.innerHTML = '<span class="tile">' + stamp(art) + '</span>'
     b.append(make('span', '', name))
     list.append(b)
   })

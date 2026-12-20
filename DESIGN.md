@@ -104,7 +104,13 @@ drawing sits beside a short explanation and a direct reference. Activate the
 drawing itself to change the example. Each category remembers its selection.
 Homepage search and shared links open the same feature in place. The optional Code view
 keeps its place as you browse and links directly to the snippet. Measurements
-and other non-code entries use Details.
+and other non-code entries use Details. After a tap, explain what changed
+and why. Keep the numbers and names consistent across both views.
+
+The category stamp, feature glyph and drawing share a subject colour.
+Use pine for storage, blue for applications, ochre for permissions and limits,
+plum for testing, sienna for compilation and teal for networking. The selected
+stamp reverses its colours and has an outline. Keep the navigation text in pine.
 
 The shared tokens live in `site/site.css`. Check that file first when these notes
 and the implementation diverge. The cover and guided walk use `site/home.css`.
