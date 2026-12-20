@@ -5,6 +5,77 @@
   var doc = document;
   var sidebar = doc.getElementById("sidebar");
 
+  /* Rocket copy buttons and the replay link share denial recovery. Keep the
+     original control focused, so another press retries the same action. */
+  let manual;
+  const copied = new WeakMap();
+  function dismissCopy() {
+    if (!manual) return;
+    manual.note.remove();
+    manual.button.removeAttribute("aria-describedby");
+    manual.mark("idle");
+    manual = null;
+  }
+  doc.addEventListener("hirsel:copy", async function (event) {
+    const button = event.target;
+    const {fromCode, text, mark} = event.detail;
+    const code = button.closest(".code-block")?.querySelector("pre code");
+    const raw = fromCode ? code.innerText : text;
+    const value = raw.endsWith("\n") ? raw.slice(0, -1) : raw;
+    clearTimeout(copied.get(button));
+    dismissCopy();
+    try {
+      await navigator.clipboard.writeText(value);
+      mark("copied");
+      copied.set(button, setTimeout(() => mark("idle"), 1600));
+      return;
+    } catch {
+      // The Clipboard API can be missing or denied. Select the same bytes.
+    }
+    if (!button.isConnected) return;
+    dismissCopy();
+    const note = doc.createElement("div"), instructions = doc.createElement("span");
+    instructions.id = "copy-instructions";
+    instructions.setAttribute("role", "status");
+    note.className = "copy-help";
+    note.append(instructions);
+    const bar = button.closest(".code-bar");
+    let source = code;
+    if (bar && code && code.innerText === value) {
+      bar.after(note);
+    } else {
+      source = doc.createElement("pre");
+      source.textContent = value;
+      note.classList.add("copy-panel");
+      const retry = doc.createElement("button");
+      retry.type = "button";
+      retry.textContent = "Retry copy";
+      retry.addEventListener("click", () => { button.focus({preventScroll:true}); button.click(); });
+      note.append(source, retry);
+      doc.body.append(note);
+    }
+    const close = doc.createElement("button");
+    close.type = "button";
+    close.textContent = "Dismiss";
+    close.addEventListener("click", () => { dismissCopy(); button.focus({preventScroll:true}); });
+    note.append(close);
+    manual = {note, button, mark};
+    mark("failed");
+    button.setAttribute("aria-describedby", instructions.id);
+    instructions.textContent = "Text selected. Press Ctrl+C or Cmd+C, or touch and hold the text and choose Copy.";
+    const range = doc.createRange();
+    range.selectNodeContents(source);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+  doc.addEventListener("keydown", event => {
+    if (manual && event.key === "Escape") {
+      event.preventDefault();
+      dismissCopy();
+    }
+  });
+
   /* ---- Drawer (narrow screens) ---------------------------------------------------------- */
   var backdrop = doc.getElementById("backdrop");
   var closeBtn = doc.getElementById("drawerClose");
@@ -56,7 +127,7 @@
     });
   }
   doc.addEventListener("keydown", function (e) {
-    if (e.key !== "Escape" || !isOpen()) return;
+    if (e.defaultPrevented || e.key !== "Escape" || !isOpen()) return;
     var palette = doc.getElementById("cmdk");
     if (palette && palette.open) return;
     e.preventDefault();

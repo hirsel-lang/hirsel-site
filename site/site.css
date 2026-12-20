@@ -392,6 +392,14 @@ code.w{white-space:normal;overflow-wrap:anywhere}
 }
 .code-copy:hover,.code-copy:focus-visible{color:var(--ink);background:rgb(var(--ink-rgb) / .06)}
 .code-copy.ok{color:var(--ink)}
+.code-bar .code-copy{min-width:6.5rem;justify-content:center}
+.copy-help{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;border-bottom:1px solid var(--rule);font:450 .875rem/1.45 var(--sans);color:var(--body);background:var(--paper)}
+.copy-help button{min-height:44px;color:var(--pine);font-weight:550;text-decoration:underline;text-underline-offset:.2em}
+.copy-panel{display:grid;grid-template-columns:1fr auto;position:fixed;bottom:16px;inset-inline:0;margin-inline:auto;z-index:60;width:min(34rem,calc(100% - 32px));border:1px solid var(--rule-strong);border-radius:3px;box-shadow:0 10px 24px rgb(var(--shade-rgb)/.15)}
+.copy-panel :is(pre,span){grid-column:1/-1}
+.copy-panel pre{margin:0;max-height:30vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;font:.875rem/1.5 var(--mono);color:var(--ink)}
+.copy-panel button{justify-self:start}
+
 .code-copy svg{width:12.5px;height:12.5px;flex:none}
 .code-copy .ic-ok,.code-copy.ok .ic-copy{display:none}
 .code-copy.ok .ic-ok{display:block}
@@ -801,6 +809,7 @@ html.cmdk-on{overflow:hidden}
 .cmdk-list{display:flex;flex-direction:column;gap:1px}
 .cmdk-opt{position:relative;display:grid;grid-template-columns:64px minmax(0,1fr) 18px;align-items:start;gap:0 10px;padding:9px 10px 9px 12px;border-radius:9px;
   text-decoration:none;color:inherit;cursor:pointer;scroll-margin:8px;content-visibility:auto;contain-intrinsic-size:auto 66px}
+.cmdk-opt:has(>.cmdk-m:first-child){grid-template-columns:minmax(0,1fr) 18px;min-height:44px;align-items:center}
 .cmdk-opt[aria-selected="true"]{background:var(--paper)}
 .cmdk-opt[aria-selected="true"]::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:2px;border-radius:2px;background:var(--red)}
 .cmdk-k{margin-top:3px;font:600 var(--fs-micro)/1.3 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

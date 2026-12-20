@@ -30,15 +30,20 @@
     });
   });
   function buttons() {
-    for (const b of [cut, cutBtn, replayBtn, loopBtn]) b.disabled = busy || !ready;
+    for (const b of [cut, cutBtn, replayBtn, loopBtn]) {
+      b.disabled = !ready;
+      b.setAttribute('aria-disabled', String(busy || !ready));
+    }
   }
+  let completedCuts = 0;
   function balances(row) {
     const held = row && row.invariant_held && row.posting_count === 1 && row.retry.ordinal === row.original.ordinal;
     $('balances').dataset.result = row ? (held ? 'held' : 'failed') : 'pending';
     text($('fromAfter'), row ? fmt(row.from_balance) : '—');
     text($('toAfter'), row ? fmt(row.to_balance) : '—');
     if (!row) return;
-    text(trial, held ? 'Hirsel posted the transfer once. The retry returned the same receipt.' :
+    const run = ++completedCuts === 1 ? '' : 'Run ' + completedCuts + ' · ';
+    text(trial, held ? run + 'Hirsel posted the transfer once. The retry returned the same receipt.' :
       'After retry, the ledger shows ' + row.posting_count + ' postings. Check the ledger for details.');
     text(cut.querySelector('span'), 'Replay cut');
     if (!motion.matches) {
@@ -132,6 +137,7 @@
     busy = true;
     buttons();
     balances();
+    text(cut.querySelector('span'), 'Retrying…');
     text(trial, 'Power cut. Retrying the transfer…');
     lastSeed = seed;
     seedIn.value = seed; compare.checked = both;
@@ -151,6 +157,7 @@
         ' (balances ' + fmt(h.from_balance) + ' / ' + fmt(h.to_balance) + ') and recovered in ' +
         fmt(h.step_count) + ' Wasm steps' + (n ? ' (naive ' + fmt(n.step_count) + ').' : '.'));
     } catch (e) {
+      text(cut.querySelector('span'), 'Retry cut');
       if (ready) text(trial, 'The run failed. Open the ledger for details or try again.');
       text(cutOut, 'The cut failed: ' + e.message);
     } finally {
@@ -159,6 +166,7 @@
     }
   }
   cutBtn.addEventListener('click', () => {
+    if (busy) return;
     const seed = seedOf();
     if (seed === null) {
       seedIn.value = lastSeed;
@@ -182,13 +190,11 @@
     if (!compare.checked) u.searchParams.set('naive', '0');
     return u.href;
   }
-  async function copyLink(btn) {
-    const link = replayLink(), label = btn.textContent;
-    try { await navigator.clipboard.writeText(link); btn.textContent = 'Link copied'; }
-    catch { btn.textContent = 'Copy failed'; prompt('Replay link', link); }
-    setTimeout(() => { btn.textContent = label; }, 1600);
-  }
-  $('stageLink').addEventListener('click', e => copyLink(e.currentTarget));
+  $('stageLink').addEventListener('click', e => {
+    const button = e.currentTarget;
+    const mark = state => text(button, state === 'copied' ? 'Link copied' : state === 'failed' ? 'Retry copy' : 'Copy replay link');
+    button.dispatchEvent(new CustomEvent('hirsel:copy', {bubbles: true, detail: {text: replayLink(), mark}}));
+  });
 
   const params = new URLSearchParams(location.search);
   if (params.has('replay')) {

@@ -271,7 +271,7 @@ pub fn declare_copy_button(mut h: html.Writer) {
                         Local,
                         fn(mut e) {
                             datastar.scoped_signal(mut e, copy_state)
-                            html.js(mut e, b" === 'failed' ? 'Copy failed' : ")
+                            html.js(mut e, b" === 'failed' ? 'Retry copy' : ")
                             datastar.scoped_signal(mut e, copy_state)
                             html.js(mut e, b" === 'copied' ? $$props.doneLabel : $$props.label")
                         },
@@ -291,15 +291,10 @@ pub fn declare_copy_button(mut h: html.Writer) {
                         fn(mut e) {
                             html.js(
                                 mut e,
-                                b"var raw = $$props.fromCode ? ((el.closest('.code-block') && el.closest('.code-block').querySelector('pre code')) ? el.closest('.code-block').querySelector('pre code').innerText : '') : $$props.copyText; var txt = raw.endsWith('\\n') ? raw.slice(0, -1) : raw; var mark = function(state){ ",
+                                b"el.dispatchEvent(new CustomEvent('hirsel:copy', {bubbles:true,detail:{fromCode:$$props.fromCode,text:$$props.copyText,mark:function(state){ ",
                             )
                             datastar.scoped_signal(mut e, copy_state)
-                            html.js(mut e, b" = state; setTimeout(function(){ ")
-                            datastar.scoped_signal(mut e, copy_state)
-                            html.js(
-                                mut e,
-                                b" = 'idle'; }, 1600); }; if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(function(){ mark('copied'); }, function(){ mark('failed'); }); } else { mark('failed'); }",
-                            )
+                            html.js(mut e, b" = state; }}}))")
                         },
                     )
                 },
@@ -316,7 +311,7 @@ pub fn declare_copy_button(mut h: html.Writer) {
                                 Text,
                                 fn(mut e) {
                                     datastar.scoped_signal(mut e, copy_state)
-                                    html.js(mut e, b" === 'failed' ? 'Copy failed' : ")
+                                    html.js(mut e, b" === 'failed' ? 'Retry copy' : ")
                                     datastar.scoped_signal(mut e, copy_state)
                                     html.js(
                                         mut e,
@@ -412,13 +407,6 @@ fn option_id(n: u64) -> html.Id {
 }
 
 fn quick_jump_body(mut o: html.Writer, title: String, excerpt: String) {
-    html.span_text(
-        mut o,
-        fn(mut a) {
-            html.class(mut a, "cmdk-k")
-        },
-        "Go",
-    )
     html.span(
         mut o,
         fn(mut a) {

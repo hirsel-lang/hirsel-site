@@ -3,8 +3,7 @@ const TRAILS = {
   stack: ['handler', 'places', 'store', 'reactive', 'durable', 'packing', 'fleet', 'simulation', 'packages'],
   language: ['safe', 'parallel', 'memory', 'bounded', 'deterministic', 'authority', 'local', 'fast'],
 };
-/* where each way in opens: the stack walk starts at the power cut, not the identity handler */
-const ENTRY = { stack: 'durable', language: TRAILS.language[0] };
+const ENTRY = { stack: TRAILS.stack[0], language: TRAILS.language[0] };
 const TNAME = { stack: 'Stack', language: 'Language' };
 const VIEWS = ['hill', ...TRAILS.stack, ...TRAILS.language];
 const trailOf = v => TRAILS.stack.includes(v) ? 'stack' : TRAILS.language.includes(v) ? 'language' : null;
@@ -267,7 +266,7 @@ const ACTS = {
   durable: [['Cut power', 'cut']],
   packing: [['Add a Place', 'add']],
   fleet: [['Move Place A', 'move']],
-  simulation: [['Replay the cut', 'replay']],
+  simulation: [['Replay cut', 'replay']],
   packages: [['Edit a comment', 'comment', true], ['Exceed ceiling', 'ceiling', true]],
   safe: [['Lean proof', 'lean']],
   local_rev: [['Edit callee', 'callee'], ['Edit comment', 'comment']],
@@ -688,8 +687,8 @@ function patch(x, y, hw, hh2, a, col) {
 function note(txt, x, y, a, o) {
   if (a <= .01) return;
   o = o || {};
-  const size = o.size || (MOB ? 11.5 : 12.5), align = o.align || 'center', col = o.col || INK;
-  const f1 = '600 ' + size + 'px Geist, system-ui, sans-serif', f2 = '500 ' + (size - 1.5) + 'px Geist, system-ui, sans-serif';
+  const size = Math.max(MOB && W < 375 ? 10.5 : STACK ? 12 : 13, o.size || (MOB ? 12 : 14)), align = o.align || 'center', col = o.col || INK;
+  const f1 = '600 ' + size + 'px Geist, system-ui, sans-serif', f2 = '500 ' + Math.max(MOB ? 11 : 12, size - 1.5) + 'px Geist, system-ui, sans-serif';
   ctx.save(); ctx.font = f1; const w = ctx.measureText(txt).width;
   if (o.to) {
     const ex = align === 'left' ? x - 5 : align === 'right' ? x + 5 : x, ey = align === 'center' ? (o.to[1] > y ? y + (o.sub ? size * 1.75 + 3 : size * .75) : y - size * .75) : y;
@@ -804,6 +803,9 @@ function nearPaint(c, ox, Xa, Xb, yb) {
   const hz = c.createLinearGradient(0, -26, 0, 124);
   hz.addColorStop(0, 'rgba(' + HAZE + ',.75)'); hz.addColorStop(1, 'rgba(' + HAZE + ',0)');
   c.fillStyle = hz; c.fill();
+  c.strokeStyle = INK; c.lineWidth = 1; c.globalAlpha = .08;
+  for (const dy of [6, 14, 24]) { ridgePath(c, X => ny(X) + dy, ox, Xa, Xb, 8); c.stroke(); }
+  c.globalAlpha = 1;
 }
 /* the layers back to front, each with its parallax and the band of y it can reach (the near hill,
    opaque, hides everything of the far ones below its own ridge) */
@@ -871,7 +873,6 @@ function geomOf(view, hdB, pn) {
   g.hdB = hdB; g.rTo = hdB + BAND().minSky;
   const by = g.rTo + RIDGE_B() + 12;
   g.pn = pn;
-  /* the panel is one height in words, in code or in the quiz (its slot holds the tallest of the three) */
   g.ph = pn.height;
   if (STACK) { const m = MOB ? 16 : 32; g.box = { x: m, y: by, w: W - 2 * m, h: pn.top - 14 - by }; }
   else { const x0 = pn.right + (W <= 1000 ? 44 : 64); g.box = { x: x0, y: by, w: W - 48 - x0, h: H - 52 - by }; }
@@ -901,7 +902,7 @@ function band(g, eh) {
    drops a stale one), so the ridge never moves under a walk that is going on. */
 let SKY = null, skyKey = '', skyAns = '', fontGen = 0;
 const ansSig = () => VIEWS.filter(answered).join(',');
-const skyAt = () => W + 'x' + H + '@' + DPR + ':' + fontGen;
+const skyAt = () => W + 'x' + H + '@' + DPR + ':' + fontGen + ':' + reading;
 function skyNow() {
   const key = skyAt();
   if (SKY !== null && key === skyKey) return SKY;
@@ -914,9 +915,7 @@ function skyNow() {
   const box = document.createElement('div'), vs = VIEWS.filter(v => v !== 'hill');
   const ghosts = vs.map(v => { const gh = tpl.cloneNode(true); fillPanel(gh, v, true); box.append(gh); return gh; });
   document.body.append(box);
-  /* one mono size for all of them, from the first one's slot (every panel is the same width) */
-  fitSize(ghosts[0]); const fs = codeFit.split('|')[1];
-  for (const gh of ghosts) { gh.querySelectorAll('.code pre').forEach(p => { p.style.fontSize = fs + 'px'; }); prepPanel(gh, hdB); }
+  for (const gh of ghosts) prepPanel(gh, hdB);
   const rects = ghosts.map(gh => gh.getBoundingClientRect());
   box.remove();
   let sky = Infinity;
@@ -1872,12 +1871,20 @@ function stackCap(S, st, t, packed) {
     case 1: return 'Place A · one compute entry, bounded in bytes and steps';
     case 2: return st.tiered ? 'Tiered · sealed pages in packs, a bounded cache above' : 'Place A · the items table in its Store';
     case 3: return reactAt(st, t).u > 60 ? 'One row changed · only its subscriber hears, after the durable mark' : 'Two subscribers · each follows its own rows';
-    case 4: { const c = cutAt(st, t); return c && c.u >= 0 ? 'Power cut · acknowledged commits kept, one may also survive' : 'Reply sent after the commit is durable'; }
+    case 4: {
+      const cut = cutAt(st, t);
+      if (!cut) return 'Reply sent after the commit is durable';
+      if (cut.u < 110) return 'Power cut · reopening the Store…';
+      return 'Cut ' + st.runs + ' · every acknowledged commit survived';
+    }
     case 5: if (packed) return 'Packed code · one installed image, separate bindings for each Place';
       return (st.n || 0) >= 3 && (reduced || t - st.add > 20) ? 'Full · neither helper has room' : st.n ? 'Added to the helper with most room' : 'One process · three Places on two helper units';
     case 6: { const fs = stOf('fleet'), ph = fleetPhase(fs, t), side = ['west', 'east'], src = side[ph.from], dst = side[1 - ph.from];
       return ['Two hosts · Place A serves on the ' + src + ' host', 'Sealed on the ' + src + ' host · neither side serves', 'Staging on the ' + dst + ' host · neither side serves', 'Controller commits the new head', 'Two hosts · Place A serves on the ' + dst + ' host'][ph.p]; }
-    case 7: return 'Illustration · one seed keeps the same sectors on both runs';
+    case 7:
+      if (!st.runs) return 'Illustration · one seed keeps the same sectors on both runs';
+      if (!reduced && t - st.replay < 265) return 'Replaying the cut with the same seed…';
+      return 'Replay ' + st.runs + ' · the same sectors survived both runs';
     default: return st.ceiling ? 'Bytes match · checking refuses the reach beyond its ceiling' : st.comment ? 'Comment edited · library root changed, function revision same' : 'Library root → recipe → native image · each edge verified';
   }
 }
@@ -2602,7 +2609,6 @@ function setView(v, fromUrl = false, again = false) {
     if (SKY !== null && ansSig() !== skyAns) SKY = null;
   }
   const instant = wasHill || fromUrl || reduced;
-  if (trailOf(v)) lastStop[trailOf(v)] = v;
   if (instant) fading = [];
   else if (along) fading = [];
   else {
@@ -2759,7 +2765,7 @@ motion.addEventListener('change', () => {
 const $ = id => document.getElementById(id);
 /* In words, in code or as a quiz: words on every load, then the reader's choice holds from view to view */
 let reading = 'words';
-const strip = $('strip'), list = $('list'), listBtns = () => [...list.querySelectorAll('ol button')], leanD = $('lean');
+const list = $('list'), listBtns = () => [...list.querySelectorAll('ol button')], leanD = $('lean');
 /* the stops whose run can be wound back and walked again */
 const REPLAYS = { deterministic: DET };
 /* words arrive as the flock settles: the old text fades where it stands and the new rises in behind
@@ -2776,8 +2782,7 @@ function textIn(els, d0, step, dur) {
   });
 }
 /* a view's words into a panel: the live one, or the hidden stand-in that measures them. A stop read
-   two ways lays out both readings in the same cells (its heading, its words, its code), so the panel
-   is as tall as the taller and switching moves nothing; only the open one shows. */
+   two ways shares its heading, text and code cells between both variants. */
 const wordsOf = (v, k) => VCOPY[k] ? VCOPY[k] : [COPY[v][1], COPY[v][2]];
 /* words with `code` marks: the marked runs become <code>, the rest stays text */
 function inl(el, s) {
@@ -2801,10 +2806,7 @@ function fillPanel(root, v, measure) {
   vw.replaceChildren(...(SUB[v] || []).map(([lab, k]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = lab; b.dataset.k = k; b.setAttribute('aria-pressed', k === cur ? 'true' : 'false'); return b; }));
   q('.body').replaceChildren(...ks.map(k => { const d = bodyOf(wordsOf(v, k)[1]); d.className = 'bv'; return on(d, k); }));
   /* a trail's last stop hands over to the other trail, and points out to the docs, packages, gallery and blog */
-  const pv = prevOf(v), nx = nextOf(v), over = trailOf(nx) !== trailOf(v), wb = q('.walk').children, label = over ? 'Walk the ' + TNAME[trailOf(nx)].toLowerCase() : COPY[nx][0];
-  wb[0].hidden = !pv; wb[0].querySelector('span').textContent = pv ? COPY[pv][0] : '';
-  wb[1].querySelector('span').textContent = label; wb[1].classList.toggle('over', over);
-  wb[2].hidden = !over;
+  const nx = nextOf(v), over = trailOf(nx) !== trailOf(v), label = 'Walk the ' + TNAME[trailOf(nx)].toLowerCase();
   const ho = q('.handoff'); if (ho) { ho.hidden = !over; ho.querySelector('button').textContent = label + ' →'; }
   q('.det').hidden = !REPLAYS[v] || reduced;
   /* the snippets: one line per span, its tokens set as text; a caption over it where it needs one,
@@ -2819,8 +2821,8 @@ function fillPanel(root, v, measure) {
   }));
   fillActs(root, v);
   fillQuiz(root, v);
-  if (!measure) fitCode(root);
   root.dataset.r = reading;
+  if (!measure) fitCode(root);
   root.querySelectorAll('.deep button').forEach(b => b.setAttribute('aria-pressed', b.dataset.r === reading ? 'true' : 'false'));
 }
 /* the quiz: the stop’s check (CHECKS, from tools/checks/questions.json) on the shared core. The
@@ -2846,10 +2848,8 @@ function marked(v, ok) {
   if (!reduced) hopAt = gT;
   return DONE_LINE[t];
 }
-/* the hillside remembers: moss after each answered stop on the strip, the drawer and the ticks;
-   the count beside the readings while the question is open */
 function paintMarks() {
-  for (const b of [...strip.querySelectorAll('button'), ...listBtns()]) {
+  for (const b of listBtns()) {
     const on = answered(b.dataset.v), sr = b.querySelector('.sr');
     b.classList.toggle('done', on); if (sr) sr.textContent = on ? ', answered' : '';
   }
@@ -2857,12 +2857,11 @@ function paintMarks() {
   tally.hidden = !t || reading !== 'quiz';
   if (!t) return;
   const L = TRAILS[t], i = L.indexOf(view);
-  [...$('ticks').children].forEach((x, k) => x.classList.toggle('done', answered(L[k])));
   tally.textContent = L.filter(answered).length + ' / ' + L.length;
   $('bNow').setAttribute('aria-label', COPY[view][0] + ', ' + (i + 1) + ' of ' + L.length + ' on the ' + TNAME[t] + ' trail' + (answered(view) ? ', answered' : '') + '. All stops');
 }
 /* the controls a scene answers to: native buttons; a switch shows whether it is on */
-const ACT_LABEL = { add: k => (stOf(k).n || 0) >= 3 ? 'Start over' : 'Add a Place' };
+const ACT_LABEL = { cut: k => stOf(k).runs ? 'Replay cut' : 'Cut power', add: k => (stOf(k).n || 0) >= 3 ? 'Start over' : 'Add a Place' };
 function fillActs(root, v) {
   const k = vkey(v), A = ACTS[k] || [], box = root.querySelector('.acts');
   box.hidden = !A.length;
@@ -2900,27 +2899,9 @@ function codeLine(l, hl, no) {
   }
   return out;
 }
-/* one mono size for every snippet at this width: as large as the base while the longest code line
-   holds whole, down to a floor; a line still too long (a transcript's output) breaks at a space.
-   Stacked, a snippet taller than the room the panel has scrolls inside itself, under a fade. */
-const CODE_LONGEST = Math.max(...Object.values(CODE).flatMap(k => k.src.map(l => l.length).filter(n => n <= 48)));
-let codeFit = '';
-function fitSize(root) {
-  const pre = root.querySelector('.code pre'), base = MOB ? 12 : 13, floor = 11;
-  const w = root.querySelector('.slot').clientWidth, key = w + ':' + base;
-  if (!w || !pre) return false;
-  if (codeFit.split('|')[0] !== key) {
-    pre.style.fontSize = '100px'; const probe = document.createElement('span');
-    probe.style.cssText = 'position:absolute;visibility:hidden;white-space:pre'; probe.textContent = 'x'.repeat(40); pre.append(probe);
-    const adv = probe.getBoundingClientRect().width / 40 / 100; probe.remove();
-    codeFit = key + '|' + Math.max(floor, Math.min(base, Math.floor(w / (CODE_LONGEST * adv) * 4) / 4));
-  }
-  return true;
-}
+/* Long code wraps at the same readable size as short examples. */
 function fitCode(root) {
-  if (!fitSize(root)) return;
-  const box = root.querySelector('.code'), pres = [...box.querySelectorAll('pre')];
-  pres.forEach(p => { p.style.fontSize = codeFit.split('|')[1] + 'px'; });
+  const box = root.querySelector('.code');
   const reads = [root.querySelector('.body'), box, root.querySelector('.quiz')];
   reads.forEach(el => { el.style.maxHeight = ''; });
   /* the panel has a ceiling (stacked, its max-height; beside the scene, the room under the ridge): a reading taller than the room left under the heading and the
@@ -2937,20 +2918,17 @@ function renderDom(v, quiet) {
   document.documentElement.classList.toggle('walk-mode', !hill);
   document.body.classList.toggle('in-walk', !hill);
   if (!hill) resize();
-  $('wm').hidden = hill; $('idx').hidden = hill; $('land').hidden = !hill; $('cue').hidden = !hill; $('hero').hidden = !hill; $('about').hidden = !hill;
+  $('wm').hidden = hill; $('land').hidden = !hill; $('cue').hidden = !hill; $('hero').hidden = !hill; $('about').hidden = !hill;
   for (const id of ['fences', 'agents', 'proofs']) if ($(id)) $(id).hidden = !hill;
   if ($('homeFooter')) $('homeFooter').hidden = !hill;
   $('panel').hidden = hill; $('bar').hidden = hill;
-  if (!hill) layTrail(t);
-  [...strip.querySelectorAll('button'), ...listBtns()].forEach(b => { const on = b.dataset.v === v; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  listBtns().forEach(b => { const on = b.dataset.v === v; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (!hill) {
     fillPanel($('panel'), v);
     const pv = prevOf(v), nx = nextOf(v), over = trailOf(nx) !== t, L = TRAILS[t], i = L.indexOf(v);
-    $('bName').textContent = c[0]; [...$('ticks').children].forEach((x, k) => x.classList.toggle('on', k === i));
+    $('bName').textContent = (SHORT[v] || c[0]) + ' · ' + (i + 1) + ' of ' + L.length;
     $('bPrev').disabled = !pv; $('bPrev').setAttribute('aria-label', pv ? 'Back to ' + COPY[pv][0] : 'Back');
     $('bNext').classList.toggle('over', over); $('bNext').setAttribute('aria-label', over ? 'On to the ' + TNAME[trailOf(nx)] + ' trail' : 'On to ' + COPY[nx][0]);
-    /* a strip wider than its room keeps the stop you stand on in view */
-    const on = strip.querySelector('.on'), wide = strip.scrollWidth > strip.clientWidth + 1; strip.classList.toggle('over', wide); if (on && wide) strip.scrollLeft = Math.max(0, on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2);
   }
   $('det').hidden = !REPLAYS[v] || reduced;
   paintMarks();
@@ -2962,18 +2940,24 @@ const SHORT = { local: 'Content-addressed', authority: 'Authority' };
 function nextOf(v) { const t = trailOf(v); if (!t) return ENTRY.stack; const L = TRAILS[t], i = L.indexOf(v); return i < L.length - 1 ? L[i + 1] : TRAILS[otherTrail(t)][0]; }
 function prevOf(v) { const t = trailOf(v); if (!t) return null; const L = TRAILS[t], i = L.indexOf(v); return i > 0 ? L[i - 1] : 'hill'; }
 function go(d) { const n = d > 0 ? nextOf(view) : prevOf(view); if (n) setView(n); }
-/* each trail remembers where you stood on it; switching trails goes back there */
-const lastStop = { stack: null, language: null };
-function walkTrail(t) { if (list.open) list.close(); setView(lastStop[t] || ENTRY[t]); }
-/* the header strip, the drawer and the ticks carry the trail you are on */
-let laid = '';
-function layTrail(t) {
-  if (laid === t) return; laid = t;
-  const mk = (v, inner) => { const b = document.createElement('button'), sr = document.createElement('span'); sr.className = 'sr'; b.dataset.v = v; b.append(...inner, sr); return b; };
-  strip.replaceChildren(...TRAILS[t].map(v => mk(v, [SHORT[v] || COPY[v][0]])));
-  $('listItems').replaceChildren(...['hill', ...TRAILS[t]].map(v => { const li = document.createElement('li'), i = document.createElement('i'); i.setAttribute('aria-hidden', 'true'); li.append(mk(v, [i, COPY[v][0]])); return li; }));
-  $('ticks').replaceChildren(...TRAILS[t].map(() => document.createElement('i')));
-  document.querySelectorAll('.trails button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t ? 'true' : 'false'));
+/* Keep both trails within a single keyboard-accessible list. */
+for (const [trail, stops] of Object.entries(TRAILS)) {
+  const section = document.createElement('section'), heading = document.createElement('h3'), ol = document.createElement('ol');
+  heading.textContent = TNAME[trail];
+  for (const [index, v] of stops.entries()) {
+    const li = document.createElement('li'), button = document.createElement('button');
+    const number = document.createElement('i'), sr = document.createElement('span');
+    number.setAttribute('aria-hidden', 'true');
+    number.textContent = String(index + 1);
+    sr.className = 'sr';
+    button.type = 'button';
+    button.dataset.v = v;
+    button.append(number, COPY[v][0], sr);
+    li.append(button);
+    ol.append(li);
+  }
+  section.append(heading, ol);
+  $('listItems').append(section);
 }
 
 crossing();
@@ -2982,7 +2966,7 @@ setView('hill', true);
 if (v0 && !document.getElementById(h0)) setView(v0, true);
 const rebuild = () => {
   if (!scene) return;
-  resize(); if (W > 1340 && list.open) list.close();
+  resize();
   const keepT = sT, rof = scene.rof.slice();
   renderDom(view, true);
   scene = build(view);
@@ -3003,11 +2987,7 @@ $('wm').addEventListener('click', () => setView('hill'));
 
 }
 $('walkIn').addEventListener('click', e => setView(ENTRY[e.currentTarget.dataset.t]));
-document.querySelectorAll('.trails').forEach(el => el.addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b && b.dataset.t !== trailOf(view)) walkTrail(b.dataset.t); }));
-strip.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) setView(b.dataset.v); });
 $('handBtn').addEventListener('click', () => go(1));
-$('prevBtn').addEventListener('click', () => go(-1));
-$('nextBtn').addEventListener('click', () => go(1));
 $('bPrev').addEventListener('click', () => go(-1));
 $('bNext').addEventListener('click', () => go(1));
 /* the whole list: opened from where you are, closed by Escape, the cross, a tap outside or a choice */
@@ -3018,14 +2998,14 @@ function openList(from) {
 }
 list.addEventListener('close', () => {
   if (!opener) return; opener.setAttribute('aria-expanded', 'false');
-  /* a jump can hide the button that opened the list; then focus goes to the one that shows now */
-  const back = opener.offsetParent ? opener : view === 'hill' ? $('walkIn') : $('bNow'); opener = null;
+  const back = opener; opener = null;
+  if (document.activeElement === $('pTitle')) return;
   if (back && back.offsetParent) back.focus({ preventScroll: true });
 });
 $('bNow').addEventListener('click', e => openList(e.currentTarget));
 $('listX').addEventListener('click', () => list.close());
-list.addEventListener('click', e => { const r = list.getBoundingClientRect(); if (e.target === list && (e.clientY < r.top || e.clientX < r.left || e.clientX > r.right)) list.close(); });
-$('listItems').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; list.close(); setView(b.dataset.v); });
+list.addEventListener('click', e => { const r = list.getBoundingClientRect(); if (e.target === list && (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right)) list.close(); });
+$('listItems').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; list.close(); setView(b.dataset.v); $('pTitle').focus({preventScroll:true}); });
 /* Safe's Lean proof, in a card over the stop: its words, the Hirsel function, the theorem and where
    both live; closed by Escape, the cross or a tap outside, and focus goes back to the pill */
 let leanFrom = null;
@@ -3060,13 +3040,11 @@ $('replayBtn').addEventListener('click', () => {
   /* the mark turns back once, as the run does */
   const ic = $('replayBtn').querySelector('svg'); if (ic && ic.animate) ic.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-360deg)' }], { duration: 700, easing: EASE });
 });
-/* In words, in code, as a quiz: the same slot read three ways; switching fades one reading
-   for another and moves nothing, so neither the panel nor the flock changes place */
+/* Fit the scene to the visible reading when its height changes. */
 $('deep').addEventListener('click', e => {
   const b = e.target.closest('button[data-r]'); if (!b || b.dataset.r === reading) return;
-  reading = b.dataset.r; const pe = $('panel'); pe.dataset.r = reading;
-  pe.querySelectorAll('.deep button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
-  paintMarks();
+  reading = b.dataset.r;
+  rebuild();
 });
 /* marks set in another tab: the open question and every mark follow */
 CK.prune(Object.values(CHECKS).map(d => d.id));
@@ -3087,13 +3065,13 @@ function act(name) {
     case 'handler:call': case 'places:call': st.call = T; break;
     case 'store:tiered': st.tiered = st.tiered ? 0 : T; break;
     case 'reactive:change': st.k = st.change === undefined ? 1 : 1 - (st.k || 0); st.change = T; break;
-    case 'durable:cut': if (st.cut !== undefined && !reduced && T - st.cut < 260) return; st.cut = T; break;
+    case 'durable:cut': st.runs = (st.runs || 0) + 1; st.cut = T; break;
     case 'packing:add': if ((st.n || 0) >= 3) st.n = 0; else { st.n = (st.n || 0) + 1; st.add = T; } break;
     case 'fleet:move':
       if (reduced) { if ((st.k || 0) >= 4) { st.side0 = 1 - (st.side0 || 0); st.k = 1; } else st.k = (st.k || 0) + 1; }
       else { if (st.m !== undefined && T - st.m < FLEET_T[3] + 10) return; if (st.m !== undefined) st.side0 = 1 - (st.side0 || 0); st.m = T; }
       break;
-    case 'simulation:replay': st.replay = T; break;
+    case 'simulation:replay': st.runs = (st.runs || 0) + 1; st.replay = T; break;
     case 'packages:comment': st.comment = st.comment ? 0 : T; st.ceiling = 0; break;
     case 'packages:ceiling': st.ceiling = st.ceiling ? 0 : T; st.comment = 0; break;
     case 'local_rev:callee': case 'local_rev:comment': st.log = (st.log || []).concat([[name, T]]); break;
@@ -3101,7 +3079,7 @@ function act(name) {
   }
   fillActs($('panel'), view);
   const b = $('acts').querySelector('[data-a="' + name + '"]'); if (b) b.focus({ preventScroll: true });
-  say(scene.cap ? scene.cap(reduced ? sT : sT + 400) : '');
+  say(scene.cap ? scene.cap(sT) : '');
   if (reduced) { pose(); draw(); }
 }
 $('acts').addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (!b) return; if (b.dataset.a === 'lean') openLean(b); else act(b.dataset.a); });
@@ -3119,6 +3097,7 @@ addEventListener('keydown', e => {
   if (list.open) {
     /* up and down walk the list; everything else is the dialog's own (Tab, Escape) */
     const B = listBtns(), k = B.indexOf(document.activeElement), d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+    if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); B.at(e.key === 'Home' ? 0 : -1).focus(); return; }
     if (d) { e.preventDefault(); B[(k + d + B.length) % B.length].focus(); }
     return;
   }
@@ -3128,6 +3107,7 @@ addEventListener('keydown', e => {
   if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && ptrFocus && document.activeElement === ptrFocus) ptrFocus.blur();
   if (e.key === 'Escape' && view !== 'hill') { setView('hill'); return; }
   if (view === 'hill') return;
+  if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key === 's') { e.preventDefault(); openList($('bNow')); return; }
   /* 1 to 4 answer the open question; focus moves to the option only if it is already in the question */
   if (reading === 'quiz' && CK.key(e, $('quiz'))) return;
   if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1);

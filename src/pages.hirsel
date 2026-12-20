@@ -130,62 +130,6 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                     html.text(mut b, "Exit tour")
                                 },
                             )
-                            html.nav(
-                                mut hd,
-                                fn(mut a) {
-                                    html.class(mut a, "idx")
-                                    blocks.set_id_safe(mut a, "idx")
-                                    html.aria(mut a, ARIA_LABEL, "Stops")
-                                    html.flag(mut a, Hidden, true)
-                                },
-                                fn(mut nv) {
-                                    html.div(
-                                        mut nv,
-                                        fn(mut a) {
-                                            html.class(mut a, "trails")
-                                            blocks.set_id_safe(mut a, "trailSw")
-                                            html.role(mut a, ROLE_GROUP)
-                                            html.aria(mut a, ARIA_LABEL, "Trail")
-                                        },
-                                        fn(mut tr) {
-                                            html.button_text(
-                                                mut tr,
-                                                fn(mut a) {
-                                                    html.button_type(mut a, Button)
-                                                    html.data(
-                                                        mut a,
-                                                        option.unwrap(html.name("t")),
-                                                        "stack",
-                                                    )
-                                                    html.toggle(mut a, AriaPressed, false)
-                                                },
-                                                "Stack",
-                                            )
-                                            html.button_text(
-                                                mut tr,
-                                                fn(mut a) {
-                                                    html.button_type(mut a, Button)
-                                                    html.data(
-                                                        mut a,
-                                                        option.unwrap(html.name("t")),
-                                                        "language",
-                                                    )
-                                                    html.toggle(mut a, AriaPressed, false)
-                                                },
-                                                "Language",
-                                            )
-                                        },
-                                    )
-                                    html.div(
-                                        mut nv,
-                                        fn(mut a) {
-                                            html.class(mut a, "strip")
-                                            blocks.set_id_safe(mut a, "strip")
-                                        },
-                                        html.empty,
-                                    )
-                                },
-                            )
                         },
                     )
                     layout.render_site_drawer(mut root, "home")
@@ -515,94 +459,6 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                     html.div(
                                         mut pn,
                                         fn(mut a) {
-                                            html.class(mut a, "walk")
-                                        },
-                                        fn(mut wk) {
-                                            html.button(
-                                                mut wk,
-                                                fn(mut a) {
-                                                    blocks.set_id_safe(mut a, "prevBtn")
-                                                    html.button_type(mut a, Button)
-                                                },
-                                                fn(mut b) {
-                                                    html.i_text(
-                                                        mut b,
-                                                        fn(mut a) {
-                                                            html.class(mut a, "ar")
-                                                            html.toggle(mut a, AriaHidden, true)
-                                                        },
-                                                        "←",
-                                                    )
-                                                    html.text(mut b, " ")
-                                                    html.span(mut b, html.plain, html.empty)
-                                                },
-                                            )
-                                            html.button(
-                                                mut wk,
-                                                fn(mut a) {
-                                                    html.class(mut a, "nx")
-                                                    blocks.set_id_safe(mut a, "nextBtn")
-                                                    html.button_type(mut a, Button)
-                                                },
-                                                fn(mut b) {
-                                                    html.span(mut b, html.plain, html.empty)
-                                                    html.text(mut b, " ")
-                                                    html.i_text(
-                                                        mut b,
-                                                        fn(mut a) {
-                                                            html.class(mut a, "ar")
-                                                            html.toggle(mut a, AriaHidden, true)
-                                                        },
-                                                        "→",
-                                                    )
-                                                },
-                                            )
-                                            html.span(
-                                                mut wk,
-                                                fn(mut a) {
-                                                    html.class(mut a, "end-links")
-                                                    blocks.set_id_safe(mut a, "endLinks")
-                                                    html.flag(mut a, Hidden, true)
-                                                },
-                                                fn(mut el) {
-                                                    html.a_text(
-                                                        mut el,
-                                                        fn(mut a) {
-                                                            blocks.set_href_safe(mut a, "/docs/")
-                                                        },
-                                                        "Docs",
-                                                    )
-                                                    html.a_text(
-                                                        mut el,
-                                                        fn(mut a) {
-                                                            blocks.set_href_safe(
-                                                                mut a,
-                                                                "https://pkg.hirsel.ai",
-                                                            )
-                                                        },
-                                                        "Packages",
-                                                    )
-                                                    html.a_text(
-                                                        mut el,
-                                                        fn(mut a) {
-                                                            blocks.set_href_safe(mut a, "/gallery/")
-                                                        },
-                                                        "Gallery",
-                                                    )
-                                                    html.a_text(
-                                                        mut el,
-                                                        fn(mut a) {
-                                                            blocks.set_href_safe(mut a, "/blog/")
-                                                        },
-                                                        "Blog",
-                                                    )
-                                                },
-                                            )
-                                        },
-                                    )
-                                    html.div(
-                                        mut pn,
-                                        fn(mut a) {
                                             html.class(mut a, "handoff")
                                             blocks.set_id_safe(mut a, "handoff")
                                             html.flag(mut a, Hidden, true)
@@ -707,17 +563,14 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                                         },
                                                         html.empty,
                                                     )
-                                                    icons.chevron_up(mut nm)
                                                 },
                                             )
-                                            html.span(
+                                            html.span_text(
                                                 mut b,
                                                 fn(mut a) {
-                                                    html.class(mut a, "ticks")
-                                                    blocks.set_id_safe(mut a, "ticks")
-                                                    html.toggle(mut a, AriaHidden, true)
+                                                    html.class(mut a, "all-stops")
                                                 },
-                                                html.empty,
+                                                "All stops",
                                             )
                                         },
                                     )
@@ -760,9 +613,8 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                                 mut tp,
                                                 fn(mut a) {
                                                     html.class(mut a, "wmfont")
-                                                    html.toggle(mut a, AriaHidden, true)
                                                 },
-                                                "hirsel",
+                                                "All stops",
                                             )
                                             html.button(
                                                 mut tp,
@@ -779,43 +631,6 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                         },
                                     )
                                     html.div(
-                                        mut dl,
-                                        fn(mut a) {
-                                            html.class(mut a, "trails")
-                                            blocks.set_id_safe(mut a, "listTrails")
-                                            html.role(mut a, ROLE_GROUP)
-                                            html.aria(mut a, ARIA_LABEL, "Trail")
-                                        },
-                                        fn(mut tr) {
-                                            html.button_text(
-                                                mut tr,
-                                                fn(mut a) {
-                                                    html.button_type(mut a, Button)
-                                                    html.data(
-                                                        mut a,
-                                                        option.unwrap(html.name("t")),
-                                                        "stack",
-                                                    )
-                                                    html.toggle(mut a, AriaPressed, false)
-                                                },
-                                                "Stack",
-                                            )
-                                            html.button_text(
-                                                mut tr,
-                                                fn(mut a) {
-                                                    html.button_type(mut a, Button)
-                                                    html.data(
-                                                        mut a,
-                                                        option.unwrap(html.name("t")),
-                                                        "language",
-                                                    )
-                                                    html.toggle(mut a, AriaPressed, false)
-                                                },
-                                                "Language",
-                                            )
-                                        },
-                                    )
-                                    html.ol(
                                         mut dl,
                                         fn(mut a) {
                                             blocks.set_id_safe(mut a, "listItems")
