@@ -62,7 +62,10 @@
         data.p.push(["/", chapter.name, "gallery", "Features"]);
       });
       tiles.cards.forEach(function (card) {
-        var terms = String(card.n).padStart(3, "0") + " " + card.detail;
+        var topics = tiles.chapters.filter(function (chapter, i) {
+          return card.ch === i || chapter.also.includes(card.n);
+        }).map(function (chapter) { return chapter.name; });
+        var terms = String(card.n).padStart(3, "0") + " " + card.detail + " " + topics.join(" ");
         data.e.push([start + card.ch, "tile/" + card.id, card.title, card.what, terms, 0, "", ""]);
       });
     }

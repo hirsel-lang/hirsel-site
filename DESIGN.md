@@ -102,7 +102,10 @@ go straight to Quickstart or scroll to the illustrated features. The first strip
 and the second picks a feature. They run horizontally on phones. One interactive
 drawing sits beside a short explanation and a direct reference. Activate the
 drawing itself to change the example. Each category remembers its selection.
-Homepage search and shared links open the same feature in place. The optional Code view
+Lead with Store for database operations and Places for running applications.
+List a feature under both subjects when readers would look for it in either.
+Shared links remember the selected category. Search indexes all relevant
+category names and offers one result per feature. The optional Code view
 keeps its place as you browse and links directly to the snippet. Measurements
 and other non-code entries use Details. After a tap, explain what changed
 and why. Keep the numbers and names consistent across both views.

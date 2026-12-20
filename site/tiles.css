@@ -107,7 +107,6 @@
 #tiles .demo :is(.tile-mode,.docs){display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:15px;line-height:1.35;color:var(--pine);font-weight:490;text-decoration:underline;text-decoration-color:var(--rule-strong)}
 #tiles .tile-actions svg{width:16px;height:16px}
 
-#tiles .demo small{display:block;color:var(--mute);font-size:13px;font-weight:450}
 #tiles .diagram .sceneTitle{font-size:16px;letter-spacing:-.02em}
 @media(min-width:721px) and (max-width:970px){
  #tiles #tile-browser{grid-template-columns:150px 1fr;--height:464px}

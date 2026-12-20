@@ -63,7 +63,7 @@
     [
       'Move writer to B',
       'Move writer to A',
-      'Host A holds the writer. Host B is ready.',
+      'In a self-hosted Fleet, host A holds the writer. Host B is ready to take over.',
       'Host B now holds the writer. The previous writer is fenced.',
     ],
     [
@@ -404,10 +404,7 @@
           oval(0, 0, 16, 6),
       )
     const icons = [
-      path('M20 46V18M20 37C20 26 44 37 44 21') +
-        circle(20, 15, 5) +
-        circle(20, 49, 5, 'etch') +
-        circle(44, 17, 5, 'etch'),
+      cylinder(32, 21) + path('M27 21h10', 'thin'),
       repeat(5, (j) => box(13 + j * 8, 40 - 6 * j, 5, 9 + 6 * j, j < 3 ? 'etch' : 'face')) + path('M11 49H54'),
       path('M17 32h10q5 0 5-5v-6q0-5 5-5h7M27 32q5 0 5 5v6q0 5 5 5h7M27 32h17') +
         circle(16, 32, 6, 'etch') +
@@ -444,10 +441,16 @@
       iso(32, 8, 11, 'etch') + iso(19, 22, 11, 'face') + iso(45, 22, 11, 'face') + iso(32, 36, 11, 'etch'),
       path('M11 42Q32-4 53 42M11 42H53') + circle(32, 19, 5, 'etch') + circle(14, 42, 5) + circle(50, 42, 5),
       strata(32, 16, 2) + iso(32, 16, 19, 'etch') + path('M22 21l19 9M41 21 22 30'),
-      cylinder(32, 21) + path('M27 21h10', 'thin'),
+      box(11, 14, 42, 29, 'face', 3) + path('M12 21H52M32 43V50M23 50H41M19 28H28M19 34H39'),
       path('M32 17v12M16 40V29h32v11M32 29v11') +
         box(25, 9, 14, 12, 'etch', 2) +
         repeat(3, (j) => box(10 + j * 16, 40, 12, 12, 'face', 2)),
+      box(17, 17, 30, 30, 'etch', 3) +
+        box(23, 23, 18, 18, 'face') +
+        repeat(
+          4,
+          (j) => group(20 + j * 8, 0, path('M0 11V17M0 47V53')) + group(0, 20 + j * 8, path('M11 0H17M47 0H53')),
+        ),
     ]
     return svg(g(icons[i]), 64)
   }
@@ -617,7 +620,7 @@
     3: ['Move main first', 'Main v1', 'Branch v2', 'Adopted', 'Main v3', 'Branch v2', 'Diverged'],
     4: ['Abort the write', 'Rows', 'Tag', 'Pending', 'No rows', 'No tag', 'Aborted'],
     5: ['Start a child', 'Parent', 'Commit 7', '—', 'Parent', 'Commit 7', 'Child'],
-    6: ['Preview rename', 'Old field', 'Offline', 'Old field', 'Old field', 'Rename', 'Unchanged'],
+    6: ['Rehearse rename', 'Old field', 'Offline', 'Old field', 'Old field', 'Rename', 'Unchanged'],
     7: ['Add a default', 'Row v1', 'Read', 'Row v1', 'Row v1', 'Default', 'View v2'],
     8: ['Restore backup', 'Original', 'Backup', '—', 'Original', 'Backup', 'New Place'],
     9: ['Abort transfer', '$30', 'Pending', '$20', '$30', 'Aborted', '$20'],
@@ -633,7 +636,7 @@
     21: ['Commit order', 'Order', 'Job', 'Pending', 'Order', 'Job', 'Saved'],
     22: ['Advance a minute', '12:00', 'Trigger', 'Job 1', '12:01', 'Trigger', 'Job 2'],
     23: ['Generate clients', 'Entry', 'Query', 'Schema', 'TypeScript', 'Swift', 'Rust'],
-    24: ['Reconcile with server', 'Local 3', 'Preview', 'Server 2', 'Local 2', 'Synced', 'Server 2'],
+    24: ['Reconcile with server', 'Local 3', 'Predicted', 'Server 2', 'Local 2', 'Synced', 'Server 2'],
     25: ['Save decision', 'Order', 'Payment', 'Stock', 'Saved', 'Settle', 'Settle'],
     26: ['Commit order', 'Order', 'Delivery', 'Pending', 'Order', 'Delivery', 'Stored'],
     28: ['Save decision', 'Receipts', 'Pending', 'Waiting', 'Receipts', 'Saved', 'Settle'],
@@ -753,7 +756,7 @@
   const list = $('topics'),
     features = $('features'),
     focusArea = $('focus')
-  const saved = chapters.map((chapter) => chapter.first)
+  const saved = chapters.map((chapter) => chapter.items[0])
 
   function glyph(c) {
     return (
@@ -854,8 +857,9 @@
         [host, host],
         [node, node],
         [card, unit],
-        [disk, stack],
+        [node, card],
         [unit, node],
+        [card, unit],
       ][chapters[c.ch].art]
       const end = (k, x) => kinds[k / 2](x, 101, on && labels[k] !== scene[k + 1])
       const centre = group(
@@ -976,7 +980,8 @@
 
   let reading = false
   function share(c) {
-    const url = '#tile/' + c.id + (reading ? '/code' : '')
+    const via = c.ch === current ? '' : '/in/' + chapters[current].id
+    const url = '#tile/' + c.id + via + (reading ? '/code' : '')
     if (routing || location.hash === url) return
     // Rapid key repeats can exceed the browser's history update quota.
     try {
@@ -986,9 +991,8 @@
     }
   }
   function show(c) {
-    const i = chapters[c.ch].art,
-      special = c.n === illustrated[i],
-      demo = special ? exhibit(i) : study(c)
+    const i = illustrated.indexOf(c.n)
+    const demo = i === -1 ? study(c) : exhibit(i)
     const heading = make('h3', '', c.title)
     const play = demo.querySelector('.play'),
       output = demo.querySelector('output')
@@ -996,7 +1000,6 @@
       info = sourceInfo(c)
     const actions = make('div', 'tile-actions'),
       toggle = make('button', 'tile-mode')
-    const status = c.status || chapters[c.ch].status
     const link = make(
       'a',
       'docs',
@@ -1012,14 +1015,6 @@
     demo.replaceChildren(heading, stage, output)
     const description = make('p', 'tile-description', c.explanation || concise[c.n] || c.what)
     demo.append(description, actions)
-    if (status)
-      demo.append(
-        make(
-          'small',
-          '',
-          status === 'preview' ? 'Fleet preview' : status === 'in development' ? 'In development' : status,
-        ),
-      )
     function mode() {
       stage.replaceChildren(reading ? snippet(info) : play)
       output.hidden = reading
@@ -1105,7 +1100,8 @@
     features.setAttribute('aria-label', chapters[i].name + ' features')
     rail.dataset.family = chapters[i].family
     features.replaceChildren()
-    for (const c of cards.filter((c) => c.ch === i)) {
+    for (const n of [...chapters[i].items, ...chapters[i].also]) {
+      const c = cards[n - 1]
       const b = tab('feature', 'feature' + c.n, 'focus', (key) => choose(c.n, key))
       b.innerHTML = glyph(c)
       b.append(make('span', '', c.title))
@@ -1154,14 +1150,17 @@
   // Resolve old numeric links as well as the human-readable URLs.
   let routing = false
   function route() {
-    const [, id, mode] = location.hash.match(/^#tile\/([^/]+)(\/code)?$/) || []
+    const [, id, via, mode] = location.hash.match(/^#tile\/([^/]+)(?:\/in\/([^/]+))?(\/code)?$/) || []
     const entry = cards.find((c) => c.id === id) || (/^\d+$/.test(id) ? cards[Number(id) - 1] : null)
+    let target = current
     if (entry) {
-      saved[entry.ch] = entry.n
+      const alternate = chapters.findIndex((ch) => ch.id === via && ch.also.includes(entry.n))
+      target = alternate === -1 ? entry.ch : alternate
+      saved[target] = entry.n
       reading = Boolean(mode)
     }
     routing = true
-    category(entry?.ch ?? current, false, true)
+    category(target, false, true)
     routing = false
     adapt()
     if (entry) {

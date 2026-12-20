@@ -3,7 +3,7 @@ title   = "Package registry"
 group   = "live"
 order   = 20
 status  = "live"
-kicker  = "live · pkg.hirsel.ai · unwitnessed preview"
+kicker  = "live · pkg.hirsel.ai"
 summary = "The public package registry runs in Hirsel from `hirsel-lang/registry`, sharing its policy kernel in `core/programs/registry_policy`. Admission checks content roots, compiles public interfaces and lists the capabilities each release reaches; two signed append-only logs record releases and their status."
 post    = "package-registry"
 
@@ -21,7 +21,7 @@ source = "[hirsel-lang/registry](https://github.com/hirsel-lang/registry)"
 
 [[proof]]
 value  = "0"
-label  = "witness quorum (preview)"
+label  = "witness quorum"
 source = "pkg.hirsel.ai root banner, 2026-11-29"
 
 [[proof]]

@@ -654,6 +654,9 @@ fn law_home_tiles_and_gallery_journal() -> Result[(), ()] {
         }
         at = found + string.byte_len(part)
     }
+    if !string.contains(home, "Self-hosted Fleet") || string.contains(home, "Fleet (preview)") {
+        fail("home must describe self-hosted Fleet without a maturity label")
+    }
     if string.contains(home, "id=\"cross\"") {
         fail("the hillside should respond directly without replay controls")
     }
