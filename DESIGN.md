@@ -110,6 +110,12 @@ keeps its place as you browse and links directly to the snippet. Measurements
 and other non-code entries use Details. After a tap, explain what changed
 and why. Keep the numbers and names consistent across both views.
 
+Keep the same objects in the same positions across related drawings. In
+Workflows, follow one order through checkout. In Fleet, keep each host in
+place as the work moves. Name the action inside the drawing and show the
+result in the caption, including any refusal. Benchmark charts show the
+published sample and units, with the comparison baseline marked.
+
 The category stamp, feature glyph and drawing share a subject colour.
 Use pine for storage, blue for applications, ochre for permissions and limits,
 plum for testing, sienna for compilation and teal for networking. The selected

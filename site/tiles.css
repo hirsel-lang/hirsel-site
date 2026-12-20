@@ -44,6 +44,8 @@
 #tiles .diagram text.amount{font:550 19px var(--sans);letter-spacing:-.03em}
 #tiles .diagram text.mismatch{fill:var(--refusal);font-weight:620}
 #tiles .diagram text.action{font-size:14px;font-weight:530}
+#tiles .story .diagram text{font-variant-numeric:tabular-nums}
+#tiles .story .diagram text.action{font-size:15px}
 #tiles .play:is(:hover,:focus-visible) .action{text-decoration:underline;text-underline-offset:3px}
 #tiles .diagram .ink{fill:var(--cream)}
 #tiles .diagram .lit:has(+.ink){fill:var(--tone);stroke:var(--tone)}
@@ -51,6 +53,8 @@
 #tiles .diagram .path{stroke:var(--accent);stroke-width:2;stroke-dasharray:3 5}
 #tiles .diagram .face{fill:var(--surface)}
 #tiles .diagram .soft{opacity:.55}
+#tiles .diagram .dashed{stroke-dasharray:4 4}
+#tiles .diagram text.checklist{text-anchor:start}
 #tiles .diagram .pending-place{stroke-dasharray:4 4;fill:var(--surface)}
 #tiles .diagram .thin{stroke-width:.9}
 #tiles .diagram .check{stroke:var(--accent);stroke-width:3}
@@ -70,11 +74,12 @@
 @media(prefers-reduced-motion:no-preference){
  #tiles .art .new,#tiles .art .signal{animation:tile-mark .38s var(--ease)}
  #tiles button.play .path{animation:tile-trace .48s ease-out}
+ #tiles button.play .path.upstream{animation-direction:reverse;animation-timing-function:ease-in}
  #tiles .stamp svg{transition:transform .32s var(--ease)}
 
  #tiles button.play:active .art{transform:scale(.987)}
  #tiles .art{transition:transform .24s var(--ease)}
- @keyframes tile-mark{from{opacity:.5;transform:translateY(-4px)}}
+ @keyframes tile-mark{from{opacity:.5;translate:0 -4px}}
  @keyframes tile-trace{from{stroke-dashoffset:40}}
 }
 #tiles .tile{display:grid;place-items:center;flex:none;aspect-ratio:1;overflow:hidden;background:var(--tint);color:var(--tone);--surface:var(--tint);--accent:var(--tone)}
@@ -142,8 +147,13 @@
  #tiles .demo :is(output,.tile-description){margin-top:12px;min-height:0;max-width:38ch;text-wrap:balance}
  #tiles .tile-actions{margin-top:4px}
 }
+@media(max-width:420px){
+ #tiles .story .play{width:96vw;max-width:none}
+ #tiles .story .diagram text.action{font-size:17px}
+}
 @media(min-width:721px){
  #tiles #features{height:var(--height)}
+ #tiles .demo.story output{min-height:4.44em}
  #tiles #features button{min-height:calc(var(--height) / max(8.6,var(--count)))}
 
  #tiles #topics{scroll-snap-type:none}
