@@ -612,7 +612,7 @@
     2: ['Restart the Store', 'v12', 'Pin', 'Saved', 'v12', 'Pin', 'Retained'],
     3: ['Move main first', 'Main v1', 'Branch v2', 'Adopted', 'Main v3', 'Branch v2', 'Diverged'],
     4: ['Abort the write', 'Rows', 'Label', 'Pending', 'No rows', 'No label', 'Aborted'],
-    6: ['Rehearse rename', 'Old field', 'Offline', 'Old field', 'Old field', 'Rename', 'Unchanged'],
+    6: ['Rehearse rename', 'accounts', 'Offline', 'customers?', 'accounts', 'Private copy', 'Rename plan'],
     7: ['Add a default', 'Row v1', 'Read', 'Balance', 'Row v1', 'Read', 'Bonus 7'],
     8: placeScene,
     9: ['Abort transfer', '$30', 'Pending', '$20', '$30', 'Aborted', '$20'],
@@ -637,8 +637,8 @@
     30: workflowScene,
     31: workflowScene,
     32: workflowScene,
-    33: ['Cut power', 'Saved', 'Writing', 'Online', 'Saved', 'Interrupted', 'Offline'],
-    34: ['Tear the write', '4 KiB', '4 KiB', '4 KiB', 'Written', 'Written', 'Old data'],
+    33: ['Cut power', 'Synced', 'Unsynced', 'Pending', 'Synced', 'Rolled back', 'Torn'],
+    34: ['Tear the write', 'Part 1', 'Part 2', 'Part 3', 'Written', 'Written', 'Old data'],
     36: ['Advance time', '10:00', '10:00', '10:00', '11:00', '11:01', '10:59'],
     37: ['Cut A to B', 'A to B', 'Open', 'B to A', 'Blocked', 'One way', 'Open'],
     38: ['Change seed', 'A', 'B', 'C', 'C', 'A', 'B'],
@@ -663,17 +663,17 @@
     60: ['Size eight items', '1 item', '4 B each', '4 B', '8 items', '4 B each', '32 B'],
     61: ['Give task 2 KiB', 'Pool', '8 KiB', 'Task 2 KiB', 'Pool', '6 KiB', 'Task 4 KiB'],
     62: ['Take another step', 'Step 5', '5 of 5', 'Done', 'Step 6', '5 of 5', 'OutOfTime'],
-    63: ['Exhaust task grant', 'Task', '2 left', 'Reserved', 'Task', '0 left', 'Cleanup'],
+    63: ['Spend task bytes', 'Task', '2 KiB left', 'Grant 1 KiB', 'Task', '0 B left', 'From grant'],
     64: ['Allocate in cleanup', 'noalloc', 'Cleanup', 'Allowed', 'noalloc', 'Allocate', 'Refused'],
     65: ['Pass the secret', 'Secret', '••••', 'Caller', 'Caller', '••••', 'Callee'],
     66: ['Try without a grant', 'secret fn', 'Grant', 'Call', 'secret fn', 'No grant', 'Refused'],
-    67: ['Format diagnostic', 'Secret', 'Format', '—', 'Secret', 'Format', 'Redacted'],
+    67: ['Format diagnostic', 'Secret', 'Format', '—', 'Secret', 'Format', '[secret]'],
     69: ['Seal the vault', 'Host', 'Empty', 'Offline', 'Host', 'Sealed', 'Ready'],
     70: ['Remove a binding', 'Manifest', 'Vault', 'Match', 'Manifest', 'Missing', 'Mismatch'],
     71: ['Stage next key', 'Key 1', 'Active', 'Process 1', 'Key 2', 'Staged', 'Process 1'],
     72: ['Add recovery key', 'Backup', 'No key', 'Locked', 'Backup', 'Key', 'Recovered'],
     73: ['Change the body', 'Body A', 'Callee', 'Rev A', 'Body B', 'Callee', 'Rev B'],
-    74: ['Describe index', 'Function', 'Revision', '—', 'Function', 'Revision', 'Descriptor'],
+    74: ['Describe index', 'Declaration', 'Revision', '—', 'Identity', 'Revision', 'Index entry'],
     75: ['Read revision', 'Function', 'Running', '—', 'Function', 'Running', '32 bytes'],
     76: ['Edit a comment', 'Code A', 'Comment', 'Rev A', 'Code A', 'Recheck', 'Rev A'],
     78: ['Edit the body', 'cart.add', 'Body A', 'Rev A', 'cart.add', 'Body B', 'Rev B'],
@@ -683,9 +683,9 @@
     83: ['Fetch artifact', 'Builder', 'Signed', 'Depot', 'Depot', 'Verify', 'Client'],
     84: ['Send test suite', 'Client', 'Worker A', 'Worker B', 'Tests', 'Run', 'Run'],
     85: ['Edit an input', 'Eligible', 'Same', 'Reused', 'Eligible', 'Changed', 'Rerun'],
-    86: ['Ask why it ran', 'Test', 'Rerun', '—', 'Test', 'Inputs', 'Changed'],
-    87: ['Reuse trusted result', 'Lean', 'Checked', 'Saved', 'Lean', 'Matched', 'Reused'],
-    88: ['Change the model', 'TLC', 'Same', 'Reused', 'TLC', 'Changed', 'Rerun'],
+    86: ['Explain the plan', '3 tests', 'Explain', '—', '3 tests', 'Plan', 'None run'],
+    87: ['Check again', 'Extraction', 'Proved', 'Saved', 'Same key', 'Matched', 'Reused'],
+    88: ['Ignore pins', 'Pin', 'Pack kept', 'Readable', 'Pin', 'Retired', 'Violation'],
     89: ['Run in browser', 'Compute', 'Wasm', 'Tab', 'Input 2', 'Double', 'Output 4'],
     90: ['Generate bindings', 'Export', 'Type', '—', 'Export', 'Binding', 'TypeScript'],
     91: ['Start streaming', 'Server', 'Wasm', 'Tab', 'Server', 'Stream', 'Compile'],
@@ -726,19 +726,19 @@
   }
   const concise = {
     3: 'A branch can replace main in one step if main has stayed at the original commit since the fork.',
-    6: 'See which fields would change and whether you could roll back. The offline Store stays untouched.',
+    6: 'Rehearse renaming accounts to customers on a private copy. The offline Store keeps accounts.',
     7: 'A new field with a default can appear when you read an old row, without rewriting the row.',
     8: 'Restore a backup into a new Place. The original keeps its history and identity.',
-    10: 'Declare key and value types once. A codec keeps the stored rows in that shape.',
+    10: 'New rows use the declared schema. Older rows can keep their bytes and decode on read.',
     11: 'B+ trees keep keys in order across 4 KiB pages. Large values spill into separate immutable frames.',
     12: 'A duplicate key in a unique index returns a conflict. The transaction must then abort.',
     16: 'Tiered tables can exceed RAM. Read a cold page and the Store brings it in from disk or S3.',
-    25: 'Each Place commits locally. A saved checkout decision tells all three how to settle.',
-    33: 'Give the Store a simulated disk and cut the power halfway through a write.',
+    25: 'Each Place commits locally. After saving its decision, the coordinator sends Commit to Payments and Stock.',
+    33: 'Cut power to a simulated mount. Unsynced changes roll back and part of a pending durable write can survive.',
     46: 'TLC explored up to 3,662,469 states in a bounded model of Store retention, including crashes.',
     49: 'A function needs a Clock parameter to read the time. Without one, the checker refuses the call.',
     89: 'Compile a compute function to Wasm and run it inside a browser tab.',
-    105: 'Fleet ranks eligible hosts by load and, with complete latency data, expected completion time.',
+    105: 'Within the preferred tier, Fleet compares completion cost when all hosts have comparable data, otherwise load.',
     108: 'Fleet estimates the cost of moving tightly coupled Places as a group. The operator decides.',
     111: 'Three consecutive 30-second windows of net benefit trigger a recommendation. Placement stays the same.',
     114: 'Dial a known peer by its public key. Both endpoints authenticate over QUIC.',
@@ -842,13 +842,14 @@
         label(338, 91, on ? '1 row' : '0 rows', 'sceneTitle' + (on ? ' accent new' : '')) +
         wire('M312 133Q304 142 288 142H154', on) +
         head(147, 142, on, -1) +
-        label(238, 158, 'one writer') +
+        label(232, 158, 'Runner', on ? 'accent new' : '') +
+        label(346, 29, 'one writer') +
         label(338, 158, 'Store') +
         title(75, 188, 'browser') +
         title(280, 188, 'Place')
       action = on ? 'Show the draft' : 'Save the note'
       note = on
-        ? 'The Place saved “Buy hay” in its Store. The browser’s list updated. Close the page and the note is still saved.'
+        ? 'The Place saved “Buy hay” in its Store. After the commit, Runner sent the changed row to the browser’s query.'
         : 'A Place keeps data together with the code that changes it. Its Store has one writer. Here, “Buy hay” is still a draft.'
     }
 
@@ -859,6 +860,7 @@
         circle(26, 120, 4, 'hatch') +
         path('M37 120H76M62 120v8M70 120v10') +
         title(44, 156, 'key A') +
+        label(44, 176, 'seed s') +
         wire('M82 120H100', on) +
         head(107, 120, on) +
         fold(110, 104, 76, 166, 40, { name: 'Hub', fence: 'lr', writing: on }) +
@@ -884,8 +886,8 @@
           : fold(262, 116, 142, 186, 20, { pending: true }) + label(320, 170, 'no Place yet'))
       action = on ? 'Before the request' : 'Request key A'
       note = on
-        ? 'The Hub created a Place for key A with its own Store. Asking for key A again returns Exists and the same Place.'
-        : 'The Hub has one child Place, for key B. It has not seen key A yet.'
+        ? 'The Hub created a Place for key A. Retry with seed s to get Exists and the same Place. A different seed for key A returns Conflict.'
+        : 'The Hub has one child Place, for key B. A request brings key A with its seed s.'
     }
 
     if (n === 8) {
@@ -1058,10 +1060,15 @@
                 coord: saved,
                 pay: { amt: '$70', text: '$30 paid' },
                 stock: { text: 'item sold' },
-                chips: { pay: msg('settle'), stock: msg('settle') },
+                order: { text: 'message queued' },
+                chips: { pay: msg('Commit'), stock: msg('Commit') },
                 focus: ['coord', 'order', 'pay', 'stock'],
               }
-            : { coord: { stamp: 'none', text: 'deciding' }, focus: ['coord', 'order', 'pay', 'stock'] },
+            : {
+                coord: { stamp: 'none', text: 'deciding' },
+                order: { text: 'message queued' },
+                focus: ['coord', 'order', 'pay', 'stock'],
+              },
         )
       if (n === 26)
         set({
@@ -1091,7 +1098,7 @@
           k
             ? {
                 coord: { stamp: 'commit', text: 'decision loaded' },
-                chips: { pay: msg('settle'), stock: msg('settle') },
+                chips: { pay: msg('Commit'), stock: msg('Commit') },
                 focus: ['coord'],
               }
             : { coord: { stamp: 'commit', text: 'stopped', down: true }, focus: ['coord'] },
@@ -1106,10 +1113,10 @@
         })
       if (n === 31)
         set({
-          coord: { stamp: 'commit', text: k ? 'retrying' : 'settling' },
+          coord: { stamp: 'commit', text: k ? 'Commit again' : 'Commit sent' },
           pay: { amt: '$70', text: k ? '$30 paid in total' : '$30 paid' },
           stock: { text: 'item sold' },
-          chips: { pay: receipt(k ? 'same receipt' : '$30 receipt', 'down') },
+          chips: { pay: msg('Commit') },
           focus: ['pay'],
         })
       if (n === 32)
@@ -1136,6 +1143,12 @@
     for (const [key] of legs) {
       const chip = now.chips[key],
         live = now.live.includes(key) || (chip && chip.kind !== 'ghost' && !now.quiet)
+      if (n === 31 && on && key === 'pay') {
+        art += path('M177 54V88', 'path') + path('M172 84h10l-5 6Z', 'lit')
+        art += '<g class="retry-receipt">' + path('M223 54V88', 'path upstream') +
+          path('M218 63l5-7 5 7Z', 'lit') + label(270, 78, 'receipt') + '</g>'
+        continue
+      }
       const dir = chip ? chip.dir : now.up && now.up.includes(key) ? 'up' : ''
       art += path(wires[key], live ? (dir === 'up' ? 'path upstream' : 'path') : 'soft')
       if (dir) art += path(dir === 'up' ? ups[key] : downs[key], live ? 'lit' : 'side soft')
@@ -1183,6 +1196,10 @@
     for (const [key, , x] of legs) {
       const chip = now.chips[key]
       if (!chip) continue
+      if (n === 31 && on && key === 'pay') {
+        art += label(140, 78, 'Commit')
+        continue
+      }
       const before = was.chips[key],
         change = fresh(chip.t, before?.t)
       const y = 72,
@@ -1200,9 +1217,9 @@
     const text = {
       25: [
         'Save the decision',
-        'Order, Payments and Stock each have a Store. Each commits locally while the coordinator tracks the checkout.',
+        'Order queued the checkout message. Payments holds $30 and Stock holds the item while the coordinator decides.',
         'Rewind the decision',
-        'The coordinator saved one decision. Payments collected $30 and Stock sold the item, each in its own transaction.',
+        'The coordinator saved its decision and sent Commit to Payments and Stock. Each settled its hold in its own transaction.',
       ],
       26: [
         'Commit the order',
@@ -1214,19 +1231,19 @@
         'Reserve $30',
         'Payments has $100 available. The coordinator asks it to reserve $30 for this order.',
         'Release the hold',
-        'The buyer still owns $100. The receipt records the $30 hold, leaving $70 available to spend.',
+        'Payments holds $30 and returns a receipt that records the hold. $70 stays available. Nothing settles until the coordinator decides.',
       ],
       28: [
         'Save the decision',
         'Both receipts have reached the coordinator. The funds and item stay on hold until it decides.',
         'Rewind the decision',
-        'The coordinator saved its decision before settlement. It can recover that decision after a restart.',
+        'The coordinator saved its decision before settlement. Even after a restart it reads that decision and sends Commit to each leg.',
       ],
       29: [
         'Restart coordinator',
         'The decision is saved, but the coordinator stopped before settlement finished. Both legs are still held.',
         'Stop the coordinator',
-        'The coordinator reopened the order, read its saved decision and resumed settlement.',
+        'The coordinator reopened the order, read its saved decision and sent Commit to both legs.',
       ],
       30: [
         'Look up the receipt',
@@ -1235,10 +1252,10 @@
         'The coordinator found the original receipt. The buyer still has one $30 hold and $70 available.',
       ],
       31: [
-        'Repeat settlement',
-        'The buyer paid $30. What happens if the coordinator sends the same receipt again after a crash?',
+        'Repeat the Commit',
+        'Commit reached Payments, which settled its stored $30 hold and saved a receipt. What if the coordinator sends Commit again after a crash?',
         'Show one settlement',
-        'Payments recognised the receipt. The buyer paid $30 in total, even though the coordinator sent it twice.',
+        'Payments found its saved receipt and returned it. The buyer paid $30 in total, even though Commit arrived twice.',
       ],
       32: [
         'Pass the deadline',
@@ -1402,15 +1419,15 @@
             head(200, 72, 90)
           : box(24, 16, 80, 28, 'pending-place', 3) + label(64, 35, 'group')) +
         row(22, 'ok', 'admitted') +
-        row(42, on ? 'ok' : 'no', on ? 'placed on B' : 'not placed', on ? 'new accent' : '') +
+        row(42, on ? 'ok' : 'no', on ? 'Place on B' : 'no host', on ? 'new accent' : '') +
         row(62, 'unknown', 'ready?') +
         host(0, { fill: ['Place'] }) +
-        host(1, on ? { fill: [{ t: 'group', k: 'lit', new: 1 }], label: 'B · assigned', hot: 1 } : {}) +
+        host(1, on ? { fill: [{ t: 'Place', k: 'lit', new: 1 }], label: 'B · assigned', hot: 1 } : {}) +
         host(2)
       action = on ? 'Clear the assignment' : 'Assign to host B'
       note = on
-        ? 'Host B now has the group. A separate readiness check tells you when it can serve requests.'
-        : 'The controller admitted a group of Places. The group still needs a host.'
+        ? 'The controller assigned the Place to B. Check readiness separately.'
+        : 'The catalog admitted the App’s root group. Its Place still needs a host.'
     }
     if (n === 101) {
       art =
@@ -1438,10 +1455,10 @@
       const people = repeat(3, (i) => circle(306 + 14 * i, 18, 4) + path('M' + (299 + 14 * i) + ' 33a7 7 0 0 1 14 0'))
       art =
         people +
-        label(320, 54, 'clients') +
+        label(320, 54, on ? 'clients reconnect' : 'clients', on ? 'new' : '') +
         (on
-          ? path('M298 35L208 70', 'thin new') +
-            label(226, 40, 'reconnect', 'new') +
+          ? path('M296 31H264L208 70', 'thin new') +
+            label(140, 38, 'controller moves A’s Place', 'new') +
             path('M96 72C116 42 168 42 190 66', 'path') +
             head(193, 70, 52) +
             circle(48, 60, 9, 'face new') +
@@ -1452,7 +1469,7 @@
         host(2)
       action = on ? 'Reset the drain' : 'Drain host A'
       note = on
-        ? 'Host A closed admission and its Place moved to host B. The clients reconnect to B.'
+        ? 'The drain closed admission to host A. The controller moved its Place to B without needing A to answer. Clients reconnect to B.'
         : 'Host A serves the Place and its clients. Hosts B and C each have free slots.'
     }
     if (n === 103) {
@@ -1521,8 +1538,8 @@
         )
       action = on ? 'Clear the ranking' : 'Rank by load'
       note = on
-        ? 'Host A ranks first with 20% load. With complete latency data, Fleet can also weigh expected finish times.'
-        : 'A new Place needs a host. Hosts A, B and C are all eligible and carry different loads.'
+        ? 'Not every host has comparable completion-cost data, so Fleet ranks the whole tier by load. Host A ranks first at 20%.'
+        : 'A new Place needs a host. Hosts A, B and C are in the same eligible tier and carry different loads.'
     }
     if (n === 106) {
       art =
@@ -1597,23 +1614,18 @@
         : 'Cart and stock must run together. Mail can run on a different host.'
     }
     if (n === 109) {
-      const m = { k: 'mark' }
+      // Only free slots after reservations count; each host is its own failure domain.
       art =
         (on
-          ? label(200, 28, '6 − 2 = 4 slots', 'amount new') +
-            label(200, 52, 'too few for 5 Places', 'mismatch new') +
-            path('M330 72V62', 'path') +
-            head(330, 58, -90) +
-            box(312, 22, 54, 28, 'pending-place new', 3) +
-            label(339, 41, '?', 'new')
-          : label(200, 28, '6 slots · 5 Places', 'amount') + label(200, 52, 'one failure domain per host')) +
-        host(0, { slots: 2, fill: [m, m] }) +
-        host(1, { slots: 2, fill: [m, m] }) +
-        host(2, on ? { slots: 2, mode: 'lost', label: 'C · lost', hot: 1, bad: 1 } : { slots: 2, fill: [m] })
-      action = on ? 'Restore the host' : 'Lose one host'
+          ? label(200, 28, '6 − 2 = 4 free slots', 'amount new') + label(200, 52, 'below the minimum of 5', 'mismatch new')
+          : label(200, 28, '6 free slots · minimum 5', 'amount') + label(200, 52, 'two free per failure domain')) +
+        host(0, { slots: 2, label: 'domain A' }) +
+        host(1, { slots: 2, label: 'domain B' }) +
+        host(2, on ? { slots: 2, mode: 'lost', label: 'C · lost', hot: 1, bad: 1 } : { slots: 2, label: 'domain C' })
+      action = on ? 'Restore the domain' : 'Lose largest domain'
       note = on
-        ? 'Losing host C leaves four slots for five Places. The plan fails the host-loss check.'
-        : 'Three hosts offer two slots each, six in all. Can five Places still fit if one host fails?'
+        ? 'Losing the largest domain leaves four free slots, below the minimum of five. The plan fails the spare-capacity check.'
+        : 'Each failure domain has two free slots after reservations, six in all. The policy needs five to survive the loss of any one domain.'
     }
     if (n === 110) {
       art =
@@ -1961,7 +1973,7 @@
     [80, 'Object reuse'],
     [83, 'Signed cache'],
     [87, 'Proof cache'],
-    [88, 'Model cache'],
+    [88, 'Model check'],
     [91, 'HTTP response'],
     [92, 'Configuration'],
     [93, 'Configuration'],
@@ -1974,6 +1986,7 @@
     [126, 'Measurement'],
     [128, 'Measurement'],
   ])
+  let selectedVersion = 'main'
   function sourceInfo(c) {
     const reference = references.get(c.n)
     const command = /^(?:sudo )?hirsel /.test(c.code)
@@ -1989,7 +2002,8 @@
     const fragment = c.code.includes('…')
     return {
       copy: !reference,
-      title: kind + (fragment && !reference ? ' excerpt' : ''),
+      title: kind + (fragment && !reference ? ' excerpt' : '') + (c.edition ? ' · ' + c.edition : ''),
+      alternative: c.alternative,
       text: c.code,
     }
   }
@@ -2008,16 +2022,30 @@
       }
       copy.onclick = () =>
         copy.dispatchEvent(new CustomEvent('hirsel:copy', { bubbles: true, detail: { fromCode: true, mark } }))
+      if (info.alternative) {
+        const version = make('select', 'code-version')
+        version.setAttribute('aria-label', 'Hirsel CLI version')
+        for (const name of ['main', info.alternative.version]) version.add(new Option(name, name))
+        version.value = selectedVersion
+        version.onchange = () => {
+          selectedVersion = version.value
+          const next = snippet(info)
+          block.replaceWith(next)
+          next.querySelector('select').focus({ preventScroll: true })
+        }
+        bar.append(version)
+      }
       bar.append(copy)
       const tokens =
-        /(\/\/[^\n]*|"(?:[^"\\]|\\.)*"|'[^'\n]*'|\b(?:fn|pub|let|mut|take|match|if|bound|region|secret|import|from|const|await|hirsel)\b|\b(?:[A-Z]\w*|u\d+|\d+)\b)/g
-      info.text.split(tokens).forEach((value, i) => {
+        /(\/\/[^\n]*|#[^\n]*|"(?:[^"\\]|\\.)*"|'[^'\n]*'|\b(?:fn|pub|let|mut|take|match|if|bound|region|secret|import|from|const|await|hirsel)\b|\b(?:[A-Z]\w*|u\d+|\d+)\b)/g
+      const text = info.alternative?.version === selectedVersion ? info.alternative.code : info.text
+      text.split(tokens).forEach((value, i) => {
         if (i % 2 === 0) code.append(value)
         else
           code.append(
             make(
               'span',
-              value.startsWith('//') ? 'c' : /^["']/.test(value) ? 'v' : /^[A-Z0-9]|^u\d/.test(value) ? 't' : 'k',
+              /^(?:\/\/|#)/.test(value) ? 'c' : /^["']/.test(value) ? 'v' : /^[A-Z0-9]|^u\d/.test(value) ? 't' : 'k',
               value,
             ),
           )

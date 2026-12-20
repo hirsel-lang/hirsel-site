@@ -2152,7 +2152,7 @@ fn render_home_about(mut h: html.Writer, stats: List[model.HomeStat]) {
                                 fn(mut p) {
                                     html.text(
                                         mut p,
-                                        "Each Place pairs one fenced writer with a 4 KiB CoW B+tree Store on local disk or direct S3-compatible buckets. Typed tables, secondary indexes, Tiered cold packs, live queries, Rooms, projectors, and exact-version forks live inside one process.",
+                                        "Each Place pairs one fenced writer with a 4 KiB CoW B+tree Store on local disk or direct S3-compatible buckets. The Store supports typed tables, secondary indexes and Tiered cold packs. Fork a saved commit into a new Place with its own Store, writer and history.",
                                     )
                                 },
                                 "Place Store architecture",
@@ -2685,7 +2685,7 @@ fn fit_cases() -> List[FitCase] {
             label: "Stateful realtime SaaS",
             verdict: "Strong fit",
             fits: true,
-            body: "A Place keeps each tenant's or room's tables, live queries and request receipts in one compiled process. Subscribers see a committed write without a cache or broker in between.",
+            body: "Give each team a Place. Commit a change and its request receipt together in the team's Store. Runner sends subscribers the changed rows once the commit is durable.",
             link: "Your first Place",
             href: "/docs/places/",
         ),

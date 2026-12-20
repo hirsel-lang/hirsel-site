@@ -179,7 +179,7 @@
     "key": "simulation",
     "questions": [
       {
-        "question": "A simulated test fails on seed 41. What does running seed 41 again give?",
+        "question": "A closed simulation fails on seed 41. What happens with the same build, settings and seed?",
         "options": [
           {
             "text": "The same failure, step for step.",
@@ -195,7 +195,7 @@
           }
         ],
         "correct": 0,
-        "id": "home-simulation-88956f48"
+        "id": "home-simulation-a42cff72"
       }
     ]
   },
@@ -311,8 +311,8 @@
             "why": "The scope returns `Error` only when its own 64 bytes cannot be reserved."
           },
           {
-            "text": "A `Capacity` failure that `isolate` or the joiner catches.",
-            "why": "The body ran out, and the scope does not catch that."
+            "text": "A `Capacity` failure that can be caught by `isolate`.",
+            "why": "The allocation exceeded the bound inside the block. An uncaught failure ends the task."
           },
           {
             "text": "The run stops with exit 102.",
@@ -336,15 +336,15 @@
         "question": "Which run falls outside the same-build determinism guarantee?",
         "options": [
           {
-            "text": "One that runs out of memory.",
-            "why": "Where a run runs out of memory is part of what repeats."
+            "text": "One that exhausts its byte budget.",
+            "why": "The same allocation exceeds the budget each time. Host memory exhaustion is a separate run stop."
           },
           {
             "text": "One that spawns tasks.",
             "why": "Task scheduling is inside the guarantee."
           },
           {
-            "text": "One that calls native Foreign code.",
+            "text": "One whose program reaches native Foreign code.",
             "why": "Native code is trusted and unchecked, so the rule excludes it."
           }
         ],

@@ -6,9 +6,9 @@ Every count on this page comes from [`proofs/`](https://github.com/hirsel-lang/h
 
 ## Lean 4 CoreIR ownership soundness
 
-[`proofs/core-ir/`](https://github.com/hirsel-lang/hirsel/tree/main/proofs/core-ir) models the CoreIR ownership pass (`crates/hirsel-core-ir/src/wf/own.rs`, `own_flow.rs`, and `own_names.rs`) in Lean `v4.35.0` using only Lean's core library. The build enables `warningAsError`, rejects any `sorry`, forbids `native_decide` and custom axioms, and checks every theorem's axiom footprint with `#guard_msgs` over `#print axioms`. Every theorem rests on at most Lean's three standard axioms (`propext`, `Classical.choice`, `Quot.sound`).
+[`proofs/core-ir/`](https://github.com/hirsel-lang/hirsel/tree/main/proofs/core-ir) models ownership over CoreIR bodies in Lean `v4.35.0` using only Lean's core library. The build enables `warningAsError`, rejects any `sorry`, forbids `native_decide` and custom axioms, and checks every theorem's axiom footprint with `#guard_msgs` over `#print axioms`. Every theorem rests on at most Lean's three standard axioms (`propext`, `Classical.choice`, `Quot.sound`).
 
-The model includes control-flow joins (pointer block parameters that denote different places on different incoming edges, such as `match` lowerings) and proves memory safety with no hypothesis beyond acceptance by the pass:
+The model includes control-flow joins (pointer block parameters that denote different places on different incoming edges, such as `match` lowerings) and proves the following properties for bodies accepted by the model.
 
 | Theorem (`Hirsel.CoreIR.Own`) | Guarantee |
 | --- | --- |
@@ -27,15 +27,13 @@ The model includes control-flow joins (pointer block parameters that denote diff
 
 A companion module, `OwnSoundness/Simd.lean`, proves SEM-11 adjacent-pair reductions at 2, 4, and 8 lanes, bounded shuffle indices, and square transpose stage masks.
 
-To keep the Lean model tethered to the Rust compiler, `crates/hirsel-core-ir/src/wf/own_proof.rs` emits `OwnSoundness/ProgFixture.lean` directly from the Rust checker's own tables across 159 test bodies (98 accepted, 61 refused) from `tests/own*.rs`. Each accepted body is proved `Accepted` in Lean; each rejected body fails the model's checks where Rust rejects it and executes to the exact fault Rust names (`every_fault_has_canary`).
+### What the compiler checks
 
-The proof has clear boundaries. It proves soundness of the ownership analysis and operational model, not that `solve` in Rust computes a fixed point (fixed-point agreement is checked on the generated fixtures). Map entries, columns/facts, carried-borrow escape checks, and native [`Foreign`](/docs/foreign/) code sit outside the current model (see [`proofs/core-ir/README.md`](https://github.com/hirsel-lang/hirsel/blob/main/proofs/core-ir/README.md)).
+The [shipping compiler](https://github.com/hirsel-lang/hirsel/blob/main/compiler/hirsel-compiler/check_moves.hirsel) checks moves at the source level. A [compiler test](https://github.com/hirsel-lang/hirsel/blob/main/compiler/hirsel-compiler/tests/ownership_model_laws.hirsel) compares its decisions and the cleanup code it generates against a fixed set of 577 examples. Lean accepts 328 of those bodies in the model and finds a specific fault in 249. The source rules also reject nine cases the model accepts. This comparison tests the connection between the compiler and the model on those examples. The theorem covers the model.
 
-Run the CoreIR Lean build locally:
+A separate [ownership fixture](https://github.com/hirsel-lang/hirsel/blob/main/proofs/core-ir/OwnSoundness/ProgFixture.lean) contains 98 accepted and 61 refused bodies. Of the 61 refusals, 57 reach a named fault when the model executes them. The other four try to drop a place derived from a view. The checker refuses those drops, but the model has no corresponding runtime fault.
 
-```sh
-python3 proofs/lean_check.py core-ir
-```
+To run the proof locally, follow the [proof checker setup](https://github.com/hirsel-lang/hirsel/tree/main/proofs/gate/check#running-it-locally) and run `proofs_check lean core-ir`.
 
 ## Unbounded-node Fleet fencing in Veil and Lean
 
@@ -45,7 +43,7 @@ Beside `FleetMoveVeil.lean`, five Lean induction modules in [`proofs/fleet/`](ht
 
 ## 27 TLA+ modules, mutants, witnesses, and live traces
 
-Store, Runner, and Fleet share 27 `.tla` files (20 model modules and 7 trace wrappers) checked with pinned TLC (`tla2tools.jar` v1.8.0 and `CommunityModules-deps.jar`, verified by SHA-256 in `proofs/formal_tools.py`).
+Store, Runner, and Fleet share 27 `.tla` files (20 model modules and 7 trace wrappers) checked with pinned TLC (`tla2tools.jar` v1.8.0 and `CommunityModules-deps.jar`, verified by SHA-256 in `proofs/gate/check/host.hirsel`).
 
 | Subsystem | TLA+ modules | Largest state space | Seeded mutants caught | Reachability witnesses | Trace validation |
 | --- | ---: | --- | ---: | ---: | --- |
@@ -55,7 +53,7 @@ Store, Runner, and Fleet share 27 `.tla` files (20 model modules and 7 trace wra
 
 ### What the TLA+ suite models
 
-- Store covers Tiered pack retention, forks, pins, and Snapshot leases (`StoreRetention`, up to 3,662,469 distinct states with crash); Tiered export catch-up across demotion and rebuild (`StoreCatchUp`); host-stream retirement (`StoreJanitor`); attached Place stream parking and wake (`StoreStreamPark`, 26.3M states on `--deep`); in-place page edits and tended cuts with weak fairness (`StoreInPlace`); Directory and Bucket follower captures (`StoreFollowerCapture`, `StoreBucketFollower`, `StoreBucketCheckpoint`, `StoreBucketResidency`); Bucket reclaim horizons (`StoreHorizon`); and direct pack introduction and replay (`StoreDirectPack`, `StoreDirectReplay`). Seven executable Python crash and stream models in `proofs/store/python/` cross-check journal and damage cuts.
+- Store covers Tiered pack retention, forks, pins, and Snapshot leases (`StoreRetention`, up to 3,662,469 distinct states with crash); Tiered export catch-up across demotion and rebuild (`StoreCatchUp`); host-stream retirement (`StoreJanitor`); attached Place stream parking and wake (`StoreStreamPark`, 26.3M states on `--deep`); in-place page edits and tended cuts with weak fairness (`StoreInPlace`); Directory and Bucket follower captures (`StoreFollowerCapture`, `StoreBucketFollower`, `StoreBucketCheckpoint`, `StoreBucketResidency`); Bucket reclaim horizons (`StoreHorizon`); and direct pack introduction and replay (`StoreDirectPack`, `StoreDirectReplay`). Executable [Hirsel laws](https://github.com/hirsel-lang/hirsel/tree/main/proofs/store/models) cross-check crash recovery, stream behavior and damage to the journal.
 - Runner covers the output durability gate (`RunnerGate`: no byte released before its commit is durable, commitless replies held behind commits they observed, duplicate replies identical across joins and reopens) and the WebSocket call-credit controller (`RunnerCredit`: FIFO head eligibility, credit reclaim, share restoration, idle floors, and temporal liveness `OldestServed` under fairness).
 - Fleet covers shared controller election (`FleetControl`: observer window, progress-conditioned Adopt CAS, deposed writers, and crash fencing), adaptive path/relay topology (`FleetTopology`), admission and receipt reconciliation (`FleetAdmission`), independent failure-domain evidence (`FleetEvidence`), fenced issuance (`FleetIssuer`), and cyclic progress under fairness (`FleetProgress`), paired with executable Hirsel move-kernel models in `core/programs/fleet_kernel/`.
 
@@ -67,22 +65,20 @@ A passing TLA+ check can still be useless if an invariant is vacuously true or i
 2. Every subsystem keeps **seeded one-rule mutants** (`mutants.txt` and negative configs) that intentionally break a single protocol rule, such as releasing a group at seal instead of acknowledgement, letting a younger waiter bypass the FIFO head, or bypassing a watched Adopt head. The suite fails unless TLC catches the exact named invariant.
 3. **NDJSON trace validation** (`TraceStoreRetention.tla`, `TraceRunnerGate.tla`, and `TraceFleet{Topology,Admission,Evidence,Issuer}.tla`) checks NDJSON traces emitted by tests and committed fixtures (`proofs/store/traces/`, `proofs/runner/traces/`, and `proofs/fleet/traces/*.ndjson`) against the TLA+ step relations. Every row must correspond to a legal model action; negative traces (`retention-trace-f1.ndjson`, `runner-gate-trace-release-at-seal.ndjson`, and Fleet fault traces such as `missing-drain.ndjson` or `corrupt-decision.ndjson`) must be refused at the exact offending step.
 
-Under `STORE-SPEC §3.9`, any specification edit touching Store retention must update these TLA+ models and pass `proofs/store/check_proofs.py` before implementation starts.
-
-Run the model checkers locally (after `python3 proofs/formal_tools.py --fetch`):
+Follow the [proof checker setup](https://github.com/hirsel-lang/hirsel/tree/main/proofs/gate/check#running-it-locally) to configure the pinned tools and define `proofs_check`. Run each suite from the repository root.
 
 ```sh
-python3 proofs/store/check_proofs.py
-python3 proofs/runner/check_proofs.py
-python3 proofs/fleet/check_proofs.py
+proofs_check store
+proofs_check runner
+proofs_check fleet
 ```
 
 ## Deterministic simulation, laws, and triple-engine parity
 
 Formal models verify bounded protocols; deterministic simulation and differential testing verify the compiled runtime.
 
-Under `CAP-1`, every external effect enters through explicit capabilities, so Store, Runner, HTTP/2, QUIC, DTLS, and Fleet tests swap real host I/O for virtual disks with seeded power cuts and bit-rot (`std.sim.fs`), virtual packet networks (`std.sim.udp`), virtual S3 (`s3.sim` and `local_bucket`), and virtual clocks. A failing seed repeats step for step on the same build (see [Testing and simulation](/docs/testing-and-simulation/)).
+Under `CAP-1`, every external effect enters through explicit capabilities, so Store, Runner, HTTP/2, QUIC, DTLS, and Fleet tests swap real host I/O for virtual disks with seeded power cuts and bit-rot (`std.sim.fs`), virtual packet networks (`std.sim.udp`), virtual S3 (`s3.sim` and `local_bucket`), and virtual clocks. Replay a closed simulation with its failure token, the same build and the same test settings (see [Testing and simulation](/docs/testing-and-simulation/)).
 
-In the recording build, `hirsel test --laws` observes every outermost `std.prop` and `std.model` call and classifies it as `held`, `truncated`, `vacuous`, `closed`, `to depth`, or `conforms`, preventing filtered-out generators from passing silently.
+In the recording build, `hirsel test --all --laws` observes every outermost `std.prop` and `std.model` call and classifies it as `held`, `truncated`, `vacuous`, `closed`, `to depth`, or `conforms`, preventing filtered-out generators from passing silently.
 
 Across backends, the internal CoreIR evaluator, Cranelift development backend, and LLVM release backend execute the same checked CoreIR and must agree on every completed run (`PROG-6`). When a live run does fail, `hirsel tape replay` replays it offline with zero host grants, and `hirsel tape replay --diagnose` runs a second build against the tape to name the first diverging frame.

@@ -34,15 +34,15 @@ const COPY = {
   store: ['Store', 'The tables live in the program.',
     'A Place declares its tables in code. Here the key and the stored value are both unsigned integers. Declaring a table returns a handle, and a transaction reads and writes through it. A Tiered collection can be larger than RAM: its sealed pages live in packs, and RAM holds a bounded cache.'],
   reactive: ['Reactive', 'Follow the rows you asked for.',
-    'A subscription names the rows it wants. This query asks for every row of the `leases` table. For each subscription Runner remembers the key ranges it sent (the cover) and the keys the query read. A commit that changes only covered rows sends those rows. A commit that changes a key the query read reruns the query once. Nothing is sent before the commit is durable.'],
+    'Two subscribers watch the same query over the whole `leases` table. Runner shares the view between them. Once a commit is durable, both get the changed rows. Runner reruns the query only if the commit touched a key the query read.'],
   durable: ['Durable', 'The reply waits for the commit.',
     'When a transaction commits to a Store on disk, Runner holds the reply until that commit is durable. After a crash, the reopened Store has every commit whose reply was sent. It may also have a later commit that became durable before its reply left.'],
   packing: ['Packing', 'Several Places can share one process.',
     'One host process can run several Places, spread over helper units; a new Place goes to the helper with the most room. A pack host can also install compiled Hirsel code while it runs, and matching Places share one installed image. Each Place keeps its own bindings, limits and grants. Every Place in a pool must have the same owner. Different owners run in separate processes.'],
   fleet: ['Fleet', 'The route follows the holder.',
-    'Fleet is self-hosted. You choose which hosts run your Places. When you move a Place, the old host seals its state and the new host prepares to serve it. The controller records the handoff before the new host accepts requests. A stale route cannot give the old host permission to write.'],
+    'Fleet is self-hosted. You choose the hosts. To move a Place backed by a shared bucket, the controller records a permit. The destination claims the next epoch in the Store. That fences out the old writer, even if its host is silent. The new host finishes takeover before it serves requests.'],
   simulation: ['Simulation', 'Walk the same failure twice.',
-    'A test can run on virtual capabilities driven by one seed. The Store crash simulator kills the process or cuts power mid-run, reopens the Store, and checks what survived against a reference model written from the spec. A power cut keeps the synced bytes and a seed-chosen part of the rest. The Fleet simulator runs moves across three simulated hosts.'],
+    'A test can run on virtual capabilities driven by one seed. The Store crash simulator kills the process or cuts power mid-run, reopens the Store, and checks what survived against a reference model written from the spec. A power cut keeps the synced bytes and a seed-chosen part of the rest. By default, `hirsel fleet sim` runs with 50 simulated hosts.'],
   packages: ['Packages', 'Check the bytes before they travel.',
     'A published library is named by the SHA-256 root of its contents. Fetch checks the downloaded bytes against that root, and `hirsel.lock` records it. Each dependency row also sets a ceiling: the kinds of capability that package may reach. Leave the list out and the ceiling is empty. A library that reaches past its ceiling is refused, even when its bytes match.'],
   safe: ['Safe', 'Nothing is left lying on the hill.',
@@ -50,13 +50,13 @@ const COPY = {
   parallel: ['Parallel', 'Every task keeps to its own ground.',
     'Tasks share no mutable memory. A value reaches another task only by moving through a spawn, a channel, a connection or a join. The only shared memory is immutable: `Arc` within a unit, `Shared` between units. For a separate memory budget, `task.spawn_unit` runs the work in its own unit, and a `List` or `String` crosses as a copy.'],
   memory: ['Memory', 'The type decides who frees.',
-    'A value of an ordinary type has one owner and is freed when that owner leaves scope. Data that dies together goes in a `region` and is freed in one step. `Columns[T]`, `Inline[T, N]` and `Simd[T, N]` fix the layout exactly. Sharing is opt-in and reference-counted, and a move never copies the data.'],
+    'A value of an ordinary type has one owner and is freed when that owner leaves scope. Data that dies together goes in a `region` and is freed in one step. `Columns[T]`, `Inline[T, N]` and `Simd[T, N]` fix the layout exactly. A local move transfers ownership without copying the payload. Lists and strings cross unit boundaries by copying their contents.'],
   bounded: ['Bounded', 'A full budget refuses the next byte.',
-    'Every allocation is charged to the current byte limit, and `bound bytes n { … }` sets a smaller one. `bound steps n { … }` counts each call and loop iteration. Running out of bytes fails with `Capacity`, which `isolate` or the task’s joiner catches. Running out of steps returns `Error(OutOfTime)` from the scope itself. Neither ends the run.'],
+    'A `bound bytes` block reserves memory up front. If that fails, it returns `Error(Capacity)`. An allocation that exceeds the limit inside the block raises a failure. You can catch it with `isolate`. If it escapes `main`, the run ends. A `bound steps` block catches its own step exhaustion and returns `Error(OutOfTime)`.'],
   deterministic: ['Deterministic', 'One run, every time.',
-    ['Given the same outside inputs and limits, every run of one build behaves identically, down to the step count and the allocation that runs out of memory. Two kinds of run fall outside: one that calls native Foreign code, and one that a run stop ends (stack exhaustion, a deadlock, the host out of memory).',
+    ['Given the same outside inputs and limits, every run of one build behaves identically, down to the step count and the allocation that runs out of memory. Two kinds of run fall outside: one whose program reaches native Foreign code, and one that a run stop ends (stack exhaustion, a deadlock, the host out of memory).',
       ['replay', 'Record a run with `hirsel run --record`, then rerun it with `hirsel tape replay`. Replay takes no grants: every outside answer comes from the tape.'],
-      ['simulate', 'Give a test virtual capabilities from `std.sim` (clock, network, disk, S3), inject crashes and power cuts, and run it over many seeds with `hirsel test --sim --seeds N`.']]],
+      ['simulate', 'Give a test virtual capabilities from `std.sim` (clock, network, disk, S3), inject crashes and power cuts, and run it over many seeds with `hirsel test --all --sim --seeds 64` on main.']]],
   authority: ['Explicit authority', 'Only a sheep handed the key goes through the gate.',
     'Files, network, clocks, randomness, environment variables, tasks, secrets and native code are reached only through capability parameters, starting at `main`. On Linux a `Dir` cannot resolve a path outside itself (`openat2` with `RESOLVE_BENEATH`). `Net` connects and listens only where its grant allows. A `Secret` can be used, but no operation returns its bytes. A run missing a grant does not start: it exits 103 and names each missing parameter. A dependency stays inside the ceiling its row sets.'],
   local: ['Content-addressed code', 'A name can stay. The code can change.',
@@ -131,8 +131,13 @@ const CODE = {
     '    float.to_bits32(handle(2.0f32))',
     '}'] },
   fleet: { no: [], src: [
-    'pub type Tenure: codec + key + send = Vacant | Staging(Stage) | Holding(move_kernel.HeadPair)',
-    '    | Sealed(SealedPlace)'] },
+    'pub type ClaimClass: codec + key + send = Permit | Continue | Adopt',
+    '',
+    'pub type ClaimAuth: codec + key + send {',
+    '    expect: Option[HeadPair],',
+    '    attempt: Id16,',
+    '    class: ClaimClass',
+    '}'] },
   simulation: { no: [], src: [
     'fn sim_torn_write_keeps_none(tasks: Tasks) -> u64 waits {',
     '    let (c, _hand) = provide.clock(0, 0)',
@@ -242,6 +247,7 @@ const CODE = {
 };
 /* a line over a snippet where it needs one, and where each library excerpt lives in the public source */
 const CCAP = {
+  fleet: 'A move uses a Permit claim with the expected epoch and holder',
   packing: 'How the in-process host chooses a helper',
   packing_load: 'Packed code: Hirsel source inside a native loader test',
   safe_lean: 'The Hirsel function',
@@ -256,7 +262,7 @@ const SRC = {
   durable: [['Hirsel source', 'core/programs/store/store.hirsel#L891']],
   packing: [['Hirsel source', 'core/programs/platform/local-shards.hirsel#L148']],
   packing_load: [['Native test with Hirsel source', 'crates/hirsel-pack/tests/pack_export_abi/slot_laws.rs#L590']],
-  fleet: [['Hirsel source', 'core/programs/fleet/live_move.hirsel#L40']],
+  fleet: [['Hirsel source', 'https://github.com/hirsel-lang/hirsel/blob/a9fd57dc319fd78a72a9532b839b7e275a744d6b/core/programs/fleet_kernel/types.hirsel#L89-L100']],
   simulation: [['Hirsel source', 'core/std/tests/served_dir.hirsel#L360']],
   packages: [['Hirsel source', 'core/programs/registry/pending.hirsel#L105']],
   safe_lean: [['Hirsel source', 'core/std/omap.hirsel#L76'], ['Lean theorem', 'tools/lean/OMapProofs.lean#L22']],
@@ -335,8 +341,13 @@ const CODE_HL = {
     [[0,1,'o']],
   ],
   fleet: [
-    [[0,3,'k'],[4,4,'k'],[9,6,'d'],[15,1,'o'],[17,5,'t'],[23,1,'o'],[25,3,'t'],[29,1,'o'],[31,4,'t'],[36,1,'o'],[38,6,'t'],[45,1,'o'],[47,7,'t'],[54,1,'o'],[55,5,'t'],[60,1,'o'],[62,1,'o'],[64,7,'t'],[71,1,'o'],[72,11,'t'],[83,1,'o'],[84,8,'t'],[92,1,'o']],
-    [[4,1,'o'],[6,6,'t'],[12,1,'o'],[13,11,'t'],[24,1,'o']],
+    [[0,3,'k'],[4,4,'k'],[9,10,'d'],[19,1,'o'],[21,5,'t'],[27,1,'o'],[29,3,'t'],[33,1,'o'],[35,4,'t'],[40,1,'o'],[42,6,'t'],[49,1,'o'],[51,8,'t'],[60,1,'o'],[62,5,'t']],
+    [],
+    [[0,3,'k'],[4,4,'k'],[9,9,'d'],[18,1,'o'],[20,5,'t'],[26,1,'o'],[28,3,'t'],[32,1,'o'],[34,4,'t'],[39,1,'o']],
+    [[10,1,'o'],[12,6,'t'],[18,1,'o'],[19,8,'t'],[27,1,'o'],[28,1,'o']],
+    [[11,1,'o'],[13,4,'t'],[17,1,'o']],
+    [[9,1,'o'],[11,10,'t']],
+    [[0,1,'o']],
   ],
   simulation: [
     [[0,2,'k'],[3,25,'d'],[28,1,'o'],[34,1,'o'],[36,5,'t'],[41,1,'o'],[43,2,'o'],[46,3,'t'],[50,5,'k'],[56,1,'o']],
@@ -450,13 +461,13 @@ const CHECKS = {
   durable: {"id":"home:durable:78758a2e","c":1,"q":"Power fails after a commit is durable but before its reply leaves. After reopen, is the commit there?","o":[["No: a commit with no reply rolls back.","Durability decides survival, and the reply only reports it."],["Yes.","Every durable commit is in the recovered history, whether or not its reply was sent."],["Only if the client retries.","Recovery does not depend on the client."]]},
   packing: {"id":"home:packing:29a155f0","c":2,"q":"Two customers’ Places must run on one machine. What does the packing rule require?","o":[["One pool, with a byte limit for each.","Limits bound memory, and a pool still shares side channels."],["One pool, with code digests checked on each call.","A digest is identity, never authority."],["Separate OS processes.","A pack pool has one owner, and that is the supported security boundary."]]},
   fleet: {"id":"home:fleet:23be6f58","c":1,"q":"The Fleet control plane becomes unreachable. What do Places that are already placed do?","o":[["Stop until it returns.","Only new cross-host grants need the control plane."],["Keep serving under their durable tenure.","A holder serves from its own durable record of the head it holds."],["Elect a controller among themselves.","Fleet has no gossip mesh."]]},
-  simulation: {"id":"home:simulation:88956f48","c":0,"q":"A simulated test fails on seed 41. What does running seed 41 again give?","o":[["The same failure, step for step.","Virtual capabilities take every outside input from the seed, so one build repeats exactly."],["A different schedule each time.","The schedule is drawn from the seed and nothing else."],["Roughly the same failure, timing permitting.","Time is virtual too, so timing cannot differ."]]},
+  simulation: {"id":"home:simulation:a42cff72","c":0,"q":"A closed simulation fails on seed 41. What happens with the same build, settings and seed?","o":[["The same failure, step for step.","Virtual capabilities take every outside input from the seed, so one build repeats exactly."],["A different schedule each time.","The schedule is drawn from the seed and nothing else."],["Roughly the same failure, timing permitting.","Time is virtual too, so timing cannot differ."]]},
   packages: {"id":"home:packages:a2697070","c":2,"q":"A dependency’s bytes match the lock, but its code opens a socket and its row has `authority: []`. What happens?","o":[["It builds: matching bytes are enough.","The root proves which bytes they are, and the ceiling limits what they reach."],["It builds, and the connect fails at run time.","The reach is found when the workspace is checked."],["Checking refuses it.","An empty ceiling allows no capability kind, and `check` and `audit` both refuse."]]},
   safe: {"id":"home:safe:63a93679","c":0,"q":"In `keep`, why is the final `name` refused?","o":[["`name` was moved into `kept`.","After `let kept = name` the value has one owner, `kept`, and `name` is no longer available."],["A `take` parameter cannot be returned.","Returning `kept` would be accepted."],["`String` values cannot leave a function.","An owned `String` moves out freely."]]},
   parallel: {"id":"home:parallel:3f479dd6","c":2,"q":"`Job` is declared `send` and holds an `Rc[String]`. What does the checker do?","o":[["Accepts it and copies the string at spawn.","Nothing is copied implicitly to make a type sendable."],["Accepts it; a race would be caught at run time.","Data races are ruled out before the program runs."],["Refuses the type.","`Rc` is never `send`, so a `send` type cannot contain one."]]},
   memory: {"id":"home:memory:52729e7c","c":1,"q":"Suppose the `region` block returned `t` instead of `text.len(t)`. What happens?","o":[["`t` is copied out to the heap.","Nothing leaves a region by implicit copy."],["It is refused.","Region data cannot outlive its region, which is freed when the block ends."],["It works until the region’s memory is reused.","That would be use after free, which an accepted program cannot have."]]},
-  bounded: {"id":"home:bounded:a1a148d1","c":1,"q":"Inside `bound bytes 64`, code asks for a 100-byte list. What happens?","o":[["The scope evaluates to `Error(Capacity)`.","The scope returns `Error` only when its own 64 bytes cannot be reserved."],["A `Capacity` failure that `isolate` or the joiner catches.","The body ran out, and the scope does not catch that."],["The run stops with exit 102.","`Capacity` is a failure, and a run stop is a different thing."],["The list is capped at 64 bytes.","An allocation is admitted whole or refused."]]},
-  deterministic: {"id":"home:deterministic:19ee1a88","c":2,"q":"Which run falls outside the same-build determinism guarantee?","o":[["One that runs out of memory.","Where a run runs out of memory is part of what repeats."],["One that spawns tasks.","Task scheduling is inside the guarantee."],["One that calls native Foreign code.","Native code is trusted and unchecked, so the rule excludes it."]]},
+  bounded: {"id":"home:bounded:a1a148d1","c":1,"q":"Inside `bound bytes 64`, code asks for a 100-byte list. What happens?","o":[["The scope evaluates to `Error(Capacity)`.","The scope returns `Error` only when its own 64 bytes cannot be reserved."],["A `Capacity` failure that can be caught by `isolate`.","The allocation exceeded the bound inside the block. An uncaught failure ends the task."],["The run stops with exit 102.","`Capacity` is a failure, and a run stop is a different thing."],["The list is capped at 64 bytes.","An allocation is admitted whole or refused."]]},
+  deterministic: {"id":"home:deterministic:19ee1a88","c":2,"q":"Which run falls outside the same-build determinism guarantee?","o":[["One that exhausts its byte budget.","The same allocation exceeds the budget each time. Host memory exhaustion is a separate run stop."],["One that spawns tasks.","Task scheduling is inside the guarantee."],["One whose program reaches native Foreign code.","Native code is trusted and unchecked, so the rule excludes it."]]},
   authority: {"id":"home:authority:d2153c18","c":2,"q":"`main` takes a `Clock`, and the run is started without granting one. What happens?","o":[["It starts, and clock reads return zero.","There is no stand-in capability."],["It starts, and the first clock read fails.","The check happens before any program code runs."],["It does not start: exit 103, naming `Clock`.","A run prints one line per parameter not granted and exits."]]},
   local: {"id":"home:local:42ff772f","c":1,"q":"You edit only a comment inside a function. What happens to its revision?","o":[["It changes, and so do its callers’ revisions.","A revision names checked code, and comments are not in it."],["Nothing.","Comments, layout and local names leave the revision equal."],["It changes, but callers’ revisions stay.","Neither changes."]]},
   fast: {"id":"home:fast:9bc9b9fa","c":1,"q":"You change the body of `twice` but not its signature. Which bodies does `hirsel check` recheck?","o":[["`twice` and every function that calls it.","A caller’s check reads the signature of `twice`, which did not change."],["Only `twice`.","Checking a body reads that body and the signatures it names."],["Every body in the package.","Unchanged checks are reused."]]},
@@ -1683,6 +1694,7 @@ const ADDS = [[1, 1, 'D'], [0, 2, 'E'], [1, 2, 'F']];
 const HOST_W = [-1.3, -4.1, 11.5, 3.3], EAST = [11.5, -11.5], HOST_E = [10.3, -12.8, 15.8, -8.3];
 const CTRL = [3.2, -14.4, 5.8, -12.4];
 const FORK = SPATH(D_FORK), GATE_E = [1.5 + EAST[0], 2 + EAST[1]], BEND = [17.3, 10.7];
+const SUBSCRIBERS = [[4.25, .45], [4.45, 1.7]];
 const STOP_ACT = ['handler', 'places', 'store', 'reactive', 'durable', 'packing', 'fleet', 'simulation', 'packages'];
 /* a block on the ground: its top and its two near faces, flat, with a hairline round the top */
 function slab(K, U0, V0, U1, V1, h, a, top, side, line) {
@@ -1787,7 +1799,7 @@ function stackScene(S) {
     const slots = [];
     const home = S === 6 ? FORK : S >= 5 ? SPATH(D_FORK) : SPATH(D_START);
     { const p = K(home[0], home[1]); slots.push({ x: p[0], y: p[1], s: sz(cam), a: 1, rx: 0, ry: 0, slot: 'call' }); }
-    if (S === 3 || S === 4) [[4.25, .45], [4.45, 1.7]].forEach((w, k) => { const p = K(w[0], w[1]); slots.push({ x: p[0], y: p[1], s: sz(cam), a: 1, rx: ts * .03, ry: ts * .015, slot: 'sub' + k }); });
+    if (S === 3 || S === 4) SUBSCRIBERS.forEach((w, k) => { const p = K(w[0], w[1]); slots.push({ x: p[0], y: p[1], s: sz(cam), a: 1, rx: ts * .03, ry: ts * .015, slot: 'sub' + k }); });
     if (S >= 5) RESIDENT.concat(S === 5 ? ADDS : []).forEach(([h, k, nm]) => {
       const [U0, V0] = SLOTS[h][k], east = S >= 6 && nm === 'A' && fleetSide(stOf('fleet'), sT) === 1;
       const p = east ? K(U0 + EAST[0] + .9, V0 + EAST[1] + .9) : K(U0 + .9, V0 + .9);
@@ -1803,15 +1815,15 @@ function stackScene(S) {
         const c = camNow(), Kc = camK(c), sh = sz(c);
         if (l.slot === 'call') { const q = callerAt(S, st, t); const p = Kc(q.w[0], q.w[1]); return { x: p[0], y: p[1] - q.hop * sh * .16, face: q.face, s: sh, hd: 0 }; }
         if (l.slot.startsWith('sub')) {
-          const k = +l.slot[3], ch = reactAt(st, t), w = k ? [4.45, 1.7] : [4.25, .45], p = Kc(w[0], w[1]), g2 = graze(i * 7 + 3, gT);
-          const hop = ch.k === k ? Math.sin(cl01((ch.u - 112) / 22) * Math.PI) * sh * .22 : 0;
+          const k = +l.slot[3], ch = reactAt(st, t), w = SUBSCRIBERS[k], p = Kc(w[0], w[1]), g2 = graze(i * 7 + 3, gT);
+          const hop = Math.sin(cl01((ch.u - 110) / 22) * Math.PI) * sh * .22;
           return { x: p[0] + g2[0] * 2, y: p[1] - hop, face: -1, s: sh, hd: ch.u > 40 && ch.u < 140 ? 0 : g2[4] };
         }
         const nm = l.slot.slice(3), R = RESIDENT.concat(ADDS).find(r => r[2] === nm), [U0, V0] = SLOTS[R[0]][R[1]];
         const east = nm === 'A' && S >= 6 && fleetSide(stOf('fleet'), t) === 1, g2 = graze(i * 7 + 3, gT);
         const p = east ? Kc(U0 + EAST[0] + .9, V0 + EAST[1] + .9) : Kc(U0 + .9, V0 + .9);
         let al = 1; if (S === 5) { const j = ADDS.findIndex(r => r[2] === nm); if (j >= 0) al = addedAt(st, t, j); }
-        if (S >= 6 && nm === 'A') { const ph = fleetPhase(stOf('fleet'), t); if (ph.p > 0 && ph.p < 4) al = .35; }
+        if (S >= 6 && nm === 'A') { const ph = fleetPhase(stOf('fleet'), t); if (ph.p >= 2 && ph.p < 4) al = .35; }
         return { x: p[0] + g2[0] * 2, y: p[1] + g2[1] - g2[3], face: g2[2], s: sh * .8, a: al, hd: g2[4] };
       },
       ground(t, a) { if (isolate) return; SBOX = b; stackDraw(camNow(), sNow(), S, st, t, a, 'ground', packed); },
@@ -1853,8 +1865,6 @@ function addedAt(st, t, j) {
   const n = st.n || 0; if (j >= n) return 0;
   if (reduced || j < n - 1) return 1; return sm((t - st.add) / 40);
 }
-/* the move, as a phase 0..4: holding the source, sealed, staging the destination, head committed,
-   holding the destination. A press starts a move; pressed again once it has landed, it moves back. */
 const FLEET_T = [0, 80, 170, 250];
 function fleetPhase(fs, t) {
   if (reduced) { const k = fs.k || 0; return { p: k, from: fs.side0 || 0, u: 999 }; }
@@ -1862,10 +1872,10 @@ function fleetPhase(fs, t) {
   const u = t - fs.m; let p = 0; for (let j = 0; j < 4; j++) if (u >= FLEET_T[j]) p = j + 1;
   return { p, from: fs.side0 || 0, u };
 }
-function fleetSide(fs, t) { const ph = fleetPhase(fs, t); return ph.p >= 4 ? 1 - ph.from : ph.from; }
-/* the caller at the fork: off along the live route, or waiting while neither side serves */
+function fleetSide(fs, t) { const ph = fleetPhase(fs, t); return ph.p >= 2 ? 1 - ph.from : ph.from; }
+function servingHost(ph) { return ph.p < 2 ? ph.from : ph.p >= 4 ? 1 - ph.from : -1; }
 function fleetCaller(fs, t) {
-  const ph = fleetPhase(fs, t), live = ph.p === 0 ? ph.from : ph.p >= 4 ? 1 - ph.from : -1;
+  const ph = fleetPhase(fs, t), live = servingHost(ph);
   if (live < 0 || reduced) return { w: FORK, face: 1, hop: 0 };
   const u = (t + 400) % 360, east = live === 1;
   const go = f => east ? (f < .85 ? qpt(FORK, BEND, GATE_E, f / .85) : along(GATE_E, [GATE_E[0] + .5, GATE_E[1] - .5], (f - .85) / .15)) : SPATH(lerp(D_FORK, D_IN - .2, f));
@@ -1879,7 +1889,7 @@ function stackCap(S, st, t, packed) {
     case 0: return 'One call · compute takes x and returns Ok(x)';
     case 1: return 'Place A · one compute entry, bounded in bytes and steps';
     case 2: return st.tiered ? 'Tiered · sealed pages in packs, a bounded cache above' : 'Place A · the items table in its Store';
-    case 3: return reactAt(st, t).u > 60 ? 'One row changed · only its subscriber hears, after the durable mark' : 'Two subscribers · each follows its own rows';
+    case 3: return reactAt(st, t).u >= 110 ? 'One durable change · both subscribers get the row' : 'Two subscribers · one shared view of leases';
     case 4: {
       const cut = cutAt(st, t);
       if (!cut) return 'Reply sent after the commit is durable';
@@ -1889,7 +1899,13 @@ function stackCap(S, st, t, packed) {
     case 5: if (packed) return 'Packed code · one installed image, separate bindings for each Place';
       return (st.n || 0) >= 3 && (reduced || t - st.add > 20) ? 'Full · neither helper has room' : st.n ? 'Added to the helper with most room' : 'One process · three Places on two helper units';
     case 6: { const fs = stOf('fleet'), ph = fleetPhase(fs, t), side = ['west', 'east'], src = side[ph.from], dst = side[1 - ph.from];
-      return ['Two hosts · Place A serves on the ' + src + ' host', 'Sealed on the ' + src + ' host · neither side serves', 'Staging on the ' + dst + ' host · neither side serves', 'Controller commits the new head', 'Two hosts · Place A serves on the ' + dst + ' host'][ph.p]; }
+      return [
+        'Place A serves on the ' + src + ' host',
+        'The controller records a permit to move A ' + dst,
+        'The ' + dst + ' host claims the Store head · old writer fenced',
+        'The ' + dst + ' host prepares to serve Place A',
+        'Place A serves on the ' + dst + ' host',
+      ][ph.p]; }
     case 7:
       if (!st.runs) return 'Illustration · one seed keeps the same sectors on both runs';
       if (!reduced && t - st.replay < 265) return 'Replaying the cut with the same seed…';
@@ -1907,6 +1923,15 @@ function stackDraw(c, s, S, st, t, a, layer, packed, isolate) {
   const near = cl01((ts - 44) / 30);              /* the Place's inner detail reads only when it is drawn large */
   const side = s >= 5.5 ? fleetSide(fs, t) : 0, fph = s >= 5.5 ? fleetPhase(fs, t) : { p: 0, from: 0 };
   const A0 = side === 1 && S >= 6 ? EAST : [0, 0];
+  const subscriberPaths = () => {
+    const { k } = reactAt(stOf('reactive'), t);
+    const [x, y] = K(1.5, .95);
+    const origin = [x - 6, y + ts * .34 * ((k === 1 ? 3 : 1) + .7) / 4.4 + 2];
+    return SUBSCRIBERS.map(w => {
+      const [px, py] = K(...w);
+      return [origin, [px - 6, py - ts * .14]];
+    });
+  };
   if (layer === 'ground') {
     /* the hosts (Fleet) */
     const hv = lvis(s, 6) * a;
@@ -1932,7 +1957,7 @@ function stackDraw(c, s, S, st, t, a, layer, packed, isolate) {
     }
     /* Place A: on the west host until a move lands it on the east */
     const fv = lvis(s, 1) * a;
-    const moving = S >= 6 && fph.p > 0 && fph.p < 4;
+    const moving = S >= 6 && fph.p >= 2 && fph.p < 4;
     const drawA = (O, al, ghost) => {
       if (al <= .01) return;
       const U0 = O[0], V0 = O[1];
@@ -1942,8 +1967,8 @@ function stackDraw(c, s, S, st, t, a, layer, packed, isolate) {
     };
     if (S >= 6) {
       const west = [0, 0], east = EAST, src = fph.from ? east : west, dst = fph.from ? west : east;
-      if (fph.p === 0) drawA(src, fv, false);
-      else if (fph.p < 4) { drawA(src, fv * .4, false); drawA(dst, fv * (fph.p >= 2 ? .8 : 0), true); }
+      if (fph.p < 2) { drawA(src, fv, false); if (fph.p === 1) drawA(dst, fv * .8, true); }
+      else if (fph.p < 4) { drawA(src, fv * .5, true); drawA(dst, fv * .6, false); }
       else { drawA(dst, fv, false); drawA(src, fv * .5, true); }
     } else drawA([0, 0], fv, false);
     /* inside Place A: the handler, the Store's table, the commit row */
@@ -1989,14 +2014,10 @@ function stackDraw(c, s, S, st, t, a, layer, packed, isolate) {
     /* the road: the call's way in to Place A's gate */
     { const rv = a * lvis(s, 0) * (s > 5.5 ? 1 - cl01(s - 5.5) : 1);
       if (rv > .01) dashed([K(...SPATH(S >= 5 || s > 4.5 ? D_FORK : D_START - .2)), K(...SPATH(.1))], rv * .5); }
-    /* Reactive: each subscriber's line of sight to its own row */
-    { const rv = lown(s, 3) * a + (S === 4 ? .5 * lvis(s, 3) * a * (1 - cl01(s - 4)) : 0);
-      if (rv > .01 && near > .05) {
-        [[4.25, .45, 1], [4.45, 1.7, 3]].forEach(([U, V, r], k) => {
-          const A = inA(.35, .95), B = inA(1.5, .95), y0 = ts * .34 * (r + .7) / 4.4, R0 = [B[0] - 6, B[1] + y0 + 2], P = K(U, V);
-          dashed([[P[0] - 6, P[1] - ts * .14], R0], rv * .4);
-        });
-      } }
+    const rv = lown(s, 3) * a + (S === 4 ? .5 * lvis(s, 3) * a * (1 - cl01(s - 4)) : 0);
+    if (rv > .01 && near > .05) {
+      for (const points of subscriberPaths()) dashed(points, rv * .4);
+    }
     return;
   }
   /* ---------- over the flock: tokens, gauges, routes, words ---------- */
@@ -2038,15 +2059,23 @@ function stackDraw(c, s, S, st, t, a, layer, packed, isolate) {
       }
     }
   }
-  /* Reactive: a changed row, the durable mark, then word to the one subscriber */
   { const la = lab(3);
     if (la > .01) {
-      const ch = reactAt(st, t), k = ch.k, tag = inA(1.6, 1.05);
+      const ch = reactAt(st, t), tag = inA(1.6, 1.05);
       if (ch.u >= 30) { note('durable', tag[0] + ts * .35, tag[1] + ts * .1, la * sm((ch.u - 30) / 12) * (reduced ? 1 : 1 - sm((ch.u - 200) / 40)), { align: 'left' }); okMark(tag[0] + ts * .2, tag[1] + ts * .1, la * sm((ch.u - 30) / 12) * (reduced ? 1 : 1 - sm((ch.u - 200) / 40))); }
-      if (ch.u >= 60 && ch.u < 115 && !reduced) { const B = inA(1.5, .95), y0 = ts * .34 * ((k ? 3 : 1) + .7) / 4.4, P = K(...(k ? [4.45, 1.7] : [4.25, .45])), f = sm((ch.u - 60) / 50); const x = lerp(B[0] - 6, P[0] - 6, f), y = lerp(B[1] + y0, P[1] - ts * .14, f); ctx.save(); ctx.globalAlpha = la; ctx.fillStyle = RED; ctx.beginPath(); ctx.arc(x, y, 3.4, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
-      const P0 = K(4.25, .45), P1 = K(4.45, 1.7);
-      note('subscriber', P0[0] + ts * .26, P0[1] - ts * .14, la * .9, { align: 'left' });
-      note('subscriber', P1[0] + ts * .26, P1[1] - ts * .14, la * .9, { align: 'left' });
+      if (ch.u >= 60 && ch.u < 110 && !reduced) {
+        const f = sm((ch.u - 60) / 50);
+        ctx.save(); ctx.globalAlpha = la; ctx.fillStyle = RED;
+        for (const [start, end] of subscriberPaths()) {
+          const [x, y] = along(start, end, f);
+          ctx.beginPath(); ctx.arc(x, y, 3.4, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+      for (const w of SUBSCRIBERS) {
+        const [x, y] = K(...w);
+        note('subscriber', x + ts * .26, y - ts * .14, la * .9, { align: 'left' });
+      }
     }
   }
   /* Durable: the commit marks, a cut and the reopened Store */
@@ -2100,20 +2129,21 @@ function stackDraw(c, s, S, st, t, a, layer, packed, isolate) {
       note('west host', pW[0] - 8, pW[1] + ts * .1 - (MOB ? 11 : 0), fv * .9, { align: 'right' });
       if (MOB) { const eb = K(east[2], east[3]); note('east host', eb[0], eb[1] + 12, fv * .9); }
       else note('east host', pE[0] - 8, pE[1] + ts * .1, fv * .9, { align: 'right' });
-      const cp = K((CTRL[0] + CTRL[2]) / 2, CTRL[1]), headE = fph.p >= 3 ? 1 - fph.from : fph.from;
+      const cp = K((CTRL[0] + CTRL[2]) / 2, CTRL[1]);
       note('controller', cp[0], cp[1] - ts * .2 - 30, fv, { sub: 'fleet.places' });
-      note('A · head → ' + (headE ? 'east' : 'west'), cp[0], cp[1] - ts * .2 + 2, fv * (fph.p === 3 && !reduced ? .55 + .45 * Math.sin((t - fs.m) * .3) : 1), { size: MOB ? 10.5 : 11.5, col: INK });
+      note(fph.p === 1 ? 'Permit saved' : fph.p === 2 ? 'Checking head' : 'A · head → ' + (side ? 'east' : 'west'), cp[0], cp[1] - ts * .2 + 2, fv * (fph.p === 3 && !reduced ? .55 + .45 * Math.sin((t - fs.m) * .3) : 1), { size: MOB ? 10.5 : 11.5, col: INK });
       /* routes: from the fork to each host's gate for Place A */
       const F = K(...FORK), GW = K(1.5, 2), GE = K(...GATE_E), BZ = K(...BEND);
-      const live = fph.p === 0 ? fph.from : fph.p >= 4 ? 1 - fph.from : -1;
-      const kindOf = sd => live === sd ? 'live' : (fph.p >= 2 && fph.p < 4 && sd === 1 - fph.from) ? 'cand' : (fph.p >= 1 && fph.p < 4 && sd === fph.from) || (live >= 0) ? 'off' : 'off';
+      const live = servingHost(fph);
+      const kindOf = sd => live === sd ? 'live' : fph.p >= 1 && fph.p < 4 && sd !== fph.from ? 'cand' : 'off';
       const ra = fv * (S >= 7 ? .5 : 1);
       routeLine([F, GW], ra, kindOf(0)); routeLine([F, BZ, GE], ra, kindOf(1), true);
-      /* tenure: what each host says about Place A */
-      const ten = sd => { const src = fph.from === sd; if (fph.p === 0) return src ? 'Holding' : 'Vacant'; if (fph.p === 1) return src ? 'Sealed' : 'Vacant'; if (fph.p < 4) return src ? 'Sealed' : 'Staging'; return src ? 'Vacant' : 'Holding'; };
+      const ten = sd => sd === fph.from
+        ? (fph.p < 2 ? 'Serving' : 'Fenced')
+        : ['Vacant', 'Target', 'Claimed', 'Opening', 'Serving'][fph.p];
       const tW = K(3.1, -.2), tE = K(EAST[0] + 3.1, EAST[1] - .2);
-      note(ten(0), tW[0] + 6, tW[1] - 6, la, { align: 'left', size: MOB ? 10.5 : 11.5, sub: 'tenure' });
-      note(ten(1), Math.min(tE[0] + 6, W - 58), tE[1] - 6, la, { align: 'left', size: MOB ? 10.5 : 11.5, sub: 'tenure' });
+      note(ten(0), tW[0] + 6, tW[1] - 6, la, { align: 'left', size: MOB ? 10.5 : 11.5, sub: MOB ? '' : 'tenure' });
+      note(ten(1), Math.min(tE[0] + 6, W - 58), tE[1] - 6, la, { align: 'left', size: MOB ? 10.5 : 11.5, sub: MOB ? '' : 'tenure' });
       note('A', K(A0[0] + 1.5, A0[1] - .05)[0], K(A0[0] + 1.5, A0[1] - .05)[1] - ts * .1 - 9, fv * (S >= 6 ? 1 : 0));
       if (la > .01 && !MOB) {
         /* the legend: line and shape, so the routes read without colour (phone-wide the caption names the route) */
@@ -2933,7 +2963,7 @@ function fillPanel(root, v, measure) {
     if (CCAP[k]) { const p = document.createElement('p'); p.className = 'ccap'; p.textContent = CCAP[k]; d.append(p); }
     pre.replaceChildren(...c.src.map((l, j) => { const sp = document.createElement('span'), no = c.no.includes(j); sp.append(...codeLine(l, hl[j], no)); if (no) sp.className = 'no'; return sp; }));
     d.append(pre);
-    if (SRC[k]) { const p = document.createElement('p'); p.className = 'src'; p.append(...SRC[k].map(([lab, path]) => { const a = document.createElement('a'); a.href = SRC_AT + path; a.textContent = lab; a.rel = 'noopener'; return a; })); d.append(p); }
+    if (SRC[k]) { const p = document.createElement('p'); p.className = 'src'; p.append(...SRC[k].map(([lab, path]) => { const a = document.createElement('a'); a.href = new URL(path, SRC_AT).href; a.textContent = lab; a.rel = 'noopener'; return a; })); d.append(p); }
     d.className = 'cv'; return on(d, k);
   }));
   fillActs(root, v);
@@ -2978,7 +3008,13 @@ function paintMarks() {
   $('bNow').setAttribute('aria-label', COPY[view][0] + ', ' + (i + 1) + ' of ' + L.length + ' on the ' + TNAME[t] + ' trail' + (answered(view) ? ', answered' : '') + '. All stops');
 }
 /* the controls a scene answers to: native buttons; a switch shows whether it is on */
-const ACT_LABEL = { cut: k => stOf(k).runs ? 'Replay cut' : 'Cut power', add: k => (stOf(k).n || 0) >= 3 ? 'Start over' : 'Add a Place' };
+const ACT_LABEL = {
+  cut: k => stOf(k).runs ? 'Replay cut' : 'Cut power',
+  add: k => (stOf(k).n || 0) >= 3 ? 'Start over' : 'Add a Place',
+  move: k => reduced
+    ? ['Move Place A', 'Claim the Store head', 'Prepare to serve', 'Start serving', 'Move Place A'][stOf(k).k || 0]
+    : 'Move Place A',
+};
 function fillActs(root, v) {
   const k = vkey(v), A = ACTS[k] || [], box = root.querySelector('.acts');
   box.hidden = !A.length;

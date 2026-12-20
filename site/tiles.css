@@ -79,6 +79,9 @@
 
  #tiles button.play:active .art{transform:scale(.987)}
  #tiles .art{transition:transform .24s var(--ease)}
+ #tiles .retry-receipt{animation:tile-receipt .24s .36s both}
+ #tiles button.play .retry-receipt .path{animation-delay:.36s}
+ @keyframes tile-receipt{from{opacity:0;translate:0 6px}}
  @keyframes tile-mark{from{opacity:.5;translate:0 -4px}}
  @keyframes tile-trace{from{stroke-dashoffset:40}}
 }
@@ -208,5 +211,7 @@
 #tiles .code-copy,#tiles .copy-help button{min-height:44px;font:500 14px var(--sans);color:var(--pine)}
 #tiles .code-copy{min-width:66px}
 #tiles .code-bar{padding-block:0}
+#tiles .code-version{margin-right:auto;min-height:44px;background:transparent;color:var(--pine);font:500 13px var(--mono);cursor:pointer;border:none}
+#tiles .code-version option{color:var(--ink);background:var(--cream)}
 #tiles .copy-help button{text-decoration:underline}
 @media(max-width:720px){#tiles .tile-stage{margin-top:12px}}

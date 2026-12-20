@@ -4,7 +4,7 @@ group   = "live"
 order   = 16
 status  = "live"
 kicker  = "live · runs in your browser · hirsel-lang/systems"
-summary = "Crash the worker after the charge. Recover the receipt, then redrive one failed delivery. One Hirsel Place runs keyed durable steps with runner@1, a three-slot PSP quota with reservation@1, and fanout, a dead-letter queue and a versioned status outbox with coordination@1, so there is no workflow cluster, Redis queue or webhook sidecar. It runs in your tab as a {{wasm_bytes}}-byte Wasm module with no imports, and an independent audit checks every cut for duplicate effects, slot accounting, monotone partner versions and lost obligations."
+summary = "Crash the worker after a charge. Recover the receipt, then retry one failed delivery. The {{wasm_bytes}}-byte Wasm module runs the real order decisions and reservation@1 quota logic in your browser. It simulates the worker journal, message delivery and payment service. An independent audit checks for duplicate charges, incorrect slot counts and lost work after every interruption."
 
 [visual]
 kind    = "diagram"

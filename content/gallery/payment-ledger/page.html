@@ -203,7 +203,7 @@
             <div><dt>945</dt><dd>lines of Place code</dd></div>
             <div><dt>919</dt><dd>lines of core, shared by both builds</dd></div>
             <div><dt>0</dt><dd>Redis, Kafka, ZooKeeper or outbox workers</dd></div>
-            <div><dt>7</dt><dd>native processes settle a split: checkout and six merchants</dd></div>
+            <div><dt>7</dt><dd>native processes run checkout and six merchants</dd></div>
           </dl>
         </div>
         <div class="cmp-why" id="cmpWhy" aria-live="polite">
@@ -216,7 +216,7 @@
 
   <section class="bound" aria-labelledby="bound-title">
     <h2 id="bound-title" class="pl-h2">How Hirsel crosses Places</h2>
-    <p class="pl-lead">A Place gives you serializable transactions over one merchant's state. A single-merchant transfer stays inside one Place and one transaction. A marketplace split touches three Places, and there is no transaction across them. Hirsel does not pretend there is: the split moves money with explicit holds and counts the units in flight between merchants, with no global lock.</p>
+    <p class="pl-lead">A transfer within one merchant’s Place can commit in a single transaction. This split involves checkout and three merchant Places. Each commits locally. Checkout coordinates the holds and keeps track of money in flight between merchants.</p>
 
     <div class="flow">
       <div class="flow-col">
