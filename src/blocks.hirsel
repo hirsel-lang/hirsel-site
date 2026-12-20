@@ -258,7 +258,7 @@ fn render_heading_tag(
                     set_href_safe(mut a, frag)
                     html.aria(mut a, ARIA_LABEL, "Link to this section")
                 },
-                "#",
+                "",
             )
         }
     }
@@ -551,7 +551,9 @@ pub fn render_plate(mut h: html.Writer, pl: model.PlateData) {
             diagram_caption(mut c, pl.fallback)
         },
     )
-    if let Some(take u) = html.asset(bytebuf.freeze(std.http.copy_bytes(string.as_bytes(pl.script_href)))) {
+    if let Some(
+        take u,
+    ) = html.asset(bytebuf.freeze(std.http.copy_bytes(string.as_bytes(pl.script_href)))) {
         html.script_src(mut h, take u, Defer)
     }
 }

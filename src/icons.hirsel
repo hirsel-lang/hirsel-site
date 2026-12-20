@@ -15,133 +15,307 @@ const ICON_DL_CLS: String = "dl-ic"
 
 const ICON_TOPO_CLS: String = "topo"
 
+/// The saddle is a separate shape only on the leader. The flock's back is
+/// one continuous outline, even at the smallest sizes on the far ridge.
+fn saddle(mut p: html.svg.Path) {
+    html.svg.move_to(mut p, 284.0, 328.0)
+    html.svg.line_to(mut p, 412.0, 252.0)
+    html.svg.quad_to(mut p, 421.0, 247.0, 430.0, 252.0)
+    html.svg.line_to(mut p, 505.0, 297.0)
+    html.svg.line_to(mut p, 505.0, 306.0)
+    html.svg.line_to(mut p, 369.0, 386.0)
+    html.svg.close(mut p)
+}
+
+fn ram(mut p: html.svg.Path, leader: bool) {
+    html.svg.move_to(mut p, 121.0, 177.0)
+    html.svg.quad_to(mut p, 121.0, 165.0, 132.0, 159.0)
+    html.svg.line_to(mut p, 261.0, 84.0)
+    html.svg.quad_to(mut p, 272.0, 78.0, 282.0, 84.0)
+    html.svg.line_to(mut p, 366.0, 134.0)
+    html.svg.quad_to(mut p, 377.0, 140.0, 377.0, 152.0)
+    html.svg.line_to(mut p, 375.0, 228.0)
+    html.svg.quad_to(mut p, 375.0, 238.0, 366.0, 243.0)
+    html.svg.line_to(mut p, 302.0, 281.0)
+    html.svg.quad_to(mut p, 292.0, 287.0, 282.0, 281.0)
+    html.svg.line_to(mut p, 248.0, 261.0)
+    html.svg.quad_to(mut p, 242.0, 258.0, 242.0, 250.0)
+    html.svg.line_to(mut p, 242.0, 220.0)
+    html.svg.quad_to(mut p, 242.0, 211.0, 249.0, 207.0)
+    html.svg.line_to(mut p, 271.0, 195.0)
+    html.svg.quad_to(mut p, 281.0, 191.0, 281.0, 203.0)
+    html.svg.line_to(mut p, 281.0, 226.0)
+    html.svg.quad_to(mut p, 281.0, 236.0, 290.0, 231.0)
+    html.svg.line_to(mut p, 314.0, 217.0)
+    html.svg.quad_to(mut p, 320.0, 214.0, 320.0, 207.0)
+    html.svg.line_to(mut p, 320.0, 184.0)
+    html.svg.quad_to(mut p, 320.0, 177.0, 314.0, 174.0)
+    html.svg.line_to(mut p, 279.0, 154.0)
+    html.svg.quad_to(mut p, 272.0, 150.0, 265.0, 154.0)
+    html.svg.line_to(mut p, 206.0, 189.0)
+    html.svg.quad_to(mut p, 199.0, 193.0, 199.0, 201.0)
+    html.svg.line_to(mut p, 199.0, 267.0)
+    html.svg.quad_to(mut p, 199.0, 275.0, 206.0, 279.0)
+    if leader {
+        html.svg.line_to(mut p, 361.0, 370.0)
+        html.svg.quad_to(mut p, 370.0, 375.0, 379.0, 370.0)
+        html.svg.line_to(mut p, 501.0, 298.0)
+        html.svg.quad_to(mut p, 507.0, 295.0, 507.0, 304.0)
+    } else {
+        html.svg.line_to(mut p, 280.0, 322.0)
+        html.svg.quad_to(mut p, 286.0, 326.0, 293.0, 322.0)
+        html.svg.line_to(mut p, 412.0, 252.0)
+        html.svg.quad_to(mut p, 421.0, 247.0, 430.0, 252.0)
+        html.svg.line_to(mut p, 500.0, 294.0)
+        html.svg.quad_to(mut p, 507.0, 298.0, 507.0, 305.0)
+    }
+    html.svg.line_to(mut p, 507.0, 455.0)
+    html.svg.quad_to(mut p, 507.0, 468.0, 498.0, 473.0)
+    html.svg.line_to(mut p, 471.0, 489.0)
+    html.svg.quad_to(mut p, 449.0, 497.0, 449.0, 475.0)
+    html.svg.line_to(mut p, 449.0, 423.0)
+    html.svg.quad_to(mut p, 449.0, 410.0, 439.0, 416.0)
+    html.svg.line_to(mut p, 372.0, 456.0)
+    html.svg.quad_to(mut p, 366.0, 459.0, 366.0, 466.0)
+    html.svg.line_to(mut p, 366.0, 529.0)
+    html.svg.quad_to(mut p, 366.0, 537.0, 359.0, 541.0)
+    html.svg.line_to(mut p, 340.0, 553.0)
+    html.svg.quad_to(mut p, 334.0, 557.0, 328.0, 553.0)
+    html.svg.line_to(mut p, 308.0, 541.0)
+    html.svg.quad_to(mut p, 302.0, 537.0, 302.0, 530.0)
+    html.svg.line_to(mut p, 302.0, 453.0)
+    html.svg.quad_to(mut p, 302.0, 446.0, 296.0, 443.0)
+    html.svg.line_to(mut p, 265.0, 426.0)
+    html.svg.quad_to(mut p, 254.0, 422.0, 254.0, 433.0)
+    html.svg.line_to(mut p, 254.0, 486.0)
+    html.svg.curve_to(mut p, 254.0, 499.0, 240.0, 508.0, 228.0, 501.0)
+    html.svg.line_to(mut p, 202.0, 486.0)
+    html.svg.quad_to(mut p, 193.0, 481.0, 193.0, 469.0)
+    html.svg.line_to(mut p, 193.0, 366.0)
+    html.svg.quad_to(mut p, 193.0, 359.0, 187.0, 356.0)
+    html.svg.line_to(mut p, 131.0, 321.0)
+    html.svg.quad_to(mut p, 121.0, 316.0, 121.0, 304.0)
+    html.svg.close(mut p)
+}
+
+fn leader_body(mut p: html.svg.Path) {
+    ram(mut p, true)
+}
+
+fn silhouette(mut p: html.svg.Path) {
+    ram(mut p, false)
+}
+
+fn saddled(mut h: html.Writer, mark: bool) {
+    html.svg.path(
+        mut h,
+        fn(mut a) {
+            html.svg.d(mut a, saddle)
+            if mark {
+                html.svg.paint(mut a, Fill, Rgb(237, 64, 39))
+            }
+        },
+        html.empty,
+    )
+    html.svg.path(
+        mut h,
+        fn(mut a) {
+            html.svg.d(mut a, leader_body)
+            html.svg.paint(
+                mut a,
+                Fill,
+                if mark {
+                    Rgb(248, 246, 239)
+                } else {
+                    CurrentColor
+                },
+            )
+        },
+        html.empty,
+    )
+}
+
 pub fn ram_mark(mut h: html.Writer) {
     html.svg.svg(
         mut h,
         fn(mut a) {
             html.class(mut a, MARK_CLS)
-            html.svg.view_box(mut a, 0.0, 0.0, 512.0, 512.0)
-            html.svg.num(mut a, Width, 24.0)
-            html.svg.num(mut a, Height, 24.0)
+            html.svg.view_box(mut a, 0.0, 0.0, 627.0, 627.0)
+            html.svg.num(mut a, Width, 36.0)
+            html.svg.num(mut a, Height, 36.0)
             html.toggle(mut a, AriaHidden, true)
         },
         fn(mut c) {
             html.svg.rect(
                 mut c,
                 fn(mut a) {
-                    html.svg.num(mut a, Width, 512.0)
-                    html.svg.num(mut a, Height, 512.0)
-                    html.svg.num(mut a, Rx, 96.0)
-                    html.svg.paint(mut a, Fill, Rgb(203, 39, 31))
+                    html.svg.num(mut a, Width, 627.0)
+                    html.svg.num(mut a, Height, 627.0)
+                    html.svg.num(mut a, Rx, 112.0)
+                    html.svg.paint(mut a, Fill, Rgb(27, 28, 25))
                 },
                 html.empty,
+            )
+            saddled(mut c, true)
+        },
+    )
+}
+
+pub fn standing_ram(mut h: html.Writer) {
+    html.svg.g(
+        mut h,
+        fn(mut a) {
+            html.svg.transform(
+                mut a,
+                fn(mut t) {
+                    html.svg.translate(mut t, 128.0, 241.0)
+                    html.svg.scale(mut t, 0.475, 0.475)
+                    html.svg.translate(mut t, -314.0, -555.0)
+                },
+            )
+        },
+        fn(mut c) {
+            saddled(mut c, false)
+        },
+    )
+}
+
+pub fn crossing(mut h: html.Writer) {
+    html.svg.svg(
+        mut h,
+        fn(mut a) {
+            html.set_id(mut a, option.unwrap(html.id(string.from("range"))))
+            html.svg.view_box(mut a, 0.0, 0.0, 1600.0, 800.0)
+            html.svg.preserve_aspect_ratio(mut a, NoAlign, Meet)
+            html.toggle(mut a, AriaHidden, true)
+        },
+        fn(mut c) {
+            html.svg.defs(
+                mut c,
+                html.plain,
+                fn(mut d) {
+                    html.svg.path(
+                        mut d,
+                        fn(mut a) {
+                            html.set_id(mut a, option.unwrap(html.id(string.from("animal"))))
+                            html.svg.d(mut a, silhouette)
+                        },
+                        html.empty,
+                    )
+                },
             )
             html.svg.path(
                 mut c,
                 fn(mut a) {
-                    html.svg.d(mut a, ram_outline)
+                    html.set_id(mut a, option.unwrap(html.id(string.from("track"))))
+                    html.svg.d(
+                        mut a,
+                        fn(mut p) {
+                            html.svg.move_to(mut p, 1111.0, 535.0)
+                            html.svg.curve_to(mut p, 1082.0, 540.0, 1050.0, 544.0, 1041.0, 578.0)
+                            html.svg.curve_to(mut p, 1032.0, 612.0, 1005.0, 599.0, 975.0, 623.0)
+                            html.svg.curve_to(mut p, 945.0, 647.0, 1002.0, 676.0, 930.0, 693.0)
+                        },
+                    )
+                },
+                html.empty,
+            )
+            html.svg.circle(
+                mut c,
+                fn(mut a) {
+                    html.svg.num(mut a, Cx, 1111.0)
+                    html.svg.num(mut a, Cy, 535.0)
+                    html.svg.num(mut a, R, 4.0)
+                },
+                html.empty,
+            )
+            html.svg.g(
+                mut c,
+                fn(mut a) {
+                    html.set_id(mut a, option.unwrap(html.id(string.from("flock"))))
+                },
+                html.empty,
+            )
+            html.svg.g(
+                mut c,
+                fn(mut a) {
+                    html.set_id(mut a, option.unwrap(html.id(string.from("leader"))))
                     html.svg.transform(
                         mut a,
                         fn(mut t) {
-                            html.svg.translate(mut t, 50.0, 44.0)
-                            html.svg.scale(mut t, 1.609375, 1.609375)
+                            html.svg.translate(mut t, 930.0, 693.0)
                         },
                     )
-                    html.svg.paint(mut a, Fill, Rgb(251, 246, 236))
                 },
-                html.empty,
+                fn(mut lead) {
+                    html.svg.ellipse(
+                        mut lead,
+                        fn(mut a) {
+                            html.svg.num(mut a, Cx, 9.0)
+                            html.svg.num(mut a, Rx, 19.0)
+                            html.svg.num(mut a, Ry, 3.0)
+                            html.svg.num(mut a, Opacity, 0.23)
+                        },
+                        html.empty,
+                    )
+                    html.svg.g(
+                        mut lead,
+                        fn(mut a) {
+                            html.set_id(mut a, option.unwrap(html.id(string.from("stride"))))
+                        },
+                        fn(mut stride) {
+                            html.svg.g(
+                                mut stride,
+                                fn(mut a) {
+                                    html.svg.transform(
+                                        mut a,
+                                        fn(mut t) {
+                                            html.svg.scale(mut t, 0.102, 0.102)
+                                            html.svg.translate(mut t, -314.0, -555.0)
+                                        },
+                                    )
+                                },
+                                fn(mut b) {
+                                    saddled(mut b, false)
+                                },
+                            )
+                        },
+                    )
+                },
             )
         },
     )
 }
 
-/// The ram from the brand mark, in the mark's own path units (about 27..230 by 15..241), facing
-/// left, the middle legs on the ground line at y 240.56.
-pub fn ram_outline(mut p: html.svg.Path) {
-    html.svg.move_to(mut p, 96.91, 16.08)
-    html.svg.quad_to(mut p, 95.84, 15.44, 94.76, 16.07)
-    html.svg.line_to(mut p, 27.58, 55.01)
-    html.svg.quad_to(mut p, 26.5, 55.64, 26.5, 56.89)
-    html.svg.line_to(mut p, 26.5, 122.73)
-    html.svg.quad_to(mut p, 26.5, 123.98, 27.54, 124.67)
-    html.svg.line_to(mut p, 63.64, 148.42)
-    html.svg.quad_to(mut p, 64.69, 149.11, 64.69, 150.36)
-    html.svg.line_to(mut p, 64.69, 204.13)
-    html.svg.quad_to(mut p, 64.69, 205.38, 65.76, 206.02)
-    html.svg.line_to(mut p, 80.69, 214.8)
-    html.svg.quad_to(mut p, 81.77, 215.44, 83.0, 215.23)
-    html.svg.line_to(mut p, 86.57, 214.64)
-    html.svg.quad_to(mut p, 87.8, 214.43, 87.84, 213.18)
-    html.svg.line_to(mut p, 88.77, 183.52)
-    html.svg.quad_to(mut p, 88.81, 182.27, 90.04, 182.45)
-    html.svg.line_to(mut p, 94.6, 183.1)
-    html.svg.quad_to(mut p, 95.84, 183.27, 96.88, 183.97)
-    html.svg.line_to(mut p, 112.89, 194.64)
-    html.svg.quad_to(mut p, 113.93, 195.33, 113.93, 196.58)
-    html.svg.line_to(mut p, 113.93, 231.27)
-    html.svg.quad_to(mut p, 113.93, 232.52, 114.97, 233.21)
-    html.svg.line_to(mut p, 125.03, 239.92)
-    html.svg.quad_to(mut p, 125.99, 240.56, 127.15, 240.56)
-    html.svg.line_to(mut p, 129.86, 240.56)
-    html.svg.quad_to(mut p, 131.01, 240.56, 131.96, 239.9)
-    html.svg.line_to(mut p, 140.04, 234.24)
-    html.svg.quad_to(mut p, 141.06, 233.52, 141.06, 232.27)
-    html.svg.line_to(mut p, 141.06, 200.61)
-    html.svg.quad_to(mut p, 141.06, 199.36, 142.15, 198.74)
-    html.svg.line_to(mut p, 200.64, 165.6)
-    html.svg.quad_to(mut p, 201.36, 165.19, 202.06, 165.65)
-    html.svg.line_to(mut p, 203.69, 166.73)
-    html.svg.quad_to(mut p, 204.38, 167.19, 204.38, 168.03)
-    html.svg.line_to(mut p, 204.38, 202.13)
-    html.svg.quad_to(mut p, 204.38, 203.38, 205.54, 203.84)
-    html.svg.line_to(mut p, 208.25, 204.92)
-    html.svg.quad_to(mut p, 209.4, 205.38, 210.51, 204.81)
-    html.svg.line_to(mut p, 227.39, 195.92)
-    html.svg.quad_to(mut p, 228.5, 195.33, 228.52, 194.09)
-    html.svg.line_to(mut p, 229.48, 135.28)
-    html.svg.quad_to(mut p, 229.5, 134.03, 228.44, 133.38)
-    html.svg.line_to(mut p, 186.27, 107.5)
-    html.svg.quad_to(mut p, 185.28, 106.89, 184.13, 106.89)
-    html.svg.line_to(mut p, 181.42, 106.89)
-    html.svg.quad_to(mut p, 180.26, 106.89, 179.26, 107.47)
-    html.svg.line_to(mut p, 116.02, 143.46)
-    html.svg.quad_to(mut p, 114.94, 144.08, 113.88, 143.41)
-    html.svg.line_to(mut p, 63.38, 111.36)
-    html.svg.quad_to(mut p, 62.67, 110.92, 62.21, 110.22)
-    html.svg.line_to(mut p, 61.13, 108.59)
-    html.svg.quad_to(mut p, 60.66, 107.9, 60.69, 107.07)
-    html.svg.line_to(mut p, 61.64, 71.96)
-    html.svg.quad_to(mut p, 61.67, 70.72, 62.73, 70.06)
-    html.svg.line_to(mut p, 94.78, 50.27)
-    html.svg.quad_to(mut p, 95.84, 49.61, 96.93, 50.22)
-    html.svg.line_to(mut p, 119.87, 63.07)
-    html.svg.quad_to(mut p, 120.96, 63.68, 120.96, 64.93)
-    html.svg.line_to(mut p, 120.96, 80.52)
-    html.svg.quad_to(mut p, 120.96, 81.77, 119.92, 82.46)
-    html.svg.line_to(mut p, 106.71, 91.28)
-    html.svg.quad_to(mut p, 105.89, 91.82, 105.2, 91.13)
-    html.svg.line_to(mut p, 103.57, 89.5)
-    html.svg.quad_to(mut p, 102.88, 88.81, 102.88, 87.82)
-    html.svg.line_to(mut p, 102.88, 76.9)
-    html.svg.quad_to(mut p, 102.88, 75.74, 101.95, 75.05)
-    html.svg.line_to(mut p, 99.78, 73.42)
-    html.svg.quad_to(mut p, 98.85, 72.73, 97.72, 72.95)
-    html.svg.line_to(mut p, 94.99, 73.5)
-    html.svg.quad_to(mut p, 93.83, 73.73, 92.84, 74.36)
-    html.svg.line_to(mut p, 83.83, 80.09)
-    html.svg.quad_to(mut p, 82.78, 80.77, 82.83, 82.01)
-    html.svg.line_to(mut p, 83.72, 101.63)
-    html.svg.quad_to(mut p, 83.78, 102.88, 84.84, 103.54)
-    html.svg.line_to(mut p, 101.9, 114.32)
-    html.svg.quad_to(mut p, 102.88, 114.94, 104.03, 114.94)
-    html.svg.line_to(mut p, 106.74, 114.94)
-    html.svg.quad_to(mut p, 107.9, 114.94, 108.89, 114.34)
-    html.svg.line_to(mut p, 145.02, 92.47)
-    html.svg.quad_to(mut p, 146.09, 91.82, 146.09, 90.57)
-    html.svg.line_to(mut p, 146.09, 46.84)
-    html.svg.quad_to(mut p, 146.09, 45.59, 145.02, 44.95)
-    html.svg.line_to(mut p, 96.91, 16.08)
-    html.svg.close(mut p)
+pub fn power(mut h: html.Writer) {
+    html.svg.svg(
+        mut h,
+        fn(mut a) {
+            html.svg.view_box(mut a, 0.0, 0.0, 24.0, 24.0)
+            html.toggle(mut a, AriaHidden, true)
+            html.svg.paint(mut a, Fill, NoPaint)
+            html.svg.paint(mut a, Stroke, CurrentColor)
+            html.svg.num(mut a, StrokeWidth, 1.9)
+            html.svg.linecap(mut a, Round)
+        },
+        fn(mut c) {
+            html.svg.path(
+                mut c,
+                fn(mut a) {
+                    html.svg.d(
+                        mut a,
+                        fn(mut p) {
+                            html.svg.move_to(mut p, 12.0, 2.0)
+                            html.svg.line_to(mut p, 12.0, 11.0)
+                            html.svg.move_to(mut p, 6.5, 5.4)
+                            html.svg.arc_to(mut p, 9.0, 9.0, 0.0, true, false, 17.5, 5.4)
+                        },
+                    )
+                },
+                html.empty,
+            )
+        },
+    )
 }
 
 pub fn sun(mut h: html.Writer) {
@@ -506,14 +680,13 @@ pub fn chevron_up(mut h: html.Writer) {
     )
 }
 
-// The call-to-action glyphs, drawn on one 16-unit grid at one stroke so they sit together:
-// an arrow onward (the red action), a run prompt (start in a terminal), a small chevron (read on)
-// and a downward chevron (scroll on).
 pub fn arrow_right(mut h: html.Writer) {
     html.svg.svg(
         mut h,
         fn(mut a) {
             html.class(mut a, "ar")
+            html.svg.num(mut a, Width, 16.0)
+            html.svg.num(mut a, Height, 16.0)
             html.svg.view_box(mut a, 0.0, 0.0, 16.0, 16.0)
             html.toggle(mut a, AriaHidden, true)
             html.svg.paint(mut a, Fill, NoPaint)
@@ -534,72 +707,6 @@ pub fn arrow_right(mut h: html.Writer) {
                             html.svg.move_to(mut p, 8.5, 4.0)
                             html.svg.line_to(mut p, 12.5, 8.0)
                             html.svg.line_to(mut p, 8.5, 12.0)
-                        },
-                    )
-                },
-                html.empty,
-            )
-        },
-    )
-}
-
-pub fn run_prompt(mut h: html.Writer) {
-    html.svg.svg(
-        mut h,
-        fn(mut a) {
-            html.class(mut a, "pr")
-            html.svg.view_box(mut a, 0.0, 0.0, 16.0, 16.0)
-            html.toggle(mut a, AriaHidden, true)
-            html.svg.paint(mut a, Fill, NoPaint)
-            html.svg.paint(mut a, Stroke, CurrentColor)
-            html.svg.num(mut a, StrokeWidth, 1.75)
-            html.svg.linecap(mut a, Round)
-            html.svg.linejoin(mut a, Round)
-        },
-        fn(mut c) {
-            html.svg.path(
-                mut c,
-                fn(mut a) {
-                    html.svg.d(
-                        mut a,
-                        fn(mut p) {
-                            html.svg.move_to(mut p, 3.0, 4.5)
-                            html.svg.line_to(mut p, 6.5, 8.0)
-                            html.svg.line_to(mut p, 3.0, 11.5)
-                            html.svg.move_to(mut p, 8.5, 11.5)
-                            html.svg.line_to(mut p, 13.0, 11.5)
-                        },
-                    )
-                },
-                html.empty,
-            )
-        },
-    )
-}
-
-pub fn chevron_on(mut h: html.Writer) {
-    html.svg.svg(
-        mut h,
-        fn(mut a) {
-            html.class(mut a, "co")
-            html.svg.view_box(mut a, 0.0, 0.0, 16.0, 16.0)
-            html.toggle(mut a, AriaHidden, true)
-            html.svg.paint(mut a, Fill, NoPaint)
-            html.svg.paint(mut a, Stroke, CurrentColor)
-            html.svg.num(mut a, StrokeWidth, 1.75)
-            html.svg.linecap(mut a, Round)
-            html.svg.linejoin(mut a, Round)
-        },
-        fn(mut c) {
-            html.svg.path(
-                mut c,
-                fn(mut a) {
-                    html.svg.d(
-                        mut a,
-                        fn(mut p) {
-                            html.svg.move_to(mut p, 6.0, 3.5)
-                            html.svg.line_to(mut p, 10.5, 8.0)
-                            html.svg.line_to(mut p, 6.0, 12.5)
                         },
                     )
                 },
@@ -711,48 +818,6 @@ pub fn download(mut h: html.Writer) {
                             html.svg.line_to(mut p, 11.5, 7.0)
                             html.svg.move_to(mut p, 3.0, 13.5)
                             html.svg.line_to(mut p, 13.0, 13.5)
-                        },
-                    )
-                },
-                html.empty,
-            )
-        },
-    )
-}
-
-pub fn x_logo(mut h: html.Writer) {
-    html.svg.svg(
-        mut h,
-        fn(mut a) {
-            html.svg.view_box(mut a, 0.0, 0.0, 24.0, 24.0)
-            html.toggle(mut a, AriaHidden, true)
-            html.svg.paint(mut a, Fill, CurrentColor)
-        },
-        fn(mut c) {
-            html.svg.path(
-                mut c,
-                fn(mut a) {
-                    html.svg.d(
-                        mut a,
-                        fn(mut p) {
-                            html.svg.move_to(mut p, 18.244, 2.25)
-                            html.svg.line_to(mut p, 21.552, 2.25)
-                            html.svg.line_to(mut p, 14.325, 10.51)
-                            html.svg.line_to(mut p, 22.827, 21.75)
-                            html.svg.line_to(mut p, 16.17, 21.75)
-                            html.svg.line_to(mut p, 10.956, 14.933)
-                            html.svg.line_to(mut p, 4.99, 21.75)
-                            html.svg.line_to(mut p, 1.68, 21.75)
-                            html.svg.line_to(mut p, 9.41, 12.915)
-                            html.svg.line_to(mut p, 1.254, 2.25)
-                            html.svg.line_to(mut p, 8.08, 2.25)
-                            html.svg.line_to(mut p, 12.793, 8.481)
-                            html.svg.close(mut p)
-                            html.svg.move_to(mut p, 17.083, 19.77)
-                            html.svg.line_to(mut p, 18.916, 19.77)
-                            html.svg.line_to(mut p, 7.084, 4.126)
-                            html.svg.line_to(mut p, 5.117, 4.126)
-                            html.svg.close(mut p)
                         },
                     )
                 },

@@ -4,9 +4,9 @@
    Replay links are `/?replay=<seed>` (plus `&naive=0` for Hirsel alone) and re-run the cut. */
 (() => {
   const stage = document.getElementById('stage');
-  if (!stage || !window.Worker) return;
+  if (!stage) return;
   const $ = id => document.getElementById(id);
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const seedIn = $('stageSeed'), compare = $('stageCompare');
   const cutBtn = $('stageCut'), replayBtn = $('stageReplay'), loopBtn = $('fenceLoop'), netBtn = $('fenceNet');
   const cutOut = $('cutOut'), fenceOut = $('fenceOut'), stackOut = $('stackOut'), netOut = $('fenceNetOut');
@@ -16,6 +16,39 @@
   let ready = false, busy = false, seq = 0, pending = null;
   const waiting = new Map();
 
+  const trial = $('trialText'), cut = $('interrupt'), panel = $('workbench'), summary = $('ledger');
+  const offline = 'The live demo is unavailable. Open the ledger for the recorded run.';
+  function reveal() {
+    if (['#stage', '#atkCut', '#stageSrc'].includes(location.hash)) panel.open = true;
+  }
+  reveal();
+  if (new URLSearchParams(location.search).has('replay')) panel.open = true;
+  addEventListener('hashchange', reveal);
+  summary.addEventListener('click', () => {
+    if (!panel.open) requestAnimationFrame(() => {
+      if (panel.open) summary.scrollIntoView({block: 'start', behavior: motion.matches ? 'instant' : 'smooth'});
+    });
+  });
+  function buttons() {
+    for (const b of [cut, cutBtn, replayBtn, loopBtn]) b.disabled = busy || !ready;
+  }
+  function balances(row) {
+    const held = row && row.invariant_held && row.posting_count === 1 && row.retry.ordinal === row.original.ordinal;
+    $('balances').dataset.result = row ? (held ? 'held' : 'failed') : 'pending';
+    text($('fromAfter'), row ? fmt(row.from_balance) : '—');
+    text($('toAfter'), row ? fmt(row.to_balance) : '—');
+    if (!row) return;
+    text(trial, held ? 'Hirsel posted the transfer once. The retry returned the same receipt.' :
+      'After retry, the ledger shows ' + row.posting_count + ' postings. Check the ledger for details.');
+    text(cut.querySelector('span'), 'Replay cut');
+    if (!motion.matches) {
+      for (const td of $('balances').querySelectorAll('td:last-child')) {
+        td.animate([{backgroundColor: 'var(--ground)'}, {backgroundColor: 'transparent'}], {duration: 400});
+      }
+    }
+  }
+  cut.addEventListener('click', () => runCut(42, true));
+  text(trial, 'Loading the payment ledger…');
   for (const el of stage.querySelectorAll('.stage-live')) el.hidden = false;
   netOut.hidden = true;
 
@@ -30,9 +63,13 @@
   });
   function unavailable(why) {
     ready = false;
-    text($('rcSize'), 'n/a'); text($('rcSha'), 'n/a');
+    clearTimeout(startup);
+    worker?.terminate();
+    for (const pending of waiting.values()) pending.reject(new Error(why));
+    waiting.clear();
+    text(trial, offline);
     text($('rcLive'), ' · live: n/a');
-    for (const b of [cutBtn, replayBtn, loopBtn]) b.disabled = true;
+    buttons();
     text(cutOut, 'The live stage could not start here (' + why + '). The table shows the cut the build recorded for seed 42.');
   }
   const startup = setTimeout(() => { if (!ready) unavailable('timed out'); }, 30000);
@@ -48,7 +85,8 @@
         text($('rcSize'), fmt(data.bytes) + ' B');
         text($('rcSha'), data.sha256.slice(0, 12));
         text($('rcLive'), ' · verified in this tab');
-        for (const b of [cutBtn, replayBtn, loopBtn]) b.disabled = false;
+        text(trial, 'Cut power during a transfer of 250. Does the retry move the money twice?');
+        buttons();
         if (pending) { const p = pending; pending = null; runCut(p.seed, p.compare); }
         return;
       }
@@ -84,15 +122,20 @@
     cell(tr, 'td', v, 'verdict');
     return tr;
   }
+  let lastSeed = 42;
   function seedOf() {
-    const n = Number(seedIn.value);
+    const n = seedIn.valueAsNumber;
     return Number.isInteger(n) && n >= 0 && n <= 0xffffffff ? n : null;
   }
   async function runCut(seed, both) {
     if (busy) return;
     busy = true;
-    cutBtn.disabled = replayBtn.disabled = loopBtn.disabled = true;
+    buttons();
+    balances();
+    text(trial, 'Power cut. Retrying the transfer…');
+    lastSeed = seed;
     seedIn.value = seed; compare.checked = both;
+    syncReset();
     text(cutOut, 'Cutting power at seed ' + seed + '...');
     try {
       const out = [];
@@ -101,28 +144,41 @@
       tbody.replaceChildren(...out.map(row));
       text($('cutCap'), 'Seed ' + seed + ', live in this tab');
       const h = out[out.length - 1], n = out.length > 1 ? out[0] : null;
+      balances(h);
       text(cutOut, (n ? 'Naive posted the 250 transfer ' + n.posting_count + ' times (balances ' +
           fmt(n.from_balance) + ' / ' + fmt(n.to_balance) + '); ' : '') +
         'Hirsel posted it ' + (h.posting_count === 1 ? 'once' : h.posting_count + ' times') +
         ' (balances ' + fmt(h.from_balance) + ' / ' + fmt(h.to_balance) + ') and recovered in ' +
         fmt(h.step_count) + ' Wasm steps' + (n ? ' (naive ' + fmt(n.step_count) + ').' : '.'));
     } catch (e) {
+      if (ready) text(trial, 'The run failed. Open the ledger for details or try again.');
       text(cutOut, 'The cut failed: ' + e.message);
     } finally {
       busy = false;
-      if (ready) cutBtn.disabled = replayBtn.disabled = loopBtn.disabled = false;
+      buttons();
     }
   }
   cutBtn.addEventListener('click', () => {
     const seed = seedOf();
-    if (seed === null) return text(cutOut, 'A seed is a whole number from 0 to 4294967295.');
+    if (seed === null) {
+      seedIn.value = lastSeed;
+      syncReset();
+      seedIn.focus();
+      return text(cutOut, 'Enter a whole number from 0 to 4294967295. Restored seed ' + lastSeed + '.');
+    }
     runCut(seed, compare.checked);
   });
+  function syncReset() {
+    replayBtn.hidden = seedOf() === 42 && compare.checked;
+  }
+  seedIn.addEventListener('input', syncReset);
+  compare.addEventListener('change', syncReset);
+  syncReset();
   replayBtn.addEventListener('click', () => runCut(42, true));
 
   function replayLink() {
     const u = new URL('/', location.href);
-    u.searchParams.set('replay', String(seedOf() ?? 42));
+    u.searchParams.set('replay', String(seedOf() ?? lastSeed));
     if (!compare.checked) u.searchParams.set('naive', '0');
     return u.href;
   }
@@ -132,17 +188,17 @@
     catch { btn.textContent = 'Copy failed'; prompt('Replay link', link); }
     setTimeout(() => { btn.textContent = label; }, 1600);
   }
-  for (const id of ['stageLink', 'rcLink']) $(id).addEventListener('click', e => copyLink(e.currentTarget));
+  $('stageLink').addEventListener('click', e => copyLink(e.currentTarget));
 
   const params = new URLSearchParams(location.search);
   if (params.has('replay')) {
-    const n = Number(params.get('replay'));
+    const n = params.get('replay').trim() ? Number(params.get('replay')) : NaN;
     if (Number.isInteger(n) && n >= 0 && n <= 0xffffffff) {
       pending = {seed: n, compare: params.get('naive') !== '0'};
       seedIn.value = n; compare.checked = pending.compare;
-      /* one column below 1120px puts the cut under the Place, so go straight to the cut there */
+      syncReset();
       const to = matchMedia('(max-width:1120px)').matches ? $('atkCut') : stage;
-      requestAnimationFrame(() => to.scrollIntoView({behavior: reduced ? 'auto' : 'smooth', block: 'start'}));
+      requestAnimationFrame(() => to.scrollIntoView({behavior: 'instant', block: 'start'}));
     }
   }
 
@@ -150,7 +206,7 @@
   netBtn.addEventListener('click', async () => {
     netOut.hidden = false;
     const line = netOut.querySelector('.ln.no');
-    if (line && !reduced) { line.classList.remove('struck'); void line.offsetWidth; line.classList.add('struck'); }
+    if (line && !motion.matches) { line.classList.remove('struck'); void line.offsetWidth; line.classList.add('struck'); }
     try {
       const r = await ask({kind: 'attack_fence', attack: 'cap1'});
       text(netOut.querySelector('.fence-err'), r.receipt.stderr);
@@ -161,7 +217,7 @@
   });
   loopBtn.addEventListener('click', async () => {
     if (busy) return;
-    busy = true; loopBtn.disabled = true;
+    busy = true; buttons();
     text(fenceOut, 'Running a loop that never returns...');
     try {
       const r = await ask({kind: 'attack_fence', attack: 'infinite_loop'});
@@ -173,7 +229,7 @@
       text(fenceOut, 'The loop attack failed: ' + e.message);
     } finally {
       busy = false;
-      if (ready) loopBtn.disabled = false;
+      buttons();
     }
   });
 
@@ -187,6 +243,9 @@
     box.setAttribute('aria-pressed', 'true');
     const a = Number(box.dataset.a), b = Number(box.dataset.b);
     for (let i = a; i <= b; i++) lines[i - 1]?.classList.add('hit');
+    const source = stage.querySelector('.stage-src pre');
+    const start = lines[a - 1];
+    if (start && source) source.scrollTo({top: start.offsetTop - source.clientHeight * .2, behavior: motion.matches ? 'instant' : 'smooth'});
     const name = box.querySelector('.sv').textContent;
     text(stackOut, name + ' goes: lines ' + (a === b ? a : a + '-' + b) + ' of src/place.hirsel. ' + box.dataset.seam);
   });

@@ -27,7 +27,7 @@ const AGENT_TXT: String =
 
 // Single-line theme boot script run in <head> before stylesheets so dark theme never flashes.
 pub const THEME_BOOT_JS: FrozenBytes =
-    b"(function(){var d=document.documentElement,t=null;try{var m=document.cookie.match(/(?:^|;\\s*)hirsel_theme=(dark|light)(?:;|$)/);t=m?m[1]:localStorage.getItem('hirsel-theme')}catch(e){}if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';d.dataset.theme=t;d.style.colorScheme=t;var c=document.querySelector('meta[name=\"theme-color\"]');if(c)c.content=t==='dark'?'#141311':'#FBF6EC'})();"
+    b"(function(){var d=document.documentElement,t=null;try{var m=document.cookie.match(/(?:^|;\\s*)hirsel_theme=(dark|light)(?:;|$)/);t=m?m[1]:localStorage.getItem('hirsel-theme')}catch(e){}if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';d.dataset.theme=t;d.style.colorScheme=t;var c=document.querySelector('meta[name=\"theme-color\"]');if(c)c.content=t==='dark'?'#14211e':'#f8f6ef'})();"
 
 pub type PagerLink {
     href: String,
@@ -116,9 +116,9 @@ pub fn write_head(
 ) {
     html.meta(mut h, META_VIEWPORT, "width=device-width, initial-scale=1, viewport-fit=cover")
     html.meta(mut h, META_DESC, description)
-    html.meta(mut h, META_THEME_COLOR, "#FBF6EC")
+    html.meta(mut h, META_THEME_COLOR, "#f8f6ef")
     html.meta(mut h, META_COLOR_SCHEME, "light dark")
-    html.link(mut h, Icon, option.unwrap(html.asset(b"/favicon.svg")))
+    html.link(mut h, Icon, option.unwrap(html.asset(b"/favicon.svg?v=5fe2ddaf3866")))
     html.script(mut h, THEME_BOOT_JS)
     let mut css = string.from("/site.css?v=")
     string.push(mut css, data.css_digest)
@@ -163,12 +163,10 @@ fn nav_link(mut h: html.Writer, key: String, active_key: String, href: String, l
 // mirrors it.
 pub fn site_nav_links(mut nv: html.Writer, active_key: String) {
     nav_link(mut nv, "why", active_key, "/why/", "Why")
-    nav_link(mut nv, "tour", active_key, "/tour/", "Tour")
+    nav_link(mut nv, "tour", active_key, "/tour/", "Language tour")
     nav_link(mut nv, "docs", active_key, "/docs/", "Docs")
     nav_link(mut nv, "packages", active_key, "https://pkg.hirsel.ai", "Packages")
     nav_link(mut nv, "gallery", active_key, "/gallery/", "Gallery")
-    nav_link(mut nv, "blog", active_key, "/blog/", "Blog")
-    nav_link(mut nv, "releases", active_key, "/releases/", "Releases")
 }
 
 pub fn render_top_header(mut h: html.Writer, active_key: String) {
@@ -204,7 +202,7 @@ pub fn render_top_header(mut h: html.Writer, active_key: String) {
                     html.span_text(
                         mut br,
                         fn(mut a) {
-                            html.class(mut a, "wm wmfont")
+                            html.class(mut a, "lettering")
                         },
                         "hirsel",
                     )
@@ -227,18 +225,6 @@ pub fn render_top_header(mut h: html.Writer, active_key: String) {
                 },
                 fn(mut rt) {
                     rocket.render_search_trigger(mut rt)
-                    html.a(
-                        mut rt,
-                        fn(mut a) {
-                            html.class(mut a, "gh x")
-                            blocks.set_href_safe(mut a, X_URL)
-                            html.aria(mut a, ARIA_LABEL, "Hirsel on X")
-                            html.attr(mut a, Title, "Hirsel on X")
-                        },
-                        fn(mut c) {
-                            icons.x_logo(mut c)
-                        },
-                    )
                     html.a(
                         mut rt,
                         fn(mut a) {
@@ -293,7 +279,7 @@ pub fn render_home_header(mut h: html.Writer, walk_controls: scoped fn(mut html.
                     html.span_text(
                         mut br,
                         fn(mut a) {
-                            html.class(mut a, "wm wmfont")
+                            html.class(mut a, "lettering")
                         },
                         "hirsel",
                     )
@@ -318,18 +304,6 @@ pub fn render_home_header(mut h: html.Writer, walk_controls: scoped fn(mut html.
                 },
                 fn(mut rt) {
                     rocket.render_search_trigger(mut rt)
-                    html.a(
-                        mut rt,
-                        fn(mut a) {
-                            html.class(mut a, "gh x")
-                            blocks.set_href_safe(mut a, X_URL)
-                            html.aria(mut a, ARIA_LABEL, "Hirsel on X")
-                            html.attr(mut a, Title, "Hirsel on X")
-                        },
-                        fn(mut c) {
-                            icons.x_logo(mut c)
-                        },
-                    )
                     html.a(
                         mut rt,
                         fn(mut a) {
@@ -571,7 +545,10 @@ fn render_xray(mut h: html.Writer, x: model.Xray) {
                 mut a,
                 CLICK,
                 fn(mut e) {
-                    html.js(mut e, b"document.getElementById('xray').showModal(); @get('/_xray/state')")
+                    html.js(
+                        mut e,
+                        b"document.getElementById('xray').showModal(); @get('/_xray/state')",
+                    )
                 },
             )
         },
@@ -837,7 +814,7 @@ fn render_mobile_site_group(mut s: html.Writer, active_key: String) {
                 fn(mut ul) {
                     mobile_site_link(mut ul, "home", active_key, "/", "Home")
                     mobile_site_link(mut ul, "why", active_key, "/why/", "Why")
-                    mobile_site_link(mut ul, "tour", active_key, "/tour/", "Tour")
+                    mobile_site_link(mut ul, "tour", active_key, "/tour/", "Language tour")
                     mobile_site_link(mut ul, "docs", active_key, "/docs/", "Docs")
                     mobile_site_link(
                         mut ul,
@@ -932,7 +909,7 @@ fn drawer(
                     html.span_text(
                         mut dh,
                         fn(mut a) {
-                            html.class(mut a, "wm wmfont")
+                            html.class(mut a, "lettering")
                         },
                         heading,
                     )
@@ -1357,8 +1334,9 @@ pub fn render_shell(
                                                 html.class(mut a, "hero-doc")
                                             },
                                             fn(mut hero) {
-                                                icons.topo_accent(mut hero)
-                                                render_doc_crumb(mut hero, chrome)
+                                                if chrome.path != "/docs/quickstart/" {
+                                                    render_doc_crumb(mut hero, chrome)
+                                                }
                                                 html.h1_text(
                                                     mut hero,
                                                     fn(mut a) {

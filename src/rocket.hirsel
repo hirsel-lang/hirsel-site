@@ -154,7 +154,7 @@ pub fn declare_theme_toggle(mut h: html.Writer) {
 
 pub fn render_theme_toggle(mut h: html.Writer) {
     let comp = theme_toggle_component()
-    let props = ThemeToggleProps(light_color: "#FBF6EC", dark_color: "#141311")
+    let props = ThemeToggleProps(light_color: "#f8f6ef", dark_color: "#14211e")
     datastar.instance(mut h, comp, take props, html.plain, html.empty)
 }
 
@@ -383,7 +383,7 @@ pub fn render_search_trigger(mut h: html.Writer) {
                 fn(mut a) {
                     html.class(mut a, "lbl")
                 },
-                "Search docs…",
+                "Search site…",
             )
             html.kbd_text(mut b, html.plain, "Ctrl K")
         },

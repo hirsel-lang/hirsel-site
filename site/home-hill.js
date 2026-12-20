@@ -615,22 +615,33 @@ function away(t, t0, t1, P, r) {
 }
 
 /* ---------- drawing primitives ---------- */
-const MARK = new Path2D("M96.91,16.08 Q95.84,15.44 94.76,16.07 L27.58,55.01 Q26.50,55.64 26.50,56.89 L26.50,122.73 Q26.50,123.98 27.54,124.67 L63.64,148.42 Q64.69,149.11 64.69,150.36 L64.69,204.13 Q64.69,205.38 65.76,206.02 L80.69,214.80 Q81.77,215.44 83.00,215.23 L86.57,214.64 Q87.80,214.43 87.84,213.18 L88.77,183.52 Q88.81,182.27 90.04,182.45 L94.60,183.10 Q95.84,183.27 96.88,183.97 L112.89,194.64 Q113.93,195.33 113.93,196.58 L113.93,231.27 Q113.93,232.52 114.97,233.21 L125.03,239.92 Q125.99,240.56 127.15,240.56 L129.86,240.56 Q131.01,240.56 131.96,239.90 L140.04,234.24 Q141.06,233.52 141.06,232.27 L141.06,200.61 Q141.06,199.36 142.15,198.74 L200.64,165.60 Q201.36,165.19 202.06,165.65 L203.69,166.73 Q204.38,167.19 204.38,168.03 L204.38,202.13 Q204.38,203.38 205.54,203.84 L208.25,204.92 Q209.40,205.38 210.51,204.81 L227.39,195.92 Q228.50,195.33 228.52,194.09 L229.48,135.28 Q229.50,134.03 228.44,133.38 L186.27,107.50 Q185.28,106.89 184.13,106.89 L181.42,106.89 Q180.26,106.89 179.26,107.47 L116.02,143.46 Q114.94,144.08 113.88,143.41 L63.38,111.36 Q62.67,110.92 62.21,110.22 L61.13,108.59 Q60.66,107.90 60.69,107.07 L61.64,71.96 Q61.67,70.72 62.73,70.06 L94.78,50.27 Q95.84,49.61 96.93,50.22 L119.87,63.07 Q120.96,63.68 120.96,64.93 L120.96,80.52 Q120.96,81.77 119.92,82.46 L106.71,91.28 Q105.89,91.82 105.20,91.13 L103.57,89.50 Q102.88,88.81 102.88,87.82 L102.88,76.90 Q102.88,75.74 101.95,75.05 L99.78,73.42 Q98.85,72.73 97.72,72.95 L94.99,73.50 Q93.83,73.73 92.84,74.36 L83.83,80.09 Q82.78,80.77 82.83,82.01 L83.72,101.63 Q83.78,102.88 84.84,103.54 L101.90,114.32 Q102.88,114.94 104.03,114.94 L106.74,114.94 Q107.90,114.94 108.89,114.34 L145.02,92.47 Q146.09,91.82 146.09,90.57 L146.09,46.84 Q146.09,45.59 145.02,44.95 L96.91,16.08 Z");
+function ramPath(selector) {
+  const path = new Path2D();
+  const projection = new DOMMatrix([.475, 0, 0, .475, 128 - 314 * .475, 241 - 555 * .475]);
+  path.addPath(new Path2D(document.querySelector(selector).getAttribute('d')), projection);
+  return path;
+}
+const MARK = ramPath('#animal'), LEAD_BODY = ramPath('#stride path:last-child'), SADDLE = ramPath('#stride path:first-child');
+function drawRam(lead) {
+  if (lead) { ctx.fillStyle = RED; ctx.fill(SADDLE); }
+  ctx.fillStyle = INK;
+  ctx.fill(lead ? LEAD_BODY : MARK);
+}
 const cv = document.getElementById('c');
-let ctx = cv.getContext('2d');
+const ctx = cv.getContext('2d');
 /* the hill's tonal ramp: cream > oat > straw > peat > ink. Moss is the one quiet secondary, kept
    to grazing ground inside a wall; red stays with the one red ram and Capacity. At night (the dark
    theme) the same ramp runs the other way: a sumi sky, ridges lifting toward the near brow, chalk
    sheep, and shade that stays shade (SHADE, deepened by SHK so it still reads on dark ground). */
 const PALS = {
-  light: { INK: '#11110F', RED: '#CB271F', BG: '#FBF6EC', GROUND: '#ECE3CF', GROUND2: '#E2D7BE', HILL: '#F3EBDB',
-    OAT: '#E6DCC4', PEAT: '#8C7458', PEAT_D: '#4E3E2E', MOSS: '#DFDCC0', FAR: ['#F9F4E9', '#F7F0E4', '#F5EEE0'],
-    FIELD: '#EAE5CF', FIELD_IN: '#F0EBD8', OFF: '#9A927F', HAZE: '250,245,235', SHADE: '#11110F', SHK: 1,
-    GRAIN: ['60,50,30', .05, .07, '255,255,250', .25, .3] },
-  dark: { INK: '#EEE8DE', RED: '#EC5A3F', BG: '#141311', GROUND: '#26231F', GROUND2: '#2E2A25', HILL: '#1C1A17',
-    OAT: '#2A2622', PEAT: '#7D6649', PEAT_D: '#C2A47E', MOSS: '#262A1F', FAR: ['#161513', '#181614', '#1A1816'],
-    FIELD: '#25261F', FIELD_IN: '#1F1F1A', OFF: '#6F685D', HAZE: '20,19,17', SHADE: '#000000', SHK: 3.2,
-    GRAIN: ['0,0,0', .1, .12, '255,240,220', .025, .035] },
+  light: { INK: '#192522', RED: '#E43C24', BG: '#F8F6EF', GROUND: '#ECEAE1', GROUND2: '#C4BFB4', HILL: '#F8F6EF',
+    OAT: '#E8E3D8', PEAT: '#67625B', PEAT_D: '#383835', MOSS: '#D0DED2', FAR: ['#E4EAE5', '#CFDAD5', '#ABBDB7'],
+    FIELD: '#E5E3D9', FIELD_IN: '#F3EFE6', OFF: '#524F47', HAZE: '248,246,239', SHADE: '#35291D', SHK: 1,
+    GRAIN: ['76,45,21', .016, .027, '255,255,248', .15, .22] },
+  dark: { INK: '#F3F1E7', RED: '#FF6446', BG: '#14211E', GROUND: '#262924', GROUND2: '#43443C', HILL: '#14211E',
+    OAT: '#383A36', PEAT: '#AEA99E', PEAT_D: '#EBE6DA', MOSS: '#2C483D', FAR: ['#1C2E29', '#293E38', '#354F48'],
+    FIELD: '#2C302B', FIELD_IN: '#252623', OFF: '#C7C4BD', HAZE: '41,43,39', SHADE: '#030A10', SHK: 3.2,
+    GRAIN: ['0,0,0', .08, .1, '255,240,220', .02, .03] },
 };
 let INK, RED, BG, GROUND, GROUND2, HILL, OAT, PEAT, PEAT_D, MOSS, FAR, FIELD, FIELD_IN, OFF, HAZE, SHADE, SHK, GRAIN;
 function setPalette(t) {
@@ -646,11 +657,11 @@ const BODY = new Path2D("M-200,150 L64.5,150 L175,96 L175,-200 L500,-200 L500,50
 const HULL = [96, 12, 149, 44, 149, 92, 104, 134, 67, 153, 60, 153, 23, 127, 23, 55], HPX = 86, HPY = 85, HANG = -.45, HDX = -50, HDY = 70;
 function sheep(x, y, s, face, red, a, hd) {
   if (a <= .01) return;
-  if (s > 14) { ctx.save(); ctx.globalAlpha = a * .085 * SHK; ctx.fillStyle = SHADE; ctx.beginPath(); ctx.ellipse(x + (face > 0 ? -1 : 1) * s * .02, y + s * .02, s * .4, s * .095, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+  if (s > 14) { ctx.save(); ctx.globalAlpha = a * .115 * SHK; ctx.fillStyle = SHADE; ctx.beginPath(); ctx.ellipse(x + (face > 0 ? -1 : 1) * s * .02, y + s * .02, s * .4, s * .095, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
   ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y);
   const k = s / 225; ctx.scale(face > 0 ? -k : k, k); ctx.translate(-128, -236);
-  ctx.fillStyle = red ? RED : INK;
-  if (!(hd > .005)) { ctx.fill(MARK); ctx.restore(); return; }
+
+  if (!(hd > .005)) { drawRam(red); ctx.restore(); return; }
   const c = Math.cos(HANG * hd), sn = Math.sin(HANG * hd), ox = HPX + HDX * hd, oy = HPY + HDY * hd;
   /* a tuft under the muzzle as it comes down */
   if (s > 14 && hd > .3) {
@@ -659,8 +670,8 @@ function sheep(x, y, s, face, red, a, hd) {
   }
   ctx.save(); ctx.beginPath(); ctx.rect(-300, -300, 900, 900);
   for (let j = 0; j < HULL.length; j += 2) { const u = HULL[j] - HPX, v = HULL[j + 1] - HPY, X = ox + u * c - v * sn, Y = oy + u * sn + v * c; if (j) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); }
-  ctx.closePath(); ctx.clip('evenodd'); ctx.clip(BODY); ctx.fill(MARK); ctx.restore();
-  ctx.transform(c, sn, -sn, c, ox - HPX * c + HPY * sn, oy - HPX * sn - HPY * c); ctx.clip(HEAD); ctx.fill(MARK);
+  ctx.closePath(); ctx.clip('evenodd'); ctx.clip(BODY); drawRam(red); ctx.restore();
+  ctx.transform(c, sn, -sn, c, ox - HPX * c + HPY * sn, oy - HPX * sn - HPY * c); ctx.clip(HEAD); ctx.fillStyle=INK; ctx.fill(LEAD_BODY);
   ctx.restore();
 }
 function dia(x, y, hw, hh2) { ctx.beginPath(); ctx.moveTo(x, y - hh2); ctx.lineTo(x + hw, y); ctx.lineTo(x, y + hh2); ctx.lineTo(x - hw, y); ctx.closePath(); }
@@ -678,7 +689,7 @@ function note(txt, x, y, a, o) {
   if (a <= .01) return;
   o = o || {};
   const size = o.size || (MOB ? 11.5 : 12.5), align = o.align || 'center', col = o.col || INK;
-  const f1 = '600 ' + size + 'px Inter, system-ui, sans-serif', f2 = '500 ' + (size - 1.5) + 'px Inter, system-ui, sans-serif';
+  const f1 = '600 ' + size + 'px Geist, system-ui, sans-serif', f2 = '500 ' + (size - 1.5) + 'px Geist, system-ui, sans-serif';
   ctx.save(); ctx.font = f1; const w = ctx.measureText(txt).width;
   if (o.to) {
     const ex = align === 'left' ? x - 5 : align === 'right' ? x + 5 : x, ey = align === 'center' ? (o.to[1] > y ? y + (o.sub ? size * 1.75 + 3 : size * .75) : y - size * .75) : y;
@@ -793,14 +804,6 @@ function nearPaint(c, ox, Xa, Xb, yb) {
   const hz = c.createLinearGradient(0, -26, 0, 124);
   hz.addColorStop(0, 'rgba(' + HAZE + ',.75)'); hz.addColorStop(1, 'rgba(' + HAZE + ',0)');
   c.fillStyle = hz; c.fill();
-  c.strokeStyle = INK; c.lineWidth = 1;
-  c.globalAlpha = .13; ridgePath(c, ny, ox, Xa, Xb, 8); c.stroke();
-  for (let k = 1; k < 26; k++) {
-    const off = 11 * k + 1.25 * k * k; if (off - 40 > yb) break;
-    c.globalAlpha = .022 + Math.min(k, 8) * .0035;
-    ridgePath(c, X => ny(X) + off + Math.sin(X * .0052 + k * 1.9) * (2 + k * .6), ox, Xa, Xb, 10); c.stroke();
-  }
-  c.globalAlpha = 1;
 }
 /* the layers back to front, each with its parallax and the band of y it can reach (the near hill,
    opaque, hides everything of the far ones below its own ridge) */
@@ -855,32 +858,17 @@ function hillLayer() {
   const soft = !strips.full; strips = null;
   idle(() => { if (soft && trR >= 1 && hillAt === k) paintHill(); trimStrips(); });
 }
-/* the cover's ground (walls, posts, patches, the chalk of both trails at rest) is baked once onto
-   its own canvas; fades set the canvas's opacity, and the pointer's extra chalk is drawn over it */
-const gcv = document.getElementById('ground'), gctx = gcv.getContext('2d');
-let gAt = null, gKey = '', gOp = '';
-function groundLayer(s, a) {
-  if (s && a > .01) {
-    const k = s.bk();
-    if (s !== gAt || k !== gKey) {
-      gAt = s; gKey = k; gctx.setTransform(1, 0, 0, 1, 0, 0); gctx.clearRect(0, 0, gcv.width, gcv.height); gctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-      const m = ctx; ctx = gctx; s.bake(); ctx = m;
-    }
-  } else a = 0;
-  const op = a >= .999 ? '1' : a.toFixed(3);
-  if (op !== gOp) { gOp = op; gcv.style.opacity = op; }
-}
-
 /* ---------- slots: every scene asks for N places; who stands where is decided at the cut ---------- */
 /* how far the ridge flock reaches below the ridge line (rows, jitter and the line's own swell) */
-const RIDGE_B = () => MOB ? 36 : 48;
+const compact = () => MOB && H <= 640;
+const RIDGE_B = () => compact() ? 0 : MOB ? 36 : 48;
 /* a view's layout: the ridge under the header and the box its scene has, beside or above its text.
    prepPanel writes, geomOf only reads what was measured, so many panels can share one layout pass */
-function prepPanel(pe, hdB) { pe.dataset.by = hdB + (MOB ? 36 : 64) + RIDGE_B() + 12; pe.style.top = STACK ? '' : Math.round(H / 2) + 'px'; pe.style.maxHeight = ''; }
+function prepPanel(pe, hdB) { pe.dataset.by = hdB + BAND().minSky + RIDGE_B() + 12; pe.style.top = STACK ? '' : Math.round(H / 2) + 'px'; pe.style.maxHeight = ''; }
 function geomOf(view, hdB, pn) {
   const g = { vi: VIEWS.indexOf(view) };
   g.pTo = PAN(view) * W * .55;
-  g.hdB = hdB; g.rTo = hdB + (MOB ? 36 : 64);
+  g.hdB = hdB; g.rTo = hdB + BAND().minSky;
   const by = g.rTo + RIDGE_B() + 12;
   g.pn = pn;
   /* the panel is one height in words, in code or in the quiz (its slot holds the tallest of the three) */
@@ -890,8 +878,6 @@ function geomOf(view, hdB, pn) {
   return g;
 }
 function geom(view) {
-  /* a phone's hill rises to the same height as every other view's, so the sky stays a strip */
-  if (view === 'hill') return { vi: VIEWS.indexOf(view), pTo: PAN(view) * W * .55, rTo: MOB ? Math.round(Math.max(88, H * .11, document.querySelector('header').getBoundingClientRect().bottom + 36)) : H * .23 };
   const hdB = document.querySelector('header').getBoundingClientRect().bottom, pe = $('panel');
   prepPanel(pe, hdB);
   return geomOf(view, hdB, pe.getBoundingClientRect());
@@ -900,7 +886,7 @@ function geom(view) {
    and the sky, gaps and the block's height measured against it. Stacked, the text is pinned to the
    bottom and the band ends just above it (a tablet keeps a clear gap over the heading, a phone a
    tighter one); side by side, the text shares the scene's middle. */
-const BAND = () => STACK ? { minSky: 36, minGap: MOB ? 10 : 22, maxGap: 84 } : { minSky: 64, minGap: 36, maxGap: 150 };
+const BAND = () => STACK ? { minSky: compact() ? 5 : 36, minGap: compact() ? 2 : MOB ? 10 : 22, maxGap: 84 } : { minSky: 64, minGap: 36, maxGap: 150 };
 function band(g, eh) {
   const RB = RIDGE_B(), Hc = STACK ? eh : Math.max(eh, g.ph);
   return { Hc, top: g.hdB + RB, bot: STACK ? g.pn.top - 12 : H - 20 };
@@ -947,17 +933,6 @@ function skyNow() {
   skyKey = key; skyAns = ansSig();
   return SKY = Math.max(B.minSky, Math.round(sky));
 }
-/* the cover measures the walk's ridge while idle, so the first step onto a trail pays nothing:
-   the page is put in walk mode, measured and put back inside one task, so nothing paints between;
-   walk mode is one screen tall, so the reader's scroll is put back too */
-function warmSky() {
-  if (view !== 'hill' || (SKY !== null && skyKey === skyAt() && skyAns === ansSig())) return;
-  const de = document.documentElement, show = [$('wm'), $('idx')], hide = [$('land')], y = scrollY;
-  de.classList.add('walk-mode'); document.body.classList.add('in-walk'); show.forEach(e => e.hidden = false); hide.forEach(e => e.hidden = true);
-  if (!laid) layTrail('stack');
-  if (skyAns !== ansSig()) SKY = null;
-  try { skyNow(); } finally { de.classList.remove('walk-mode'); document.body.classList.remove('in-walk'); show.forEach(e => e.hidden = true); hide.forEach(e => e.hidden = false); if (scrollY !== y) scrollTo(0, y); }
-}
 /* side by side: the panel stands on the scene's middle while it fits, rises toward the ridge when
    it does not, and is pinned and scrolling only once it is taller than the room under the ridge */
 function placePanel(pe) {
@@ -989,7 +964,7 @@ function fit(v, g, sc) {
 /* sheep not in a scene go up to the ridge: the rest of the flock, still hefted, further off.
    On a phone only one thin row shows; the rest are over the brow. */
 function ridgeSlots(g, count) {
-  const out = [], vis = Math.min(count, MOB ? 18 : 60), rows = MOB ? 1 : 2, per = Math.ceil(vis / rows), sp = (W - 40) / per;
+  const out = [], vis = compact() ? 0 : Math.min(count, MOB ? 18 : 60), rows = MOB ? 1 : 2, per = Math.ceil(vis / rows), sp = (W - 40) / per;
   for (let j = 0; j < count; j++) {
     if (j < vis) {
       const r = j % rows, c = Math.floor(j / rows), x = 20 + sp * (c + .5) + (r % 2 ? sp * .5 : 0) - sp * .25 + (hh(j, 4) - .5) * sp * .3;
@@ -1008,125 +983,6 @@ function isoGrid(cx, cy, cols, rows, cw) {
   return out;
 }
 const SC = {};
-
-SC.hill = (g) => {
-  const st = document.getElementById('heroStage').getBoundingClientRect();
-  const lr = document.getElementById('land').getBoundingClientRect();
-  const land = { left: lr.left - st.left, right: lr.right - st.left, top: lr.top - st.top };
-  const ex = { l: land.left - 30, r: land.right + 72, t: land.top - (MOB ? 30 : 34) };
-  /* the scroll cue at the cover's foot keeps a patch of open hill round it too */
-  const cueEl = document.getElementById('cue'), cr = cueEl && !cueEl.hidden ? cueEl.getBoundingClientRect() : null;
-  const cue = cr && cr.width ? { x: (cr.left + cr.right) / 2 - st.left, t: cr.top - st.top } : null;
-  const nearCue = (x, y, dx, dy) => cue && Math.abs(x - cue.x) < dx && y > cue.t - dy;
-  /* hefting: no two sheep get edge-neighbouring diamonds, so every patch has open hill round it.
-     A big screen sizes the patches so the whole flock grazes the near slope. A phone keeps them
-     big enough to read, takes as many as fit whole above the name, and leaves the rest of the
-     flock up on the ridge, as every other view does. */
-  let cw = MOB ? (W - 24) / 4.4 : Math.max(W, H) / 9, cells;
-  for (let it = 0; it < 60; it++) {
-    const ch = cw * .5, cand = [], step = cw * .5;
-    const maxY = H - ch * .6;
-    /* on a phone the lattice is centred and every patch lies whole inside the width */
-    const nx = MOB ? Math.floor((W - 2 * (cw * .45 + 6)) / step) + 1 : 0, x0 = MOB ? (W - (nx - 1) * step) / 2 : cw * .5;
-    for (let j = 0; ; j++) {
-      const y = g.rTo + ch * .9 + j * ch * .5; if (y > maxY) break;
-      for (let i = 0; ; i++) {
-        const x = x0 + i * step; if (MOB ? i >= nx : x > W - cw * .4) break;
-        if ((i + j) % 2) continue;
-        if (y < rY(x, g.pTo, g.rTo) + ch * .9) continue;
-        if (x > ex.l && x < ex.r && y > ex.t - (MOB ? ch * .6 : 0)) continue;
-        if (nearCue(x, y, cw * .6, ch * .7)) continue;
-        cand.push([x, y]);
-      }
-    }
-    const r = mb(11); for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
-    cells = [];
-    for (const c of cand) { if (cells.length >= N) break; if (!cells.some(q => Math.abs(q[0] - c[0]) < cw * .6 && Math.abs(q[1] - c[1]) < ch * (MOB ? 1.1 : .6))) cells.push(c); }
-    if (MOB ? cells.length >= 3 || cw < 56 : cells.length >= N && cand.length >= N / .3) break; cw *= .95;
-  }
-  const ch = cw * .5, s = Math.min(cw * .36, 46), slots = [];
-  if (!cells.length) cells.push([W * .7, Math.min(ex.t - ch * .6, g.rTo + ch * 2)]);
-  for (const [x, y] of cells) slots.push({ x, y: y + ch * .12, s, a: 1, rx: cw * .19, ry: ch * .19, cx: x, cy: y });
-  /* walled fields: dykes run along the cell lattice, between patches, every few cells in each
-     direction. A run breaks off here and there, and some breaks are gates between two posts. */
-  const Y0 = g.rTo + ch * .9, cp = (A, B) => [cw * .5 + (A - B) * cw * .5, Y0 + (A + B) * ch * .5];
-  const segs = [], posts = [], top = g.rTo + 30;
-  const inside = p => p[0] > -cw && p[0] < W + cw && p[1] > top && p[1] < H + ch && !(p[0] > ex.l - 12 && p[0] < ex.r && p[1] > ex.t - 12) && !nearCue(p[0], p[1], 40, 16);
-  const dir = [[1, 0], [0, 1]], lim = Math.ceil((W / cw + H / ch) * 1.2) + 4;
-  dir.forEach(([dA, dB], d) => {
-    for (let m = -lim, gap = 0; m < lim; m += 4 + (hh(m, 40 + d) > .5 ? 1 : 0)) {
-      const run = hh(m, 50 + d);
-      for (let n = -lim; n < lim; n++) {
-        const A0 = d ? n - .5 : m + .5, B0 = d ? m + .5 : n - .5, P0 = cp(A0, B0), P1 = cp(A0 + (d ? 1 : 0), B0 + (d ? 0 : 1));
-        if (!inside(P0) || !inside(P1)) continue;
-        const r = hh(m * 131 + n, 60 + d);
-        if (r < .2 + run * .22) { if (r < .07) { posts.push(P0, P1); } continue; }
-        const mid = (P0[1] + P1[1]) / 2, k = (MOB ? .5 : .6) + .3 * cl01((mid - g.rTo) / (H - g.rTo)), fa = sm((mid - top) / 220);
-        segs.push({ A: P0, B: P1, k, fa, st: wallStones(P0, P1, k, (m * 977 + n * 31) * 3 + d) });
-      }
-    }
-  });
-  /* the two trails: chalk dots from the walk buttons up to the ridge, the stack's west of the
-     language's. Fixed by the layout, so they are laid out once and only their ink changes. */
-  const trails = {};
-  {
-    const elS = document.getElementById('walkIn'), elL = elS.parentElement;
-    const rS = elS.getBoundingClientRect(), rL = elL.getBoundingClientRect();
-    const F = MOB ? [W * .8, ex.t - 8] : [Math.max(rS.right, rL.right) - st.left + 24, (rL.top + rL.bottom) / 2 - st.top];
-    const ends = MOB ? { stack: W * .3, language: W * .9 } : { stack: F[0] + (W - F[0]) * .3, language: F[0] + (W - F[0]) * .86 };
-    for (const t of ['stack', 'language']) {
-      const X = ends[t], P3 = [X, rY(X, g.pTo, g.rTo) + 6], dy = F[1] - P3[1];
-      const c1 = [F[0] + (P3[0] - F[0]) * (MOB ? .1 : t === 'stack' ? .7 : .45), F[1] - dy * (MOB ? .35 : t === 'stack' ? -.06 : .08)], c2 = [P3[0] - (P3[0] - F[0]) * .12, P3[1] + dy * .45];
-      const dots = []; let len = 0, prev = F, next = 0; const gap = MOB ? 7 : 8, sd = t === 'stack' ? 3 : 9;
-      for (let k = 1; k <= 400; k++) {
-        const u = k / 400, v = 1 - u, p = [v * v * v * F[0] + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u * u * u * P3[0], v * v * v * F[1] + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u * u * u * P3[1]];
-        const dx = p[0] - prev[0], dl = Math.hypot(dx, p[1] - prev[1]); len += dl;
-        if (len >= next) { const nx = -(p[1] - prev[1]) / (dl || 1), ny = dx / (dl || 1), w = Math.sin(len * .045 + sd) * 1.6 + Math.sin(len * .13 + sd * 2) * .7; dots.push([p[0] + nx * w, p[1] + ny * w, len, .7 + hh(dots.length + sd * 100, 71) * .3]); next += gap; }
-        prev = p;
-      }
-      /* a trail runs between the patches, never across one: dots fade out over each fold */
-      for (const q of dots) { let m = 1; for (const l of slots) { const e = Math.hypot((q[0] - l.cx) / (cw * .6), (q[1] - l.cy) / (ch * .62)); m = Math.min(m, sm((e - .7) / .35)); } q[3] *= m; }
-      trails[t] = { dots, len };
-    }
-  }
-  const rp = MOB ? [W * .66, g.rTo + (ex.t - g.rTo) * .45] : [W * .36, g.rTo + (H - g.rTo) * .22];
-  let redSlot = 0; slots.forEach((l, j) => { if (Math.hypot(l.cx - rp[0], l.cy - rp[1]) < Math.hypot(slots[redSlot].cx - rp[0], slots[redSlot].cy - rp[1])) redSlot = j; });
-  return {
-    slots, redSlot, ids: [], key: 0, redGrazes: true,
-    ground(t, a) { paintGround(a, true); },
-    /* at rest the ground is baked (trails at their resting ink, answered chalk included) and only the
-       pointer's extra ink is drawn each frame, over the baked dot */
-    bake() { paintGround(1, false); },
-    bk: () => trailDone.stack + ',' + trailDone.language,
-    ink(a) {
-      ctx.save(); ctx.fillStyle = INK;
-      for (const t in trails) {
-        const hi = trailHi[t]; if (hi <= .005) continue;
-        const T = trails[t], walked = T.len * trailDone[t], base = MOB ? .36 : .26;
-        for (const [x, y, d, k] of T.dots) {
-          const f = sm(d / 40) * (1 - sm((d - T.len + 70) / 70)); if (f <= .01) continue;
-          const dn = d < walked ? .16 : 0, at = a * f * k * (base + hi * .46 + dn), ab = a * f * k * (base + dn);
-          ctx.globalAlpha = 1 - (1 - at) / (1 - ab); ctx.beginPath(); ctx.arc(x, y, (MOB ? 1 : 1.15) + hi * .45, 0, Math.PI * 2); ctx.fill();
-        }
-      }
-      ctx.restore();
-    },
-  };
-  function paintGround(a, live) {
-    for (const w of segs) drawWall(w.A, w.B, w.st, a * .19 * w.fa, w.k);
-    for (const p of posts) { const k = (MOB ? .5 : .6) + .3 * cl01((p[1] - g.rTo) / (H - g.rTo)); post(p[0], p[1], a * .3 * sm((p[1] - top) / 220), k); }
-    for (const l of slots) patch(l.cx, l.cy, cw * .43, ch * .43, a * .85);
-    ctx.save(); ctx.fillStyle = INK;
-    for (const t in trails) {
-      const T = trails[t], hi = live ? trailHi[t] : 0, walked = T.len * trailDone[t];
-      for (const [x, y, d, k] of T.dots) {
-        const f = sm(d / 40) * (1 - sm((d - T.len + 70) / 70)); if (f <= .01) continue;
-        ctx.globalAlpha = a * f * k * ((MOB ? .36 : .26) + hi * .46 + (d < walked ? .16 : 0)); ctx.beginPath(); ctx.arc(x, y, (MOB ? 1 : 1.15) + hi * .45, 0, Math.PI * 2); ctx.fill();
-      }
-    }
-    ctx.restore();
-  }
-};
 
 const SC_OWN = (g) => {
   const b = g.box, ids = [];
@@ -1861,15 +1717,15 @@ function tnode(x, y, txt, a, o) {
   if (a <= .01) return { w: 0, h: 0 };
   o = o || {};
   const size = MOB ? 11.5 : 12.5, col = o.col || INK;
-  ctx.save(); ctx.font = '600 ' + size + 'px Inter, system-ui, sans-serif';
+  ctx.save(); ctx.font = '600 ' + size + 'px Geist, system-ui, sans-serif';
   let w = ctx.measureText(txt).width;
-  if (o.sub) { ctx.font = '500 ' + (size - 1.5) + 'px Inter, system-ui, sans-serif'; w = Math.max(w, ctx.measureText(o.sub).width); }
+  if (o.sub) { ctx.font = '500 ' + (size - 1.5) + 'px Geist, system-ui, sans-serif'; w = Math.max(w, ctx.measureText(o.sub).width); }
   const pw = w + 22, ph = o.sub ? size * 2 + 16 : size + 16;
   ctx.globalAlpha = a; ctx.fillStyle = o.fill || BG; ctx.strokeStyle = col; ctx.lineWidth = o.bold ? 1.6 : 1.1;
   ctx.beginPath(); ctx.roundRect(x - pw / 2, y - ph / 2, pw, ph, 7); ctx.fill(); ctx.stroke();
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = col;
-  ctx.font = '600 ' + size + 'px Inter, system-ui, sans-serif'; ctx.fillText(txt, x, o.sub ? y - size * .55 : y + .5);
-  if (o.sub) { ctx.globalAlpha = a * (o.subA ?? .72); ctx.font = '500 ' + (size - 1.5) + 'px Inter, system-ui, sans-serif'; ctx.fillStyle = o.subCol || INK; ctx.fillText(o.sub, x, y + size * .62); }
+  ctx.font = '600 ' + size + 'px Geist, system-ui, sans-serif'; ctx.fillText(txt, x, o.sub ? y - size * .55 : y + .5);
+  if (o.sub) { ctx.globalAlpha = a * (o.subA ?? .72); ctx.font = '500 ' + (size - 1.5) + 'px Geist, system-ui, sans-serif'; ctx.fillStyle = o.subCol || INK; ctx.fillText(o.sub, x, y + size * .62); }
   ctx.restore(); return { w: pw, h: ph };
 }
 /* a tick in a small circle: a check that passed */
@@ -1896,7 +1752,7 @@ function stackFrame(S, packed) {
   const close = [[-1.2, 0], [3, -.3], [5.2, .2], [4.8, 2.2], [0, 2.4], SPATH(D_START - .4)];
   const proc = [[PROC[0], PROC[1]], [PROC[2], PROC[1]], [PROC[2], PROC[3]], [PROC[0], PROC[3]], SPATH(D_FORK - .3)];
   const fleet = [[HOST_W[0], HOST_W[1]], [HOST_W[2], HOST_W[3]], [HOST_W[0], HOST_W[3]], [HOST_W[2], HOST_W[1]], [HOST_E[2], HOST_E[1]], [HOST_E[2], HOST_E[3]], [CTRL[0], CTRL[1] - 1.4], [CTRL[2], CTRL[1] - 1.4], SPATH(D_FORK - .3), qpt(FORK, BEND, GATE_E, .5)];
-  if (S <= 4) return { pts: close, top: 40, bot: 16, side: 34, max: MOB ? 84 : 176 * VS };
+  if (S <= 4) return { pts: close, top: compact() ? 24 : 40, bot: compact() ? 2 : 16, side: 34, max: MOB ? 84 : 176 * VS };
   if (S === 5) return { pts: proc, top: packed ? 96 : 40, bot: 14, side: 30, max: MOB ? 30 : 58 * VS };
   if (S === 6) return { pts: fleet, top: 34, bot: 10, side: 16, max: MOB ? 16 : 40 * VS };
   if (S === 7) return { pts: fleet, top: 30, bot: MOB ? 168 : 196, side: 16, max: MOB ? 14 : 30 * VS };
@@ -1906,6 +1762,9 @@ const CAPH = 34;
 let SBOX = null;
 function stackScene(S) {
   return (g) => {
+    // On a phone the two final stops show their own working diagram.
+    // The host map would occupy the same space as the clock or recipe.
+    const isolate = S >= 7 && (MOB || g.box.h < 286);
     const b = g.box, packed = S === 5 && vkey('packing') === 'packing_load', fr = stackFrame(S, packed), st = stOf(packed ? 'packing_load' : STOP_ACT[S]);
     const xs = fr.pts.map(p => (p[0] - p[1]) / 2), ys = fr.pts.map(p => (p[0] + p[1]) / 4);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -1928,10 +1787,11 @@ function stackScene(S) {
     });
     return Object.assign(o, {
       slots, redSlot: 0, ids: [], key: [95, 175, 175, 260, 175, 40, 300, 330, 220][S], start: 0, stack: S,
-      ext: [top, top + hgt],
+      ext: isolate ? [b.y, b.y + b.h] : [top, top + hgt],
       view: () => ({ cam: camNow(), s: sNow() }),
       cap: t => stackCap(S, st, t, packed),
       pose(i, l, t) {
+        if (isolate) return { x: l.x, y: l.y, s: l.s, a: 0, face: 1 };
         const c = camNow(), Kc = camK(c), sh = sz(c);
         if (l.slot === 'call') { const q = callerAt(S, st, t); const p = Kc(q.w[0], q.w[1]); return { x: p[0], y: p[1] - q.hop * sh * .16, face: q.face, s: sh, hd: 0 }; }
         if (l.slot.startsWith('sub')) {
@@ -1946,8 +1806,8 @@ function stackScene(S) {
         if (S >= 6 && nm === 'A') { const ph = fleetPhase(stOf('fleet'), t); if (ph.p > 0 && ph.p < 4) al = .35; }
         return { x: p[0] + g2[0] * 2, y: p[1] + g2[1] - g2[3], face: g2[2], s: sh * .8, a: al, hd: g2[4] };
       },
-      ground(t, a) { SBOX = b; stackDraw(camNow(), sNow(), S, st, t, a, 'ground', packed); },
-      over(t, a) { SBOX = b; stackDraw(camNow(), sNow(), S, st, t, a, 'over', packed); },
+      ground(t, a) { if (isolate) return; SBOX = b; stackDraw(camNow(), sNow(), S, st, t, a, 'ground', packed); },
+      over(t, a) { SBOX = b; stackDraw(camNow(), sNow(), S, st, t, a, 'over', packed, isolate); },
     });
   };
 }
@@ -2026,7 +1886,7 @@ function stackCap(S, st, t, packed) {
 const lvis = (s, L) => cl01(s - L + 1);
 const lback = (s, L, f) => 1 - (f ?? .55) * cl01(s - L);
 const lown = (s, L) => cl01(s - L + 1) * (1 - cl01(s - L));
-function stackDraw(c, s, S, st, t, a, layer, packed) {
+function stackDraw(c, s, S, st, t, a, layer, packed, isolate) {
   const K = camK(c), ts = c.ts, wk = Math.max(.55, Math.min(1.35, ts / 92)), fs = stOf('fleet');
   const near = cl01((ts - 44) / 30);              /* the Place's inner detail reads only when it is drawn large */
   const side = s >= 5.5 ? fleetSide(fs, t) : 0, fph = s >= 5.5 ? fleetPhase(fs, t) : { p: 0, from: 0 };
@@ -2127,6 +1987,7 @@ function stackDraw(c, s, S, st, t, a, layer, packed) {
   const lab = L => lown(s, L) * a;
   const inA = (U, V) => K(A0[0] + U, A0[1] + V), r = rend[REDI];
   /* the call: what it carries, and the bounds it runs under */
+  if (!isolate) {
   if (S <= 4 && s < 5) {
     const ph = callPhase(S, st, t), cut = S === 4 ? cutAt(st, t) : null, cutting = cut && cut.u >= 0 && cut.u < 230;
     if (!cutting && r.a > .1) {
@@ -2138,10 +1999,10 @@ function stackDraw(c, s, S, st, t, a, layer, packed) {
     }
   }
   /* Handler */
-  { const p = inA(2.85, .8); note('compute', p[0] + ts * .5, p[1] - ts * .36, a * (lvis(s, 0) * (s < 4 ? 1 : 1 - cl01(s - 4))) * (s > 1 ? .7 : 1), { align: 'left', to: [p[0] + 2, p[1] - ts * .06] }); }
+  if (!(S === 4 && MOB)) { const p = inA(2.85, .8); note('compute', p[0] + ts * .5, p[1] - ts * .36, a * (lvis(s, 0) * (s < 4 ? 1 : 1 - cl01(s - 4))) * (s > 1 ? .7 : 1), { align: 'left', to: [p[0] + 2, p[1] - ts * .06] }); }
   /* Place: its name over the back corner, its bounds by the gate */
   { const la = lvis(s, 1) * a * (S >= 6 ? 1 : 1);
-    if (S <= 5 || s < 6) { const p = K(0, .7); note('Place A', p[0] - ts * .3, p[1] - ts * .3, la * (MOB ? 1 - cl01(s - 4) : s < 5 ? 1 : 1 - cl01(s - 5)), { align: 'right' }); }
+    if ((S <= 5 || s < 6) && !(MOB && [1,2,4].includes(S))) { const p = K(0, .7); note('Place A', p[0] - ts * .3, p[1] - ts * .3, la * (MOB ? 1 - cl01(s - 4) : s < 5 ? 1 : 1 - cl01(s - 5)), { align: 'right' }); }
     const gl = lab(1);
     if (gl > .01) {
       const G = K(...SPATH(-.9)), ph = callPhase(1, st, t), inside = ph.ph === 'at' ? sm((ph.u - 70) / 14) : ph.ph === 'in' ? sm((ph.u - 55) / 15) : ph.ph === 'out' ? 1 - sm((ph.u - 110) / 20) : 0;
@@ -2245,21 +2106,22 @@ function stackDraw(c, s, S, st, t, a, layer, packed) {
       }
     }
   }
+  }
   /* Simulation: the virtual clock, the torn write's sectors, and the same seed run twice */
   { const la = lab(7);
     if (la > .01) {
-      const bot = Math.max(...[[HOST_W[2], HOST_W[3]], qpt(FORK, BEND, GATE_E, .5)].map(p => K(p[0], p[1])[1])) + 30;
-      const cxm = (K(HOST_W[0], HOST_W[3])[0] + K(HOST_E[2], HOST_E[1])[0]) / 2;
-      const Wd = Math.min(MOB ? W - 40 : 560, W - 40), x0 = cxm - Wd / 2, lw = MOB ? 44 : 52, sx = x0 + lw, sw = Wd - lw;
+      const bot = isolate ? SBOX.y + Math.max(12, (SBOX.h - 120) / 2) : Math.max(...[[HOST_W[2], HOST_W[3]], qpt(FORK, BEND, GATE_E, .5)].map(p => K(p[0], p[1])[1])) + 30;
+      const cxm = isolate ? SBOX.x + SBOX.w / 2 : (K(HOST_W[0], HOST_W[3])[0] + K(HOST_E[2], HOST_E[1])[0]) / 2;
+      const Wd = Math.min(MOB ? W - 40 : 560, W - 40, isolate ? SBOX.w : W), x0 = cxm - Wd / 2, lw = MOB ? 44 : 52, sx = x0 + lw, sw = Wd - lw;
       const u = reduced ? 999 : t - (st.replay ?? 10), RUN = 150;
       /* the clock: write, cut, reopen */
       const ty = bot + 6, mk = [[.12, 'write'], [.52, 'cut'], [.82, 'reopen']];
       ctx.save(); ctx.globalAlpha = la * .5; ctx.fillStyle = INK; ctx.fillRect(sx, ty - .5, sw, 1); ctx.restore();
       mk.forEach(([f, txt]) => { const x = sx + sw * f; ctx.save(); ctx.globalAlpha = la * .8; ctx.fillStyle = txt === 'cut' ? RED : INK; ctx.fillRect(x - .75, ty - 5, 1.5, 10); ctx.restore(); note(txt, x, ty - 14, la, { size: MOB ? 10.5 : 11.5, col: txt === 'cut' ? RED : INK }); });
-      note('virtual clock', x0 + lw - 10, ty, la * .7, { align: 'right', size: MOB ? 10 : 11 });
+      note(MOB ? 'clock' : 'virtual clock', x0 + lw - 10, ty, la * .7, { align: 'right', size: MOB ? 10 : 11 });
       /* the sectors: four blocks of eight; block 1 is not rewritten */
       const gap = 6, cw = (sw - 3 * gap) / 32, chh = MOB ? 12 : 14;
-      const kept = j => hh(9, j) < .45, rowY = [ty + 40, ty + 40 + chh + 26];
+      const kept = j => hh(9, j) < .45, rowY = compact() ? [ty + 28, ty + 48] : [ty + 40, ty + 40 + chh + 26];
       for (let run = 0; run < 2; run++) {
         const ru = u - run * RUN, f = cl01(ru / 110), ry = rowY[run];
         const clk = sx + sw * Math.min(.9, f * .9);
@@ -2283,13 +2145,13 @@ function stackDraw(c, s, S, st, t, a, layer, packed) {
         }
       }
       /* the blocks: old contents and new */
-      const lbl = MOB ? [['0x11→0x33'], ['0x22 · same'], ['0x44'], ['0x55']] : [['0x11 → 0x33'], ['0x22 · unchanged'], ['0x44'], ['0x55']];
+      const lbl = compact() ? [['0x33'], ['0x22'], ['0x44'], ['0x55']] : MOB ? [['0x11→0x33'], ['0x22 · same'], ['0x44'], ['0x55']] : [['0x11 → 0x33'], ['0x22 · unchanged'], ['0x44'], ['0x55']];
       for (let blk = 0; blk < 4; blk++) { const x = sx + blk * (8 * cw + gap) + 4 * cw; note(lbl[blk][0], x, rowY[0] - 12, la * .85, { size: MOB ? 10 : 11 }); }
       const same = reduced || u > RUN + 115;
       if (same) { const x = sx + sw + 8, y = (rowY[0] + rowY[1] + chh) / 2; okMark(Math.min(W - 14, x + 4), y, la); }
       const ly = rowY[1] + chh + 18;
       [['new', 'sector kept'], ['old', 'old contents'], ['none', 'not on disk']].forEach(([k, txt], j) => {
-        const x = sx + j * (MOB ? sw / 3 : 130); ctx.save(); ctx.globalAlpha = la;
+        const x = MOB ? x0 + j * Wd / 3 : sx + j * 130; ctx.save(); ctx.globalAlpha = la;
         if (k === 'new') { ctx.fillStyle = INK; ctx.fillRect(x, ly - 5, 8, 10); } else if (k === 'old') { ctx.fillStyle = GROUND2; ctx.fillRect(x, ly - 5, 8, 10); } else { ctx.strokeStyle = INK; ctx.globalAlpha = la * .3; ctx.strokeRect(x + .5, ly - 4.5, 7, 9); }
         ctx.restore(); note(txt, x + 13, ly, la * .8, { align: 'left', size: MOB ? 10 : 11 });
       });
@@ -2299,11 +2161,11 @@ function stackDraw(c, s, S, st, t, a, layer, packed) {
   { const la = lab(8);
     if (la > .01) {
       const topY = Math.min(...[[HOST_W[0], HOST_W[1]], [HOST_E[2], HOST_E[1]], [CTRL[0], CTRL[1] - 1.4]].map(p => K(p[0], p[1])[1]));
-      const ny = topY - (MOB ? 104 : 84), hx = K(4, -4.1);
+      const ny = isolate ? SBOX.y + SBOX.h / 2 - 18 : topY - (MOB ? 104 : 84), hx = K(4, -4.1);
       const bx = MOB || !SBOX ? { x: 16, w: W - 32 } : SBOX, span = Math.min(460, bx.w - (MOB ? 112 : 130)), x2 = Math.min(bx.x + bx.w - (MOB ? 56 : 66), Math.max(hx[0] + 40, bx.x + (MOB ? 56 : 66) + span)), xs = [x2 - span, x2 - span / 2, x2];
       const u = reduced ? 999 : t - (st.trace ?? 10), cyc = 200, uu = reduced ? 999 : u % (cyc + 140);
       /* a node centred under the root, slid right until it clears the edge of the screen */
-      const inBox = (x, txt) => { ctx.save(); ctx.font = '600 ' + (MOB ? 11.5 : 12.5) + 'px Inter, system-ui, sans-serif'; const w = ctx.measureText(txt).width + 22; ctx.restore(); return Math.max(x, bx.x + w / 2 + (MOB ? 0 : 8)); };
+      const inBox = (x, txt) => { ctx.save(); ctx.font = '600 ' + (MOB ? 11.5 : 12.5) + 'px Geist, system-ui, sans-serif'; const w = ctx.measureText(txt).width + 22; ctx.restore(); return Math.max(x, bx.x + w / 2 + (MOB ? 0 : 8)); };
       const edgeOk = e => reduced || uu > 30 + e * 60 + 50 || u > cyc + 140;
       /* edges: root → recipe → image, a dot checking back from the image */
       for (let e = 0; e < 2; e++) {
@@ -2319,7 +2181,7 @@ function stackDraw(c, s, S, st, t, a, layer, packed) {
       tnode(xs[1], ny, 'recipe', la, { sub: MOB ? '' : 'lock records root' });
       tnode(xs[2], ny, 'native image', la, { sub: MOB ? '' : 'runs on a host' });
       /* the image goes down to the host it runs on */
-      ctx.save(); ctx.globalAlpha = la * .5; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(xs[2], ny + 22); ctx.lineTo(xs[2], ny + 46); ctx.lineTo(hx[0], hx[1] - 10); ctx.stroke(); ctx.restore();
+      if (!isolate) { ctx.save(); ctx.globalAlpha = la * .5; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(xs[2], ny + 22); ctx.lineTo(xs[2], ny + 46); ctx.lineTo(hx[0], hx[1] - 10); ctx.stroke(); ctx.restore(); }
       if (st.comment) { const y = ny + (MOB ? 44 : 50); tnode(inBox(xs[0], 'function revision · same'), y, 'function revision · same', la * sm(reduced ? 1 : (t - st.comment) / 20), { fill: HILL }); }
       if (st.ceiling) {
         const y = ny + (MOB ? 46 : 54), x = inBox(xs[0] + 8, 'check · reaches beyond its ceiling') - 8, ca = la * sm(reduced ? 1 : (t - st.ceiling) / 20);
@@ -2338,8 +2200,8 @@ function stackDraw(c, s, S, st, t, a, layer, packed) {
    editing a comment leaves both where they were. */
 const SC_REV = (g) => {
   const b = g.box, ids = [], st = stOf('local_rev');
-  const cw = Math.min(b.w / (MOB ? 2.6 : 3.4), (b.h - (MOB ? 106 : 120)) / 1.1, 220 * VS), ch = cw * .5, s = Math.min(cw * .32, 42 * VS);
-  const gap = MOB ? (W - 32) * .5 : Math.min(b.w * .46, cw * 1.6), cx = b.x + b.w / 2, y = b.y + (MOB ? 78 : 92) + s;
+  const cw = Math.max(25, Math.min(b.w / (MOB ? 2.6 : 3.4), (b.h - (MOB ? 106 : 120)) / 1.1, 220 * VS)), ch = cw * .5, s = Math.min(cw * .32, 42 * VS);
+  const gap = MOB ? (W - 32) * .5 : Math.min(b.w * .46, cw * 1.6), cx = b.x + b.w / 2, y = b.y + (compact() ? 53 : MOB ? 78 : 92) + s;
   const P = [[cx - gap / 2, y], [cx + gap / 2, y + ch * .2]], NAMES = ['quad', 'twice'];
   const slots = P.map((p, k) => ({ x: p[0], y: p[1], s, a: 1, rx: cw * .1, ry: ch * .1, slot: k }));
   /* each press: which edit, when; a definition's revision is a count of the edits that reached it */
@@ -2354,7 +2216,7 @@ const SC_REV = (g) => {
   };
   return {
     slots, redSlot: 0, ids, key: 130, start: 0,
-    ext: [b.y + 8, P[1][1] + ch * .45 + 64 + CAPH],
+    ext: [b.y + 8, P[1][1] + ch * .45 + (compact() ? 38 : 64) + CAPH],
     cap: t => { const L = last(t); return !L ? 'Two definitions · each name has a revision' : L.k === 'callee' ? 'Edit callee · both revisions change, names stay' : 'Edit comment · both revisions stay'; },
     pose(i, l, t) {
       const L = last(t), g2 = graze(i * 7 + 3, gT);
@@ -2373,7 +2235,7 @@ const SC_REV = (g) => {
       const r = revs(t), L = last(t);
       P.forEach((p, k) => {
         const plate = [p[0], p[1] - s * 1.25 - 40];
-        tnode(plate[0], plate[1], NAMES[k], a, { sub: 'name and signature fixed', subA: .6 });
+        tnode(plate[0], plate[1], NAMES[k], a, { sub: compact() ? '' : 'name and signature fixed', subA: .6 });
         ctx.save(); ctx.globalAlpha = a * .5; ctx.fillStyle = INK; ctx.fillRect(plate[0] - .75, plate[1] + 20, 1.5, s * .5); ctx.restore();
         const gx = p[0], gy = p[1] + ch * .45 + 24, changed = L && L.k === 'callee' && ((k === 1 && L.u >= 34) || (k === 0 && L.u >= 96));
         const flip = L && L.k === 'callee' ? (k === 1 ? L.u - 34 : L.u - 96) : 999;
@@ -2393,16 +2255,17 @@ const SC_REV = (g) => {
 const SC_RUN = (g) => {
   const b = g.box, ids = [], L = 3, RUNP = 300;
   const s = Math.min(38 * VS, b.w / 12, MOB ? 26 : 38);
-  const Wd = Math.min(b.w - 20, MOB ? 340 : 520), x0 = b.x + b.w / 2 - Wd / 2, cw = Wd / 32, chh = Math.max(12, Math.min(20, cw * 1.25));
-  const y0 = b.y + 30, yc = y0 + chh + 30, ym = yc + 30;
-  const bytes = Array.from({ length: 32 }, (x, j) => hh(3, j) < .2), slope = .1, TW = Wd, D = ym + chh + 56 + s;
+  const small = b.h < 235;
+  const Wd = Math.min(b.w - 72, MOB ? 340 : 520), x0 = b.x + b.w / 2 - Wd / 2 + 28, cw = Wd / 32, chh = small ? 10 : Math.max(12, Math.min(20, cw * 1.25));
+  const y0 = b.y + 12, yc = y0 + chh + (small ? 12 : 30), ym = yc + (small ? 12 : 30);
+  const bytes = Array.from({ length: 32 }, (x, j) => hh(3, j) < .2), slope = small ? .03 : .1, TW = Wd, D = ym + chh + (small ? 31 : 56 + s);
   const tA = [x0, D - slope * TW / 2], tB = [x0 + TW, D + slope * TW / 2];
   const runAt = (k, t) => { const d = ((t / RUNP + k / L) % 1 + 1) % 1; return [lerp(tA[0], tB[0], d), lerp(tA[1], tB[1], d), d]; };
   const slots = []; for (let k = 0; k < L; k++) { const q = runAt(k, 0); slots.push({ x: q[0], y: q[1], s, a: 1, rx: 0, ry: 0, slot: k }); }
   const CYC = 220;
   return {
     slots, redSlot: 0, ids, key: 150, start: 0,
-    ext: [y0 - 22, tB[1] + 14 + CAPH],
+    ext: [y0 - (small ? 4 : 22), tB[1] + (small ? 4 : 14) + CAPH],
     cap: () => 'One block of 32 byte lanes · matches become a bit mask',
     pose(i, l, t) { const p = runAt(l.slot, t), edge = sm(p[2] / .05) * sm((1 - p[2]) / .05); return { x: p[0], y: p[1] - Math.abs(Math.sin(t * .2 + l.slot)) * 1.6, face: 1, a: edge }; },
     ground(t, a) {
@@ -2426,8 +2289,7 @@ const SC_RUN = (g) => {
       }
       /* the compare bar: one line the block passes over */
       ctx.save(); ctx.globalAlpha = a * (.35 + .5 * cmp * fade); ctx.fillStyle = INK; ctx.fillRect(x0, yc - 1, Wd, 2); ctx.restore();
-      note('lanes equal to the byte sought', x0 + Wd / 2, yc + 12 - 24, a * cmp * fade * .0, {});
-      note('run', tA[0], tA[1] - s * 1.6, a * .85, { align: 'left' });
+      note('run', tA[0] - 10, tA[1], a * .85, { align: 'right' });
     },
   };
 };
@@ -2473,7 +2335,129 @@ function bindScene(sc, rof) {
 }
 
 /* ---------- engine: fixed-step ticks, so every run of the page is the same run ---------- */
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* The isolated crossing and the walking tour share one set of typed SVG paths.
+   Keep the route in the coordinates of the engraving. Counter-scale each ram
+   when a tall or wide viewport stretches that engraving. */
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
+let reduced = motion.matches;
+function crossing() {
+  const svg = $('range'), flock = $('flock'), leader = $('leader'), stride = $('stride');
+  const route = $('track'), length = route.getTotalLength(), play = $('cross'), result = $('result');
+  const field = [
+    [713,731,24],
+    [763,740,31],
+    [817,700,25,-1],
+    [863,721,36],
+    [892,670,26],
+    [940,641,22],
+    [1016,716,40],
+    [1080,685,29,-1],
+    [1115,639,25],
+    [1167,706,37],
+    [1198,657,33],
+    [1239,676,28,-1],
+    [1274,630,24],
+    [1348,660,38],
+    [1392,642,27],
+    [1356,559,20],
+    [1412,539,17],
+    [1459,547,20,-1],
+    [1523,502,15],
+    [1251,529,16],
+    [879,586,14],
+    [933,566,16],
+    [970,552,15,-1]
+  ];
+  function shape(parent, tag, attrs) {
+    const node = document.createElementNS(svg.namespaceURI, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    parent.append(node);
+    return node;
+  }
+  const rams = field.map(([x, y, h, direction = 1]) => {
+    const group = shape(flock, 'g', {});
+    shape(group, 'ellipse', {cx: 36, cy: -2, rx: 119, ry: 15});
+    shape(group, 'use', {href: '#animal', transform: 'scale(' + direction * .475 + ' .475) translate(-314 -555)'});
+    return group;
+  });
+  /* Reduced motion leaves the leader with the flock. Mark distance on a
+     second stroke, measured in quarters of the actual route. */
+  const trace = shape(svg, 'path', {
+    d: route.getAttribute('d'), pathLength: 4, fill: 'none', stroke: 'var(--vermilion)',
+    'stroke-width': 3, 'stroke-linecap': 'round', visibility: 'hidden'
+  });
+  route.after(trace);
+  let frame = null, progress = 1, aspect = 1, quarter = 0;
+  function transform(node, x, y, scale) {
+    node.setAttribute('transform', 'translate(' + x + ' ' + y + ') scale(' + scale / aspect + ' ' + scale * aspect + ')');
+  }
+  function place(t) {
+    const point = route.getPointAtLength(length * t);
+    transform(leader, point.x, point.y, .47 + t * .53);
+    const step = Math.sin(Math.PI * 16 * t);
+    stride.setAttribute('transform', 'translate(0 ' + -Math.abs(step) * 6 + ') rotate(' + 3.5 * step + ')');
+    route.style.strokeDashoffset = String(-Math.round(54 * t));
+    progress = t;
+  }
+  function layout() {
+    if (!svg.clientWidth || !svg.clientHeight) return;
+    aspect = Math.sqrt(svg.clientWidth / (svg.clientHeight * 2));
+    field.forEach(([x, y, h], i) => transform(rams[i], x, y, h / 225));
+    place(progress);
+  }
+  function label(verb) {
+    play.querySelector('span').textContent = verb;
+    play.querySelector('.replay-tail').hidden = quarter > 0;
+    play.setAttribute('aria-label', quarter ? 'Step through the crossing, ' + quarter * 25 + '% complete' : verb + ' the crossing');
+  }
+  function finish() {
+    if (frame === null && quarter === 0) return;
+    cancelAnimationFrame(frame);
+    frame = null;
+    quarter = 0;
+    trace.setAttribute('visibility', 'hidden');
+    route.removeAttribute('opacity');
+    leader.removeAttribute('opacity');
+    place(1);
+    label('Replay');
+    result.textContent = 'The ram with the red saddle has passed through the gate and rejoined the flock.';
+  }
+  function replay() {
+    if (frame !== null) return finish();
+    result.textContent = '';
+    if (reduced) {
+      if (++quarter === 4) return finish();
+      route.setAttribute('opacity', '.3');
+      trace.setAttribute('stroke-dasharray', quarter + ' 4');
+      trace.setAttribute('visibility', 'visible');
+      label('Step · ' + quarter * 25 + '%');
+      result.textContent = 'Crossing ' + quarter * 25 + '% complete.';
+      return;
+    }
+    label('Finish');
+    /* One frame loop owns the reset and the walk, so Finish cancels either. */
+    const fade = 75, start = performance.now() + fade;
+    function move(now) {
+      const elapsed = now - start;
+      const t = elapsed / 3950;
+      if (t >= 1) return finish();
+      leader.setAttribute('opacity', Math.min(1, Math.abs(elapsed) / fade));
+      if (t >= 0) place(t * t * (3 - 2 * t));
+      frame = requestAnimationFrame(move);
+    }
+    frame = requestAnimationFrame(move);
+  }
+  layout();
+  new ResizeObserver(layout).observe(svg);
+  new IntersectionObserver(([entry]) => { if (!entry.isIntersecting && frame !== null) finish(); }).observe(svg);
+  play.addEventListener('click', replay);
+  leader.addEventListener('click', replay);
+  $('walkIn').addEventListener('click', finish);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && frame !== null) finish(); });
+  motion.addEventListener('change', finish);
+}
+
+
 /* scenes on their way out, each on its own clock, fading from the alpha it had when it was left:
    a second step taken mid-walk fades what is on screen from where it stood, never re-shows it */
 let scene = null, fading = [], view = null;
@@ -2490,10 +2474,6 @@ function walkLen(from, to) {
 }
 const rend = Array.from({ length: N }, () => ({ x: 0, y: 0, s: 0, a: 0, face: 1, hd: 0 }));
 let snap = null, hop = new Float32Array(N);
-/* the cover's two trails: how strongly each is inked, easing toward what the pointer or focus asks */
-const trailHi = { stack: 0, language: 0 }, trailWant = { stack: 0, language: 0 };
-/* how much of each trail the reader has answered, inked into its chalk from the walk buttons up */
-const trailDone = { stack: 0, language: 0 };
 /* a finished trail: the red ram gives its arrival hop once more, on the global clock */
 let hopAt = -1;
 
@@ -2502,11 +2482,11 @@ function resize() {
   const stage = document.getElementById('heroStage'), d = Math.min(2, window.devicePixelRatio || 1);
   const w = stage ? stage.clientWidth : innerWidth, h = stage ? stage.clientHeight : innerHeight;
   if (d === DPR && w === W && h === H) return false;
-  DPR = d; W = w; H = h;
+  DPR = d; W = w; H = h; capTxt = null;
   MOB = W <= 700; STACK = W <= 900; VS = Math.max(1, Math.min(1.3, W / 1280, H / 900));
-  for (const c of [hcv, gcv, cv]) { c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); }
+  for (const c of [hcv, cv]) { c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); }
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  hillAt = ''; gAt = null; strips = null;
+  hillAt = ''; strips = null;
   return true;
 }
 function build(v) {
@@ -2587,26 +2567,42 @@ function plan() {
     rows = []; for (let i = 0; i < N; i++) if (moved[i]) rows.push(i);
   }
 }
-function setView(v, first, again) {
+const siteTitle = document.title;
+function setView(v, fromUrl = false, again = false) {
   if (v === view && !again) return;
   const from = view, wasHill = view === null || view === 'hill';
   const nowHill = v === 'hill';
   /* a walk along the stack keeps its one drawing: the camera and the count ease, nothing fades */
-  const along = !first && !reduced && scene && scene.view && trailOf(v) === 'stack' ? scene.view() : null;
-  if (!first && !again && !reduced) leave(wasHill, nowHill);
+  const along = !fromUrl && !reduced && !(MOB && (['simulation','packages'].includes(from) || ['simulation','packages'].includes(v))) && scene && scene.view && trailOf(v) === 'stack' ? scene.view() : null;
+  if (!wasHill && !nowHill && !again && !reduced) leave();
   if (leanD.open) leanD.close();
   view = v;
+  document.title = nowHill ? siteTitle : COPY[v][0] + ' · ' + TNAME[trailOf(v)] + ' tour | Hirsel';
+  if (!fromUrl && !again) {
+    const target = location.pathname + location.search + (nowHill ? '' : '#' + trailOf(v) + '/' + v);
+    history.pushState(null, '', target);
+  }
   if (!again) for (const k of variants(v)) ST[k] = {};
   renderDom(v, again);
-  if (wasHill !== nowHill) {
-    resize();
-    if (!nowHill) window.scrollTo(0, 0);
-    /* an answer given since the ridge was measured can change a panel's height: measure again */
-    if (!nowHill && SKY !== null && ansSig() !== skyAns) SKY = null;
+  if (nowHill) {
+    for (const el of leaving) el.remove();
+    leaving = [];
+    scene = null;
+    $('cap').hidden = true;
+    capTxt = null;
+    syncClock();
+    if (!wasHill) {
+      $('walkIn').focus({ preventScroll: true });
+    }
+    return;
   }
-  const instant = first || reduced;
+  if (wasHill || fromUrl || document.activeElement === document.body) $('pTitle').focus({preventScroll: true});
+  if (wasHill) {
+    window.scrollTo(0, 0);
+    if (SKY !== null && ansSig() !== skyAns) SKY = null;
+  }
+  const instant = wasHill || fromUrl || reduced;
   if (trailOf(v)) lastStop[trailOf(v)] = v;
-  try { history.replaceState(null, '', v === 'hill' ? location.pathname + location.search : '#' + trailOf(v) + '/' + v); } catch (e) {}
   if (instant) fading = [];
   else if (along) fading = [];
   else {
@@ -2617,26 +2613,23 @@ function setView(v, first, again) {
   snap = rend.map(r => ({ ...r }));
   scene = build(v);
   scene.from = along;
-  bindScene(scene, assign(scene, first ? null : snap));
+  bindScene(scene, assign(scene, wasHill ? null : snap));
   panA = pan; rbA = rb; panB = scene.g.pTo; rbB = scene.g.rTo;
-  sT = first ? (scene.start || 0) : 0; tr = trR = instant ? 1 : 0; TRn = walkLen(from, v);
-  arr = first && !reduced ? 0 : -1;
-  /* first arrival on the hill: the bottom-left words come up with the flock, the name first, the way in last;
-     the top bar is there from the first paint */
-  if (first && v === 'hill') textIn([...$('land').children], [8, 36, 42, 54], 0, 38);
+  sT = wasHill ? (scene.start || 0) : 0; tr = trR = instant ? 1 : 0; TRn = walkLen(from, v);
+  arr = wasHill && !reduced ? 54 : -1;
   if (instant) { pan = panB; rb = rbB; strips = null; }
   else { plan(); if (panA !== panB || rbA !== rbB) makeStrips(); else strips = null; }
   if (reduced) still();
-  if (first) { pose(); snap = rend.map(r => ({ ...r })); }
+  else if (instant) { pose(); draw(); syncClock(); }
   /* the click's own work is not walked off as catch-up ticks: the walk starts on the next frame */
   last = null; acc = 0;
 }
 /* the words being left fade where they stand (opacity only, quicker than words arrive) while the
    new ones come in behind the walk: a copy of what was on screen, inert, over the live element */
 let leaving = [];
-function leave(wasHill, nowHill) {
+function leave() {
   for (const c of leaving) c.remove(); leaving = [];
-  const from = wasHill ? [$('land')] : [$('panel'), ...(nowHill ? [$('bar')] : [])];
+  const from = [$('panel')];
   for (const el of txtEls) if (el.getAnimations().some(an => an.id === 'txt' && an.playState === 'running')) el.dataset.xo = getComputedStyle(el).opacity;
   for (const el of from) {
     if (el.hidden || !el.offsetParent && getComputedStyle(el).position !== 'fixed') continue;
@@ -2653,8 +2646,8 @@ function leave(wasHill, nowHill) {
 /* the theme switch repaints the hill in the other palette: new grain, and every cached layer dropped */
 addEventListener('hirsel:theme', e => {
   setPalette(e.detail); grain();
-  hillAt = ''; gAt = null; strips = null;
-  if (view === 'hill') draw();
+  hillAt = ''; strips = null;
+  if (scene) draw();
 });
 function still() {
   /* reduced motion: advance the seeded scene to its telling moment and draw one frame */
@@ -2696,13 +2689,8 @@ function draw() {
   hillLayer();
   ctx.clearRect(0, 0, W, H);
   const ga = arr >= 0 ? sm(arr / 54) : 1, sa = (scene.from ? 1 : sm((e - .35) / .65)) * ga, fg = f => f.g * (1 - sm(e * 1.6));
-  /* one cover at a time stands baked on its own canvas: the live one, else the one fading out */
-  let gs = scene.bake ? scene : null, gA = sa;
-  if (!gs && trR < 1) for (const f of fading) if (f.sc.bake) { gs = f.sc; gA = fg(f); }
-  groundLayer(gs, gA);
-  if (trR < 1) for (const f of fading) if (f.sc !== gs) f.sc.ground && f.sc.ground(f.t, fg(f));
-  if (gs) gs.ink(gA);
-  if (scene !== gs) scene.ground && scene.ground(sT, sa);
+  if (trR < 1) for (const f of fading) f.sc.ground?.(f.t, fg(f));
+  scene.ground?.(sT, sa);
   const order = rend.map((r, i) => i).sort((p, q) => rend[p].y - rend[q].y);
   for (const i of order) { const r = rend[i]; sheep(r.x, r.y, r.s, r.face, i === REDI, r.a, r.hd); }
   if (trR < 1) for (const f of fading) f.sc.over && f.sc.over(f.t, f.o * (1 - sm(e * 1.5)));
@@ -2711,27 +2699,27 @@ function draw() {
   caption(oa);
 }
 /* the scene's caption: one line under the drawing, saying what it shows now */
-let capTxt = null, capAt = '', capOp = null;
+let capTxt = null, capAt = '', capOp = null, captionHeight = 0;
 function caption(a) {
   const el = $('cap'), txt = scene.cap ? scene.cap(sT) : '';
-  if (txt !== capTxt) { capTxt = txt; el.textContent = txt; el.hidden = !txt; }
+  if (txt !== capTxt) { capTxt = txt; el.textContent = txt; el.hidden = !txt; captionHeight = el.offsetHeight; }
   if (!txt) return;
   /* the place is written only when it moves; a fade writes only the opacity */
-  const b = scene.g.box, x = Math.round(b.x + b.w / 2), y = Math.round(scene.ext[1] - CAPH + 10), at = x + ',' + y, op = a >= .99 ? '' : a.toFixed(2);
+  const b = scene.g.box, x = Math.round(b.x + b.w / 2);
+  const y = Math.round(Math.min(scene.ext[1] - CAPH + 10, STACK ? scene.g.pn.top - 10 - captionHeight : H - 26)), at = x + ',' + y, op = a >= .99 ? '' : a.toFixed(2);
   if (at !== capAt) { capAt = at; el.style.left = x + 'px'; el.style.top = y + 'px'; }
   if (op !== capOp) { capOp = op; el.style.opacity = op; }
 }
 function tick() {
-  for (const t in trailHi) trailHi[t] += (trailWant[t] - trailHi[t]) * .14;
   gT++; sT++;
   if (tr < 1) {
     tr = Math.min(1, tr + 1 / TRn);
-    if (tr >= 1) { if (refit) { refit = false; rebuild(); } if (view === 'hill') idle(warmSky); }
+    if (tr >= 1) { if (refit) { refit = false; rebuild(); } }
   }
-  if (arr >= 0 && ++arr > ARR_END) { arr = -1; if (view === 'hill') idle(warmSky); }
+  if (arr >= 0 && ++arr > ARR_END) { arr = -1; }
   if (tr < 1) for (const f of fading) f.t++;
 }
-let last = null, acc = 0, lastFrame = 0, trDrawn = -1;
+let last = null, acc = 0, frameId = 0, trDrawn = -1;
 const STEP = 1000 / 60;
 /* ticks change the state; a frame draws it, at the walk's place between ticks. A frame that brings
    no tick and no new walk position (every other frame at 120 Hz, at rest) draws nothing */
@@ -2743,11 +2731,29 @@ function advance(now) {
   if (!n && trR === trDrawn) return;
   trDrawn = trR; pose(); draw();
 }
-function frame() { lastFrame = performance.now(); advance(lastFrame); requestAnimationFrame(frame); }
-/* watchdog: where frames are not being produced (headless capture), keep the fixed-step clock going */
-if (!reduced) setInterval(() => { const now = performance.now(); if (!document.hidden && now - lastFrame > 60) advance(now); }, 33);
-/* a hidden tab draws nothing; on return the clock picks up where it was, not where the wall clock is */
-document.addEventListener('visibilitychange', () => { last = null; acc = 0; });
+/* The engraving is static outside a requested replay. Only a visible tour
+   runs the canvas clock. Reduced motion shows the key frame of each stop. */
+function frame(now) {
+  advance(now);
+  frameId = requestAnimationFrame(frame);
+}
+function syncClock() {
+  cancelAnimationFrame(frameId);
+  last = null;
+  acc = 0;
+  if (scene && !reduced && !document.hidden) frameId = requestAnimationFrame(frame);
+}
+document.addEventListener('visibilitychange', syncClock);
+motion.addEventListener('change', () => {
+  reduced = motion.matches;
+  syncClock();
+  for (const el of leaving) el.remove();
+  leaving = [];
+  if (scene) {
+    renderDom(view, true);
+    if (reduced) { arr = -1; still(); }
+  }
+});
 
 /* ---------- page ---------- */
 const $ = id => document.getElementById(id);
@@ -2765,7 +2771,7 @@ function textIn(els, d0, step, dur) {
   txtEls = []; if (reduced) return;
   els.filter(Boolean).forEach((el, k) => {
     const d = Array.isArray(d0) ? d0[k] : d0 + k * step;
-    const an = el.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { delay: d * STEP, duration: (dur || 30) * STEP, easing: 'cubic-bezier(.33,1,.68,1)', fill: 'backwards' });
+    const an = el.animate([{ opacity: .48, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { delay: d * STEP, duration: (dur || 30) * STEP, easing: 'cubic-bezier(.33,1,.68,1)', fill: 'backwards' });
     an.id = 'txt'; txtEls.push(el);
   });
 }
@@ -2790,7 +2796,7 @@ function bodyOf(words) {
 function fillPanel(root, v, measure) {
   const q = sel => root.querySelector(sel), ks = variants(v), cur = vkey(v);
   const on = (el, k) => { el.dataset.k = k; el.classList.toggle('on', k === cur); return el; };
-  q('h2').replaceChildren(...ks.map(k => { const sp = document.createElement('span'); sp.className = 'vt'; sp.textContent = wordsOf(v, k)[0]; return on(sp, k); }));
+  q('h1').replaceChildren(...ks.map(k => { const sp = document.createElement('span'); sp.className = 'vt'; sp.textContent = wordsOf(v, k)[0]; return on(sp, k); }));
   const vw = q('.views'); vw.hidden = !SUB[v];
   vw.replaceChildren(...(SUB[v] || []).map(([lab, k]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = lab; b.dataset.k = k; b.setAttribute('aria-pressed', k === cur ? 'true' : 'false'); return b; }));
   q('.body').replaceChildren(...ks.map(k => { const d = bodyOf(wordsOf(v, k)[1]); d.className = 'bv'; return on(d, k); }));
@@ -2841,9 +2847,8 @@ function marked(v, ok) {
   return DONE_LINE[t];
 }
 /* the hillside remembers: moss after each answered stop on the strip, the drawer and the ticks;
-   the count beside the readings while the question is open; the chalk on the cover */
+   the count beside the readings while the question is open */
 function paintMarks() {
-  for (const t in trailDone) trailDone[t] = TRAILS[t].filter(answered).length / TRAILS[t].length;
   for (const b of [...strip.querySelectorAll('button'), ...listBtns()]) {
     const on = answered(b.dataset.v), sr = b.querySelector('.sr');
     b.classList.toggle('done', on); if (sr) sr.textContent = on ? ', answered' : '';
@@ -2922,7 +2927,7 @@ function fitCode(root) {
      switch scrolls inside its slot, so the heading never scrolls away */
   if (root === $('panel')) {
     const cap = STACK ? parseFloat(getComputedStyle(root).maxHeight) : H - 16 - (+root.dataset.by || 16), over = cap ? root.scrollHeight - cap : 0;
-    if (over > 0) { const room = root.querySelector('.slot').offsetHeight - over; reads.forEach(el => { el.style.maxHeight = room + 'px'; }); }
+    if (over > 0) { const room = Math.max(100, root.querySelector('.slot').offsetHeight - over + 2); reads.forEach(el => { el.style.maxHeight = room + 'px'; }); }
   }
   reads.forEach(fadeMore);
 }
@@ -2931,6 +2936,7 @@ function renderDom(v, quiet) {
   const hill = v === 'hill', t = trailOf(v), c = COPY[v];
   document.documentElement.classList.toggle('walk-mode', !hill);
   document.body.classList.toggle('in-walk', !hill);
+  if (!hill) resize();
   $('wm').hidden = hill; $('idx').hidden = hill; $('land').hidden = !hill; $('cue').hidden = !hill; $('hero').hidden = !hill; $('about').hidden = !hill;
   for (const id of ['fences', 'agents', 'proofs']) if ($(id)) $(id).hidden = !hill;
   if ($('homeFooter')) $('homeFooter').hidden = !hill;
@@ -2949,10 +2955,7 @@ function renderDom(v, quiet) {
   $('det').hidden = !REPLAYS[v] || reduced;
   paintMarks();
   if (quiet) return;
-  /* the top bar and every way onward in it show at once; the hill's bottom-left words and
-     a stop's own title and reading rise in */
-  if (hill) textIn([...$('land').children], 12, 4);
-  else textIn([$('pTitle'), $('slot')], 12, 4);
+  if (!hill) textIn([$('pTitle'), $('slot')], 0, 2, 12);
 }
 const SHORT = { local: 'Content-addressed', authority: 'Authority' };
 /* walking: on along the trail, back to the hill from its first stop, and over to the other trail past its last */
@@ -2973,13 +2976,13 @@ function layTrail(t) {
   document.querySelectorAll('.trails button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t ? 'true' : 'false'));
 }
 
-resize();
+crossing();
 const h0 = location.hash.slice(1), v0 = viewOfHash(h0);
 setView('hill', true);
 if (v0 && !document.getElementById(h0)) setView(v0, true);
-if (!reduced) requestAnimationFrame(frame); else still();
 const rebuild = () => {
-  resize(); if (!MOB && list.open) list.close();
+  if (!scene) return;
+  resize(); if (W > 1340 && list.open) list.close();
   const keepT = sT, rof = scene.rof.slice();
   renderDom(view, true);
   scene = build(view);
@@ -2995,19 +2998,11 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fo
 
 $('wm').addEventListener('click', () => setView('hill'));
 {
-  const cue = $('cue'), fade = () => cue.classList.toggle('gone', scrollY > 24);
-  cue.addEventListener('click', e => { e.preventDefault(); $('hero').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' }); });
-  addEventListener('scroll', fade, { passive: true }); fade();
+  const cue = $('cue');
+  cue.addEventListener('click', e => { e.preventDefault(); $('heroTitle').focus({preventScroll:true}); $('hero').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' }); });
+
 }
-/* the cover's way in: it opens its trail at its entry stop, and inks that trail on the hill while pointed at */
-for (const id of ['walkIn']) {
-  const b = $(id);
-  if (!b) continue;
-  const t = b.dataset.t, hi = on => { trailWant[t] = on ? 1 : 0; if (reduced) { trailHi[t] = trailWant[t]; if (view === 'hill') draw(); } };
-  b.addEventListener('click', () => { hi(false); setView(ENTRY[t]); });
-  b.addEventListener('pointerenter', () => hi(true)); b.addEventListener('pointerleave', () => hi(false));
-  b.addEventListener('focus', () => hi(true)); b.addEventListener('blur', () => hi(false));
-}
+$('walkIn').addEventListener('click', e => setView(ENTRY[e.currentTarget.dataset.t]));
 document.querySelectorAll('.trails').forEach(el => el.addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b && b.dataset.t !== trailOf(view)) walkTrail(b.dataset.t); }));
 strip.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) setView(b.dataset.v); });
 $('handBtn').addEventListener('click', () => go(1));
@@ -3075,7 +3070,7 @@ $('deep').addEventListener('click', e => {
 });
 /* marks set in another tab: the open question and every mark follow */
 CK.prune(Object.values(CHECKS).map(d => d.id));
-CK.on(() => { if (quizW) quizW.sync(); paintMarks(); if (reduced && view === 'hill') draw(); });
+CK.on(() => { if (quizW) quizW.sync(); paintMarks();  });
 /* a stop's second reading: its words, code and scene change together, the walk stays where it is */
 $('views').addEventListener('click', e => {
   const b = e.target.closest('button[data-k]'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
@@ -3117,10 +3112,10 @@ let ptrFocus = null;
 $('panel').addEventListener('pointerdown', e => { ptrFocus = e.target.closest('button,a'); });
 $('panel').addEventListener('keydown', e => { if (e.key === 'Tab') ptrFocus = null; });
 [$('pBody'), $('code'), $('quiz')].forEach(el => el.addEventListener('scroll', () => fadeMore(el), { passive: true }));
-addEventListener('hashchange', () => { const h = viewOfHash(location.hash.slice(1)); if (list.open) list.close(); if (h) setView(h); });
+addEventListener('hashchange', () => { const h = viewOfHash(location.hash.slice(1)); if (list.open) list.close(); setView(h || 'hill', true); });
 addEventListener('keydown', e => {
   swiped = false;
-  if (leanD.open) return;
+  if (leanD.open || $('cmdk')?.open) return;
   if (list.open) {
     /* up and down walk the list; everything else is the dialog's own (Tab, Escape) */
     const B = listBtns(), k = B.indexOf(document.activeElement), d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
@@ -3203,7 +3198,3 @@ addEventListener('wheel', e => {
   if (Math.abs(whAcc) < WH.STEP) return;
   const d = whAcc > 0 ? 1 : -1; whAcc = 0; whHeld = true; go(d);
 }, { passive: true });
-const nearRed = (x, y) => { const r = rend[REDI]; return Math.hypot(x - r.x, y - (r.y - r.s * .45)) < Math.max(18, r.s * .6); };
-cv.addEventListener('click', e => { if (view === 'hill' && nearRed(e.clientX, e.clientY)) go(1); });
-cv.addEventListener('mousemove', e => { cv.style.cursor = view === 'hill' && nearRed(e.clientX, e.clientY) ? 'pointer' : ''; });
-

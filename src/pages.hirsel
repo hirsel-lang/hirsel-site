@@ -117,16 +117,18 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                     layout.render_home_header(
                         mut root,
                         fn(mut hd) {
-                            html.button_text(
+                            html.button(
                                 mut hd,
                                 fn(mut a) {
-                                    html.class(mut a, "wm wmfont")
+                                    html.class(mut a, "wm")
                                     blocks.set_id_safe(mut a, "wm")
                                     html.button_type(mut a, Button)
-                                    html.aria(mut a, ARIA_LABEL, "Hirsel home")
                                     html.flag(mut a, Hidden, true)
                                 },
-                                "hirsel",
+                                fn(mut b) {
+                                    icons.arrow_right(mut b)
+                                    html.text(mut b, "Exit tour")
+                                },
                             )
                             html.nav(
                                 mut hd,
@@ -187,339 +189,483 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                         },
                     )
                     layout.render_site_drawer(mut root, "home")
-                    // Morph-safe canvas stage for the interactive hill scene.
-                    html.div(
+                    html.main(
                         mut root,
                         fn(mut a) {
-                            html.class(mut a, "hero-stage")
-                            blocks.set_id_safe(mut a, "heroStage")
-                            datastar.ignore_morph(mut a)
+                            blocks.set_id_safe(mut a, "content")
+                            html.tabindex(mut a, -1)
                         },
-                        fn(mut st) {
-                            html.canvas(
-                                mut st,
-                                fn(mut a) {
-                                    blocks.set_id_safe(mut a, "hill")
-                                    html.toggle(mut a, AriaHidden, true)
-                                },
-                                html.empty,
-                            )
+                        fn(mut page) {
+                            // Morph-safe canvas stage for the interactive hill scene.
                             html.div(
-                                mut st,
+                                mut page,
                                 fn(mut a) {
-                                    blocks.set_id_safe(mut a, "grain")
-                                    html.toggle(mut a, AriaHidden, true)
+                                    html.class(mut a, "hero-stage")
+                                    blocks.set_id_safe(mut a, "heroStage")
+                                    datastar.ignore_morph(mut a)
                                 },
-                                html.empty,
-                            )
-                            html.canvas(
-                                mut st,
-                                fn(mut a) {
-                                    blocks.set_id_safe(mut a, "ground")
-                                    html.toggle(mut a, AriaHidden, true)
-                                },
-                                html.empty,
-                            )
-                            html.canvas(
-                                mut st,
-                                fn(mut a) {
-                                    blocks.set_id_safe(mut a, "c")
-                                    html.toggle(mut a, AriaHidden, true)
-                                },
-                                html.empty,
-                            )
-                            html.p(
-                                mut st,
-                                fn(mut a) {
-                                    html.class(mut a, "cap")
-                                    blocks.set_id_safe(mut a, "cap")
-                                    html.toggle(mut a, AriaHidden, true)
-                                    html.flag(mut a, Hidden, true)
-                                },
-                                html.empty,
-                            )
-                            html.p(
-                                mut st,
-                                fn(mut a) {
-                                    html.class(mut a, "sr")
-                                    blocks.set_id_safe(mut a, "status")
-                                    html.role(mut a, ROLE_STATUS)
-                                    html.aria(mut a, ARIA_LIVE, "polite")
-                                },
-                                html.empty,
-                            )
-                            html.section(
-                                mut st,
-                                fn(mut a) {
-                                    html.class(mut a, "land")
-                                    blocks.set_id_safe(mut a, "land")
-                                },
-                                fn(mut ln) {
-                                    html.h1_text(
-                                        mut ln,
+                                fn(mut st) {
+                                    html.canvas(
+                                        mut st,
                                         fn(mut a) {
-                                            html.class(mut a, "wmfont")
-                                            blocks.set_id_safe(mut a, "content")
-                                            html.tabindex(mut a, -1)
-                                        },
-                                        "hirsel",
-                                    )
-                                    html.p_text(
-                                        mut ln,
-                                        fn(mut a) {
-                                            html.class(mut a, "head")
-                                        },
-                                        "Good fences make fast systems.",
-                                    )
-                                    html.p_text(
-                                        mut ln,
-                                        fn(mut a) {
-                                            html.class(mut a, "tag")
-                                        },
-                                        HOME_DESCRIPTION,
-                                    )
-                                    html.div(
-                                        mut ln,
-                                        fn(mut a) {
-                                            html.class(mut a, "actions")
-                                        },
-                                        fn(mut ac) {
-                                            html.button(
-                                                mut ac,
-                                                fn(mut a) {
-                                                    html.class(mut a, "go-link")
-                                                    blocks.set_id_safe(mut a, "walkIn")
-                                                    html.button_type(mut a, Button)
-                                                    html.data(
-                                                        mut a,
-                                                        option.unwrap(html.name("t")),
-                                                        "stack",
-                                                    )
-                                                },
-                                                fn(mut b) {
-                                                    html.text(mut b, "Walk the hill")
-                                                    html.span(
-                                                        mut b,
-                                                        fn(mut a) {
-                                                            html.class(mut a, "chip")
-                                                        },
-                                                        fn(mut c) {
-                                                            icons.arrow_right(mut c)
-                                                        },
-                                                    )
-                                                },
-                                            )
-                                            html.a(
-                                                mut ac,
-                                                fn(mut a) {
-                                                    html.class(mut a, "act-sec")
-                                                    blocks.set_href_safe(mut a, "/docs/install/")
-                                                },
-                                                fn(mut b) {
-                                                    icons.run_prompt(mut b)
-                                                    html.text(mut b, "Run your first Place")
-                                                },
-                                            )
-                                            html.a(
-                                                mut ac,
-                                                fn(mut a) {
-                                                    html.class(mut a, "act-why")
-                                                    blocks.set_href_safe(mut a, "/why/")
-                                                },
-                                                fn(mut b) {
-                                                    html.text(mut b, "Why Hirsel")
-                                                    icons.chevron_on(mut b)
-                                                },
-                                            )
-                                        },
-                                    )
-                                },
-                            )
-                            html.a(
-                                mut st,
-                                fn(mut a) {
-                                    html.class(mut a, "cue")
-                                    blocks.set_id_safe(mut a, "cue")
-                                    blocks.set_href_safe(mut a, "#hero")
-                                    html.aria(mut a, ARIA_LABEL, "Scroll down")
-                                },
-                                fn(mut c) {
-                                    icons.chevron_scroll(mut c)
-                                },
-                            )
-                        },
-                    )
-                    html.section(
-                        mut root,
-                        fn(mut a) {
-                            html.class(mut a, "panel")
-                            blocks.set_id_safe(mut a, "panel")
-                            html.aria(mut a, ARIA_LIVE, "polite")
-                            html.flag(mut a, Hidden, true)
-                            datastar.ignore_morph(mut a)
-                        },
-                        fn(mut pn) {
-                            html.h2(
-                                mut pn,
-                                fn(mut a) {
-                                    blocks.set_id_safe(mut a, "pTitle")
-                                },
-                                html.empty,
-                            )
-                            html.div(
-                                mut pn,
-                                fn(mut a) {
-                                    html.class(mut a, "views")
-                                    blocks.set_id_safe(mut a, "views")
-                                    html.role(mut a, ROLE_GROUP)
-                                    html.aria(mut a, ARIA_LABEL, "Read this stop as")
-                                    html.flag(mut a, Hidden, true)
-                                },
-                                html.empty,
-                            )
-                            html.div(
-                                mut pn,
-                                fn(mut a) {
-                                    html.class(mut a, "slot")
-                                    blocks.set_id_safe(mut a, "slot")
-                                },
-                                fn(mut sl) {
-                                    html.div(
-                                        mut sl,
-                                        fn(mut a) {
-                                            html.class(mut a, "body")
-                                            blocks.set_id_safe(mut a, "pBody")
+                                            blocks.set_id_safe(mut a, "hill")
+                                            html.toggle(mut a, AriaHidden, true)
                                         },
                                         html.empty,
                                     )
                                     html.div(
-                                        mut sl,
+                                        mut st,
                                         fn(mut a) {
-                                            html.class(mut a, "code")
-                                            blocks.set_id_safe(mut a, "code")
-                                            html.role(mut a, ROLE_REGION)
-                                            html.aria(mut a, ARIA_LABEL, "In code")
+                                            blocks.set_id_safe(mut a, "grain")
+                                            html.toggle(mut a, AriaHidden, true)
                                         },
                                         html.empty,
                                     )
-                                    html.fieldset(
-                                        mut sl,
+                                    html.canvas(
+                                        mut st,
                                         fn(mut a) {
-                                            html.class(mut a, "quiz")
-                                            blocks.set_id_safe(mut a, "quiz")
+                                            blocks.set_id_safe(mut a, "c")
+                                            html.toggle(mut a, AriaHidden, true)
                                         },
                                         html.empty,
                                     )
-                                },
-                            )
-                            html.div(
-                                mut pn,
-                                fn(mut a) {
-                                    html.class(mut a, "acts")
-                                    blocks.set_id_safe(mut a, "acts")
-                                    html.role(mut a, ROLE_GROUP)
-                                    html.aria(mut a, ARIA_LABEL, "Try the scene")
-                                    html.flag(mut a, Hidden, true)
-                                },
-                                html.empty,
-                            )
-                            html.div(
-                                mut pn,
-                                fn(mut a) {
-                                    html.class(mut a, "det")
-                                    blocks.set_id_safe(mut a, "det")
-                                    html.flag(mut a, Hidden, true)
-                                },
-                                fn(mut dt) {
-                                    html.button(
-                                        mut dt,
+                                    html.p(
+                                        mut st,
                                         fn(mut a) {
-                                            blocks.set_id_safe(mut a, "replayBtn")
-                                            html.button_type(mut a, Button)
-                                        },
-                                        fn(mut b) {
-                                            icons.replay(mut b)
-                                            html.text(mut b, "Replay the run")
-                                        },
-                                    )
-                                },
-                            )
-                            html.div(
-                                mut pn,
-                                fn(mut a) {
-                                    html.class(mut a, "deep")
-                                    blocks.set_id_safe(mut a, "deep")
-                                    html.role(mut a, ROLE_GROUP)
-                                    html.aria(mut a, ARIA_LABEL, "Read this")
-                                },
-                                fn(mut dp) {
-                                    html.button_text(
-                                        mut dp,
-                                        fn(mut a) {
-                                            blocks.set_id_safe(mut a, "wordsBtn")
-                                            html.button_type(mut a, Button)
-                                            html.data(mut a, option.unwrap(html.name("r")), "words")
-                                            html.toggle(mut a, AriaPressed, true)
-                                            html.idref(
-                                                mut a,
-                                                AriaControls,
-                                                option.unwrap(html.id(string.from("pBody"))),
-                                            )
-                                        },
-                                        "In words",
-                                    )
-                                    html.button_text(
-                                        mut dp,
-                                        fn(mut a) {
-                                            blocks.set_id_safe(mut a, "codeBtn")
-                                            html.button_type(mut a, Button)
-                                            html.data(mut a, option.unwrap(html.name("r")), "code")
-                                            html.toggle(mut a, AriaPressed, false)
-                                            html.idref(
-                                                mut a,
-                                                AriaControls,
-                                                option.unwrap(html.id(string.from("code"))),
-                                            )
-                                        },
-                                        "In code",
-                                    )
-                                    html.button_text(
-                                        mut dp,
-                                        fn(mut a) {
-                                            blocks.set_id_safe(mut a, "quizBtn")
-                                            html.button_type(mut a, Button)
-                                            html.data(mut a, option.unwrap(html.name("r")), "quiz")
-                                            html.toggle(mut a, AriaPressed, false)
-                                            html.idref(
-                                                mut a,
-                                                AriaControls,
-                                                option.unwrap(html.id(string.from("quiz"))),
-                                            )
-                                        },
-                                        "Quiz",
-                                    )
-                                    html.span(
-                                        mut dp,
-                                        fn(mut a) {
-                                            html.class(mut a, "tally")
-                                            blocks.set_id_safe(mut a, "tally")
+                                            html.class(mut a, "cap")
+                                            blocks.set_id_safe(mut a, "cap")
                                             html.toggle(mut a, AriaHidden, true)
                                             html.flag(mut a, Hidden, true)
                                         },
                                         html.empty,
                                     )
+                                    html.p(
+                                        mut st,
+                                        fn(mut a) {
+                                            html.class(mut a, "sr")
+                                            blocks.set_id_safe(mut a, "status")
+                                            html.role(mut a, ROLE_STATUS)
+                                            html.aria(mut a, ARIA_LIVE, "polite")
+                                        },
+                                        html.empty,
+                                    )
+                                    html.section(
+                                        mut st,
+                                        fn(mut a) {
+                                            html.class(mut a, "land")
+                                            blocks.set_id_safe(mut a, "land")
+                                        },
+                                        fn(mut ln) {
+                                            html.h1_text(
+                                                mut ln,
+                                                fn(mut a) {
+                                                    html.aria(mut a, ARIA_LABEL, "Hirsel")
+                                                },
+                                                "hirsel",
+                                            )
+                                            html.p_text(
+                                                mut ln,
+                                                fn(mut a) {
+                                                    html.class(mut a, "tag")
+                                                },
+                                                "A compiled systems language with a built‑in transactional store, hard resource limits and deterministic replay.",
+                                            )
+                                            html.div(
+                                                mut ln,
+                                                fn(mut a) {
+                                                    html.class(mut a, "actions")
+                                                },
+                                                fn(mut ac) {
+                                                    html.button(
+                                                        mut ac,
+                                                        fn(mut a) {
+                                                            html.class(mut a, "go-link")
+                                                            blocks.set_id_safe(mut a, "walkIn")
+                                                            html.button_type(mut a, Button)
+                                                            html.data(
+                                                                mut a,
+                                                                option.unwrap(html.name("t")),
+                                                                "stack",
+                                                            )
+                                                        },
+                                                        fn(mut b) {
+                                                            html.text(mut b, "Explore Hirsel")
+                                                            html.span(
+                                                                mut b,
+                                                                fn(mut a) {
+                                                                    html.class(mut a, "chip")
+                                                                },
+                                                                fn(mut c) {
+                                                                    icons.arrow_right(mut c)
+                                                                },
+                                                            )
+                                                        },
+                                                    )
+                                                    html.a_text(
+                                                        mut ac,
+                                                        fn(mut a) {
+                                                            html.class(mut a, "act-sec")
+                                                            blocks.set_href_safe(
+                                                                mut a,
+                                                                "/docs/quickstart/",
+                                                            )
+                                                        },
+                                                        "Quickstart",
+                                                    )
+                                                },
+                                            )
+                                        },
+                                    )
+                                    render_crossing(mut st)
+                                    html.a(
+                                        mut st,
+                                        fn(mut a) {
+                                            html.class(mut a, "cue")
+                                            blocks.set_id_safe(mut a, "cue")
+                                            blocks.set_href_safe(mut a, "#hero")
+                                            html.aria(mut a, ARIA_LABEL, "Explore the live demo")
+                                            html.idref(
+                                                mut a,
+                                                Describedby,
+                                                option.unwrap(html.id(string.from("heroTitle"))),
+                                            )
+                                        },
+                                        fn(mut c) {
+                                            html.text(mut c, "Live demo")
+                                            icons.chevron_scroll(mut c)
+                                        },
+                                    )
                                 },
                             )
-                            html.div(
-                                mut pn,
+                            html.section(
+                                mut page,
                                 fn(mut a) {
-                                    html.class(mut a, "walk")
+                                    html.class(mut a, "panel")
+                                    blocks.set_id_safe(mut a, "panel")
+                                    html.aria(mut a, ARIA_LIVE, "polite")
+                                    html.flag(mut a, Hidden, true)
+                                    datastar.ignore_morph(mut a)
                                 },
-                                fn(mut wk) {
-                                    html.button(
-                                        mut wk,
+                                fn(mut pn) {
+                                    html.h1(
+                                        mut pn,
                                         fn(mut a) {
-                                            blocks.set_id_safe(mut a, "prevBtn")
+                                            blocks.set_id_safe(mut a, "pTitle")
+                                            html.tabindex(mut a, -1)
+                                        },
+                                        html.empty,
+                                    )
+                                    html.div(
+                                        mut pn,
+                                        fn(mut a) {
+                                            html.class(mut a, "views")
+                                            blocks.set_id_safe(mut a, "views")
+                                            html.role(mut a, ROLE_GROUP)
+                                            html.aria(mut a, ARIA_LABEL, "Read this stop as")
+                                            html.flag(mut a, Hidden, true)
+                                        },
+                                        html.empty,
+                                    )
+                                    html.div(
+                                        mut pn,
+                                        fn(mut a) {
+                                            html.class(mut a, "slot")
+                                            blocks.set_id_safe(mut a, "slot")
+                                        },
+                                        fn(mut sl) {
+                                            html.div(
+                                                mut sl,
+                                                fn(mut a) {
+                                                    html.class(mut a, "body")
+                                                    blocks.set_id_safe(mut a, "pBody")
+                                                },
+                                                html.empty,
+                                            )
+                                            html.div(
+                                                mut sl,
+                                                fn(mut a) {
+                                                    html.class(mut a, "code")
+                                                    blocks.set_id_safe(mut a, "code")
+                                                    html.role(mut a, ROLE_REGION)
+                                                    html.aria(mut a, ARIA_LABEL, "In code")
+                                                },
+                                                html.empty,
+                                            )
+                                            html.fieldset(
+                                                mut sl,
+                                                fn(mut a) {
+                                                    html.class(mut a, "quiz")
+                                                    blocks.set_id_safe(mut a, "quiz")
+                                                },
+                                                html.empty,
+                                            )
+                                        },
+                                    )
+                                    html.div(
+                                        mut pn,
+                                        fn(mut a) {
+                                            html.class(mut a, "acts")
+                                            blocks.set_id_safe(mut a, "acts")
+                                            html.role(mut a, ROLE_GROUP)
+                                            html.aria(mut a, ARIA_LABEL, "Try the scene")
+                                            html.flag(mut a, Hidden, true)
+                                        },
+                                        html.empty,
+                                    )
+                                    html.div(
+                                        mut pn,
+                                        fn(mut a) {
+                                            html.class(mut a, "det")
+                                            blocks.set_id_safe(mut a, "det")
+                                            html.flag(mut a, Hidden, true)
+                                        },
+                                        fn(mut dt) {
+                                            html.button(
+                                                mut dt,
+                                                fn(mut a) {
+                                                    blocks.set_id_safe(mut a, "replayBtn")
+                                                    html.button_type(mut a, Button)
+                                                },
+                                                fn(mut b) {
+                                                    icons.replay(mut b)
+                                                    html.text(mut b, "Replay the run")
+                                                },
+                                            )
+                                        },
+                                    )
+                                    html.div(
+                                        mut pn,
+                                        fn(mut a) {
+                                            html.class(mut a, "deep")
+                                            blocks.set_id_safe(mut a, "deep")
+                                            html.role(mut a, ROLE_GROUP)
+                                            html.aria(mut a, ARIA_LABEL, "Read this")
+                                        },
+                                        fn(mut dp) {
+                                            html.button_text(
+                                                mut dp,
+                                                fn(mut a) {
+                                                    blocks.set_id_safe(mut a, "wordsBtn")
+                                                    html.button_type(mut a, Button)
+                                                    html.data(
+                                                        mut a,
+                                                        option.unwrap(html.name("r")),
+                                                        "words",
+                                                    )
+                                                    html.toggle(mut a, AriaPressed, true)
+                                                    html.idref(
+                                                        mut a,
+                                                        AriaControls,
+                                                        option
+                                                            .unwrap(html.id(string.from("pBody"))),
+                                                    )
+                                                },
+                                                "In words",
+                                            )
+                                            html.button_text(
+                                                mut dp,
+                                                fn(mut a) {
+                                                    blocks.set_id_safe(mut a, "codeBtn")
+                                                    html.button_type(mut a, Button)
+                                                    html.data(
+                                                        mut a,
+                                                        option.unwrap(html.name("r")),
+                                                        "code",
+                                                    )
+                                                    html.toggle(mut a, AriaPressed, false)
+                                                    html.idref(
+                                                        mut a,
+                                                        AriaControls,
+                                                        option.unwrap(html.id(string.from("code"))),
+                                                    )
+                                                },
+                                                "In code",
+                                            )
+                                            html.button_text(
+                                                mut dp,
+                                                fn(mut a) {
+                                                    blocks.set_id_safe(mut a, "quizBtn")
+                                                    html.button_type(mut a, Button)
+                                                    html.data(
+                                                        mut a,
+                                                        option.unwrap(html.name("r")),
+                                                        "quiz",
+                                                    )
+                                                    html.toggle(mut a, AriaPressed, false)
+                                                    html.idref(
+                                                        mut a,
+                                                        AriaControls,
+                                                        option.unwrap(html.id(string.from("quiz"))),
+                                                    )
+                                                },
+                                                "Quiz",
+                                            )
+                                            html.span(
+                                                mut dp,
+                                                fn(mut a) {
+                                                    html.class(mut a, "tally")
+                                                    blocks.set_id_safe(mut a, "tally")
+                                                    html.toggle(mut a, AriaHidden, true)
+                                                    html.flag(mut a, Hidden, true)
+                                                },
+                                                html.empty,
+                                            )
+                                        },
+                                    )
+                                    html.div(
+                                        mut pn,
+                                        fn(mut a) {
+                                            html.class(mut a, "walk")
+                                        },
+                                        fn(mut wk) {
+                                            html.button(
+                                                mut wk,
+                                                fn(mut a) {
+                                                    blocks.set_id_safe(mut a, "prevBtn")
+                                                    html.button_type(mut a, Button)
+                                                },
+                                                fn(mut b) {
+                                                    html.i_text(
+                                                        mut b,
+                                                        fn(mut a) {
+                                                            html.class(mut a, "ar")
+                                                            html.toggle(mut a, AriaHidden, true)
+                                                        },
+                                                        "←",
+                                                    )
+                                                    html.text(mut b, " ")
+                                                    html.span(mut b, html.plain, html.empty)
+                                                },
+                                            )
+                                            html.button(
+                                                mut wk,
+                                                fn(mut a) {
+                                                    html.class(mut a, "nx")
+                                                    blocks.set_id_safe(mut a, "nextBtn")
+                                                    html.button_type(mut a, Button)
+                                                },
+                                                fn(mut b) {
+                                                    html.span(mut b, html.plain, html.empty)
+                                                    html.text(mut b, " ")
+                                                    html.i_text(
+                                                        mut b,
+                                                        fn(mut a) {
+                                                            html.class(mut a, "ar")
+                                                            html.toggle(mut a, AriaHidden, true)
+                                                        },
+                                                        "→",
+                                                    )
+                                                },
+                                            )
+                                            html.span(
+                                                mut wk,
+                                                fn(mut a) {
+                                                    html.class(mut a, "end-links")
+                                                    blocks.set_id_safe(mut a, "endLinks")
+                                                    html.flag(mut a, Hidden, true)
+                                                },
+                                                fn(mut el) {
+                                                    html.a_text(
+                                                        mut el,
+                                                        fn(mut a) {
+                                                            blocks.set_href_safe(mut a, "/docs/")
+                                                        },
+                                                        "Docs",
+                                                    )
+                                                    html.a_text(
+                                                        mut el,
+                                                        fn(mut a) {
+                                                            blocks.set_href_safe(
+                                                                mut a,
+                                                                "https://pkg.hirsel.ai",
+                                                            )
+                                                        },
+                                                        "Packages",
+                                                    )
+                                                    html.a_text(
+                                                        mut el,
+                                                        fn(mut a) {
+                                                            blocks.set_href_safe(mut a, "/gallery/")
+                                                        },
+                                                        "Gallery",
+                                                    )
+                                                    html.a_text(
+                                                        mut el,
+                                                        fn(mut a) {
+                                                            blocks.set_href_safe(mut a, "/blog/")
+                                                        },
+                                                        "Blog",
+                                                    )
+                                                },
+                                            )
+                                        },
+                                    )
+                                    html.div(
+                                        mut pn,
+                                        fn(mut a) {
+                                            html.class(mut a, "handoff")
+                                            blocks.set_id_safe(mut a, "handoff")
+                                            html.flag(mut a, Hidden, true)
+                                        },
+                                        fn(mut ho) {
+                                            html.button(
+                                                mut ho,
+                                                fn(mut a) {
+                                                    blocks.set_id_safe(mut a, "handBtn")
+                                                    html.button_type(mut a, Button)
+                                                },
+                                                html.empty,
+                                            )
+                                            html.a_text(
+                                                mut ho,
+                                                fn(mut a) {
+                                                    blocks.set_href_safe(mut a, "/docs/")
+                                                },
+                                                "Docs",
+                                            )
+                                            html.a_text(
+                                                mut ho,
+                                                fn(mut a) {
+                                                    blocks.set_href_safe(
+                                                        mut a,
+                                                        "https://pkg.hirsel.ai",
+                                                    )
+                                                },
+                                                "Packages",
+                                            )
+                                            html.a_text(
+                                                mut ho,
+                                                fn(mut a) {
+                                                    blocks.set_href_safe(mut a, "/gallery/")
+                                                },
+                                                "Gallery",
+                                            )
+                                            html.a_text(
+                                                mut ho,
+                                                fn(mut a) {
+                                                    blocks.set_href_safe(mut a, "/blog/")
+                                                },
+                                                "Blog",
+                                            )
+                                        },
+                                    )
+                                },
+                            )
+                            html.nav(
+                                mut page,
+                                fn(mut a) {
+                                    html.class(mut a, "bar")
+                                    blocks.set_id_safe(mut a, "bar")
+                                    html.aria(mut a, ARIA_LABEL, "Walk the trail")
+                                    html.flag(mut a, Hidden, true)
+                                    datastar.ignore_morph(mut a)
+                                },
+                                fn(mut br) {
+                                    html.button(
+                                        mut br,
+                                        fn(mut a) {
+                                            html.class(mut a, "step")
+                                            blocks.set_id_safe(mut a, "bPrev")
                                             html.button_type(mut a, Button)
                                         },
                                         fn(mut b) {
@@ -531,20 +677,58 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                                 },
                                                 "←",
                                             )
-                                            html.text(mut b, " ")
-                                            html.span(mut b, html.plain, html.empty)
                                         },
                                     )
                                     html.button(
-                                        mut wk,
+                                        mut br,
                                         fn(mut a) {
-                                            html.class(mut a, "nx")
-                                            blocks.set_id_safe(mut a, "nextBtn")
+                                            html.class(mut a, "now")
+                                            blocks.set_id_safe(mut a, "bNow")
+                                            html.button_type(mut a, Button)
+                                            html.aria(mut a, ARIA_HASPOPUP, "dialog")
+                                            html.idref(
+                                                mut a,
+                                                AriaControls,
+                                                option.unwrap(html.id(string.from("list"))),
+                                            )
+                                            html.toggle(mut a, AriaExpanded, false)
+                                        },
+                                        fn(mut b) {
+                                            html.span(
+                                                mut b,
+                                                fn(mut a) {
+                                                    html.class(mut a, "name")
+                                                },
+                                                fn(mut nm) {
+                                                    html.span(
+                                                        mut nm,
+                                                        fn(mut a) {
+                                                            blocks.set_id_safe(mut a, "bName")
+                                                        },
+                                                        html.empty,
+                                                    )
+                                                    icons.chevron_up(mut nm)
+                                                },
+                                            )
+                                            html.span(
+                                                mut b,
+                                                fn(mut a) {
+                                                    html.class(mut a, "ticks")
+                                                    blocks.set_id_safe(mut a, "ticks")
+                                                    html.toggle(mut a, AriaHidden, true)
+                                                },
+                                                html.empty,
+                                            )
+                                        },
+                                    )
+                                    html.button(
+                                        mut br,
+                                        fn(mut a) {
+                                            html.class(mut a, "step")
+                                            blocks.set_id_safe(mut a, "bNext")
                                             html.button_type(mut a, Button)
                                         },
                                         fn(mut b) {
-                                            html.span(mut b, html.plain, html.empty)
-                                            html.text(mut b, " ")
                                             html.i_text(
                                                 mut b,
                                                 fn(mut a) {
@@ -555,328 +739,155 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                             )
                                         },
                                     )
-                                    html.span(
-                                        mut wk,
+                                },
+                            )
+                            html.dialog(
+                                mut page,
+                                fn(mut a) {
+                                    html.class(mut a, "list")
+                                    blocks.set_id_safe(mut a, "list")
+                                    html.aria(mut a, ARIA_LABEL, "All stops")
+                                    datastar.ignore_morph(mut a)
+                                },
+                                fn(mut dl) {
+                                    html.div(
+                                        mut dl,
                                         fn(mut a) {
-                                            html.class(mut a, "end-links")
-                                            blocks.set_id_safe(mut a, "endLinks")
-                                            html.flag(mut a, Hidden, true)
+                                            html.class(mut a, "top")
                                         },
-                                        fn(mut el) {
-                                            html.a_text(
-                                                mut el,
+                                        fn(mut tp) {
+                                            html.span_text(
+                                                mut tp,
                                                 fn(mut a) {
-                                                    blocks.set_href_safe(mut a, "/docs/")
+                                                    html.class(mut a, "wmfont")
+                                                    html.toggle(mut a, AriaHidden, true)
                                                 },
-                                                "Docs",
+                                                "hirsel",
                                             )
-                                            html.a_text(
-                                                mut el,
+                                            html.button(
+                                                mut tp,
                                                 fn(mut a) {
-                                                    blocks.set_href_safe(
-                                                        mut a,
-                                                        "https://pkg.hirsel.ai",
-                                                    )
+                                                    html.class(mut a, "x")
+                                                    blocks.set_id_safe(mut a, "listX")
+                                                    html.button_type(mut a, Button)
+                                                    html.aria(mut a, ARIA_LABEL, "Close")
                                                 },
-                                                "Packages",
-                                            )
-                                            html.a_text(
-                                                mut el,
-                                                fn(mut a) {
-                                                    blocks.set_href_safe(mut a, "/gallery/")
+                                                fn(mut b) {
+                                                    icons.close_icon(mut b)
                                                 },
-                                                "Gallery",
-                                            )
-                                            html.a_text(
-                                                mut el,
-                                                fn(mut a) {
-                                                    blocks.set_href_safe(mut a, "/blog/")
-                                                },
-                                                "Blog",
                                             )
                                         },
                                     )
-                                },
-                            )
-                            html.div(
-                                mut pn,
-                                fn(mut a) {
-                                    html.class(mut a, "handoff")
-                                    blocks.set_id_safe(mut a, "handoff")
-                                    html.flag(mut a, Hidden, true)
-                                },
-                                fn(mut ho) {
-                                    html.button(
-                                        mut ho,
+                                    html.div(
+                                        mut dl,
                                         fn(mut a) {
-                                            blocks.set_id_safe(mut a, "handBtn")
-                                            html.button_type(mut a, Button)
+                                            html.class(mut a, "trails")
+                                            blocks.set_id_safe(mut a, "listTrails")
+                                            html.role(mut a, ROLE_GROUP)
+                                            html.aria(mut a, ARIA_LABEL, "Trail")
+                                        },
+                                        fn(mut tr) {
+                                            html.button_text(
+                                                mut tr,
+                                                fn(mut a) {
+                                                    html.button_type(mut a, Button)
+                                                    html.data(
+                                                        mut a,
+                                                        option.unwrap(html.name("t")),
+                                                        "stack",
+                                                    )
+                                                    html.toggle(mut a, AriaPressed, false)
+                                                },
+                                                "Stack",
+                                            )
+                                            html.button_text(
+                                                mut tr,
+                                                fn(mut a) {
+                                                    html.button_type(mut a, Button)
+                                                    html.data(
+                                                        mut a,
+                                                        option.unwrap(html.name("t")),
+                                                        "language",
+                                                    )
+                                                    html.toggle(mut a, AriaPressed, false)
+                                                },
+                                                "Language",
+                                            )
+                                        },
+                                    )
+                                    html.ol(
+                                        mut dl,
+                                        fn(mut a) {
+                                            blocks.set_id_safe(mut a, "listItems")
                                         },
                                         html.empty,
                                     )
-                                    html.a_text(
-                                        mut ho,
-                                        fn(mut a) {
-                                            blocks.set_href_safe(mut a, "/docs/")
-                                        },
-                                        "Docs",
-                                    )
-                                    html.a_text(
-                                        mut ho,
-                                        fn(mut a) {
-                                            blocks.set_href_safe(mut a, "https://pkg.hirsel.ai")
-                                        },
-                                        "Packages",
-                                    )
-                                    html.a_text(
-                                        mut ho,
-                                        fn(mut a) {
-                                            blocks.set_href_safe(mut a, "/gallery/")
-                                        },
-                                        "Gallery",
-                                    )
-                                    html.a_text(
-                                        mut ho,
-                                        fn(mut a) {
-                                            blocks.set_href_safe(mut a, "/blog/")
-                                        },
-                                        "Blog",
-                                    )
                                 },
                             )
-                        },
-                    )
-                    html.nav(
-                        mut root,
-                        fn(mut a) {
-                            html.class(mut a, "bar")
-                            blocks.set_id_safe(mut a, "bar")
-                            html.aria(mut a, ARIA_LABEL, "Walk the trail")
-                            html.flag(mut a, Hidden, true)
-                            datastar.ignore_morph(mut a)
-                        },
-                        fn(mut br) {
-                            html.button(
-                                mut br,
+                            html.dialog(
+                                mut page,
                                 fn(mut a) {
-                                    html.class(mut a, "step")
-                                    blocks.set_id_safe(mut a, "bPrev")
-                                    html.button_type(mut a, Button)
-                                },
-                                fn(mut b) {
-                                    html.i_text(
-                                        mut b,
-                                        fn(mut a) {
-                                            html.class(mut a, "ar")
-                                            html.toggle(mut a, AriaHidden, true)
-                                        },
-                                        "←",
-                                    )
-                                },
-                            )
-                            html.button(
-                                mut br,
-                                fn(mut a) {
-                                    html.class(mut a, "now")
-                                    blocks.set_id_safe(mut a, "bNow")
-                                    html.button_type(mut a, Button)
-                                    html.aria(mut a, ARIA_HASPOPUP, "dialog")
+                                    html.class(mut a, "lean")
+                                    blocks.set_id_safe(mut a, "lean")
                                     html.idref(
                                         mut a,
-                                        AriaControls,
-                                        option.unwrap(html.id(string.from("list"))),
+                                        Labelledby,
+                                        option.unwrap(html.id(string.from("leanT"))),
                                     )
-                                    html.toggle(mut a, AriaExpanded, false)
+                                    datastar.ignore_morph(mut a)
                                 },
-                                fn(mut b) {
-                                    html.span(
-                                        mut b,
+                                fn(mut ln) {
+                                    html.div(
+                                        mut ln,
                                         fn(mut a) {
-                                            html.class(mut a, "name")
+                                            html.class(mut a, "top")
                                         },
-                                        fn(mut nm) {
-                                            html.span(
-                                                mut nm,
+                                        fn(mut tp) {
+                                            html.h2(
+                                                mut tp,
                                                 fn(mut a) {
-                                                    blocks.set_id_safe(mut a, "bName")
+                                                    blocks.set_id_safe(mut a, "leanT")
                                                 },
                                                 html.empty,
                                             )
-                                            icons.chevron_up(mut nm)
-                                        },
-                                    )
-                                    html.span(
-                                        mut b,
-                                        fn(mut a) {
-                                            html.class(mut a, "ticks")
-                                            blocks.set_id_safe(mut a, "ticks")
-                                            html.toggle(mut a, AriaHidden, true)
-                                        },
-                                        html.empty,
-                                    )
-                                },
-                            )
-                            html.button(
-                                mut br,
-                                fn(mut a) {
-                                    html.class(mut a, "step")
-                                    blocks.set_id_safe(mut a, "bNext")
-                                    html.button_type(mut a, Button)
-                                },
-                                fn(mut b) {
-                                    html.i_text(
-                                        mut b,
-                                        fn(mut a) {
-                                            html.class(mut a, "ar")
-                                            html.toggle(mut a, AriaHidden, true)
-                                        },
-                                        "→",
-                                    )
-                                },
-                            )
-                        },
-                    )
-                    html.dialog(
-                        mut root,
-                        fn(mut a) {
-                            html.class(mut a, "list")
-                            blocks.set_id_safe(mut a, "list")
-                            html.aria(mut a, ARIA_LABEL, "All stops")
-                            datastar.ignore_morph(mut a)
-                        },
-                        fn(mut dl) {
-                            html.div(
-                                mut dl,
-                                fn(mut a) {
-                                    html.class(mut a, "top")
-                                },
-                                fn(mut tp) {
-                                    html.span_text(
-                                        mut tp,
-                                        fn(mut a) {
-                                            html.class(mut a, "wmfont")
-                                            html.toggle(mut a, AriaHidden, true)
-                                        },
-                                        "hirsel",
-                                    )
-                                    html.button(
-                                        mut tp,
-                                        fn(mut a) {
-                                            html.class(mut a, "x")
-                                            blocks.set_id_safe(mut a, "listX")
-                                            html.button_type(mut a, Button)
-                                            html.aria(mut a, ARIA_LABEL, "Close")
-                                        },
-                                        fn(mut b) {
-                                            icons.close_icon(mut b)
-                                        },
-                                    )
-                                },
-                            )
-                            html.div(
-                                mut dl,
-                                fn(mut a) {
-                                    html.class(mut a, "trails")
-                                    blocks.set_id_safe(mut a, "listTrails")
-                                    html.role(mut a, ROLE_GROUP)
-                                    html.aria(mut a, ARIA_LABEL, "Trail")
-                                },
-                                fn(mut tr) {
-                                    html.button_text(
-                                        mut tr,
-                                        fn(mut a) {
-                                            html.button_type(mut a, Button)
-                                            html.data(mut a, option.unwrap(html.name("t")), "stack")
-                                            html.toggle(mut a, AriaPressed, false)
-                                        },
-                                        "Stack",
-                                    )
-                                    html.button_text(
-                                        mut tr,
-                                        fn(mut a) {
-                                            html.button_type(mut a, Button)
-                                            html.data(
-                                                mut a,
-                                                option.unwrap(html.name("t")),
-                                                "language",
+                                            html.button(
+                                                mut tp,
+                                                fn(mut a) {
+                                                    html.class(mut a, "x")
+                                                    blocks.set_id_safe(mut a, "leanX")
+                                                    html.button_type(mut a, Button)
+                                                    html.aria(mut a, ARIA_LABEL, "Close")
+                                                },
+                                                fn(mut b) {
+                                                    icons.close_icon(mut b)
+                                                },
                                             )
-                                            html.toggle(mut a, AriaPressed, false)
                                         },
-                                        "Language",
                                     )
-                                },
-                            )
-                            html.ol(
-                                mut dl,
-                                fn(mut a) {
-                                    blocks.set_id_safe(mut a, "listItems")
-                                },
-                                html.empty,
-                            )
-                        },
-                    )
-                    html.dialog(
-                        mut root,
-                        fn(mut a) {
-                            html.class(mut a, "lean")
-                            blocks.set_id_safe(mut a, "lean")
-                            html.idref(
-                                mut a,
-                                Labelledby,
-                                option.unwrap(html.id(string.from("leanT"))),
-                            )
-                            datastar.ignore_morph(mut a)
-                        },
-                        fn(mut ln) {
-                            html.div(
-                                mut ln,
-                                fn(mut a) {
-                                    html.class(mut a, "top")
-                                },
-                                fn(mut tp) {
-                                    html.h2(
-                                        mut tp,
+                                    html.p(
+                                        mut ln,
                                         fn(mut a) {
-                                            blocks.set_id_safe(mut a, "leanT")
+                                            blocks.set_id_safe(mut a, "leanP")
                                         },
                                         html.empty,
                                     )
-                                    html.button(
-                                        mut tp,
+                                    html.div(
+                                        mut ln,
                                         fn(mut a) {
-                                            html.class(mut a, "x")
-                                            blocks.set_id_safe(mut a, "leanX")
-                                            html.button_type(mut a, Button)
-                                            html.aria(mut a, ARIA_LABEL, "Close")
+                                            html.class(mut a, "code")
+                                            blocks.set_id_safe(mut a, "leanCode")
                                         },
-                                        fn(mut b) {
-                                            icons.close_icon(mut b)
-                                        },
+                                        html.empty,
                                     )
                                 },
                             )
-                            html.p(
-                                mut ln,
-                                fn(mut a) {
-                                    blocks.set_id_safe(mut a, "leanP")
-                                },
-                                html.empty,
-                            )
-                            html.div(
-                                mut ln,
-                                fn(mut a) {
-                                    html.class(mut a, "code")
-                                    blocks.set_id_safe(mut a, "leanCode")
-                                },
-                                html.empty,
-                            )
+                            render_hero(mut page, data.home)
+                            render_home_fences(mut page)
+                            render_home_agents(mut page)
+                            render_home_proofs(mut page)
+                            render_home_about(mut page, data.home.stats)
                         },
                     )
-                    render_hero(mut root, data.home)
-                    render_home_fences(mut root)
-                    render_home_agents(mut root)
-                    render_home_proofs(mut root)
-                    render_home_about(mut root, data.home.stats)
                     html.div(
                         mut root,
                         fn(mut a) {
@@ -899,6 +910,74 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
 // imports and entries from the served module). Without script it shows the Place and the seed-42
 // cuts recorded in receipts/seed-42.json; site/home-stage.js runs the same cuts live in a worker.
 // The audit and loop timings come from examples/hero/ and its measured.json.
+fn render_crossing(mut h: html.Writer) {
+    html.div(
+        mut h,
+        fn(mut a) {
+            blocks.set_id_safe(mut a, "plate")
+            html.role(mut a, ROLE_IMG)
+            html.aria(
+                mut a,
+                ARIA_LABEL,
+                "A flock of Hirsel rams on an engraved hillside. A ram with a red saddle follows a route through an opening in the fence.",
+            )
+        },
+        fn(mut plate) {
+            html.div(
+                mut plate,
+                fn(mut a) {
+                    html.class(mut a, "sun")
+                },
+                html.empty,
+            )
+            html.div(
+                mut plate,
+                fn(mut a) {
+                    html.class(mut a, "earth")
+                },
+                html.empty,
+            )
+            icons.crossing(mut plate)
+        },
+    )
+    html.div(
+        mut h,
+        fn(mut a) {
+            blocks.set_id_safe(mut a, "margin")
+        },
+        fn(mut row) {
+            html.button(
+                mut row,
+                fn(mut a) {
+                    blocks.set_id_safe(mut a, "cross")
+                    html.button_type(mut a, Button)
+                    html.aria(mut a, ARIA_LABEL, "Replay the crossing")
+                },
+                fn(mut b) {
+                    icons.replay(mut b)
+                    html.span_text(mut b, html.plain, "Replay")
+                    html.span_text(
+                        mut b,
+                        fn(mut a) {
+                            html.class(mut a, "replay-tail")
+                        },
+                        " the crossing",
+                    )
+                },
+            )
+            html.span(
+                mut row,
+                fn(mut a) {
+                    html.class(mut a, "sr")
+                    blocks.set_id_safe(mut a, "result")
+                    html.role(mut a, ROLE_STATUS)
+                },
+                html.empty,
+            )
+        },
+    )
+}
+
 fn u32_text(n: u32) -> String {
     let mut out = string.new()
     string.push(mut out, "\(n)")
@@ -1003,6 +1082,7 @@ fn render_stage_cut(mut h: html.Writer, stage: model.HomeStage) {
         fn(mut a) {
             html.class(mut a, "atk")
             blocks.set_id_safe(mut a, "atkCut")
+            html.tabindex(mut a, -1)
             html.idref(mut a, Labelledby, option.unwrap(html.id(string.from("atkCutT"))))
         },
         fn(mut ar) {
@@ -1011,19 +1091,28 @@ fn render_stage_cut(mut h: html.Writer, stage: model.HomeStage) {
                 fn(mut a) {
                     blocks.set_id_safe(mut a, "atkCutT")
                 },
-                "Cut power mid-write",
-            )
-            html.p_text(
-                mut ar,
-                fn(mut a) {
-                    html.class(mut a, "atk-label")
-                },
-                "Real store@1 wire frames & recovery in 0-import Wasm (byte-verified against native Directory Store)",
+                "Recovery after a power cut",
             )
             html.p_text(
                 mut ar,
                 html.plain,
-                "A client sends a 250 transfer from 1,000 / 500. Naive commits the transfer before its receipt; power cuts mid-receipt and the retry double-charges (500 / 1,000). Hirsel commits accounts, posting, and receipt in one frame; power cuts mid-frame, recovery discards the torn bytes, and the retry commits once (750 / 750).",
+                "The naive writer saves the transfer before its receipt. Hirsel writes both in one frame and discards a partial frame on recovery.",
+            )
+            html.details(
+                mut ar,
+                fn(mut a) {
+                    html.class(mut a, "engine")
+                },
+                fn(mut d) {
+                    html.summary_text(mut d, html.plain, "How the simulation runs")
+                    html.p_text(
+                        mut d,
+                        fn(mut a) {
+                            html.class(mut a, "atk-label")
+                        },
+                        "Real store@1 wire frames & recovery in 0-import Wasm (byte-verified against native Directory Store)",
+                    )
+                },
             )
             html.div(
                 mut ar,
@@ -1067,8 +1156,8 @@ fn render_stage_cut(mut h: html.Writer, stage: model.HomeStage) {
                             html.text(mut l, " Compare Naive vs Hirsel")
                         },
                     )
-                    stage_button(mut c, "stageCut", "atk-go", "Cut power", true)
-                    stage_button(mut c, "stageReplay", "atk-sec", "Replay seed #42", true)
+                    stage_button(mut c, "stageCut", "atk-go", "Run seed", true)
+                    stage_button(mut c, "stageReplay", "atk-sec", "Run default seed 42", true)
                     stage_button(mut c, "stageLink", "atk-sec", "Copy replay link", false)
                 },
             )
@@ -1097,7 +1186,7 @@ fn render_stage_cut(mut h: html.Writer, stage: model.HomeStage) {
                                     html.th_text(mut tr, html.plain, "Writer")
                                     html.th_text(mut tr, html.plain, "Power cut")
                                     html.th_text(mut tr, html.plain, "Postings")
-                                    html.th_text(mut tr, html.plain, "Receipt ordinal")
+                                    html.th_text(mut tr, html.plain, "Receipt")
                                     html.th_text(mut tr, html.plain, "Verdict")
                                 },
                             )
@@ -1247,8 +1336,16 @@ fn render_stage_stack(mut h: html.Writer, stage: model.HomeStage) {
                                         html.class(mut a, "stack-box")
                                         html.button_type(mut a, Button)
                                         html.toggle(mut a, AriaPressed, false)
-                                        html.data(mut a, option.unwrap(html.name("a")), u32_text(s.start_line))
-                                        html.data(mut a, option.unwrap(html.name("b")), u32_text(s.end_line))
+                                        html.data(
+                                            mut a,
+                                            option.unwrap(html.name("a")),
+                                            u32_text(s.start_line),
+                                        )
+                                        html.data(
+                                            mut a,
+                                            option.unwrap(html.name("b")),
+                                            u32_text(s.end_line),
+                                        )
                                         html.data(mut a, option.unwrap(html.name("seam")), s.seam)
                                     },
                                     fn(mut b) {
@@ -1310,8 +1407,17 @@ fn render_stage(mut h: html.Writer, stage: model.HomeStage) {
                 fn(mut a) {
                     html.class(mut a, "stage-src")
                     blocks.set_id_safe(mut a, "stageSrc")
+                    html.tabindex(mut a, -1)
                 },
                 fn(mut sc) {
+                    html.a_text(
+                        mut sc,
+                        fn(mut a) {
+                            html.class(mut a, "source-jump")
+                            blocks.set_href_safe(mut a, "#atkCut")
+                        },
+                        "Back to experiments",
+                    )
                     blocks.render_code_card(mut sc, stage.source)
                 },
             )
@@ -1321,6 +1427,14 @@ fn render_stage(mut h: html.Writer, stage: model.HomeStage) {
                     html.class(mut a, "stage-atk")
                 },
                 fn(mut at) {
+                    html.a_text(
+                        mut at,
+                        fn(mut a) {
+                            html.class(mut a, "source-jump")
+                            blocks.set_href_safe(mut a, "#stageSrc")
+                        },
+                        "View source",
+                    )
                     render_stage_cut(mut at, stage)
                     render_stage_fence(mut at, stage)
                     render_stage_stack(mut at, stage)
@@ -1380,23 +1494,147 @@ fn render_stage(mut h: html.Writer, stage: model.HomeStage) {
                         },
                         "",
                     )
-                    html.button_text(
-                        mut r,
+                },
+            )
+        },
+    )
+    if let Some(
+        take u,
+    ) = html.asset(bytebuf.freeze(std.http.copy_bytes(string.as_bytes(stage.js_href)))) {
+        html.script_src(mut h, take u, Defer)
+    }
+}
+
+fn balance_row(mut h: html.Writer, who: String, before: String, after: String) {
+    html.tr(
+        mut h,
+        html.plain,
+        fn(mut row) {
+            html.th_text(
+                mut row,
+                fn(mut a) {
+                    html.scope(mut a, Row)
+                },
+                who,
+            )
+            html.td_text(mut row, html.plain, before)
+            html.td_text(
+                mut row,
+                fn(mut a) {
+                    blocks.set_id_safe(mut a, after)
+                },
+                "—",
+            )
+        },
+    )
+}
+
+fn render_trial(mut h: html.Writer) {
+    html.div(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "study")
+        },
+        fn(mut study) {
+            html.div(
+                mut study,
+                fn(mut a) {
+                    blocks.set_id_safe(mut a, "trial")
+                },
+                fn(mut trial) {
+                    html.div(
+                        mut trial,
                         fn(mut a) {
-                            html.class(mut a, "rc-link stage-live")
-                            blocks.set_id_safe(mut a, "rcLink")
-                            html.button_type(mut a, Button)
-                            html.flag(mut a, Hidden, true)
+                            html.class(mut a, "summary")
                         },
-                        "Copy replay link",
+                        fn(mut wording) {
+                            html.h2_text(
+                                mut wording,
+                                fn(mut a) {
+                                    blocks.set_id_safe(mut a, "heroTitle")
+                                    html.tabindex(mut a, -1)
+                                },
+                                "Atomic writes",
+                            )
+                            html.p_text(
+                                mut wording,
+                                fn(mut a) {
+                                    html.class(mut a, "preface")
+                                },
+                                "Hirsel commits a payment and its receipt in one transaction.",
+                            )
+                            html.p_text(
+                                mut wording,
+                                fn(mut a) {
+                                    blocks.set_id_safe(mut a, "trialText")
+                                    html.role(mut a, ROLE_STATUS)
+                                },
+                                "Open the ledger for the recorded run.",
+                            )
+                        },
+                    )
+                    html.div(
+                        mut trial,
+                        fn(mut a) {
+                            html.class(mut a, "controls")
+                        },
+                        fn(mut controls) {
+                            html.button(
+                                mut controls,
+                                fn(mut a) {
+                                    blocks.set_id_safe(mut a, "interrupt")
+                                    html.button_type(mut a, Button)
+                                    html.flag(mut a, Disabled, true)
+                                },
+                                fn(mut b) {
+                                    icons.power(mut b)
+                                    html.span_text(mut b, html.plain, "Cut power")
+                                },
+                            )
+                        },
+                    )
+                },
+            )
+            html.table(
+                mut study,
+                fn(mut a) {
+                    blocks.set_id_safe(mut a, "balances")
+                },
+                fn(mut table) {
+                    html.caption_text(mut table, html.plain, "Account balances")
+                    html.thead(
+                        mut table,
+                        html.plain,
+                        fn(mut head) {
+                            html.tr(
+                                mut head,
+                                html.plain,
+                                fn(mut row) {
+                                    for label in ["Account", "Before", "After retry"] {
+                                        html.th_text(
+                                            mut row,
+                                            fn(mut a) {
+                                                html.scope(mut a, Col)
+                                            },
+                                            label,
+                                        )
+                                    }
+                                },
+                            )
+                        },
+                    )
+                    html.tbody(
+                        mut table,
+                        html.plain,
+                        fn(mut body) {
+                            balance_row(mut body, "Sender", "1,000", "fromAfter")
+                            balance_row(mut body, "Recipient", "500", "toAfter")
+                        },
                     )
                 },
             )
         },
     )
-    if let Some(take u) = html.asset(bytebuf.freeze(std.http.copy_bytes(string.as_bytes(stage.js_href)))) {
-        html.script_src(mut h, take u, Defer)
-    }
 }
 
 fn render_hero(mut h: html.Writer, hero: model.HomeHero) {
@@ -1407,169 +1645,176 @@ fn render_hero(mut h: html.Writer, hero: model.HomeHero) {
             blocks.set_id_safe(mut a, "hero")
             html.idref(mut a, Labelledby, option.unwrap(html.id(string.from("heroTitle"))))
         },
-        fn(mut s) {
-            html.div(
-                mut s,
+        fn(mut area) {
+            render_trial(mut area)
+            html.details(
+                mut area,
                 fn(mut a) {
-                    html.class(mut a, "hero-lede")
+                    blocks.set_id_safe(mut a, "workbench")
+                    datastar.ignore_morph(mut a)
                 },
-                fn(mut ld) {
-                    html.h2_text(
-                        mut ld,
+                fn(mut d) {
+                    html.summary(
+                        mut d,
                         fn(mut a) {
-                            blocks.set_id_safe(mut a, "heroTitle")
+                            blocks.set_id_safe(mut a, "ledger")
                         },
-                        "Break a real Place",
+                        fn(mut title) {
+                            html.text(mut title, "Ledger, source and experiments")
+                            icons.arrow_right(mut title)
+                        },
                     )
-                    html.p_text(
-                        mut ld,
+                    html.div(
+                        mut d,
                         fn(mut a) {
-                            html.class(mut a, "hero-intro")
+                            html.class(mut a, "lab")
                         },
-                        "A payment ledger written in Hirsel, paired with its real Store wire frame encoder, recovery replay, and step fence compiled to 0-import WebAssembly in this tab. Cut power mid-write, attack the fence, and collapse the stack.",
+                        fn(mut lab) {
+                            render_stage(mut lab, hero.stage)
+                            render_verification(mut lab, hero)
+                        },
                     )
                 },
             )
-            render_stage(mut s, hero.stage)
-            html.div(
-                mut s,
+        },
+    )
+}
+
+fn render_verification(mut s: html.Writer, hero: model.HomeHero) {
+    html.div(
+        mut s,
+        fn(mut a) {
+            html.class(mut a, "hero-audit")
+        },
+        fn(mut au) {
+            html.h3_text(
+                mut au,
                 fn(mut a) {
-                    html.class(mut a, "hero-audit")
+                    blocks.set_id_safe(mut a, "heroAudit")
                 },
-                fn(mut au) {
-                    html.h3_text(
-                        mut au,
-                        fn(mut a) {
-                            blocks.set_id_safe(mut a, "heroAudit")
-                        },
-                        "Know what a dependency can reach",
+                "Know what a dependency can reach",
+            )
+            html.p(
+                mut au,
+                html.plain,
+                fn(mut p) {
+                    html.code_text(mut p, html.plain, "hirsel audit")
+                    html.text(
+                        mut p,
+                        " lists the kinds of authority each non-toolchain dependency can reach. All reported kinds for ",
                     )
-                    html.p(
-                        mut au,
-                        html.plain,
-                        fn(mut p) {
-                            html.code_text(mut p, html.plain, "hirsel audit")
-                            html.text(
-                                mut p,
-                                " lists the kinds of authority each non-toolchain dependency can reach. All reported kinds for ",
-                            )
-                            html.code_text(mut p, html.plain, "hirsel.ai/decimal@1.0.2")
-                            html.text(mut p, " are empty, so this audit reports ")
-                            html.code_text(mut p, html.plain, "pure")
-                            html.text(mut p, ".")
-                        },
-                    )
-                    blocks.render_code_card(mut au, hero.audit)
+                    html.code_text(mut p, html.plain, "hirsel.ai/decimal@1.0.2")
+                    html.text(mut p, " are empty, so this audit reports ")
+                    html.code_text(mut p, html.plain, "pure")
+                    html.text(mut p, ".")
                 },
             )
-            html.div(
-                mut s,
+            blocks.render_code_card(mut au, hero.audit)
+        },
+    )
+    html.div(
+        mut s,
+        fn(mut a) {
+            html.class(mut a, "hero-loop")
+        },
+        fn(mut lp) {
+            html.h3_text(
+                mut lp,
                 fn(mut a) {
-                    html.class(mut a, "hero-loop")
+                    blocks.set_id_safe(mut a, "heroLoop")
                 },
-                fn(mut lp) {
-                    html.h3_text(
-                        mut lp,
-                        fn(mut a) {
-                            blocks.set_id_safe(mut a, "heroLoop")
+                "The verification loop",
+            )
+            html.ol(
+                mut lp,
+                html.plain,
+                fn(mut ol) {
+                    loop_step(
+                        mut ol,
+                        "hirsel check",
+                        fn(mut w) {
+                            timing(mut w, hero.timings.cli_check, "CLI")
+                            timing(mut w, hero.timings.place_check, "Place")
                         },
-                        "The verification loop",
-                    )
-                    html.ol(
-                        mut lp,
-                        html.plain,
-                        fn(mut ol) {
-                            loop_step(
-                                mut ol,
-                                "hirsel check",
-                                fn(mut w) {
-                                    timing(mut w, hero.timings.cli_check, "CLI")
-                                    timing(mut w, hero.timings.place_check, "Place")
-                                },
-                                fn(mut w) {
-                                    html.text(
-                                        mut w,
-                                        "Types, ownership and capabilities, checked before anything runs.",
-                                    )
-                                },
-                            )
-                            loop_step(
-                                mut ol,
-                                "hirsel audit",
-                                fn(mut w) {
-                                    timing(mut w, hero.timings.audit, "Decimal")
-                                },
-                                fn(mut w) {
-                                    html.text(
-                                        mut w,
-                                        "The authority each locked non-toolchain dependency can reach.",
-                                    )
-                                },
-                            )
-                            loop_step(
-                                mut ol,
-                                "hirsel test",
-                                fn(mut w) {
-                                    timing(mut w, hero.timings.cli_test, "CLI")
-                                    timing(mut w, hero.timings.place_test, "Place")
-                                },
-                                fn(mut w) {
-                                    html.text(
-                                        mut w,
-                                        "Deterministic simulation: a seeded power cut, and a clock that moves only when the test moves it. The Place test itself runs in ",
-                                    )
-                                    html.text(mut w, hero.timings.place_test_run)
-                                    html.text(mut w, "; the rest is building its test binary.")
-                                },
-                            )
-                            loop_step(
-                                mut ol,
-                                "hirsel build",
-                                fn(mut w) {
-                                    timing(mut w, hero.timings.cli_build, "CLI")
-                                },
-                                fn(mut w) {
-                                    html.code_text(mut w, html.plain, "hirsel build --release")
-                                    html.text(
-                                        mut w,
-                                        " produces a binary for the selected target. To host a Place, install a compatible host with ",
-                                    )
-                                    html.code_text(mut w, html.plain, "sudo hirsel up")
-                                    html.text(mut w, " and follow ")
-                                    html.a_text(
-                                        mut w,
-                                        fn(mut a) {
-                                            blocks.set_href_safe(mut a, "/docs/deploy/")
-                                        },
-                                        "Deploy a Place",
-                                    )
-                                    html.text(mut w, " for its operator context and plan.")
-                                },
-                            )
-                        },
-                    )
-                    html.p(
-                        mut lp,
-                        fn(mut a) {
-                            html.class(mut a, "hero-measure")
-                        },
-                        fn(mut p) {
+                        fn(mut w) {
                             html.text(
-                                mut p,
-                                "Wall time, median of 7 runs with a source edit before each, ",
+                                mut w,
+                                "Types, ownership and capabilities, checked before anything runs.",
                             )
-                            html.text(mut p, hero.timings.measured_on)
-                            html.text(mut p, ". The release image build checks and tests ")
+                        },
+                    )
+                    loop_step(
+                        mut ol,
+                        "hirsel audit",
+                        fn(mut w) {
+                            timing(mut w, hero.timings.audit, "Decimal")
+                        },
+                        fn(mut w) {
+                            html.text(
+                                mut w,
+                                "The authority each locked non-toolchain dependency can reach.",
+                            )
+                        },
+                    )
+                    loop_step(
+                        mut ol,
+                        "hirsel test",
+                        fn(mut w) {
+                            timing(mut w, hero.timings.cli_test, "CLI")
+                            timing(mut w, hero.timings.place_test, "Place")
+                        },
+                        fn(mut w) {
+                            html.text(
+                                mut w,
+                                "Deterministic simulation: a seeded power cut, and a clock that moves only when the test moves it. The Place test itself runs in ",
+                            )
+                            html.text(mut w, hero.timings.place_test_run)
+                            html.text(mut w, "; the rest is building its test binary.")
+                        },
+                    )
+                    loop_step(
+                        mut ol,
+                        "hirsel build",
+                        fn(mut w) {
+                            timing(mut w, hero.timings.cli_build, "CLI")
+                        },
+                        fn(mut w) {
+                            html.code_text(mut w, html.plain, "hirsel build --release")
+                            html.text(
+                                mut w,
+                                " produces a binary for the selected target. To host a Place, install a compatible host with ",
+                            )
+                            html.code_text(mut w, html.plain, "sudo hirsel up")
+                            html.text(mut w, " and follow ")
                             html.a_text(
-                                mut p,
+                                mut w,
                                 fn(mut a) {
-                                    blocks.set_href_safe(mut a, HERO_SOURCES)
+                                    blocks.set_href_safe(mut a, "/docs/deploy/")
                                 },
-                                "these examples",
+                                "Deploy a Place",
                             )
-                            html.text(mut p, " and reruns the Decimal audit.")
+                            html.text(mut w, " for its operator context and plan.")
                         },
                     )
+                },
+            )
+            html.p(
+                mut lp,
+                fn(mut a) {
+                    html.class(mut a, "hero-measure")
+                },
+                fn(mut p) {
+                    html.text(mut p, "Wall time, median of 7 runs with a source edit before each, ")
+                    html.text(mut p, hero.timings.measured_on)
+                    html.text(mut p, ". The release image build checks and tests ")
+                    html.a_text(
+                        mut p,
+                        fn(mut a) {
+                            blocks.set_href_safe(mut a, HERO_SOURCES)
+                        },
+                        "these examples",
+                    )
+                    html.text(mut p, " and reruns the Decimal audit.")
                 },
             )
         },
@@ -1625,6 +1870,14 @@ fn proof_card(mut h: html.Writer, badge: String, title: String, summary: String,
             blocks.set_href_safe(mut a, href)
         },
         fn(mut c) {
+            html.h3(
+                mut c,
+                html.plain,
+                fn(mut head) {
+                    html.text(mut head, title)
+                    icons.arrow_right(mut head)
+                },
+            )
             html.span_text(
                 mut c,
                 fn(mut a) {
@@ -1632,7 +1885,6 @@ fn proof_card(mut h: html.Writer, badge: String, title: String, summary: String,
                 },
                 badge,
             )
-            html.h3_text(mut c, html.plain, title)
             html.p_text(mut c, html.plain, summary)
         },
     )
@@ -1673,13 +1925,7 @@ fn section_link(mut h: html.Writer, href: String, label: String) {
         },
         fn(mut b) {
             html.text(mut b, label)
-            html.span_text(
-                mut b,
-                fn(mut a) {
-                    html.toggle(mut a, AriaHidden, true)
-                },
-                " →",
-            )
+            icons.arrow_right(mut b)
         },
     )
 }
@@ -1693,19 +1939,27 @@ fn render_home_fences(mut h: html.Writer) {
             html.idref(mut a, Labelledby, option.unwrap(html.id(string.from("fencesTitle"))))
         },
         fn(mut sec) {
-            html.h2_text(
+            html.div(
                 mut sec,
                 fn(mut a) {
-                    blocks.set_id_safe(mut a, "fencesTitle")
+                    html.class(mut a, "plate-head")
                 },
-                "Four compiler rules. Nine fewer services.",
-            )
-            html.p_text(
-                mut sec,
-                fn(mut a) {
-                    html.class(mut a, "home-fences-sub")
+                fn(mut hd) {
+                    html.h2_text(
+                        mut hd,
+                        fn(mut a) {
+                            blocks.set_id_safe(mut a, "fencesTitle")
+                        },
+                        "Four compiler rules. Nine fewer services.",
+                    )
+                    html.p_text(
+                        mut hd,
+                        fn(mut a) {
+                            html.class(mut a, "home-fences-sub")
+                        },
+                        "Each rule is checked across the whole program, so the promise a service used to keep is kept by the build. Count the ones your application can drop; backups and host operations stay in the plan.",
+                    )
                 },
-                "Each rule is checked across the whole program, so the promise a service used to keep is kept by the build. Count the ones your application can drop; backups and host operations stay in the plan.",
             )
             html.ol(
                 mut sec,
@@ -1722,7 +1976,10 @@ fn render_home_fences(mut h: html.Writer) {
                                 "Code starts with zero ambient authority. A socket, file, secret or clock arrives as a parameter, and ",
                             )
                             html.code_text(mut p, html.plain, "hirsel audit --since")
-                            html.text(mut p, " shows any new authority an export reaches, with the call path.")
+                            html.text(
+                                mut p,
+                                " shows any new authority an export reaches, with the call path.",
+                            )
                         },
                         "an egress allowlist proxy",
                     )
@@ -1800,19 +2057,27 @@ fn render_home_agents(mut h: html.Writer) {
             html.idref(mut a, Labelledby, option.unwrap(html.id(string.from("agentsTitle"))))
         },
         fn(mut sec) {
-            html.h2_text(
+            html.div(
                 mut sec,
                 fn(mut a) {
-                    blocks.set_id_safe(mut a, "agentsTitle")
+                    html.class(mut a, "plate-head")
                 },
-                "Code your agent can write, and your compiler can police.",
-            )
-            html.p_text(
-                mut sec,
-                fn(mut a) {
-                    html.class(mut a, "home-agents-sub")
+                fn(mut hd) {
+                    html.h2_text(
+                        mut hd,
+                        fn(mut a) {
+                            blocks.set_id_safe(mut a, "agentsTitle")
+                        },
+                        "Code your agent can write, and your compiler can police.",
+                    )
+                    html.p_text(
+                        mut hd,
+                        fn(mut a) {
+                            html.class(mut a, "home-agents-sub")
+                        },
+                        "Signatures carry ownership, capabilities and waiting, so an agent reads one function to know what it may do. The checks it runs are the checks your review relies on.",
+                    )
                 },
-                "Signatures carry ownership, capabilities and waiting, so an agent reads one function to know what it may do. The checks it runs are the checks your review relies on.",
             )
             html.ul(
                 mut sec,
@@ -1867,7 +2132,7 @@ fn render_home_proofs(mut h: html.Writer) {
             html.div(
                 mut sec,
                 fn(mut a) {
-                    html.class(mut a, "home-proofs-head")
+                    html.class(mut a, "plate-head")
                 },
                 fn(mut hd) {
                     html.h2_text(
@@ -1928,13 +2193,7 @@ fn render_home_proofs(mut h: html.Writer) {
                     html.class(mut a, "proofs-more")
                 },
                 fn(mut p) {
-                    html.a_text(
-                        mut p,
-                        fn(mut a) {
-                            blocks.set_href_safe(mut a, "/gallery/")
-                        },
-                        "See all systems in the gallery →",
-                    )
+                    section_link(mut p, "/gallery/", "See all systems in the gallery")
                 },
             )
         },
@@ -1983,13 +2242,7 @@ fn about_card(
                     html.class(mut a, "about-link-row")
                 },
                 fn(mut p) {
-                    html.a_text(
-                        mut p,
-                        fn(mut a) {
-                            blocks.set_href_safe(mut a, href)
-                        },
-                        link_label,
-                    )
+                    section_link(mut p, href, link_label)
                 },
             )
         },
@@ -2023,96 +2276,119 @@ fn render_home_about(mut h: html.Writer, stats: List[model.HomeStat]) {
                     }
                 },
             )
-            html.ul(
+            html.details(
                 mut ab,
-                html.plain,
-                fn(mut ul) {
-                    about_card(
-                        mut ul,
-                        "Compiled speed with no GC",
-                        fn(mut p) {
-                            html.text(
-                                mut p,
-                                "Development builds compile through Cranelift and reuse unchanged body checks; release builds compile through LLVM or target Wasm32. Values drop at a deterministic point with no garbage collector or lifetime annotations.",
-                            )
+                fn(mut a) {
+                    html.class(mut a, "more-info")
+                },
+                fn(mut d) {
+                    html.summary(
+                        mut d,
+                        html.plain,
+                        fn(mut title) {
+                            html.text(mut title, "Architecture and further reading")
+                            icons.arrow_right(mut title)
                         },
-                        "Read the language primer →",
-                        "/docs/language/",
                     )
-                    about_card(
-                        mut ul,
-                        "Explicit capabilities and budgets",
-                        fn(mut p) {
-                            html.text(
-                                mut p,
-                                "File handles, sockets, clocks, and secrets enter only as explicit parameters and grants. Byte and step budgets bound work, and ",
-                            )
-                            html.code_text(mut p, html.plain, "hirsel audit")
-                            html.text(mut p, " lists which authority every dependency can reach.")
-                        },
-                        "Capability specification →",
-                        "/docs/spec/capabilities/",
-                    )
-                    about_card(
-                        mut ul,
-                        "Places and embedded ACID store",
-                        fn(mut p) {
-                            html.text(
-                                mut p,
-                                "Each Place pairs one fenced writer with a 4 KiB CoW B+tree Store on local disk or direct S3-compatible buckets. Typed tables, secondary indexes, Tiered cold packs, live queries, Rooms, projectors, and exact-version forks live inside one process.",
-                            )
-                        },
-                        "Place Store architecture →",
-                        "/docs/place-store/",
-                    )
-                    about_card(
-                        mut ul,
-                        "Deterministic simulation and proofs",
-                        fn(mut p) {
-                            html.text(
-                                mut p,
-                                "Run seeded power cuts, virtual clocks, and network faults in milliseconds, then replay recorded tapes offline. Lean 4 proves CoreIR ownership soundness while Veil and TLA+ check Store, Runner, and cluster protocol invariants.",
-                            )
-                        },
-                        "Recording and replay →",
-                        "/docs/recording/",
-                    )
-                    about_card(
-                        mut ul,
-                        "Fleet deployment and client SDKs",
-                        fn(mut p) {
-                            html.text(
-                                mut p,
-                                "Move Places across hosts and roll out new builds with Fleet (preview) on hardware you control. Generate typed TypeScript, Swift, Rust, and Hirsel SDKs directly from Place schemas, and pull signed libraries from the unwitnessed preview registry at ",
-                            )
-                            html.a_text(
-                                mut p,
-                                fn(mut a) {
-                                    blocks.set_href_safe(mut a, "https://pkg.hirsel.ai")
+                    html.ul(
+                        mut d,
+                        html.plain,
+                        fn(mut ul) {
+                            about_card(
+                                mut ul,
+                                "Compiled speed with no GC",
+                                fn(mut p) {
+                                    html.text(
+                                        mut p,
+                                        "Development builds compile through Cranelift and reuse unchanged body checks; release builds compile through LLVM or target Wasm32. Values drop at a deterministic point with no garbage collector or lifetime annotations.",
+                                    )
                                 },
-                                "pkg.hirsel.ai",
+                                "Read the language primer",
+                                "/docs/language/",
                             )
-                            html.text(mut p, ".")
+                            about_card(
+                                mut ul,
+                                "Explicit capabilities and budgets",
+                                fn(mut p) {
+                                    html.text(
+                                        mut p,
+                                        "File handles, sockets, clocks, and secrets enter only as explicit parameters and grants. Byte and step budgets bound work, and ",
+                                    )
+                                    html.code_text(mut p, html.plain, "hirsel audit")
+                                    html.text(
+                                        mut p,
+                                        " lists which authority every dependency can reach.",
+                                    )
+                                },
+                                "Capability specification",
+                                "/docs/spec/capabilities/",
+                            )
+                            about_card(
+                                mut ul,
+                                "Places and embedded ACID store",
+                                fn(mut p) {
+                                    html.text(
+                                        mut p,
+                                        "Each Place pairs one fenced writer with a 4 KiB CoW B+tree Store on local disk or direct S3-compatible buckets. Typed tables, secondary indexes, Tiered cold packs, live queries, Rooms, projectors, and exact-version forks live inside one process.",
+                                    )
+                                },
+                                "Place Store architecture",
+                                "/docs/place-store/",
+                            )
+                            about_card(
+                                mut ul,
+                                "Deterministic simulation and proofs",
+                                fn(mut p) {
+                                    html.text(
+                                        mut p,
+                                        "Run seeded power cuts, virtual clocks, and network faults in milliseconds, then replay recorded tapes offline. Lean 4 proves CoreIR ownership soundness while Veil and TLA+ check Store, Runner, and cluster protocol invariants.",
+                                    )
+                                },
+                                "Recording and replay",
+                                "/docs/recording/",
+                            )
+                            about_card(
+                                mut ul,
+                                "Fleet deployment and client SDKs",
+                                fn(mut p) {
+                                    html.text(
+                                        mut p,
+                                        "Move Places across hosts and roll out new builds with Fleet (preview) on hardware you control. Generate typed TypeScript, Swift, Rust, and Hirsel SDKs directly from Place schemas, and pull signed libraries from the unwitnessed preview registry at ",
+                                    )
+                                    html.a_text(
+                                        mut p,
+                                        fn(mut a) {
+                                            blocks.set_href_safe(mut a, "https://pkg.hirsel.ai")
+                                        },
+                                        "pkg.hirsel.ai",
+                                    )
+                                    html.text(mut p, ".")
+                                },
+                                "Deploy a Place",
+                                "/docs/deploy/",
+                            )
+                            about_card(
+                                mut ul,
+                                "Clear to humans and coding agents",
+                                fn(mut p) {
+                                    html.text(
+                                        mut p,
+                                        "Complete function signatures let a reader verify ownership and authority without chasing transitive call graphs. On current releases, run ",
+                                    )
+                                    html.code_text(
+                                        mut p,
+                                        html.plain,
+                                        "hirsel docs show guide/primer",
+                                    )
+                                    html.text(
+                                        mut p,
+                                        " for the exact rules enforced by your installed compiler.",
+                                    )
+                                },
+                                "First day quickstart",
+                                "/docs/quickstart/",
+                            )
                         },
-                        "Deploy a Place →",
-                        "/docs/deploy/",
-                    )
-                    about_card(
-                        mut ul,
-                        "Clear to humans and coding agents",
-                        fn(mut p) {
-                            html.text(
-                                mut p,
-                                "Complete function signatures let a reader verify ownership and authority without chasing transitive call graphs. On current releases, run ",
-                            )
-                            html.code_text(mut p, html.plain, "hirsel docs show guide/primer")
-                            html.text(
-                                mut p,
-                                " for the exact rules enforced by your installed compiler.",
-                            )
-                        },
-                        "First day quickstart →",
-                        "/docs/quickstart/",
                     )
                 },
             )
@@ -2157,7 +2433,7 @@ fn section_heading(mut h: html.Writer, id: String, text: String) {
                     blocks.set_href_safe(mut a, frag)
                     html.aria(mut a, ARIA_LABEL, "Link to this section")
                 },
-                "#",
+                "",
             )
         },
     )
@@ -2642,13 +2918,20 @@ fn render_fit_picker(mut h: html.Writer) {
     let cases = fit_cases()
     let mut tabs: List[rocket.CodeTab] = list.new()
     for c in cases {
-        list.push(mut tabs, rocket.CodeTab(id: string.from(c.id), label: string.from(c.label), count: 0u32))
+        list.push(
+            mut tabs,
+            rocket.CodeTab(id: string.from(c.id), label: string.from(c.label), count: 0u32),
+        )
     }
     html.section(
         mut h,
         fn(mut a) {
             html.class(mut a, "fit-picker")
-            html.idref(mut a, Labelledby, option.unwrap(html.id(string.from("should-you-use-hirsel"))))
+            html.idref(
+                mut a,
+                Labelledby,
+                option.unwrap(html.id(string.from("should-you-use-hirsel"))),
+            )
         },
         fn(mut sec) {
             html.h2_text(
@@ -2701,7 +2984,9 @@ fn render_fit_picker(mut h: html.Writer) {
 }
 
 fn render_build_toggle(mut h: html.Writer) {
-    let tabs: List[rocket.CodeTab] = [
+    let tabs: List[
+        rocket.CodeTab,
+    ] = [
         rocket.CodeTab(id: "hand", label: "Build by hand", count: 0u32),
         rocket.CodeTab(id: "agent", label: "Build with your coding agent", count: 0u32),
     ]
@@ -2744,7 +3029,11 @@ fn render_build_toggle(mut h: html.Writer) {
                                 html.class(mut a, "fit-link")
                             },
                             fn(mut p) {
-                                section_link(mut p, "/docs/with-agents/", "Build with your coding agent")
+                                section_link(
+                                    mut p,
+                                    "/docs/with-agents/",
+                                    "Build with your coding agent",
+                                )
                             },
                         )
                     }
@@ -2764,7 +3053,11 @@ pub fn render_doc_page(mut out: Bytes, data: model.SiteData, pos: u64) -> Result
         title: take title,
         path: string.from(page.route),
         description: blocks.plain_text(page.lead),
-        nav_key: if page.route == "/why/" { string.from("why") } else { string.from("docs") },
+        nav_key: if page.route == "/why/" {
+            string.from("why")
+        } else {
+            string.from("docs")
+        },
         shell_mode: "sidebar",
         main_class: "",
         ref_name: string.from(data.ref_name),
@@ -3003,14 +3296,7 @@ fn render_not_found_art(mut h: html.Writer) {
                                             html.class(mut a, "nf-body")
                                         },
                                         fn(mut body) {
-                                            html.svg.path(
-                                                mut body,
-                                                fn(mut a) {
-                                                    html.class(mut a, "nf-ram")
-                                                    html.svg.d(mut a, icons.ram_outline)
-                                                },
-                                                html.empty,
-                                            )
+                                            icons.standing_ram(mut body)
                                         },
                                     )
                                 },
@@ -3130,7 +3416,7 @@ pub fn render_gallery_index(mut out: Bytes, data: model.SiteData) -> Result[(), 
                                                     blocks.set_href_safe(mut a, frag)
                                                     html.aria(mut a, ARIA_LABEL, "Link to entry")
                                                 },
-                                                "#",
+                                                "",
                                             )
                                         },
                                     )
@@ -4828,7 +5114,10 @@ fn tour_fact(mut h: html.Writer, label: String, value: String) {
 pub fn render_tour_index(mut out: Bytes, data: model.SiteData) -> Result[(), html.Error] {
     let n = list.len(data.tour.chapters)
     let first = if n > 0 {
-        Some(layout.PagerLink(href: tour_href(data.tour.chapters[0].id), title: string.from(data.tour.chapters[0].title)))
+        Some(layout.PagerLink(
+            href: tour_href(data.tour.chapters[0].id),
+            title: string.from(data.tour.chapters[0].title),
+        ))
     } else {
         None
     }
@@ -5023,7 +5312,11 @@ pub fn render_tour_index(mut out: Bytes, data: model.SiteData) -> Result[(), htm
     )
 }
 
-pub fn render_tour_chapter(mut out: Bytes, data: model.SiteData, pos: u64) -> Result[(), html.Error] {
+pub fn render_tour_chapter(
+    mut out: Bytes,
+    data: model.SiteData,
+    pos: u64,
+) -> Result[(), html.Error] {
     let ch = data.tour.chapters[pos]
     let total = list.len(data.tour.chapters)
     let mut title = string.from(ch.title)
@@ -5048,7 +5341,14 @@ pub fn render_tour_chapter(mut out: Bytes, data: model.SiteData, pos: u64) -> Re
     string.push(mut kicker, "\(ch.id)")
     string.push(mut kicker, " of ")
     string.push(mut kicker, "\(total)")
-    let chrome = tour_chrome(data, take title, tour_href(ch.id), string.from(ch.prompt), take prev, take next)
+    let chrome = tour_chrome(
+        data,
+        take title,
+        tour_href(ch.id),
+        string.from(ch.prompt),
+        take prev,
+        take next,
+    )
     layout.render_shell(
         mut out,
         data,
@@ -5074,7 +5374,11 @@ pub fn render_tour_chapter(mut out: Bytes, data: model.SiteData, pos: u64) -> Re
                         mut t,
                         fn(mut a) {
                             html.class(mut a, "tour-brief")
-                            html.idref(mut a, Labelledby, option.unwrap(html.id(string.from("tourTitle"))))
+                            html.idref(
+                                mut a,
+                                Labelledby,
+                                option.unwrap(html.id(string.from("tourTitle"))),
+                            )
                         },
                         fn(mut b) {
                             html.p_text(
@@ -5133,7 +5437,11 @@ pub fn render_tour_chapter(mut out: Bytes, data: model.SiteData, pos: u64) -> Re
                                             html.class(mut a, "tour-btn tour-use")
                                             blocks.set_id_safe(mut a, "tourUse")
                                             html.button_type(mut a, Button)
-                                            html.data(mut a, option.unwrap(html.name("solution")), ch.solution)
+                                            html.data(
+                                                mut a,
+                                                option.unwrap(html.name("solution")),
+                                                ch.solution,
+                                            )
                                             html.flag(mut a, Hidden, true)
                                         },
                                         "Use solution",
@@ -5166,7 +5474,11 @@ pub fn render_tour_chapter(mut out: Bytes, data: model.SiteData, pos: u64) -> Re
                                         mut bar,
                                         fn(mut a) {
                                             html.class(mut a, "te-file")
-                                            html.idref(mut a, For, option.unwrap(html.id(string.from("tourCode"))))
+                                            html.idref(
+                                                mut a,
+                                                For,
+                                                option.unwrap(html.id(string.from("tourCode"))),
+                                            )
                                         },
                                         fn(mut l) {
                                             html.text(mut l, "lesson.hirsel")
@@ -5220,7 +5532,11 @@ pub fn render_tour_chapter(mut out: Bytes, data: model.SiteData, pos: u64) -> Re
                                             html.toggle(mut a, Spellcheck, false)
                                             html.attr(mut a, Autocomplete, "off")
                                             html.num(mut a, Rows, 12u64)
-                                            html.idref(mut a, Describedby, option.unwrap(html.id(string.from("tourKeys"))))
+                                            html.idref(
+                                                mut a,
+                                                Describedby,
+                                                option.unwrap(html.id(string.from("tourKeys"))),
+                                            )
                                         },
                                         ch.starter,
                                     )
@@ -5268,7 +5584,11 @@ pub fn render_tour_chapter(mut out: Bytes, data: model.SiteData, pos: u64) -> Re
                         mut t,
                         fn(mut a) {
                             html.class(mut a, "tour-result")
-                            html.idref(mut a, Labelledby, option.unwrap(html.id(string.from("tourResultTitle"))))
+                            html.idref(
+                                mut a,
+                                Labelledby,
+                                option.unwrap(html.id(string.from("tourResultTitle"))),
+                            )
                         },
                         fn(mut r) {
                             html.h2_text(
@@ -5319,9 +5639,14 @@ pub fn render_tour_chapter(mut out: Bytes, data: model.SiteData, pos: u64) -> Re
                                                                 ch.starter_code,
                                                             )
                                                             if ch.starter_line > 0 {
-                                                                let mut at = u32_text(ch.starter_line)
+                                                                let mut at = u32_text(
+                                                                    ch.starter_line,
+                                                                )
                                                                 string.push(mut at, ":")
-                                                                string.push(mut at, u32_text(ch.starter_col))
+                                                                string.push(
+                                                                    mut at,
+                                                                    u32_text(ch.starter_col),
+                                                                )
                                                                 html.span_text(
                                                                     mut li,
                                                                     fn(mut a) {
@@ -5426,9 +5751,18 @@ pub fn render_tour_chapter(mut out: Bytes, data: model.SiteData, pos: u64) -> Re
                                                         html.a(
                                                             mut ls,
                                                             fn(mut a) {
-                                                                html.class(mut a, "go-link tour-next")
-                                                                blocks.set_id_safe(mut a, "tourNext")
-                                                                blocks.set_href_safe(mut a, "/docs/install/")
+                                                                html.class(
+                                                                    mut a,
+                                                                    "go-link tour-next",
+                                                                )
+                                                                blocks.set_id_safe(
+                                                                    mut a,
+                                                                    "tourNext",
+                                                                )
+                                                                blocks.set_href_safe(
+                                                                    mut a,
+                                                                    "/docs/install/",
+                                                                )
                                                             },
                                                             fn(mut b) {
                                                                 html.text(mut b, "Install Hirsel")
@@ -5439,7 +5773,10 @@ pub fn render_tour_chapter(mut out: Bytes, data: model.SiteData, pos: u64) -> Re
                                                             mut ls,
                                                             fn(mut a) {
                                                                 html.class(mut a, "tour-sec-link")
-                                                                blocks.set_href_safe(mut a, "/docs/")
+                                                                blocks.set_href_safe(
+                                                                    mut a,
+                                                                    "/docs/",
+                                                                )
                                                             },
                                                             "Read the docs",
                                                         )
@@ -5447,7 +5784,10 @@ pub fn render_tour_chapter(mut out: Bytes, data: model.SiteData, pos: u64) -> Re
                                                             mut ls,
                                                             fn(mut a) {
                                                                 html.class(mut a, "tour-sec-link")
-                                                                blocks.set_href_safe(mut a, "/gallery/")
+                                                                blocks.set_href_safe(
+                                                                    mut a,
+                                                                    "/gallery/",
+                                                                )
                                                             },
                                                             "See the gallery",
                                                         )

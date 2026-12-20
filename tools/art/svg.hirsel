@@ -61,9 +61,9 @@ fn palette(css: String, dark: bool) -> Palette {
         ink: token(block, "ink"),
         mute: token(block, "mute"),
         paper: token(block, "paper"),
-        red: token(block, "red-fill"),
-        on_red: token(block, "on-red"),
-        moss: token(block, "moss"),
+        red: token(block, "refusal"),
+        on_red: token(block, "cream"),
+        moss: token(block, "ok"),
         umber: token(block, "umber"),
     )
 }

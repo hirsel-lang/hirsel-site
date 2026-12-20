@@ -608,6 +608,44 @@ fn law_social_metadata() -> Result[(), ()] {
     Ok(())
 }
 
+// The crossing and tour share SVG paths. The trial uses the same worker and
+// source that readers can inspect in the ledger, including without JavaScript.
+@test
+fn law_home_crossing_and_ledger() -> Result[(), ()] {
+    let data = sample_site_data()
+    let mut buf: Bytes = list.new()
+    result.unwrap(pages.render_home(mut buf, data))
+    let home = result.unwrap(string.from_utf8(take buf))
+    let mut at = 0u64
+    for part in [
+        "<main id=\"content\" tabindex=\"-1\"",
+        "id=\"walkIn\"",
+        "href=\"/docs/quickstart/\"",
+        "id=\"animal\"",
+        "id=\"track\"",
+        "id=\"stride\"",
+        "id=\"cross\"",
+        "id=\"cue\" href=\"#hero\"",
+        "id=\"pTitle\" tabindex=\"-1\"",
+        "id=\"heroTitle\" tabindex=\"-1\"",
+        "id=\"interrupt\"",
+        "id=\"balances\"",
+        "<details id=\"workbench\"",
+        "<summary id=\"ledger\"",
+        "id=\"stage\"",
+        "id=\"stageSeed\"",
+        "id=\"stageLink\"",
+        "</details>",
+        "</main>",
+    ] {
+        let Some(found) = string.find(home, at, part) else {
+            fail("out of order or missing from home: \(part)")
+        }
+        at = found + string.byte_len(part)
+    }
+    Ok(())
+}
+
 // Verify the homepage stage prints the module facts and seed-42 verdicts it is given, not
 // numbers of its own, and that its container keeps Datastar morphs away from the live state
 // site/home-stage.js writes into it.
@@ -643,7 +681,11 @@ fn law_stage_prints_its_measured_receipts() -> Result[(), ()] {
         fail("#stage tag is not closed")
     }
     let tag = string.from(string.slice(home, stage, open_end))
-    if !string.contains(tag, "data-ignore-morph") || !string.contains(tag, "data-worker=\"/home-stage/home-stage-worker.js?v=0123456789ab\"") {
+    if !string.contains(tag, "data-ignore-morph")
+        || !string.contains(
+            tag,
+            "data-worker=\"/home-stage/home-stage-worker.js?v=0123456789ab\"",
+        ) {
         fail("#stage must ignore morphs and name its versioned worker")
     }
     for want in ["7,654,321 B", "c0ffee123456", "byte 61 of 97 at offset 150", "INVARIANT BROKEN"] {
@@ -1068,9 +1110,15 @@ fn law_csp_headers(
     // The Tour policy widens connect-src by the play origin and nothing else.
     let origin = "https://play.hirsel.ai"
     let want_tour = tour_csp(origin)
-    let mut derived = string.from(string.slice(want_csp, 0u64, option.unwrap(string.find(want_csp, 0u64, CONNECT_SELF))))
+    let mut derived = string
+        .from(string.slice(
+        want_csp,
+        0u64,
+        option.unwrap(string.find(want_csp, 0u64, CONNECT_SELF)),
+    ))
     string.push(mut derived, "connect-src 'self' https://play.hirsel.ai;")
-    let tail_at = option.unwrap(string.find(want_csp, 0u64, CONNECT_SELF)) + string.byte_len(CONNECT_SELF)
+    let tail_at = option.unwrap(string.find(want_csp, 0u64, CONNECT_SELF))
+        + string.byte_len(CONNECT_SELF)
     string.push(mut derived, string.slice(want_csp, tail_at, string.byte_len(want_csp)))
     if want_tour != derived || want_tour == want_csp {
         fail("tour_csp is not default_csp() with only the play origin added to connect-src")
