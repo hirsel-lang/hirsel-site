@@ -820,7 +820,7 @@
       note = ''
 
     if (n === 17) {
-      // A browser saves a note; the app, as the Store's only writer, commits it and the live view updates.
+      // The Place commits the note before Runner updates the browser’s live query.
       art =
         box(10, 44, 130, 120, 'face', 4) +
         path('M10 58H140', 'thin') +
@@ -835,7 +835,7 @@
         box(196, 78, 84, 48, 'face', 3) +
         path('M196 90H280', 'thin') +
         circle(204, 84, 1.5, 'side') +
-        label(238, 115, 'Notes app') +
+        label(238, 115, 'write_note') +
         wire('M280 104H298', on) +
         head(305, 104, on) +
         db(338, 86, '', on, 0.8) +
@@ -848,8 +848,8 @@
         title(280, 188, 'Place')
       action = on ? 'Show the draft' : 'Save the note'
       note = on
-        ? 'The app saved “Buy hay” in its Store. The browser’s live list updated, and the note stays saved when you close the page.'
-        : 'A Place runs an app beside its own database, called a Store. “Buy hay” is still a draft in the browser.'
+        ? 'The Place saved “Buy hay” in its Store. The browser’s list updated. Close the page and the note is still saved.'
+        : 'A Place keeps data together with the code that changes it. Its Store has one writer. Here, “Buy hay” is still a draft.'
     }
 
     if (n === 18) {

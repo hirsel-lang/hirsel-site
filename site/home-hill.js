@@ -30,7 +30,7 @@ const COPY = {
   handler: ['Handler', 'One call carries one value.',
     'This function takes an unsigned integer and returns it. It has no Store handle or host capability. The next stop registers this same function as a compute entry.'],
   places: ['Place', 'Give the call a gate.',
-    'A Place runs one application against its own Store. Runner is the library that hosts it. It registers each typed entry with a byte limit and a step limit for a call: here `65536` bytes and `1000` steps. Other entry kinds query the Store or transact on it.'],
+    'One app can use many Places, for example one per team. Each Place has its own Store, one writer and one commit history. Runner registers the functions callers can use. This compute call gets `65536` bytes and `1000` steps. Other calls can query the Store or commit changes.'],
   store: ['Store', 'The tables live in the program.',
     'A Place declares its tables in code. Here the key and the stored value are both unsigned integers. Declaring a table returns a handle, and a transaction reads and writes through it. A Tiered collection can be larger than RAM: its sealed pages live in packs, and RAM holds a bounded cache.'],
   reactive: ['Reactive', 'Follow the rows you asked for.',
