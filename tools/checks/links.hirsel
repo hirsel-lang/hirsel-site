@@ -24,6 +24,15 @@ fn block_ids(mut links: Links, route: String, j: Json) {
             if (kind == "heading" || kind == "rule" || kind == "anchor") && id != "" {
                 anchor(mut links, route, id)
             }
+            if kind == "ul" || kind == "ol" {
+                let items = get(j, "items")
+                for i in 0u64 .. count(items) {
+                    let bookmark = value(item(items, i), "id")
+                    if bookmark != "" {
+                        anchor(mut links, route, bookmark)
+                    }
+                }
+            }
             if kind == "nav_cards" {
                 let cards = get(j, "cards")
                 for i in 0u64 .. count(cards) {

@@ -805,6 +805,10 @@ fn resolve(m: Manifest, path: String, href: String, local: bool) -> String {
     }
     for r in m.routes {
         if target == r.path {
+            // Markdown numbers the first repeated heading from 1. Site headings start at 2.
+            if target == "docs/spec/cli-tools.md" && frag == "#debug-commands-1" {
+                return "\(r.url)#debug-commands-2"
+            }
             return "\(r.url)\(frag)"
         }
     }

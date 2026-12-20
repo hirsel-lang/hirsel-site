@@ -762,7 +762,11 @@ pub fn render_blocks(mut h: html.Writer, list_blocks: List[model.Block]) {
                     for item in blk.items {
                         html.li(
                             mut ul,
-                            html.plain,
+                            fn(mut a) {
+                                if item.id != "" {
+                                    set_id_safe(mut a, item.id)
+                                }
+                            },
                             fn(mut li) {
                                 html.p(
                                     mut li,
@@ -787,7 +791,11 @@ pub fn render_blocks(mut h: html.Writer, list_blocks: List[model.Block]) {
                     for item in blk.items {
                         html.li(
                             mut ol,
-                            html.plain,
+                            fn(mut a) {
+                                if item.id != "" {
+                                    set_id_safe(mut a, item.id)
+                                }
+                            },
                             fn(mut li) {
                                 render_inlines(mut li, item.inlines)
                                 if list.len(item.blocks) > 0 {

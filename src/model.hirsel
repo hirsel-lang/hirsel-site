@@ -88,6 +88,7 @@ pub type ProofStrip: codec + shareable + send {
 }
 
 pub type ListItem: codec + shareable + send {
+    id: String,
     inlines: List[InlineNode],
     blocks: List[Block],
 }

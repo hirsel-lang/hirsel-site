@@ -9,7 +9,7 @@ tags      = ["agents", "capabilities", "sandboxing", "mcp"]
 [[proof]]
 value  = "exit 2"
 label  = "when hirsel audit --since finds new authority"
-source = "[CLI spec](/docs/spec/cli/#auditing-dependencies)"
+source = "[CLI spec](/docs/spec/cli-tools/#auditing-dependencies)"
 
 [[proof]]
 value  = "0"

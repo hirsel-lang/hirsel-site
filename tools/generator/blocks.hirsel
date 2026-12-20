@@ -374,7 +374,16 @@ fn parse_range(
                 if k == 0 || (k > 2) != ordered {
                     break
                 }
-                let mut text = tail(item, k)
+                let label_text = string.slice(item, k, n(item))
+                let mut text = string.from(label_text)
+                // A section moved to another page can leave a bookmark on its list link.
+                let mut id = string.new()
+                if let Some(rest) = string.strip_prefix(label_text, "<a id=\"") {
+                    if let Some((name, label)) = string.split_once(rest, "\"></a>") {
+                        id = unique(mut a.used, html_id(name))
+                        text = string.from(label)
+                    }
+                }
                 let mut body: List[String] = list.new()
                 i += 1
                 while i < count {
@@ -414,7 +423,11 @@ fn parse_range(
                 }
                 list.push(
                     mut b.items,
-                    model.ListItem(inlines: inline_nodes(m, ctx, text), blocks: take nested),
+                    model.ListItem(
+                        id: take id,
+                        inlines: inline_nodes(m, ctx, text),
+                        blocks: take nested,
+                    ),
                 )
             }
         } else {
