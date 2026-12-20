@@ -16,7 +16,7 @@
   title.classList.add('sr-only')
   fallback.replaceWith(title, rail)
   // Interactive drawings are keyed to stable feature numbers, independent of navigation order.
-  const illustrated = [1, 15, 19, 27, 35, 42, 49, 58, 68, 77, 82, 95, 103, 109, 116, 124]
+  const illustrated = [1, 15, 19, 27, 35, 42, 49, 58, 68, 77, 82, 95, 103, 109, 116, 124, 5]
   const toggles = [
     null,
     null,
@@ -124,6 +124,7 @@
   }
   let byte = 36,
     phase = 0,
+    childPhase = 0,
     amount = 9,
     row = 6,
     flipped = new Set()
@@ -131,7 +132,8 @@
   function diagram(i) {
     const on = flipped.has(i)
     let d = ''
-    if (i === 0) d = fork()
+    if (i === 0) d = branchDiagram()
+    if (i === 16) d = childDiagram()
     if (i === 1 || i === 2) {
       d =
         label(85, 26, i === 1 ? 'orders' : 'source') +
@@ -454,7 +456,37 @@
     ]
     return svg(g(icons[i]), 64)
   }
-  function fork() {
+  // A Place has its own writer. Only the starting rows come from the parent.
+  function childDiagram() {
+    const created = childPhase > 0
+    const edited = childPhase === 2
+    const commit = (x, version, rows) =>
+      group(
+        x,
+        58,
+        circle(0, 0, 22, version === 7 ? 'hatch' : 'face') +
+          circle(0, 0, 17) +
+          label(0, 6, version, 'amount') +
+          label(0, -31, rows + ' rows'),
+      )
+    const parent =
+      label(50, 64, 'Parent', 'sceneTitle') +
+      path(edited ? 'M83 58H354' : 'M83 58H276') +
+      commit(120, 6, 3) +
+      commit(198, 7, 4) +
+      commit(276, 8, 5) +
+      (edited ? commit(354, 9, 6) : '')
+    const stem = path('M198 81V149m-5-7 5 7 5-7', created ? 'path' : 'thin soft')
+    const child =
+      label(50, 180, 'Child', 'sceneTitle') +
+      stem +
+      (created
+        ? db(198, 165, '4 rows', false, 0.91) +
+          (edited ? path('M238 181H298m-7-5 7 5-7 5') + db(342, 165, '3 rows', true, 0.91) : '')
+        : box(159, 154, 78, 64, 'pending-place', 8) + path('M188 186h20m-10-10v20'))
+    return parent + child
+  }
+  function branchDiagram() {
     const stack = (x, y, title) => {
       const plate = (dy, c) =>
         path('M-69 ' + dy + 'l69 32 69-32v8L0 ' + (dy + 40) + 'l-69-32Z', c) + iso(0, dy - 32, 69, 'face')
@@ -476,13 +508,14 @@
       )
     }
     return (
-      path('M178 83H226', 'soft') +
+      path('M47 196v13h106M353 196v13H247', 'thin soft') +
+      label(200, 214, 'One Store', 'sceneTitle') +
       path('M168 83H231m-8-6 8 6-8 6', 'path') +
-      stack(93, 56, 'Main') +
-      stack(307, 56, 'Branch')
+      stack(93, 50, 'Main') +
+      stack(307, 50, 'Branch')
     )
   }
-  // Leave both stacks in place. Only the stack receiving a write should respond.
+  // Adoption moves main to the branch head and removes the separate branch.
   function updateFork(art) {
     const main = art.querySelector('.main-stack'),
       branch = art.querySelector('.branch')
@@ -493,7 +526,9 @@
       if (price.textContent !== text) price.textContent = text
       stack.classList.toggle('updated', edited)
     }
-    art.querySelector('.path').setAttribute('d', phase === 2 ? 'M231 83H168m8-6-8 6 8 6' : 'M168 83H231m-8-6 8 6-8 6')
+    if (phase !== 0) branch.classList.remove('forking')
+    art.classList.toggle('adopted', phase === 2)
+    art.querySelector('.path').style.visibility = phase === 0 ? 'visible' : 'hidden'
   }
   const down = matchMedia('(prefers-reduced-motion: reduce)')
   const small = matchMedia('(max-width:720px)')
@@ -501,10 +536,31 @@
   function state(i) {
     if (i === 0)
       return [
-        ['Change the branch price', 'Tap the branch to try a new price while main keeps serving the original.'],
-        ['Adopt the branch', 'The branch reads $15. Main still serves $12. Tap again to adopt the branch.'],
-        ['Try again', 'Main now serves $15. The branch was adopted in one step.'],
+        [
+          'Change the branch price to $15',
+          'A Place’s database is its Store. Tap to try a $15 price on a branch while main keeps serving $12.',
+        ],
+        ['Adopt the branch', 'Only the branch changed to $15. Main still serves $12. Tap to apply the change to main.'],
+        [
+          'Reset the price example',
+          'Main now serves $15. It adopted the change in one step and the separate branch is gone.',
+        ],
       ][phase]
+    if (i === 16)
+      return [
+        [
+          'Create a child Place from commit 7',
+          'The parent is at commit 8. Tap to start a new Place from commit 7, when it had four rows.',
+        ],
+        [
+          'Add a row to the parent and remove one from the child',
+          'The child starts with four rows. Tap to add one row to the parent and remove one from the child.',
+        ],
+        [
+          'Reset the child Place example',
+          'The parent now has six rows and the child has three. Each writes to its own Store.',
+        ],
+      ][childPhase]
     if (i === 1)
       return [
         'Row 3',
@@ -605,6 +661,7 @@
     } else {
       play.onclick = () => {
         if (i === 0) phase = (phase + 1) % 3
+        else if (i === 16) childPhase = (childPhase + 1) % 3
         else if (flipped.has(i)) flipped.delete(i)
         else flipped.add(i)
         update()
@@ -618,8 +675,7 @@
   const scenes = {
     2: ['Restart the Store', 'v12', 'Pin', 'Saved', 'v12', 'Pin', 'Retained'],
     3: ['Move main first', 'Main v1', 'Branch v2', 'Adopted', 'Main v3', 'Branch v2', 'Diverged'],
-    4: ['Abort the write', 'Rows', 'Tag', 'Pending', 'No rows', 'No tag', 'Aborted'],
-    5: ['Start a child', 'Parent', 'Commit 7', '—', 'Parent', 'Commit 7', 'Child'],
+    4: ['Abort the write', 'Rows', 'Label', 'Pending', 'No rows', 'No label', 'Aborted'],
     6: ['Rehearse rename', 'Old field', 'Offline', 'Old field', 'Old field', 'Rename', 'Unchanged'],
     7: ['Add a default', 'Row v1', 'Read', 'Row v1', 'Row v1', 'Default', 'View v2'],
     8: ['Restore backup', 'Original', 'Backup', '—', 'Original', 'Backup', 'New Place'],
@@ -731,7 +787,6 @@
   }
   const concise = {
     3: 'A branch can replace main in one step if main has stayed at the original commit since the fork.',
-    5: 'Start a child Place at a labelled commit. It gets its own Store identity and writer.',
     6: 'See which fields would change and whether you could roll back. The offline Store stays untouched.',
     7: 'A new field with a default can appear when you read an old row, without rewriting the row.',
     8: 'Restore a backup into a new Place. The original keeps its history and identity.',

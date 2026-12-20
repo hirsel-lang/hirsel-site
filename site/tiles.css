@@ -48,6 +48,7 @@
 #tiles .diagram .path{stroke:var(--accent);stroke-width:2;stroke-dasharray:3 5}
 #tiles .diagram .face{fill:var(--surface)}
 #tiles .diagram .soft{opacity:.55}
+#tiles .diagram .pending-place{stroke-dasharray:4 4;fill:var(--surface)}
 #tiles .diagram .thin{stroke-width:.9}
 #tiles .diagram .check{stroke:var(--accent);stroke-width:3}
 #tiles .diagram .accent{fill:var(--tone);font-weight:650}
@@ -154,7 +155,12 @@
  #tiles button.play:hover:not(:active) .art{transform:scale(1.018)}
 }
 
-/* Follow the branch away from main, then mark the stack that accepted the write. */
+/* A successful adoption leaves a single head on main. */
+#tiles .adopted .main-stack{transform:translateX(107px)}
+#tiles .adopted .branch{transform:translateX(-107px);opacity:0}
+@media(prefers-reduced-motion:no-preference){
+ #tiles .main-stack,#tiles .branch{transition:transform .42s var(--ease),opacity .26s ease-out}
+}
 @media(prefers-reduced-motion:no-preference){
  #tiles .forking .slabs{animation:tile-fork .72s cubic-bezier(.21,.76,.26,1) both}
  #tiles .forking text{animation:tile-mark .3s .32s var(--ease) both}

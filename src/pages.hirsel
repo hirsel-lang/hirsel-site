@@ -1727,7 +1727,7 @@ fn render_tiles(mut h: html.Writer) {
                         href,
                     ) in [
                         (
-                            "Fork a database",
+                            "Branch the database",
                             "/docs/place-store/#branches-pins-and-exact-version-forks",
                         ),
                         (
