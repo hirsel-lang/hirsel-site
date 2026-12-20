@@ -1,4 +1,4 @@
-const TABLE: String = "crates/hirsel-cli-args/src/lib.rs"
+const LEGACY_TABLE: String = "crates/hirsel-cli-args/src/lib.rs"
 
 type Table {
     paths: Names,
@@ -98,7 +98,63 @@ fn placeholder(s: String) -> bool {
     true
 }
 
+// Current checkouts define commands in Hirsel. Older published toolchains
+// still use the Rust commands! block, read from their exact release tag.
+fn native_source(h: Host, tag: String) -> String waits {
+    let mut source = string.new()
+    for file in ["commands", "operate_commands", "profile_commands", "package_commands"] {
+        let path = "compiler/hirsel-cli-args/\(file).hirsel"
+        string.push(mut source, at_ref(h, tag, path))
+        string.push(mut source, "\n")
+    }
+    take source
+}
+
+fn native_path(mut t: Table, path: String, space: bool) {
+    if path == "" || join(words(path), " ") != path {
+        fail("missing or malformed CLI command name")
+    }
+    for part in words(path) {
+        if !command_word(part) {
+            fail("invalid command \(path)")
+        }
+    }
+    unique(mut t.paths, path)
+    if space {
+        add(mut t.spaces, path)
+    }
+}
+
+fn native_table(s: String) -> Table {
+    let mut t = Table(paths: std.set.new(), spaces: std.set.new())
+    let defs = split(s, "fn command_")
+    for i in 1u64 .. list.len(defs) {
+        let body = head(defs[i], "\n}")
+        let path = head(after(body, "name: \""), "\"")
+        if !has(body, "operands: ") {
+            fail("missing operands for \(path)")
+        }
+        native_path(mut t, path, has(body, "operands: Namespace()"))
+    }
+    // Package and distribution commands use two constructors in a shared list.
+    let package_body = join(words(after(s, "fn package_commands(")), " ")
+    for key in ["family(", "operation("] {
+        let parts = split(package_body, key)
+        for i in 1u64 .. list.len(parts) {
+            let path = head(after(trim(parts[i]), "\""), "\"")
+            native_path(mut t, path, key == "family(")
+        }
+    }
+    if !known(t.spaces, "pkg") || !known(t.paths, "dist install") || !known(t.paths, "docs show") {
+        fail("incomplete native CLI command table")
+    }
+    take t
+}
+
 fn table(s: String) -> Table {
+    if has(s, "fn command_") {
+        return native_table(s)
+    }
     let body = after(s, "commands! {")
     if !has(body, "\n}") {
         fail("missing or unterminated CLI commands block")
@@ -679,7 +735,7 @@ fn cli_cases(h: Host, s: String) waits {
 
 fn check_cli(h: Host, data: Json, paths: List[String], editions: List[String]) waits {
     let current = value(data, "ref_name") == "main"
-    let s = read(h.repo, TABLE)
+    let s = native_source(h, "main")
     cli_cases(h, s)
     let mut c = cli(table(s), current)
     if current {
@@ -735,9 +791,11 @@ fn check_cli(h: Host, data: Json, paths: List[String], editions: List[String]) w
             fail("cannot identify release")
         }
         let tag = words(version)[1]
-        let (show, text) = run(h, "git", ["show", "v\(tag):\(TABLE)"])
+        let (show, text) = run(h, "git", ["show", "v\(tag):\(LEGACY_TABLE)"])
         if show == 0 {
             release = table(text)
+        } else {
+            release = native_table(native_source(h, "v\(tag)"))
         }
     }
     let mut passed = 0u64
