@@ -100,8 +100,7 @@ const CODE = {
     '}'] },
   store: { no: [], src: [
     'fn schema(mut d: store.Declare) -> Result[Handles, store.Error] {',
-    '    let codec: std.codec.Codec[u64] = std.codec.of()',
-    '    let declaration = store.declare_table(mut d, "items", std.codec.key_u64(), codec)?',
+    '    let declaration: store.TableDecl[u64, u64] = store.declare_table(mut d, "items")?',
     '    Ok(Handles(table: store.finish(mut d, take declaration)?))',
     '}'] },
   reactive: { no: [], src: [

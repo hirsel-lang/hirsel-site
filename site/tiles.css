@@ -42,6 +42,9 @@
 #tiles .diagram{display:block;width:100%;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
 #tiles .diagram text{font:15px var(--sans);font-weight:470;letter-spacing:-.02em;text-anchor:middle;stroke:none;fill:currentColor}
 #tiles .diagram text.amount{font:550 19px var(--sans);letter-spacing:-.03em}
+#tiles .diagram text.mismatch{fill:var(--refusal);font-weight:620}
+#tiles .diagram text.action{font-size:14px;font-weight:530}
+#tiles .play:is(:hover,:focus-visible) .action{text-decoration:underline;text-underline-offset:3px}
 #tiles .diagram .ink{fill:var(--cream)}
 #tiles .diagram .lit:has(+.ink){fill:var(--tone);stroke:var(--tone)}
 #tiles .diagram .lit{stroke:var(--accent);fill:var(--accent)}

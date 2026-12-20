@@ -22,10 +22,10 @@
     null,
     null,
     [
-      'Release funds',
       'Reserve $30',
-      'The buyer still owns $100. Only $70 is available to spend.',
-      'Aborting releases the $30 reservation. The full balance is available.',
+      'Release funds',
+      'The buyer has $100 available. Tap to reserve $30 for this order.',
+      'The buyer still owns $100. The receipt records the $30 hold, leaving $70 available to spend.',
     ],
     null,
     [
@@ -62,15 +62,15 @@
     ],
     [
       'Move writer to B',
-      'Move writer to A',
-      'In a self-hosted Fleet, host A holds the writer. Host B is ready to take over.',
-      'Host B now holds the writer. The previous writer is fenced.',
+      'Reset the writer example',
+      'In a self-hosted Fleet, host A holds the writer at epoch 7. Tap to move it to B.',
+      'Host B holds the writer at epoch 8. The Store rejects writes using A’s old epoch.',
     ],
     [
       'Lose one host',
       'Restore the host',
-      'Three hosts offer two slots each. Five Places fit.',
-      'Only four slots remain. The fifth Place has no backup slot.',
+      'Three hosts offer two slots each. Can five Places still fit if one host fails?',
+      'Losing host C leaves four slots for five Places. The plan fails the host-loss check.',
     ],
     [
       'Block direct path',
@@ -136,7 +136,7 @@
     if (i === 16) d = childDiagram()
     if (i === 1 || i === 2) {
       d =
-        label(85, 26, i === 1 ? 'orders' : 'source') +
+        label(85, 26, i === 1 ? 'Ada’s orders' : 'source') +
         repeat(
           5,
           (k) =>
@@ -188,15 +188,16 @@
     }
     if (i === 3) {
       const n = 10,
-        active = on ? 10 : 7
+        active = on ? 7 : 10
       d =
         label(200, 40, 'available to spend') +
         repeat(n, (k) => box(42 + (k * 320) / n, 68, 320 / n - 5, 86, k < active ? 'hatch' : 'lit', 3)) +
-        label(200, 192, '$' + active * 10 + ' of $100', 'amount')
+        label(200, 192, '$' + active * 10 + ' of $100', 'amount') +
+        (on ? label(200, 221, 'Receipt · $30 reserved') : '')
     }
     if (i === 4) {
       d =
-        label(200, 46, 'simulated disk') +
+        label(200, 46, 'journal byte on simulated disk') +
         byte
           .toString(2)
           .padStart(8, '0')
@@ -212,7 +213,8 @@
             ),
           )
           .join('') +
-        label(200, 210, byte, 'amount')
+        label(200, 191, byte, 'amount') +
+        label(200, 220, byte === 36 ? 'Checksum matches' : 'Checksum mismatch', byte === 36 ? '' : 'mismatch')
     }
     if (i === 5) {
       const vals = [3, 7, -2, 8, 2, 6]
@@ -348,6 +350,7 @@
         ) +
         wire('M80 80V43H320V80M200 43V80', true) +
         circle(200, 43, 5, 'lit') +
+        (i === 12 ? label(200, 225, on ? 'Writer B · epoch 8' : 'Writer A · epoch 7', 'sceneTitle') : '') +
         (i === 13 && on ? path('M274 72l92 104m0-104-92 104', 'path') : '')
     }
     if (i === 15) {
@@ -564,7 +567,7 @@
     if (i === 1)
       return [
         'Row 3',
-        'The five orders add up to $' +
+        'Ada’s five orders add up to $' +
           (21 + row) +
           '. Editing row 3 updates the sum without rereading all five orders.',
       ]
@@ -574,8 +577,8 @@
       return [
         'Tap a bit to flip it',
         byte === 36
-          ? 'The stored byte starts at 36. Each bit you flip changes what the Store reads from disk.'
-          : 'The disk now reads ' + byte + ' instead of 36. The highlighted bits differ from the original byte.',
+          ? 'The journal stores a checksum for this record. Flip a bit to see how the Store detects damage.'
+          : 'The byte changed from 36 to ' + byte + '. The saved checksum no longer matches the record.',
       ]
     if (i === 7)
       return [
@@ -677,7 +680,7 @@
     3: ['Move main first', 'Main v1', 'Branch v2', 'Adopted', 'Main v3', 'Branch v2', 'Diverged'],
     4: ['Abort the write', 'Rows', 'Label', 'Pending', 'No rows', 'No label', 'Aborted'],
     6: ['Rehearse rename', 'Old field', 'Offline', 'Old field', 'Old field', 'Rename', 'Unchanged'],
-    7: ['Add a default', 'Row v1', 'Read', 'Row v1', 'Row v1', 'Default', 'View v2'],
+    7: ['Add a default', 'Row v1', 'Read', 'Balance', 'Row v1', 'Read', 'Bonus 7'],
     8: ['Restore backup', 'Original', 'Backup', '—', 'Original', 'Backup', 'New Place'],
     9: ['Abort transfer', '$30', 'Pending', '$20', '$30', 'Aborted', '$20'],
     10: ['Encode a row', 'Key', 'Value', '—', '42', '“Ada”', 'Row 42'],
@@ -686,7 +689,7 @@
     13: ['Sweep expired rows', 'Live', 'Expired', 'Live', 'Live', 'Removed', 'Live'],
     14: ['Append an event', 'Event 1', 'Event 2', '—', 'Event 1', 'Event 2', 'Event 3'],
     16: ['Read cold page', 'Disk', 'Page 7', '—', 'Disk', 'Page 7', 'In RAM'],
-    17: ['Send an update', 'Client', 'Actor', 'Count 1', 'Add one', 'Actor', 'Count 2'],
+    17: ['Save a note', 'Browser', 'Notes app', '0 rows', 'Browser', 'Notes app', '1 row'],
     18: ['Request key A again', 'Key A', 'Hub', 'Created', 'Key A', 'Hub', 'Exists'],
     20: ['Leave the room', 'Alice', 'Room', 'Bob', 'Alice', 'Room', 'Offline'],
     21: ['Commit order', 'Order', 'Job', 'Pending', 'Order', 'Job', 'Saved'],
@@ -694,7 +697,7 @@
     23: ['Generate clients', 'Entry', 'Query', 'Schema', 'TypeScript', 'Swift', 'Rust'],
     24: ['Reconcile with server', 'Local 3', 'Predicted', 'Server 2', 'Local 2', 'Synced', 'Server 2'],
     25: ['Save decision', 'Order', 'Payment', 'Stock', 'Saved', 'Settle', 'Settle'],
-    26: ['Commit order', 'Order', 'Delivery', 'Pending', 'Order', 'Delivery', 'Stored'],
+    26: ['Commit order', 'Order', 'Outbox', 'Pending', 'Order', 'Outbox', 'Queued'],
     28: ['Save decision', 'Receipts', 'Pending', 'Waiting', 'Receipts', 'Saved', 'Settle'],
     29: ['Restart coordinator', 'Order', 'Decision', 'Offline', 'Order', 'Decision', 'Resume'],
     30: ['Look up receipt', 'Hold $30', 'Restart', '—', 'Hold $30', 'Lookup', 'Receipt'],
@@ -756,26 +759,26 @@
     93: ['Recurse again', 'Frame 1', 'Frame 2', 'Limit 2', 'Frame 1', 'Frame 2', 'Stack'],
     94: ['Send 9 KiB', '8 KiB cap', '7 KiB', 'Fits', '8 KiB cap', '9 KiB', 'Too large'],
     96: ['Compare results', 'Input 2', 'Native', 'Wasm', 'Double', '4', '4'],
-    97: ['Assign a Place', 'S3', 'Host A', 'Host B', 'S3', 'Place A', 'Host B'],
+    97: ['Assign a Place', 'S3', 'Host A', 'Host B', 'S3', 'A · 1 Place', 'Host B'],
     98: ['Reuse invitation', 'Token', 'Join', 'Accepted', 'Token', 'Used', 'Refused'],
     99: ['Join with token', 'New host', 'Token', 'Controller', 'New host', 'Pinned', 'Enrolled'],
     100: ['Assign group', 'Group A', 'Admitted', 'Idle', 'Group A', 'Assigned', 'Host B'],
     101: ['Remove evidence', 'Serving', 'Fresh', 'Exit 0', 'Unknown', 'Missing', 'Exit 75'],
     102: ['Drain host A', 'Host A', 'Place A', 'Host B', 'Closed', 'Move', 'Place A'],
     104: ['Try old writer', 'Epoch 2', 'Writer B', 'Allowed', 'Epoch 2', 'Writer A', 'Fenced'],
-    105: ['Rank by load', 'Host A', 'Host B', 'Host C', '20%', '50%', '80%'],
+    105: ['Rank by load', 'Host A', 'Host B', 'Host C', 'A · 20%', 'B · 50%', 'C · 80%'],
     106: ['Wait for both', '12 ms', '20 ms', 'Stage', 'Done', 'Done', '20 ms'],
     107: ['Admit two more', '5 slots', '2 used', '3 free', '5 slots', '4 used', '1 free'],
     108: ['Group by affinity', 'Place A', 'Place B', 'Place C', 'Unit 1', 'Unit 1', 'Unit 2'],
-    110: ['Cut storage link', 'Site', 'Live', 'Holder', 'Site', 'Offline', 'Infeasible'],
+    110: ['Cut storage link', 'Host', 'Live', 'Holder', 'Host', 'Link lost', 'Holder'],
     111: ['Wait 30 more seconds', 'Benefit', 'Benefit', 'Waiting', 'Benefit', 'Benefit', 'Advise'],
     112: ['Wait for target', 'Commit', 'Pending', 'Ticket', 'Commit', 'Reached', 'Ready'],
     113: ['Open a connection', 'Peer A', 'iroh', 'Peer B', 'Peer A', 'QUIC', 'Peer B'],
     114: ['Dial known peer', 'Peer A', 'Peer ID', 'Peer B', 'Peer A', 'TLS 1.3', 'Peer B'],
     115: ['Schedule a probe', 'Round 1', 'Waiting', 'Timer', 'Round 1', 'Probe', 'Challenge'],
     117: ['Enable both ends', 'Offered', 'Off', 'One path', 'Offered', 'Offered', 'Multipath'],
-    118: ['Add a loss penalty', '12 ms', '15 ms', 'Path A', '22 ms', '15 ms', 'Path B'],
-    119: ['Improve B by 1 ms', 'A 20 ms', 'Gap 5 ms', 'B 19 ms', 'A stays', 'Gap 5 ms', 'B 18 ms'],
+    118: ['Add a loss penalty', 'A 12 ms', 'B 15 ms', 'Path A', 'A 22 ms', 'B 15 ms', 'Path B'],
+    119: ['Improve B by 1 ms', 'A 20 ms', 'Need 5 ms', 'B 19 ms', 'A 20 ms', 'Need 5 ms', 'B 18 ms'],
     120: ['Select path B', 'Path A', 'Stream', 'B ready', 'A ready', 'Stream', 'Path B'],
     121: ['Use a moved value', 'Owner A', 'Move', 'Owner B', 'Refused', 'Moved', 'Owner B'],
     122: ['Leave scope', 'Scope', 'Resource', 'In use', 'Scope', 'Cleanup', 'Released'],
@@ -801,7 +804,6 @@
     89: 'Compile a compute function to Wasm and run it inside a browser tab.',
     105: 'Fleet ranks eligible hosts by load and, with complete latency data, expected completion time.',
     108: 'Fleet estimates the cost of moving tightly coupled Places as a group. The operator decides.',
-    109: 'Every Place needs a backup on another node and enough capacity to survive losing the largest group of hosts.',
     111: 'Three consecutive 30-second windows of net benefit trigger a recommendation. Placement stays the same.',
     114: 'Dial a known peer by its public key. Both endpoints authenticate over QUIC.',
     115: 'A state machine schedules probes, tracks challenges and decides when to back off.',
@@ -927,15 +929,15 @@
       const lines = repeat(2, (j) => group(j ? 249 : 100, 100, path('M0 0H50m-6-5 6 5-6 5', on ? 'path' : 'soft')))
       art.innerHTML =
         '<svg class="diagram" viewBox="0 -6 400 246" aria-hidden="true">' +
-        lines +
-        end(0, 51) +
-        end(2, 349) +
-        centre +
+        (c.n === 105
+          ? host(54, 101, on) + host(200, 101, false) + host(346, 101, false)
+          : lines + end(0, 51) + end(2, 349) + centre) +
         labels
           .map((v, k) =>
             label([54, 200, 346][k], 190, v, 'sceneTitle' + (on && v !== scene[k + 1] ? ' new accent' : '')),
           )
           .join('') +
+        (on ? '' : label(200, 230, scene[0] + ' →', 'action')) +
         '</svg>'
       play.setAttribute('aria-label', (on ? 'Reset example' : scene[0]) + ' · ' + labels.join(', '))
       out.textContent = on ? c.outcome : concise[c.n] || c.what
