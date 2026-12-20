@@ -126,8 +126,9 @@ Every HTML page on the site is rendered directly in Hirsel using `hirsel.ai/html
   and through Cloudflare, logging the one beacon script Cloudflare may add to HTML. Site-authored
   guides (install, packages) stay live and are linked, not copied.
 - `/profiler/` is the toolchain's `hirsel prof` timeline viewer, copied byte for byte from
-  `crates/hirsel-prof/src/viewer.html` at the docs ref (`tools/docs-export/`). It opens blank
-  and reads a timeline only from a file the visitor picks; nothing is sent anywhere. Its response
+  `core/hosts/prof_image/viewer.html` at the docs ref (`tools/docs-export/`). Older tags
+  use `crates/hirsel-prof/src/viewer.html`. The viewer opens blank and reads only the timeline
+  file the visitor picks. The file stays in the browser. The response
   carries the page's own policy (hashed inline script and style, `connect-src 'none'`) plus
   `frame-ancestors 'none'` in place of the site's, and `Cache-Control: …, no-transform` so the
   edge neither rewrites nor injects into it. The build, the boot smoke and the post-deploy smoke

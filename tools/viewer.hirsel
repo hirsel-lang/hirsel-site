@@ -1,3 +1,13 @@
+pub fn source_path(repo: Dir, tag: String) -> String waits {
+    let path = "core/hosts/prof_image/viewer.html"
+    if tag != "main" {
+        if let Error(NotFound) = std.dir.stat(repo, path) {
+            return "crates/hirsel-prof/src/viewer.html"
+        }
+    }
+    path
+}
+
 fn lower(s: String) -> String {
     let mut out = string.new()
     std.string.push_lower(mut out, s)

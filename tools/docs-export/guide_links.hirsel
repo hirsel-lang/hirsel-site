@@ -1,0 +1,23 @@
+// The CLI turns the dot in the Runner section number into a dash. GitHub drops it.
+fn task_fragment(code: String) -> String {
+    if code == "guide/runner-spec#12-1-lifecycle" {
+        return "#121-lifecycle"
+    }
+    if code == "guide/runner-spec#12-6-claimed-work" {
+        return "#126-claimed-work"
+    }
+    if let Some((_, id)) = string.split_once(code, "#") {
+        return "#\(id)"
+    }
+    ""
+}
+
+// Retain existing deep links when the command in this heading gains --all.
+fn simulation_guide(body: String) -> String {
+    let heading = "## Deterministic simulation (`hirsel test --all --sim`, `std.sim`)"
+    let anchor = "<a id=\"deterministic-simulation-hirsel-test---sim-stdsim\"></a>"
+    if let Some((before, after)) = string.split_once(body, "\n\(heading)\n") {
+        return "\(before)\n\(anchor)\n\n\(heading)\n\(after)"
+    }
+    clone(body)
+}

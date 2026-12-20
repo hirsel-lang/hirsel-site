@@ -29,7 +29,7 @@ fn built_html(
         fail("latest release differs from bootstrap tag")
     }
     let page = read(h.out, "profiler/index.html")
-    if at_ref(h, ref, "crates/hirsel-prof/src/viewer.html") != page {
+    if at_ref(h, ref, viewer.source_path(h.repo, ref)) != page {
         fail("profiler viewer differs from checkout")
     }
     let policy = viewer.policy(page)

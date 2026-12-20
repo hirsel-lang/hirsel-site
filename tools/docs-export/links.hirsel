@@ -159,6 +159,6 @@ fn task_url(index: Links, code: String) -> String waits {
     } else {
         required(index.ids, name)
     }
-    let frag = replace(tail(id, hash), "#12-6-claimed-work", "#126-claimed-work")
+    let frag = task_fragment(code)
     source_url(index, path, frag)
 }

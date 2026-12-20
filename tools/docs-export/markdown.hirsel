@@ -241,6 +241,8 @@ fn render(
     let local = string.starts_with(p.source_path, "content/")
     let source = if local {
         expand(root, index.tag, read(root, p.source_path), installer, selector)
+    } else if p.route == "/docs/testing-and-simulation/" {
+        simulation_guide(read(index.repo, p.source_path))
     } else {
         read(index.repo, p.source_path)
     }

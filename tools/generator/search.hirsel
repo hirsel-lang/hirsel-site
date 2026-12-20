@@ -166,7 +166,9 @@ fn search_docs(mut idx: Search, d: Docs) {
                 } else {
                     plain(p.lead)
                 }
-                entry(mut idx, "", p.title, excerpt(summary), join(names, " "), 3, "", p.title)
+                // Search reconstructs module terms and operation symbols from the op- anchors.
+                // Keep the full titles and eight v2 columns for clients with cached scripts.
+                entry(mut idx, "", p.title, excerpt(summary), "", 3, "", p.title)
                 for op in p.ops {
                     let sig = excerpt("\(op.name)\(flat(op.signature))")
                     entry(
@@ -175,7 +177,7 @@ fn search_docs(mut idx: Search, d: Docs) {
                         "",
                         1,
                         "",
-                        op.name,
+                        "",
                     )
                 }
             } else {
@@ -297,7 +299,7 @@ fn search_index(
     std.json.push_quoted(mut raw, tag)
     string.push(mut raw, ",\"n\":\(idx.count),\"p\":[\(idx.pages)],\"e\":[\(idx.entries)]}")
     if n(raw) > 640000 {
-        fail("search index exceeds 640000 bytes")
+        fail("search index exceeds 640000 bytes (got \(n(raw)))")
     }
     let mut packed: Bytes = list.new()
     std.flate.encode(
@@ -307,7 +309,7 @@ fn search_index(
         option.unwrap(std.flate.checked_level(9)),
     )
     if list.len(packed) > 200000 {
-        fail("compressed index exceeds 200000 bytes")
+        fail("compressed index exceeds 200000 bytes (got \(list.len(packed)))")
     }
     take raw
 }

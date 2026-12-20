@@ -16,7 +16,7 @@ done
 pkg=$(mktemp -d)
 trap 'rm -rf "$pkg"' EXIT
 mkdir "$pkg/samples"
-cp tools/lib/hirsel_highlight/src/*.hirsel tools/generator/*.hirsel tools/generator/hirsel.hcfg tools/generator/hirsel.lock src/model.hirsel "$pkg/"
+cp tools/lib/hirsel_highlight/src/*.hirsel tools/docs-export/guide_links.hirsel tools/generator/*.hirsel tools/generator/hirsel.hcfg tools/generator/hirsel.lock src/model.hirsel "$pkg/"
 "${HIRSEL:-hirsel}" run "$pkg" --locked --rebind-dir "site=$PWD" \
     --rebind-dir "repo=$(cd "$repo" && pwd -P)" --rebind-dir "dest=$(cd "$out" && pwd -P)" \
     --rebind-dir "matrix_dir=$(cd "$(dirname "$matrix")" && pwd -P)" \

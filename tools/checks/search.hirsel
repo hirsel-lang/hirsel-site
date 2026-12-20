@@ -123,7 +123,7 @@ fn index_search(search: Json, sitemap: Names) -> Index {
         let terms = str(item(e, 4))
         let flags = option.unwrap(std.json.as_u64(item(e, 5)))
         let rule_id = str(item(e, 6))
-        let symbol = str(item(e, 7))
+        let symbol_field = str(item(e, 7))
         let key = "\(url)#\(id)"
         if id != "" {
             if !std.map.contains(idx.anchors, url) {
@@ -147,7 +147,10 @@ fn index_search(search: Json, sitemap: Names) -> Index {
             std.map.put(mut idx.rules, take k, n + 1)
         }
         if starts(id, "op-") {
-            if id != "op-\(symbol)" || flags % 2 != 1 || std.map.contains(idx.excerpts, key) {
+            let symbol = tail(id, 3)
+            let module = str(item(page, 1))
+            if symbol == "" || symbol_field != "" || title != "\(module).\(symbol)"
+                || flags != 1 || std.map.contains(idx.excerpts, key) {
                 fail("invalid indexed operation \(key)")
             }
             let mut list_text = lookup(idx.ops, url)

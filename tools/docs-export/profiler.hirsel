@@ -1,5 +1,5 @@
-fn profiler(repo: Dir, out: Dir, mut headers: String) waits {
-    let page = read(repo, "crates/hirsel-prof/src/viewer.html")
+fn profiler(repo: Dir, tag: String, out: Dir, mut headers: String) waits {
+    let page = read(repo, viewer.source_path(repo, tag))
     let policy = viewer.policy(page)
     let mut i = 0u64
     while let Some((line, next)) = string.next_line(headers, i) {

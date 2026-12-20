@@ -257,11 +257,7 @@ fn task_links(m: Manifest, s: String) -> String {
         }
         if string.starts_with(part, "guide/") || string.starts_with(part, "spec/") {
             let dest = task_target(m, part)
-            let frag = replace(
-                tail(part, find(part, 0, "#")),
-                "#12-6-claimed-work",
-                "#126-claimed-work",
-            )
+            let frag = task_fragment(part)
             string.push(mut out, "[`\(part)`](\(dest)\(frag))")
         } else {
             string.push(mut out, "`\(part)`")

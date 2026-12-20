@@ -15,6 +15,7 @@ pkg_v1.Package(
         ("search.hirsel", "main"),
         ("docs.hirsel", "main"),
         ("inputs.hirsel", "main"),
+        ("guide_links.hirsel", "main"),
         ("operations.hirsel", "main"),
         ("media.hirsel", "main"),
         ("blocks.hirsel", "main"),

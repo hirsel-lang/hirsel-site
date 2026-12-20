@@ -102,7 +102,7 @@ pub fn main(
         let mut headers = read(out, "_headers")
         export_docs(root, repo, out, tag, date, installer, matrix, mut headers)
         install_editions(root, out, mut headers)
-        profiler(repo, out, mut headers)
+        profiler(repo, tag, out, mut headers)
         save(out, "_headers", headers)
     } else if cmd == "guard" || cmd == "verify" {
         remote(root, cmd, opts, log, clock, tasks, net)

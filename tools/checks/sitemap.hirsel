@@ -106,10 +106,20 @@ fn guide_urls(h: Host, ref: String, guides: Json, idx: Index, mut wanted: Names)
                     require(body, "`hirsel explain index`", name)
                 }
                 let tasks = read(h.out, "docs/tasks.md")
+                let source = at_ref(h, ref, path)
+                let runner = at_ref(h, ref, "core/programs/runner/RUNNER-SPEC.md")
+                let lifecycle = has(source, "guide/runner-spec#12-1-lifecycle")
+                if lifecycle {
+                    require(runner, "### 12.1 Lifecycle", "RUNNER-SPEC.md")
+                    require(tasks, "RUNNER-SPEC.md#121-lifecycle", "docs/tasks.md")
+                }
+                if !lifecycle || has(source, "guide/runner-spec#12-6-claimed-work") {
+                    require(runner, "### 12.6 Claimed work", "RUNNER-SPEC.md")
+                    require(tasks, "RUNNER-SPEC.md#126-claimed-work", "docs/tasks.md")
+                }
                 for term in [
                     "[`guide/places`](https://hirsel.ai/docs/places.md)",
                     "https://hirsel.ai/docs/spec/cli.md#dev-loop",
-                    "RUNNER-SPEC.md#126-claimed-work",
                 ] {
                     require(tasks, term, "docs/tasks.md")
                 }

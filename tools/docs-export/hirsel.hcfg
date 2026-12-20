@@ -15,6 +15,7 @@ pkg_v1.Package(
         ("remote.hirsel", "main"),
         ("markdown.hirsel", "main"),
         ("links.hirsel", "main"),
+        ("guide_links.hirsel", "main"),
         ("bundle.hirsel", "main"),
         ("profiler.hirsel", "main"),
     ],

@@ -55,13 +55,24 @@
 
   function prepare(data) {
     var pages = data.p.map(function (p) {
-      return { url: p[0], title: p[1], cat: p[2], crumb: p[3] };
+      return { url: p[0], title: p[1], cat: p[2], crumb: p[3], ops: [] };
+    });
+    // The operation anchors also supply each module's search terms. Frozen v2
+    // editions can carry explicit symbols, module terms and complete signatures.
+    data.e.forEach(function (e) {
+      if (e[5] === 1 && e[1].startsWith("op-")) pages[e[0]].ops.push(e[1].slice(3));
     });
     var entries = data.e.map(function (e, i) {
       var page = pages[e[0]];
       var code = (e[5] & 1) !== 0;
       var excerpt = e[3];
-      if (code && e[1].startsWith("op-") && !excerpt.startsWith(e[7])) excerpt = e[7] + excerpt;
+      var symbol = e[7];
+      var terms = e[4];
+      if (code && e[1].startsWith("op-")) {
+        symbol = symbol || e[1].slice(3);
+        if (!excerpt.startsWith(symbol)) excerpt = symbol + excerpt;
+      }
+      if (e[5] === 3 && !terms) terms = page.ops.join(" ");
       return {
         order: i,
         page: page,
@@ -75,10 +86,10 @@
         l: {
           title: e[2].toLowerCase(),
           excerpt: excerpt.toLowerCase(),
-          terms: e[4].toLowerCase(),
+          terms: terms.toLowerCase(),
           crumb: page.crumb.toLowerCase(),
           rule: e[6].toLowerCase(),
-          sym: e[7].toLowerCase(),
+          sym: symbol.toLowerCase(),
           url: page.url
         }
       };

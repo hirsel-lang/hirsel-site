@@ -187,6 +187,9 @@ fn doc(
         if r.slug == "tasks" {
             body = task_links(m, r.body)
         }
+        if r.slug == "testing-and-simulation" {
+            body = simulation_guide(r.body)
+        }
         page.title = title(body, r.label)
         page.check = check_for(m, v.checks, "docs", r.slug)
     } else if overview_page {

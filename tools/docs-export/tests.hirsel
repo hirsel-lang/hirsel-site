@@ -31,6 +31,17 @@ fn release_markdown(root: Dir) waits {
 }
 
 @test
+fn runner_task_links(root: Dir) waits {
+    let mut ids: Map[String, String] = map.new()
+    map.insert(mut ids, "runner-spec", "core/programs/runner/RUNNER-SPEC.md")
+    let index = Links(repo: root, tag: "main", ids: take ids, aliases: map.new(), urls: map.new())
+    let base = "\(GITHUB)/blob/main/core/programs/runner/RUNNER-SPEC.md"
+    assert(task_url(index, "guide/runner-spec#12-1-lifecycle") == "\(base)#121-lifecycle")
+    assert(task_url(index, "guide/runner-spec#12-6-claimed-work") == "\(base)#126-claimed-work")
+    assert(task_url(index, "guide/runner-spec#0-rules") == "\(base)#0-rules")
+}
+
+@test
 fn immutable_edition(root: Dir, tasks: Tasks) waits {
     let manifest =
         "{\"schema\":1,\"tag\":\"v1.0.0\",\"csp\":\"default-src 'none'\",\"files\":{\"abc.md\":\"sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\"},\"pages\":[]}"
@@ -68,8 +79,15 @@ fn edge_and_viewer(root: Dir, tasks: Tasks) waits {
     assert(!edge_injection(b"ab<script src=\"other\"></script>cd", b"abcd"))
     let hash = "'sha256-ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0='"
     let page = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src \(hash); style-src \(hash); img-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'\"><script type=\"application/json\">__HIRSEL_TIMELINE_JSON__</script><script>abc</script><style>abc</style>"
-    let path = "crates/hirsel-prof/src/viewer.html"
+    let path = "core/hosts/prof_image/viewer.html"
+    save(root, "crates/hirsel-prof/src/viewer.html", page)
+    assert(viewer.source_path(root, "main") == path)
+    let mut legacy_headers = string.new()
+    profiler(root, "v0.4.2-pre", root, mut legacy_headers)
+    assert(read(root, "profiler/index.html") == page)
+    result.unwrap(std.file.remove(root, "profiler/index.html"))
     save(root, path, "\(page)<img src=\"external\">")
+    assert(viewer.source_path(root, "v0.5.3") == path)
     let refused = task.join(task.spawn(tasks, bytes 1048576, root, attempt_viewer))
     let Error(Failed(causes)) = take refused else {
         fail("accepted an external image")
@@ -80,7 +98,7 @@ fn edge_and_viewer(root: Dir, tasks: Tasks) waits {
     }
     save(root, path, page)
     let mut headers = string.new()
-    profiler(root, root, mut headers)
+    profiler(root, "main", root, mut headers)
     assert(string.contains(headers, "frame-ancestors 'none'"))
     assert(read(root, "profiler/index.html") == page)
 }
@@ -92,7 +110,7 @@ fn attempt_install(take root: Dir) waits {
 
 fn attempt_viewer(take root: Dir) waits {
     let mut headers = string.new()
-    profiler(root, root, mut headers)
+    profiler(root, "main", root, mut headers)
 }
 
 fn publication_fixture(take root: Dir) waits {
