@@ -150,14 +150,15 @@ first and provide links in both directions between it and the source.
 
 ## Interaction
 
-The cover rests on the completed crossing. Replay fades the leader out and
-back in at the trailhead, then traces the route over 3.95 seconds. Finish
-returns to the completed scene immediately. With reduced motion, four presses
-mark the route in quarters while the leader stands still.
+The leader walks through the gate once when the cover comes into view.
+The other rams graze where they stand. Hover over one ram or tap among
+the flock to see the nearest ones react. Pause the scene out of view.
+Reduced motion keeps the leader at the end of the trail and acknowledges
+a tap with a change in the shadow under the ram.
 
 Each stop in the guided walk has a URL, a heading and a caption. Keep the
 reader’s choice of words, code or quiz when changing stops. Back retraces the
-walk and returns focus to Explore Hirsel on exit. On small screens, keep the
+walk and returns focus to Guided walk on exit. On small screens, keep the
 illustration above the text and the stop selector within reach. Use a single
 key frame per stop for reduced motion.
 

@@ -743,42 +743,6 @@ fn render_crossing(mut h: html.Writer) {
             icons.crossing(mut plate)
         },
     )
-    html.div(
-        mut h,
-        fn(mut a) {
-            blocks.set_id_safe(mut a, "margin")
-        },
-        fn(mut row) {
-            html.button(
-                mut row,
-                fn(mut a) {
-                    blocks.set_id_safe(mut a, "cross")
-                    html.button_type(mut a, Button)
-                    html.aria(mut a, ARIA_LABEL, "Replay the crossing")
-                },
-                fn(mut b) {
-                    icons.replay(mut b)
-                    html.span_text(mut b, html.plain, "Replay")
-                    html.span_text(
-                        mut b,
-                        fn(mut a) {
-                            html.class(mut a, "replay-tail")
-                        },
-                        " the crossing",
-                    )
-                },
-            )
-            html.span(
-                mut row,
-                fn(mut a) {
-                    html.class(mut a, "sr")
-                    blocks.set_id_safe(mut a, "result")
-                    html.role(mut a, ROLE_STATUS)
-                },
-                html.empty,
-            )
-        },
-    )
 }
 
 fn u32_text(n: u32) -> String {

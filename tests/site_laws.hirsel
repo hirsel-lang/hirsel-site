@@ -627,7 +627,6 @@ fn law_home_tiles_and_gallery_journal() -> Result[(), ()] {
         "id=\"animal\"",
         "id=\"track\"",
         "id=\"stride\"",
-        "id=\"cross\"",
         "id=\"walkIn\"",
         "id=\"pTitle\" tabindex=\"-1\"",
         "id=\"bPrev\"",
@@ -647,6 +646,9 @@ fn law_home_tiles_and_gallery_journal() -> Result[(), ()] {
             fail("out of order or missing from home: \(part)")
         }
         at = found + string.byte_len(part)
+    }
+    if string.contains(home, "id=\"cross\"") {
+        fail("the hillside should respond directly without replay controls")
     }
     if string.contains(home, "id=\"stage\"")
         || string.contains(home, "home-stage.js")

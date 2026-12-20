@@ -2359,7 +2359,7 @@ const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let reduced = motion.matches;
 function crossing() {
   const svg = $('range'), flock = $('flock'), leader = $('leader'), stride = $('stride');
-  const route = $('track'), length = route.getTotalLength(), play = $('cross'), result = $('result');
+  const route = $('track'), length = route.getTotalLength();
   const field = [
     [713,731,24],
     [763,740,31],
@@ -2391,87 +2391,136 @@ function crossing() {
     parent.append(node);
     return node;
   }
+  // Match the neck seam used by the guided walk. Only the head moves when grazing.
+  const defs = svg.querySelector('defs');
+  for (const [id, d] of [
+    ['ramHead', 'M-200 -200H175V96L64.5 150H-200Z'],
+    ['ramBody', 'M-200 150H64.5L175 96V-200H500V500H-200Z']
+  ]) shape(shape(defs, 'clipPath', {id}), 'path', {d});
   const rams = field.map(([x, y, h, direction = 1]) => {
     const group = shape(flock, 'g', {});
-    shape(group, 'ellipse', {cx: 36, cy: -2, rx: 119, ry: 15});
-    shape(group, 'use', {href: '#animal', transform: 'scale(' + direction * .475 + ' .475) translate(-314 -555)'});
-    return group;
+    const shadow = shape(group, 'ellipse', {cx: 15, cy: -2, rx: 100, ry: 16});
+    const body = shape(group, 'g', {});
+    const mark = shape(body, 'g', {transform: 'scale(' + direction + ' 1) translate(-128 -241)'});
+    const glyph = shape(mark, 'use', {href: '#animal', transform: 'translate(128 241) scale(.475) translate(-314 -555)'});
+    return {group, shadow, body, mark, glyph, x, y, h, direction};
   });
-  /* Reduced motion leaves the leader with the flock. Mark distance on a
-     second stroke, measured in quarters of the actual route. */
-  const trace = shape(svg, 'path', {
-    d: route.getAttribute('d'), pathLength: 4, fill: 'none', stroke: 'var(--vermilion)',
-    'stroke-width': 3, 'stroke-linecap': 'round', visibility: 'hidden'
-  });
-  route.after(trace);
-  let frame = null, progress = 1, aspect = 1, quarter = 0;
-  function transform(node, x, y, scale) {
-    node.setAttribute('transform', 'translate(' + x + ' ' + y + ') scale(' + scale / aspect + ' ' + scale * aspect + ')');
+  const lead = {group: leader, shadow: leader.querySelector('ellipse'), body: stride, direction: 1};
+  const animals = [...rams, lead];
+  let aspect = 1, elapsed = motion.matches ? 4100 : 0;
+  let visible = false, frame, last, timer, grazing = 0;
+  function place(ram, scale) {
+    ram.group.setAttribute('transform', 'translate(' + ram.x + ' ' + ram.y + ') scale(' + scale / aspect + ' ' + scale * aspect + ')');
   }
-  function place(t) {
+  function walk() {
+    const u = elapsed / 4100, t = u * u * (3 - 2 * u);
     const point = route.getPointAtLength(length * t);
-    transform(leader, point.x, point.y, .47 + t * .53);
-    const step = Math.sin(Math.PI * 16 * t);
-    stride.setAttribute('transform', 'translate(0 ' + -Math.abs(step) * 6 + ') rotate(' + 3.5 * step + ')');
-    route.style.strokeDashoffset = String(-Math.round(54 * t));
-    progress = t;
+    lead.x = point.x;
+    lead.y = point.y;
+    lead.h = 22 + t * 24;
+    place(lead, lead.h / 46);
+    const step = Math.sin(Math.PI * 18 * t);
+    stride.setAttribute('transform', 'translate(0 ' + -Math.abs(step) * 5 + ') rotate(' + 3 * step + ')');
+    route.setAttribute('stroke-dashoffset', String(-54 * t));
   }
   function layout() {
     if (!svg.clientWidth || !svg.clientHeight) return;
     aspect = Math.sqrt(svg.clientWidth / (svg.clientHeight * 2));
-    field.forEach(([x, y, h], i) => transform(rams[i], x, y, h / 225));
-    place(progress);
+    for (const ram of rams) place(ram, ram.h / 225);
+    walk();
   }
-  function label(verb) {
-    play.querySelector('span').textContent = verb;
-    play.querySelector('.replay-tail').hidden = quarter > 0;
-    play.setAttribute('aria-label', quarter ? 'Step through the crossing, ' + quarter * 25 + '% complete' : verb + ' the crossing');
+  function tick(now) {
+    elapsed = Math.min(4100, elapsed + (last ? Math.min(64, now - last) : 0));
+    last = now;
+    walk();
+    if (elapsed < 4100) frame = requestAnimationFrame(tick);
   }
-  function finish() {
-    if (frame === null && quarter === 0) return;
+  function graze() {
+    const ram = rams[(6 + 7 * grazing++) % rams.length];
+    if (!ram.bite && !ram.body.getAnimations().length) {
+      const low = 'translate(-43px, 66px) translate(86px, 85px) rotate(-26deg) translate(-86px, -85px)';
+      // Keep the original, unbroken silhouette between bites.
+      const torso = shape(ram.mark, 'g', {'clip-path':'url(#ramBody)'});
+      const head = shape(ram.mark, 'g', {'clip-path':'url(#ramHead)'});
+      head.append(ram.glyph.cloneNode());
+      torso.append(ram.glyph);
+      const bite = head.animate({transform:['none', low, low, 'none'], offset:[0,.31,.73,1]},
+        {duration:2300, easing:'ease-in-out'});
+      ram.bite = bite;
+      bite.onfinish = bite.oncancel = () => {
+        ram.mark.replaceChildren(ram.glyph);
+        ram.bite = null;
+      };
+    }
+    timer = setTimeout(graze, 1550 + grazing % 3 * 480);
+  }
+  function sync() {
     cancelAnimationFrame(frame);
-    frame = null;
-    quarter = 0;
-    trace.setAttribute('visibility', 'hidden');
-    route.removeAttribute('opacity');
-    leader.removeAttribute('opacity');
-    place(1);
-    label('Replay');
-    result.textContent = 'The ram with the red saddle has passed through the gate and rejoined the flock.';
-  }
-  function replay() {
-    if (frame !== null) return finish();
-    result.textContent = '';
-    if (reduced) {
-      if (++quarter === 4) return finish();
-      route.setAttribute('opacity', '.3');
-      trace.setAttribute('stroke-dasharray', quarter + ' 4');
-      trace.setAttribute('visibility', 'visible');
-      label('Step · ' + quarter * 25 + '%');
-      result.textContent = 'Crossing ' + quarter * 25 + '% complete.';
+    clearTimeout(timer);
+    last = 0;
+    if (motion.matches) { elapsed = 4100; walk(); }
+    if (!visible || document.hidden || motion.matches) {
+      for (const a of svg.getAnimations({subtree:true})) a.cancel();
       return;
     }
-    label('Finish');
-    /* One frame loop owns the reset and the walk, so Finish cancels either. */
-    const fade = 75, start = performance.now() + fade;
-    function move(now) {
-      const elapsed = now - start;
-      const t = elapsed / 3950;
-      if (t >= 1) return finish();
-      leader.setAttribute('opacity', Math.min(1, Math.abs(elapsed) / fade));
-      if (t >= 0) place(t * t * (3 - 2 * t));
-      frame = requestAnimationFrame(move);
-    }
-    frame = requestAnimationFrame(move);
+    if (elapsed < 4100) frame = requestAnimationFrame(tick);
+    timer = setTimeout(graze, 1350);
   }
+  // Distances are in screen pixels so even the small rams have a forgiving touch area.
+  function nearest(event) {
+    const box = svg.getBoundingClientRect();
+    const x = event.clientX - box.left, y = event.clientY - box.top;
+    return animals.map(ram => {
+      const height = ram.h * aspect * box.height / 800;
+      return {ram, distance: Math.hypot(x - ram.x * box.width / 1600, y - ram.y * box.height / 800 + height / 2)};
+    }).sort((a,b) => a.distance - b.distance);
+  }
+  function greet(ram, delay, strength) {
+    const {shadow, body} = ram;
+    if (motion.matches) {
+      shadow.animate({opacity:[.85,.85,.18]}, {duration:480});
+      return;
+    }
+    if (body.getAnimations().length) return;
+    ram.bite?.cancel();
+    const lift = (ram === lead ? 16 : 85) * strength;
+    const jump = 'translateY(-' + lift + 'px) rotate(' + (-6 * ram.direction) + 'deg)';
+    const timing = {duration:420, delay};
+    body.animate([
+      {transform:'scale(1.05,.92)', offset:.13, easing:'cubic-bezier(.15,.7,.4,1)'},
+      {transform:jump, offset:.5, easing:'cubic-bezier(.6,0,.9,.45)'},
+      {transform:'scale(1.05,.94)', offset:.86},
+      {transform:'none'}
+    ], timing);
+    shadow.animate({opacity:[.18,.06,.18]}, timing);
+  }
+  let down, hovered;
+  svg.addEventListener('pointerdown', e => { if (e.isPrimary && e.button === 0) down = e; });
+  svg.addEventListener('pointercancel', () => { down = null; });
+  svg.addEventListener('pointerleave', () => { down = hovered = null; });
+  svg.addEventListener('pointerup', e => {
+    const start = down;
+    down = null;
+    if (!start || start.pointerId !== e.pointerId || Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY) > 10) return;
+    const near = nearest(e);
+    if (near[0].distance > 48) return;
+    near.slice(0, 5).forEach(({ram, distance}, i) => {
+      if (!i || (!motion.matches && distance < 145)) greet(ram, i * 75, 1 - .12 * i);
+    });
+  });
+  svg.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse' || e.buttons) return;
+    const {ram, distance} = nearest(e)[0];
+    const over = distance < 24 ? ram : null;
+    svg.classList.toggle('over-ram', !!over);
+    if (over && hovered !== over && !motion.matches) greet(over, 0, .6);
+    hovered = over;
+  });
   layout();
   new ResizeObserver(layout).observe(svg);
-  new IntersectionObserver(([entry]) => { if (!entry.isIntersecting && frame !== null) finish(); }).observe(svg);
-  play.addEventListener('click', replay);
-  leader.addEventListener('click', replay);
-  $('walkIn').addEventListener('click', finish);
-  document.addEventListener('visibilitychange', () => { if (document.hidden && frame !== null) finish(); });
-  motion.addEventListener('change', finish);
+  new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); }).observe(svg);
+  document.addEventListener('visibilitychange', sync);
+  motion.addEventListener('change', sync);
 }
 
 
