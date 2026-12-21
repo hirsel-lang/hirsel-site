@@ -2770,7 +2770,7 @@ pub fn render_not_found(mut out: Bytes, data: model.SiteData) -> Result[(), html
                         fn(mut a) {
                             html.class(mut a, "lead")
                         },
-                        "Nothing lives at this address.",
+                        "Nothing lives at this address. Head back to the homepage or jump into the docs.",
                     )
                     html.div(
                         mut c,
@@ -2952,7 +2952,7 @@ pub fn render_gallery_index(mut out: Bytes, data: model.SiteData) -> Result[(), 
         fn(mut ld) {
             html.text(
                 mut ld,
-                "Systems, protocols, and live browser playgrounds written in pure Hirsel. Every figure links to its source.",
+                "Systems, protocols, and live browser playgrounds built in Hirsel. Every figure links to its source.",
             )
         },
         fn(mut m) {
@@ -2970,7 +2970,7 @@ pub fn render_gallery_index(mut out: Bytes, data: model.SiteData) -> Result[(), 
                     html.p_text(
                         mut intro,
                         html.plain,
-                        "The provider has charged the card. The worker never got a reply. Take over order 41 and recover it without charging the customer again.",
+                        "The provider charged the card, then the worker died before reading the reply. Take over order 41 and finish it without a duplicate charge.",
                     )
                     section_link(mut intro, "/gallery/workflow-engine/", "Open the workflow engine")
                     html.p(
@@ -3883,12 +3883,15 @@ pub fn render_releases_page(
                                 fn(mut ld) {
                                     html.text(
                                         mut ld,
-                                        "Every Hirsel toolchain release, its archives and its signed record. ",
+                                        "Every Hirsel toolchain release, its archives, and its signed record. ",
                                     )
                                     if string.byte_len(selection.latest_tag) > 0 {
                                         html.text(mut ld, "The signed release channel is on ")
                                         html.code_text(mut ld, html.plain, selection.latest_tag)
-                                        html.text(mut ld, ".")
+                                        html.text(
+                                            mut ld,
+                                            "; newer features on main require building from source.",
+                                        )
                                     } else {
                                         html.text(
                                             mut ld,
@@ -4307,7 +4310,7 @@ pub fn render_releases_page(
                                 fn(mut p) {
                                     html.text(
                                         mut p,
-                                        "The offline release root authorizes an Ed25519 key, and that key signs every channel pointer and release record. The v2 release catalog serves them at ",
+                                        "An offline release root authorizes the Ed25519 key that signs every channel pointer and release record under ",
                                     )
                                     html.code_text(mut p, html.plain, "hirsel.ai/releases/v2/")
                                     html.text(
@@ -4317,7 +4320,7 @@ pub fn render_releases_page(
                                     html.code_text(mut p, html.plain, "hirsel upgrade")
                                     html.text(
                                         mut p,
-                                        " checks that chain before it unpacks anything.",
+                                        " verifies that chain before unpacking anything.",
                                     )
                                 },
                             )
@@ -4845,7 +4848,7 @@ pub fn render_tour_index(mut out: Bytes, data: model.SiteData) -> Result[(), htm
                                 fn(mut a) {
                                     html.class(mut a, "tour-lead")
                                 },
-                                "Eight short chapters. Each hands you a small program that Hirsel refuses or stops: a missing capability, a moved value, a step or byte limit, a history invariant. Edit it in the page and run it on a real Hirsel evaluator.",
+                                "Each chapter hands you a small program that Hirsel refuses or stops — a missing capability, a moved value, a step or byte limit, or a history invariant. Fix it in the browser and run it on a real Hirsel evaluator.",
                             )
                             html.div(
                                 mut hd,
@@ -4960,22 +4963,22 @@ pub fn render_tour_index(mut out: Bytes, data: model.SiteData) -> Result[(), htm
                                     tour_fact(
                                         mut dl,
                                         "Sends",
-                                        "The chapter number and your editor text, once, to play.hirsel.ai. Nothing is sent while you type.",
+                                        "The chapter number and your code, once per Run, to play.hirsel.ai. Nothing is sent while you type.",
                                     )
                                     tour_fact(
                                         mut dl,
                                         "Checks",
-                                        "Hirsel's own checker reads the source first. A refusal comes back as structured diagnostics you can click.",
+                                        "Hirsel's checker validates your source first and returns clickable structured diagnostics on refusal.",
                                     )
                                     tour_fact(
                                         mut dl,
                                         "Runs",
-                                        "compiler.evaluate calls your solve with the chapter's input: 0 guest grants, a hard step limit and a hard byte limit, 0 containers per run.",
+                                        "compiler.evaluate invokes solve on the chapter input with 0 guest grants, hard step and byte caps, and 0 containers.",
                                     )
                                     tour_fact(
                                         mut dl,
                                         "Keeps",
-                                        "Drafts and finished chapters stay in this browser's storage.",
+                                        "Drafts and completed chapters stay in local browser storage.",
                                     )
                                 },
                             )
@@ -5299,7 +5302,7 @@ pub fn render_tour_chapter(
                                                 fn(mut a) {
                                                     html.class(mut a, "to-head")
                                                 },
-                                                "The starter, as recorded",
+                                                "Recorded starter output",
                                             )
                                             html.ol(
                                                 mut c,
@@ -5422,7 +5425,7 @@ pub fn render_tour_chapter(
                                                     fn(mut a) {
                                                         html.class(mut a, "tour-complete-p")
                                                     },
-                                                    "You met capabilities, ownership, both run-time limits, history checks, pure exports and seeded replay. Build something with them next.",
+                                                    "You met capabilities, ownership, byte and step limits, history checks, pure exports, and seeded replay. Install the toolchain or explore the gallery next.",
                                                 )
                                                 html.div(
                                                     mut cc,

@@ -1,6 +1,6 @@
 # Verification
 
-Hirsel combines five verification layers across its compiler, storage engine, reactive runner, and fleet protocol: Lean 4 soundness proofs, unbounded-node Veil and Lean induction proofs, 27 TLA+ files (20 model modules and 7 trace wrappers) with seeded mutants and live trace validation, deterministic crash simulation, and triple-engine differential testing.
+Hirsel combines five verification layers across its compiler, storage engine, reactive runner, and fleet protocol: Lean 4 soundness proofs, unbounded-node Veil and Lean induction proofs, 33 TLA+ files (24 model modules and 9 trace wrappers) with seeded mutants and live trace validation, deterministic crash simulation, and triple-engine differential testing.
 
 Every count on this page comes from [`proofs/`](https://github.com/hirsel-lang/hirsel/tree/main/proofs) on `main`.
 
@@ -41,21 +41,23 @@ Bounded model checking caps the number of hosts and open move permits. To prove 
 
 Beside `FleetMoveVeil.lean`, five Lean induction modules in [`proofs/fleet/`](https://github.com/hirsel-lang/hirsel/tree/main/proofs/fleet) (`FleetAuthority`, `FleetProjection`, `FleetReceipts`, `FleetCapacity`, and `FleetEvidenceVeil`, audited by `FleetAudit.lean`) prove abstract authority, transport-to-writer projection, receipt uniqueness, capacity conservation, and independent-evidence safety properties along with reachable counterexamples for negative controls.
 
-## 27 TLA+ modules, mutants, witnesses, and live traces
+## 33 TLA+ files, mutants, witnesses, and live traces
 
-Store, Runner, and Fleet share 27 `.tla` files (20 model modules and 7 trace wrappers) checked with pinned TLC (`tla2tools.jar` v1.8.0 and `CommunityModules-deps.jar`, verified by SHA-256 in `proofs/gate/check/host.hirsel`).
+Store, Runner, Fleet, and Git publication share 33 `.tla` files (24 model modules and 9 trace wrappers) checked with pinned TLC (`tla2tools.jar` v1.8.0 and `CommunityModules-deps.jar`, verified by SHA-256 in `proofs/gate/check/host.hirsel`).
 
-| Subsystem | TLA+ modules | Largest state space | Seeded mutants caught | Reachability witnesses | Trace validation |
+| Subsystem | TLA+ files | Largest state space | Seeded mutants caught | Reachability witnesses | Trace validation |
 | --- | ---: | --- | ---: | ---: | --- |
-| [Store](https://github.com/hirsel-lang/hirsel/tree/main/proofs/store) | 13 | 26,340,042 distinct states (`StoreStreamPark` `park_twice`, depth 40) | 72 / 72 | 63 distinct witness invariants | `TraceStoreRetention.tla` |
-| [Runner](https://github.com/hirsel-lang/hirsel/tree/main/proofs/runner) | 3 | 724,931 distinct states (`RunnerGate`); 632,048 (`RunnerCredit` `credit-giver`) | 10 / 10 (9 TLA+ + 1 trace) | 14 witness invariants | `TraceRunnerGate.tla` |
+| [Store](https://github.com/hirsel-lang/hirsel/tree/main/proofs/store) | 16 | 26,340,042 distinct states (`StoreStreamPark` `park_twice`, depth 40) | 72 / 72 | 63 distinct witness invariants | `TraceStoreRetention.tla`, `TraceStoreForkJournal.tla` |
+| [Runner](https://github.com/hirsel-lang/hirsel/tree/main/proofs/runner) | 5 | 724,931 distinct states (`RunnerGate`); 632,048 (`RunnerCredit` `credit-giver`) | 10 / 10 (9 TLA+ + 1 trace) | 14 witness invariants | `TraceRunnerGate.tla`, `TraceRunnerCutGroup.tla` |
 | [Fleet](https://github.com/hirsel-lang/hirsel/tree/main/proofs/fleet) | 11 | Exhaustive bounded `FleetControl`, `FleetTopology`, `FleetAdmission`, `FleetEvidence`, `FleetIssuer`, `FleetProgress` | 12 negative controls (+ 4 progress/unfair pairs) | 18 witness configs | `TraceFleet.tla` + `TraceFleet{Topology,Admission,Evidence,Issuer}.tla` |
+| [Git](https://github.com/hirsel-lang/hirsel/tree/main/proofs/git) | 1 | Bounded `Publication` | — | — | — |
 
 ### What the TLA+ suite models
 
-- Store covers Tiered pack retention, forks, pins, and Snapshot leases (`StoreRetention`, up to 3,662,469 distinct states with crash); Tiered export catch-up across demotion and rebuild (`StoreCatchUp`); host-stream retirement (`StoreJanitor`); attached Place stream parking and wake (`StoreStreamPark`, 26.3M states on `--deep`); in-place page edits and tended cuts with weak fairness (`StoreInPlace`); Directory and Bucket follower captures (`StoreFollowerCapture`, `StoreBucketFollower`, `StoreBucketCheckpoint`, `StoreBucketResidency`); Bucket reclaim horizons (`StoreHorizon`); and direct pack introduction and replay (`StoreDirectPack`, `StoreDirectReplay`). Executable [Hirsel laws](https://github.com/hirsel-lang/hirsel/tree/main/proofs/store/models) cross-check crash recovery, stream behavior and damage to the journal.
-- Runner covers the output durability gate (`RunnerGate`: no byte released before its commit is durable, commitless replies held behind commits they observed, duplicate replies identical across joins and reopens) and the WebSocket call-credit controller (`RunnerCredit`: FIFO head eligibility, credit reclaim, share restoration, idle floors, and temporal liveness `OldestServed` under fairness).
+- Store covers Tiered pack retention, forks, pins, and Snapshot leases (`StoreRetention`, up to 3,662,469 distinct states with crash); fork journals and sequence ordering (`StoreForkJournal`, `StoreSequence`); Tiered export catch-up across demotion and rebuild (`StoreCatchUp`); host-stream retirement (`StoreJanitor`); attached Place stream parking and wake (`StoreStreamPark`, 26.3M states on `--deep`); in-place page edits and tended cuts with weak fairness (`StoreInPlace`); Directory and Bucket follower captures (`StoreFollowerCapture`, `StoreBucketFollower`, `StoreBucketCheckpoint`, `StoreBucketResidency`); Bucket reclaim horizons (`StoreHorizon`); and direct pack introduction and replay (`StoreDirectPack`, `StoreDirectReplay`). Executable [Hirsel laws](https://github.com/hirsel-lang/hirsel/tree/main/proofs/store/models) cross-check crash recovery, stream behavior and damage to the journal.
+- Runner covers the output durability gate (`RunnerGate`: no byte released before its commit is durable, commitless replies held behind commits they observed, duplicate replies identical across joins and reopens), cut-group coordination (`RunnerCutGroup`), and the WebSocket call-credit controller (`RunnerCredit`: FIFO head eligibility, credit reclaim, share restoration, idle floors, and temporal liveness `OldestServed` under fairness).
 - Fleet covers shared controller election (`FleetControl`: observer window, progress-conditioned Adopt CAS, deposed writers, and crash fencing), adaptive path/relay topology (`FleetTopology`), admission and receipt reconciliation (`FleetAdmission`), independent failure-domain evidence (`FleetEvidence`), fenced issuance (`FleetIssuer`), and cyclic progress under fairness (`FleetProgress`), paired with executable Hirsel move-kernel models in `core/programs/fleet_kernel/`.
+- Git covers publication ordering (`Publication`).
 
 ### Why mutants, witnesses, and traces matter
 
@@ -81,4 +83,4 @@ Under `CAP-1`, every external effect enters through explicit capabilities, so St
 
 `hirsel test --all --laws` observes every outermost `std.prop` and `std.model` call and classifies it as `held`, `truncated`, `vacuous`, `closed`, `to depth`, or `conforms`, preventing filtered-out generators from passing silently.
 
-On `main`, [Direct](/docs/building/#record-and-replay) runs both development and release builds. Replay a closed simulation with `hirsel test --all --sim --sim-replay "$REPLAY_TOKEN"`. Direct cannot capture or replay host tapes. The v0.5.2-pre toolchain supports `hirsel tape replay` for recorded host calls.
+On `main`, [Direct](/docs/building/#record-and-replay) compiles both development and release builds and replays closed simulations with `hirsel test --all --sim --sim-replay "$REPLAY_TOKEN"`, without host tape capture or replay. The published `v0.5.2-pre` toolchain supports `hirsel tape replay` for recorded host calls.

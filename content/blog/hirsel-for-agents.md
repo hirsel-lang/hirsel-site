@@ -62,15 +62,15 @@ hirsel inspect --std --interface
 hirsel explain OWN-7
 ```
 
-From `v0.5.0-pre`, the toolchain ships a signed offline documentation bundle. Run `hirsel docs search ownership` for matching guides, rule IDs and symbols. Use `hirsel docs show guide/primer` to read the language rules for that installation. In v2 JSON output, read diagnostics from the top-level `diagnostics` array.
+From `v0.5.0-pre` (including `v0.5.2-pre`), the toolchain ships a signed offline documentation bundle. Run `hirsel docs search ownership` for matching guides, rule IDs, and symbols, or `hirsel docs show guide/primer` for the language rules matching that installation. In v2 JSON output, read diagnostics from the top-level `diagnostics` array.
 
-From `v0.5.1-pre`, `hirsel search jwt` searches built-in libraries, locked dependencies and the registry together. Use `hirsel info std.jwt` to read the module card before adding a dependency. With an earlier compiler, you can still read the [live package catalog](https://pkg.hirsel.ai/llms.txt) or connect an MCP client to the [registry server](https://pkg.hirsel.ai/mcp).
+From `v0.5.1-pre` (including `v0.5.2-pre`), `hirsel search jwt` searches built-in libraries, locked dependencies, and the registry together, and `hirsel info std.jwt` prints a module card before you add a dependency. Earlier toolchains can read the [live package catalog](https://pkg.hirsel.ai/llms.txt) or connect an MCP client to the [registry server](https://pkg.hirsel.ai/mcp).
 
 ## Gate agent PRs with `hirsel audit --since`
 
 Code review catches logic bugs; the compiler should catch authority creep.
 
-Every external dependency in the package manifest declares an `authority` ceiling (`authority: []` for a pure parser or math package, or `[Net, Clock, Secret]` for a client library). `hirsel check` and `hirsel audit` compute the CoreIR call-graph reach of every dependency and refuse the build if code exceeds its declared ceiling.
+Every external dependency in the package manifest (`hirsel.hcfg` on `v0.5.2-pre`, `hirsel.hdata` on `main`) declares an `authority` ceiling (`authority: []` for a pure parser or math package, or `[Net, Clock, Secret]` for a client library). `hirsel check` and `hirsel audit` compute the CoreIR call-graph reach of every dependency and refuse the build if code exceeds its declared ceiling.
 
 For your own workspace, run `hirsel audit --since` in CI against the PR's base revision:
 
@@ -111,7 +111,7 @@ On `main`, the runtime extends that model to untrusted Hirsel *source code* comp
 In-process bounds enforce capability confinement, logical memory caps, and step limits for single-owner workloads and plugins. They do not protect against hardware timing side channels across mutually distrusting tenants: two customers' code, or untrusted code that must never share an address space with host `Secret` keys, still belongs in separate OS processes.
 :::
 
-On main, a Hub can use `places.publish` to publish a Place from a source tree and `places.upgrade` to upgrade a child. The operator sets the capability ceiling for the class. See the [Launch specification](/docs/spec/launch/).
+On `main`, a Hub can publish a Place from a source tree with `places.publish` and upgrade a child with `places.upgrade` inside the operator's capability ceiling for that class. See the [Launch specification](/docs/spec/launch/).
 
 ## Every Place is already an auth-scoped MCP server
 

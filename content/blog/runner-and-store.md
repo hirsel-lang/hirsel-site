@@ -121,9 +121,9 @@ Every stored row begins with an append-only `u16` schema number. Compatible chan
 
 For the full API tables, sizing formulas, collection signatures and operator reference, read [Place Store](/docs/place-store/).
 
-## Runner
+## Runner in practice
 
-Runner puts HTTP/1.1, WebSockets, live diff subscriptions, typed Rooms and scheduled triggers in the same executable as the Store. Every query declares the tables and key spans it covers; when a commit changes rows, Runner re-evaluates only queries whose read sets were hit and pushes keyed diffs to subscribers after `store.durable` confirms the commit. `hirsel sdk ts` and `hirsel sdk swift` generate typed clients for every call and subscription a Place exposes.
+Every query declares the tables and key spans it covers; when a commit changes rows, Runner re-evaluates only queries whose read sets were hit and pushes keyed diffs to subscribers after `store.durable` confirms the commit.
 
 The [million checkboxes](/gallery/checkboxes/) demo in the gallery is built this way. Its convergence law drives 64 Node SDK clients and one browser, then checks every client's image against an XOR fold of the toggles.[^checkbox]
 

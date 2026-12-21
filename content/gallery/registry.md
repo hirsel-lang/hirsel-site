@@ -4,7 +4,7 @@ group   = "live"
 order   = 20
 status  = "live"
 kicker  = "live · pkg.hirsel.ai"
-summary = "The public package registry runs in Hirsel from `hirsel-lang/registry`, sharing its policy kernel in `core/programs/registry_policy`. Admission checks content roots, compiles public interfaces and lists the capabilities each release reaches; two signed append-only logs record releases and their status."
+summary = "The public package registry runs in Hirsel from `hirsel-lang/registry`, sharing its policy kernel in `core/programs/registry_policy`. Admission checks content roots, compiles public interfaces, and publishes each release's reached capabilities across two signed append-only logs, backed by one Store discovery index for web, CLI (`hirsel search`/`hirsel info`), and MCP."
 post    = "package-registry"
 
 [visual]

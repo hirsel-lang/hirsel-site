@@ -1,10 +1,10 @@
 # Benchmarks
 
-Hirsel compiles development builds with Cranelift and release builds with LLVM, with no garbage collector. Every number on this page comes from a dated run at a pinned commit, alongside the command to reproduce it on your own machine and the places where Rust or Go still lead.
+Hirsel compiles to native code with no garbage collector. On `main`, [Direct](/docs/building/#build-and-run) compiles both development and release builds; `v0.5.2-pre` and the dated runs below use Cranelift for development builds and LLVM for release builds. Every number on this page comes from a dated run at a pinned commit, alongside the command to reproduce it from that pinned source and the places where Rust or Go still lead.
 
 ## Data structures versus safe Rust
 
-The [Structures suite](https://github.com/hirsel-lang/hirsel/tree/main/bench/structures) implements five data structures in native Hirsel and as matched safe-Rust twins: an open-addressed linear-probing hash map, an array binary min-heap, a path-halving union-find, a degree-16 CLRS B-tree over an arena, and a path-compressed byte radix trie. Neither side uses `unsafe`, FFI, SIMD, or prefetch hints. Before measuring, `structures_bench.py check` runs every case at `n = 1`, `17`, and `100,000` and requires identical operation checksums and final structure folds (plus upstream C reference signatures for `radix`).
+The [Structures suite](https://github.com/hirsel-lang/hirsel/tree/0716aa7830d1347404a96375eb90e6c91d9e8b55/bench/structures) (pinned at the measured commit; the `bench/` tree moved out of `hirsel-lang/hirsel` after `v0.5.2-pre`) implements five data structures in native Hirsel and as matched safe-Rust twins: an open-addressed linear-probing hash map, an array binary min-heap, a path-halving union-find, a degree-16 CLRS B-tree over an arena, and a path-compressed byte radix trie. Neither side uses `unsafe`, FFI, SIMD, or prefetch hints. Before measuring, `structures_bench.py check` runs every case at `n = 1`, `17`, and `100,000` and requires identical operation checksums and final structure folds (plus upstream C reference signatures for `radix`).
 
 Measured on Zen 5 (`boat-zen5-4300`, LLVM release backend) at commit [`0716aa78`](https://github.com/hirsel-lang/hirsel/commit/0716aa7830d1347404a96375eb90e6c91d9e8b55) on 2026-12-03, across all 30 cases, the median Hirsel/Rust ratio was **0.95×** (`0.954×`) for retired user instructions (`instructions:u` on gated 100,000-element operation loops) and **0.94×** (`0.943×`) for wall time at full workload size. Ratios below `1.00×` favour Hirsel; ratios above `1.00×` favour Rust.
 
@@ -21,7 +21,7 @@ Measured on Zen 5 (`boat-zen5-4300`, LLVM release backend) at commit [`0716aa78`
 
 The spread matters as much as the median. Hirsel ran ahead on `radix/scan` (`0.66×` instructions) and `radix/longest_prefix` (`0.54×` wall time), while safe Rust ran ahead on `radix/prefix_count` (`1.21×` instructions), `heap/push_random` (`1.21×` wall time), and `hashmap` retired instructions (`1.03×` median).
 
-Reproduce locally from a Hirsel checkout on Linux with `perf` access:
+Reproduce locally from a checkout at `0716aa78` on Linux with `perf` access:
 
 ```sh
 python3 bench/structures/structures_bench.py prepare --out /tmp/structures-run
@@ -31,7 +31,7 @@ python3 bench/structures/structures_bench.py measure --out /tmp/structures-run -
 
 ## Compute kernels (AWFY)
 
-The [AWFY harness](https://github.com/hirsel-lang/hirsel/tree/main/bench/awfy) tracks 14 Are We Fast Yet compute kernels against matched Rust and Goose binaries on an Intel Core i9-13900 P-core (`i9-13900-p-core`, LLVM release backend). At commit [`5fe07c7c`](https://github.com/hirsel-lang/hirsel/commit/5fe07c7cfa650e4942878006458126c2840c5896) on 2026-12-04:
+The [AWFY harness](https://github.com/hirsel-lang/hirsel/tree/5fe07c7cfa650e4942878006458126c2840c5896/bench/awfy) tracks 14 Are We Fast Yet compute kernels against matched Rust and Goose binaries on an Intel Core i9-13900 P-core (`i9-13900-p-core`, LLVM release backend). At commit [`5fe07c7c`](https://github.com/hirsel-lang/hirsel/commit/5fe07c7cfa650e4942878006458126c2840c5896) on 2026-12-04:
 
 | Suite (`awfy/*`, 14 kernels) | Metric | Median Hirsel ÷ Rust | Lowest Hirsel ÷ Rust | Highest Hirsel ÷ Rust |
 | --- | --- | ---: | --- | --- |
@@ -42,7 +42,7 @@ Nightly paired cycle regressions run across 41 admitted rows (`awfy`, `arena`, `
 
 ## Store engine: Cranelift dev versus LLVM release
 
-Because [Place Store](/docs/place-store/) is written in pure Hirsel, release builds run the storage engine through the same whole-program LLVM pipeline as application code. Two hardware-counter measurements from the internal board show the gap between Cranelift development builds and LLVM release builds:
+Because [Place Store](/docs/place-store/) is written in pure Hirsel, LLVM release builds (`v0.5.2-pre` and the dated runs below) run the storage engine through the same whole-program pipeline as application code. Two hardware-counter measurements from the internal board show the gap between Cranelift development builds and LLVM release builds:
 
 | Workload | Hardware & commit | Metric | Cranelift (dev) | LLVM (release) | Release reduction |
 | --- | --- | --- | ---: | ---: | ---: |
@@ -51,16 +51,16 @@ Because [Place Store](/docs/place-store/) is written in pure Hirsel, release bui
 | `store/r5` (journaled commits, tmpfs) | Zen 5 · [`3008d33f`](https://github.com/hirsel-lang/hirsel/commit/3008d33f4ad71bdfd0f9baf673d46a664ba41926) (2026-12-02) | Instructions per commit | 92,995 | 42,737 | 2.18× fewer |
 | `store/r8-load` (bulk load, tmpfs) | Zen 5 · [`3008d33f`](https://github.com/hirsel-lang/hirsel/commit/3008d33f4ad71bdfd0f9baf673d46a664ba41926) (2026-12-02) | Retired instructions | 236.18B | 104.71B | 2.26× fewer |
 
-Sustained real-disk `fsync` throughput (`store/r4/release/fsync`), larger-than-RAM Tiered scan sweeps, and end-to-end Front-multiplexed Metal TPS rows are instrumented in [`bench/perf-sr.md`](https://github.com/hirsel-lang/hirsel/blob/main/bench/perf-sr.md), but have not yet completed a qualified public board run. We will publish those numbers here once they land on the board.
+Sustained real-disk `fsync` throughput (`store/r4/release/fsync`), larger-than-RAM Tiered scan sweeps, and end-to-end Front-multiplexed Metal TPS rows are instrumented in [`bench/perf-sr.md`](https://github.com/hirsel-lang/hirsel/blob/v0.5.2-pre/bench/perf-sr.md) (pinned at `v0.5.2-pre`), but have not yet completed a qualified public board run. We will publish those numbers here once they land on the board.
 
 ## HTTP services and serial keep-alive
 
-The repository ships two matched HTTP harnesses:
+The `v0.5.2-pre` source tree ships two matched HTTP harnesses:
 
-- [`bench/micro/http`](https://github.com/hirsel-lang/hirsel/tree/main/bench/micro/http) measures B1 serial HTTP/1.1 keep-alive instruction cost under Callgrind by subtracting 1,024-request and 8,192-request process totals so startup and teardown cancel out. It compares Hirsel against `Hyper` (with live `Date` header) and a minimal `Tokio + httparse` floor.
-- [`bench/http`](https://github.com/hirsel-lang/hirsel/tree/main/bench/http) runs concurrent 64-connection sweeps and 12-hour RSS soaks across `/plaintext`, `/json`, and `/store` against Rust (`Hyper + Axum + SQLite WAL synchronous=FULL`) and Go (`net/http + SQLite WAL synchronous=FULL`). Each server runs on one worker thread under a 2 GiB memory cap, and the load generator finds the knee where at least 99% of requests complete within their arrival window at ≤ 3× low-rate p99 latency.
+- [`bench/micro/http`](https://github.com/hirsel-lang/hirsel/tree/v0.5.2-pre/bench/micro/http) measures B1 serial HTTP/1.1 keep-alive instruction cost under Callgrind by subtracting 1,024-request and 8,192-request process totals so startup and teardown cancel out. It compares Hirsel against `Hyper` (with live `Date` header) and a minimal `Tokio + httparse` floor.
+- [`bench/http`](https://github.com/hirsel-lang/hirsel/tree/v0.5.2-pre/bench/http) runs concurrent 64-connection sweeps and 12-hour RSS soaks across `/plaintext`, `/json`, and `/store` against Rust (`Hyper + Axum + SQLite WAL synchronous=FULL`) and Go (`net/http + SQLite WAL synchronous=FULL`). Each server runs on one worker thread under a 2 GiB memory cap, and the load generator finds the knee where at least 99% of requests complete within their arrival window at ≤ 3× low-rate p99 latency.
 
-No public board sweep has been published for `bench/http` yet. Run it locally on Linux with Cargo, Go 1.22+, Valgrind, and `perf`:
+No public board sweep has been published for `bench/http` yet. Run it locally from a `v0.5.2-pre` checkout on Linux with Cargo, Go 1.22+, Valgrind, and `perf`:
 
 ```sh
 python3 bench/http/run.py --output /tmp/http-results
@@ -68,7 +68,7 @@ python3 bench/http/run.py --output /tmp/http-results
 
 ## Memory per Place and wake latency
 
-The [`bench/place-density`](https://github.com/hirsel-lang/hirsel/tree/main/bench/place-density) baseline measures 64 idle packed Places running under the production launcher on an AMD Ryzen 9 5950X (4 pinned cores, 5 s settle, 20 s quiet window) at commit [`3f5e5e9c`](https://github.com/hirsel-lang/hirsel/commit/3f5e5e9c4d067d446f3036a0cb6f4dac5dc04336):
+The [`bench/place-density`](https://github.com/hirsel-lang/hirsel/tree/3f5e5e9c4d067d446f3036a0cb6f4dac5dc04336/bench/place-density) baseline measures 64 idle packed Places running under the production launcher on an AMD Ryzen 9 5950X (4 pinned cores, 5 s settle, 20 s quiet window) at commit [`3f5e5e9c`](https://github.com/hirsel-lang/hirsel/commit/3f5e5e9c4d067d446f3036a0cb6f4dac5dc04336):
 
 | Metric (64 packed Places) | Measured value | Notes |
 | --- | ---: | --- |

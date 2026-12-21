@@ -16,7 +16,7 @@ fn z_axis() -> math.Vec3 {
     math.vec3.cross(x, y)
 }
 '''
-caption = "The README's example, wrapped in a function."
+caption = "Cross product from the hirsel.ai/math README, compiled with authority: []."
 
 [[proof]]
 value  = "[]"

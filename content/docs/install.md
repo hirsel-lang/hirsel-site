@@ -1,16 +1,16 @@
 # Install
 
-The Hirsel toolchain includes the compiler, the standard library and packages such as `store@1` and `runner@1`. On `main`, [Direct](/docs/building/#build-and-run) compiles both development and release builds. The v0.5.2-pre release uses Cranelift for development and LLVM for release builds.
+The Hirsel toolchain bundles the compiler, the standard library, and packages such as `store@1` and `runner@1`. The published `v0.5.2-pre` release uses Cranelift for development builds, LLVM for release builds, and `hirsel.hcfg` manifests. On `main`, [Direct](/docs/building/#build-and-run) compiles both development and release builds, manifests use `hirsel.hdata`, and full suites run with `hirsel test --all`.
 
 ## Start locally
 
-Pick your build, platform and install method below; see [Releases](/releases/) for signed channels.
+Pick a build, platform, and install method below, or verify a signed release on [Releases](/releases/).
 
 @install-matrix
 
 ## Your first project
 
-{{project_routes}} `hirsel new` scaffolds a package with `main.hirsel`, `tests.hirsel` and a package manifest. On `main`, the manifest is `hirsel.hdata`. Use `hirsel test --all` to run the full suite. The commands below use the v0.5.2-pre release, which reads `hirsel.hcfg` and runs the suite with `hirsel test`.
+{{project_routes}} `hirsel new` scaffolds `main.hirsel`, `tests.hirsel`, and a package manifest (`hirsel.hcfg` on `v0.5.2-pre`; `hirsel.hdata` on `main`). These commands target the published `v0.5.2-pre` release (use `hirsel test --all` on `main`):
 
 ```sh
 hirsel new hello && cd hello

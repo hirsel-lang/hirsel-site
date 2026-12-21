@@ -17,7 +17,7 @@ dependencies: [
         locator: Archive("smtp.hpkg"), authority: [Net, Clock, Secret])),
 ],
 '''
-caption = "The SMTP client's dependency row, from the hirsel-lang/smtp README."
+caption = "SMTP dependency row from the hirsel-lang/smtp README (v0.5.2-pre hirsel.hcfg syntax; hirsel.hdata on main)."
 
 [[proof]]
 value  = "TLS + SCRAM"

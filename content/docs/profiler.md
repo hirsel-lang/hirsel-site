@@ -1,14 +1,16 @@
 # Profiler
 
-`hirsel prof` records what a native Hirsel program did over time: task lifetimes, waits and wakes, CPU stacks, and timed operations reported by a UI or host. The [timeline viewer](/profiler/) lines that evidence up around the moment something went wrong, so you can tell whether a slow frame or request was running, waiting on another task, or waiting for a worker.
+`hirsel prof` records what a native Hirsel program did over time: task lifetimes, waits and wakes, CPU stacks, and timed operations reported by a UI or host. The [timeline viewer](/profiler/) lines that evidence up around the moment something went wrong, showing whether a slow frame or request was running, waiting on another task, or waiting for a worker.
 
-For finding the hottest functions in a CPU profile, start with the cookbook recipe [Find the hot spot](/docs/cookbook/#find-the-hot-spot). This page covers task capture, rolling capture and the timeline.
+To find the hottest functions in a CPU profile, start with [Find the hot spot](/docs/cookbook/#find-the-hot-spot). This page covers task capture, rolling capture, and the timeline viewer.
 
 ## Which toolchain has it
 
-Rolling capture, `hirsel prof snapshot`, producer events, `hirsel prof timeline`, `hirsel prof view` and `hirsel prof losses` are on Hirsel `main` from 17 December 2026, in profile format version 9. The published v0.5.2-pre and earlier toolchains have none of these commands. They can make a full `prof run --tasks` capture and query it with `prof top`, `prof tail` and `prof sql`, but their `.hprof` files use an older format that the current reader refuses. Use a toolchain built from `main` for everything below.
+Rolling capture, `hirsel prof snapshot`, producer events, `hirsel prof stages`, `hirsel prof units`, `hirsel prof timeline`, `hirsel prof view`, and `hirsel prof losses` live on Hirsel `main` in the **HPROF v1** binary format (`HPROF\0\0\1`, a framed single-file archive with 13 typed sections and a trailing CRC-32 checksum, specified in [`core/hosts/prof_image/hprof_format.hirsel`](https://github.com/hirsel-lang/hirsel/blob/main/core/hosts/prof_image/hprof_format.hirsel) and [Profile file](/docs/spec/profiling/#profile-file)).
 
-The [viewer page](/profiler/) itself needs no toolchain. It opens the timeline JSON that a `main` toolchain writes.
+The published `v0.5.2-pre` and earlier toolchains have none of these commands. They write the retired pre-1.0 SQLite `.hprof` format and query it with `prof top`, `prof tail`, and `prof sql`. The `main` reader refuses SQLite profiles with no migration, and `prof sql` is retired on `main`. Use a toolchain built from `main` for everything below.
+
+The [viewer page](/profiler/) itself needs no toolchain; it opens timeline JSON written by a `main` toolchain.
 
 ## Explore the example
 
@@ -92,7 +94,7 @@ Operation kinds are `frame`, `input`, `layout`, `paint`, `gpu`, `work` and `wait
 
 ## Open a capture in the viewer
 
-A `.hprof` file is a binary SQLite database, and the viewer does not open it. Convert it to a timeline first:
+A `.hprof` file is a framed binary archive (`HPROF\0\0\1`, format version 1), not something the browser viewer opens directly. Convert it to timeline JSON first:
 
 ```sh
 hirsel prof timeline app.hprof.incident.hprof --json > timeline.json

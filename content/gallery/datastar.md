@@ -4,7 +4,7 @@ group   = "platform"
 order   = 20
 status  = "library"
 kicker  = "library · hirsel.ai/datastar · Server-Sent Events"
-summary = "Hirsel's Datastar SDK, the counterpart of `datastar-go` and `datastar-rust`. It adapts Runner's framework-agnostic SSE render hook to Datastar's `datastar-patch-elements` and `datastar-patch-signals` events, so stock `datastar.js` can show live Place queries. Runner does the query diffing, `Caller` scoping and auth-expiry withdrawal; the SDK is pure Hirsel with no host authority and builds escaped HTML with no raw-HTML entry point."
+summary = "Hirsel's Datastar SDK, the counterpart of `datastar-go` and `datastar-rust`. Runner handles query diffing, `Caller` scoping, and auth-expiry withdrawal behind its SSE render hook; the pure-Hirsel SDK emits escaped `datastar-patch-elements` and `datastar-patch-signals` events for stock `datastar.js` with no raw-HTML entry point."
 post    = "datastar-over-sse"
 
 [visual]
@@ -18,7 +18,7 @@ fn render(batch: runner.HttpRenderBatch, previous: Bytes) -> runner.HttpRendered
 // In the managed route for GET /board:
 //   renderer: Some(datastar.renderer("board", render, 1048576, runner.DEFAULT_STEPS))
 '''
-caption = "From the README. Runner's managed HTTP renderer first shipped in Hirsel v0.4.2-pre."
+caption = "Render callback from the datastar README. Runner's managed HTTP renderer shipped in Hirsel v0.4.2-pre."
 
 [[proof]]
 value  = "1"
