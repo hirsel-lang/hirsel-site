@@ -151,7 +151,7 @@ fn excerpt(site: Site, docs: Map[String, String], route: String, heading: String
     if start == n(body) {
         fail("\(route) missing bundle heading \(heading)")
     }
-    let section = rtrim(string.slice(body, start, cursor))
+    let section = string.from(std.string.trim_ascii(string.slice(body, start, cursor)))
     for p in site.doc_pages {
         if p.route == route {
             return "\(section)\n\n[\(label(site, route))](\(ORIGIN)\(p.alt_url))"
@@ -183,7 +183,7 @@ fn bundles(root: Dir, out: Dir, site: Site, docs: Map[String, String]) waits {
     let llms = "\(intro)\n\(caps)"
     save(out, "llms.txt", llms)
     let primer = required(docs, "/docs/language/")
-    let mut full = "\(rtrim(llms))\n\n---\n\n\(rtrim(primer))\n\n---\n\n"
+    let mut full = "\(std.string.trim_ascii(llms))\n\n---\n\n\(std.string.trim_ascii(primer))\n\n---\n\n"
     let sections = [
         ("/docs/places/", "# Places in ten minutes"),
         ("/docs/place-store/", "## Transactions, isolation and boundaries"),

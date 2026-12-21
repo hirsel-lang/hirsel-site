@@ -215,7 +215,7 @@ fn remote(
     let origin = base_url(opts, "--origin", "https://hirsel-site.fly.dev")
     let mut cfg = std.http_client.limits(134217728)
     cfg.decode = false
-    let Ok(take pool) = std.http_client.pool(net, c, tasks, System, cfg) else {
+    let Ok(take pool) = std.http_client.pool(net, c, tasks, System, PublicWeb1, cfg) else {
         fail("cannot start HTTP client")
     }
     let web = Web(client: std.http_client.handle(pool), clock: c)

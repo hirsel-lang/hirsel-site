@@ -1,14 +1,12 @@
 // tour_emit CURRICULUM ARCHIVE OUTPUT LOCAL: reads play/curriculum.json and the packed lesson
 // archive below the working directory and writes the evaluator's curriculum module to OUTPUT.
 // LOCAL is 0 or 1. A refusal writes one line to stderr, exits 1 and writes nothing.
-const FAILED: Exit = Exit(status: 1u8)
-const USAGE: Exit = Exit(status: 2u8)
 const CURRICULUM_MAX: u64 = 1048576
 const ARCHIVE_MAX: u64 = 16777216
 
 fn refuse(err: Stderr, line: String) -> Exit waits {
     let _ = stderr.write_line(err, "tour_emit: \(line)")
-    FAILED
+    Exit(status: 1u8)
 }
 
 fn arg(argv: Args, i: u64) -> String {
@@ -21,7 +19,7 @@ fn arg(argv: Args, i: u64) -> String {
 pub fn main(argv: Args, here: Dir, err: Stderr) -> Result[(), Exit] waits {
     if args.len(argv) != 4 {
         let _ = stderr.write_line(err, "usage: tour_emit CURRICULUM ARCHIVE OUTPUT LOCAL")
-        return Error(USAGE)
+        return Error(Exit(status: 2u8))
     }
     let curriculum_path = arg(argv, 0)
     let archive_path = arg(argv, 1)

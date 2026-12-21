@@ -12,7 +12,7 @@ compiler=$1
 cd "$(dirname "$0")"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cp -R hirsel.hcfg emit.hirsel main.hirsel laws.hirsel roundtrip "$work/"
+cp -R hirsel.hdata emit.hirsel main.hirsel laws.hirsel roundtrip "$work/"
 "$compiler" test "$work" --offline --test-timeout 300
 "$compiler" build "$work" --offline -o "$work/tour_emit"
 cp fixtures/curriculum.json fixtures/lesson.hpkg fixtures/roundtrip.json "$work/"

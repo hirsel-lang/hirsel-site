@@ -37,7 +37,7 @@ fn terminator(kind: LinkKind, b: u8) -> bool {
     if kind == Attribute {
         return b == b'"'
     }
-    if space(b) || b == b')' {
+    if int.is_ascii_whitespace(b) || b == b')' {
         return true
     }
     kind == Absolute
@@ -158,7 +158,7 @@ fn collect_ids(mut targets: Targets, name: String, html: String) {
     let mut i = 0u64
     while let Some(pos) = std.string.find(html, i, "id=\"") {
         i = pos + 4
-        if pos == 0 || !space(at(html, pos - 1)) {
+        if pos == 0 || !int.is_ascii_whitespace(at(html, pos - 1)) {
             continue
         }
         let end = find(html, i, "\"")
@@ -211,7 +211,7 @@ fn check_link(
         let mut want = string.from(anchor)
         if let Some(stem) = string.strip_suffix(target, ".md") {
             page = "\(stem)/index.html"
-            if !letter(at(anchor, 0)) {
+            if !int.is_ascii_alpha(at(anchor, 0)) {
                 want = "sec-\(anchor)"
             }
         }
