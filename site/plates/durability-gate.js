@@ -34,6 +34,7 @@
     {f0: 50, f1: 64, covers: ['c4', 'c5']},
     {f0: 66, f1: 80, covers: ['c6']},
   ];
+  const failing = (...kids) => { const g = s('g', {class: 'no'}); g.append(...kids); return g; };
   const syncOf = id => SYNCS.find(f => f.covers.includes(id));
   const span = ids => ids.length === 0 ? 'none' : ids.length === 1 ? ids[0] : ids[0] + '..' + ids[ids.length - 1];
 
@@ -62,7 +63,7 @@
     live.append(root);
 
     let W = 0, t = Number(range.value);
-    const X0 = 10, H = 238;
+    const X0 = 10, H = 276, CH = 7.3;
     const x = v => X0 + (W - 2 * X0) * v / 100;
     const tOf = px => Math.max(0, Math.min(100, Math.round((px - X0) / (W - 2 * X0) * 100)));
 
@@ -73,13 +74,24 @@
       svg.setAttribute('height', H);
       const st = state(t);
       svg.replaceChildren();
-      const lane = (y, label) => {
+      const cx = x(t);
+      const lanes = [[38, W < 420 ? 'journal: COMMIT frames' : 'journal (WAL): checksummed COMMIT frames'],
+        [112, 'fsync'], [166, "Runner's output gate"]];
+      // The cut runs behind the lanes and breaks around their labels, so every label stays legible.
+      let top = 18;
+      const cut = failing();
+      for (const [y, label] of lanes) {
         svg.append(s('text', {x: X0, y, class: 'm'}, label));
-      };
-      // journal lane
-      lane(16, 'journal (WAL): checksummed COMMIT frames');
+        if (cx < X0 - 4 || cx > X0 + label.length * CH + 4) continue;
+        cut.append(s('line', {x1: cx, y1: top, x2: cx, y2: y - 14, class: 'cut'}));
+        top = y + 6;
+      }
+      cut.append(s('line', {x1: cx, y1: top, x2: cx, y2: H - 4, class: 'cut'}));
+      svg.append(cut);
+      const flip = cx > W - 90;
+      svg.append(failing(s('text', {x: flip ? cx - 6 : cx + 6, y: 12, 'text-anchor': flip ? 'end' : 'start', class: 'r b'}, 'power cut')));
       for (const c of COMMITS) {
-        const a = x(c.w0), b = x(c.w1), y = 24, hh = 28;
+        const a = x(c.w0), b = x(c.w1), y = 46, hh = 28;
         if (st.durable.includes(c.id)) {
           svg.append(s('rect', {x: a, y, width: b - a, height: hh, rx: 3, class: 'box solid'}));
           svg.append(s('text', {x: (a + b) / 2, y: y + 18, 'text-anchor': 'middle', class: 'b inv'}, c.id));
@@ -87,66 +99,57 @@
           svg.append(s('rect', {x: a, y, width: b - a, height: hh, rx: 3, class: 'box dash'}));
           svg.append(s('text', {x: (a + b) / 2, y: y + 18, 'text-anchor': 'middle', class: 'b'}, c.id));
         } else if (st.torn.includes(c.id)) {
-          const m = x(t);
-          svg.append(s('rect', {x: a, y, width: b - a, height: hh, rx: 3, class: 'box faint'}));
-          svg.append(s('rect', {x: a, y, width: Math.max(1, m - a), height: hh, rx: 3, class: 'box red'}));
-          for (let hx = a + 4; hx < m - 2; hx += 6) {
-            svg.append(s('line', {x1: hx, y1: y + hh - 3, x2: Math.min(hx + 8, m), y2: y + 3, class: 'hatch'}));
+          const g = failing();
+          g.append(s('rect', {x: a, y, width: b - a, height: hh, rx: 3, class: 'box faint'}));
+          g.append(s('rect', {x: a, y, width: Math.max(1, cx - a), height: hh, rx: 3, class: 'box red'}));
+          for (let hx = a + 4; hx < cx - 2; hx += 6) {
+            g.append(s('line', {x1: hx, y1: y + hh - 3, x2: Math.min(hx + 8, cx), y2: y + 3, class: 'hatch'}));
           }
-          const near = Math.abs((a + b) / 2 - m) < 22;
-          svg.append(s('text', {x: near ? m - 5 : (a + b) / 2, y: y + hh + 14, 'text-anchor': near ? 'end' : 'middle', class: 'r b'}, 'torn'));
+          g.append(s('text', {x: cx - 6, y: y + hh + 15, 'text-anchor': 'end', class: 'r b'}, 'torn'));
+          svg.append(g);
         } else {
           svg.append(s('rect', {x: a, y, width: b - a, height: hh, rx: 3, class: 'box ghost'}));
           svg.append(s('text', {x: (a + b) / 2, y: y + 18, 'text-anchor': 'middle', class: 'm'}, c.id));
         }
       }
-      // fsync lane
-      lane(90, 'fsync');
       for (const f of SYNCS) {
-        const a = x(f.f0), b = x(f.f1), y = 98;
+        const a = x(f.f0), b = x(f.f1), y = 120;
         const done = f.f1 <= t, running = f.f0 < t && !done;
-        svg.append(s('rect', {x: a, y, width: b - a, height: 18, rx: 9, class: done ? 'box solid' : running ? 'box tint' : 'box ghost'}));
-        if (running) svg.append(s('rect', {x: a, y, width: Math.max(0, x(t) - a), height: 18, rx: 9, class: 'box tint'}));
-        if (b - a > 40) {
-          svg.append(s('text', {x: (a + b) / 2, y: y + 13, 'text-anchor': 'middle', class: done ? 'inv' : 'm'}, span(f.covers)));
-        }
+        svg.append(s('rect', {x: a, y, width: b - a, height: 18, rx: 9, class: done ? 'box solid' : running ? 'box dash' : 'box ghost'}));
+        const n = f.covers.length;
+        const label = [span(f.covers), n > 1 ? f.covers[0] + '–' + f.covers[n - 1].slice(1) : null]
+          .find(l => l && l.length * CH + 10 <= b - a);
+        if (label) svg.append(s('text', {x: (a + b) / 2, y: y + 13, 'text-anchor': 'middle', class: done ? 'inv' : running ? '' : 'm'}, label));
       }
       // Runner's output gate: a batch's replies leave when its fsync ends; until then they wait.
-      lane(146, "Runner's output gate");
       // Pills take the first of three rows where they overlap nothing, so close batches never overprint.
       const rows = [[], [], []];
       const place = (x0, wpx) => {
-        const free = rows.findIndex(r => r.every(([a, b]) => x0 + wpx + 4 <= a || x0 >= b + 4));
+        const free = rows.findIndex(r => r.every(([a, b]) => x0 + wpx + 10 <= a || x0 >= b + 10));
         const r = free < 0 ? rows.length - 1 : free;
         rows[r].push([x0, x0 + wpx]);
-        return 156 + r * 26;
+        return 176 + r * 26;
       };
       for (const f of SYNCS) {
         const written = f.covers.filter(id => COMMITS.find(c => c.id === id).w1 <= t);
-        const b = x(f.f1);
         if (f.f1 <= t) {
           const label = 'sent ' + span(f.covers);
-          const wpx = label.length * 7.3 + 22;
-          const y = place(b, wpx);
-          svg.append(s('rect', {x: b, y, width: wpx, height: 20, rx: 10, class: 'box ok'}));
-          svg.append(s('circle', {cx: b + 10, cy: y + 10, r: 3.5, class: 'dot ok'}));
-          svg.append(s('text', {x: b + 18, y: y + 14, class: 'ok b'}, label));
+          const wpx = label.length * CH + 22;
+          const x0 = Math.min(x(f.f1), W - X0 - wpx);
+          const y = place(x0, wpx);
+          svg.append(s('rect', {x: x0, y, width: wpx, height: 20, rx: 10, class: 'box ok'}));
+          svg.append(s('circle', {cx: x0 + 10, cy: y + 10, r: 3.5, class: 'dot ok'}));
+          svg.append(s('text', {x: x0 + 18, y: y + 14, class: 'ok b'}, label));
         } else if (written.length) {
           const label = 'held ' + span(written);
-          const wpx = label.length * 7.3 + 14;
-          const x0 = Math.max(X0, x(t) - 4 - wpx);
+          const wpx = label.length * CH + 14;
+          const x0 = Math.max(X0, cx - 8 - wpx);
           const y = place(x0, wpx);
           svg.append(s('rect', {x: x0, y, width: wpx, height: 20, rx: 10, class: 'box dash'}));
           svg.append(s('text', {x: x0 + wpx / 2, y: y + 14, 'text-anchor': 'middle'}, label));
         }
       }
-      // the power cut
-      const cx = x(t);
-      svg.append(s('line', {x1: cx, y1: 4, x2: cx, y2: H - 2, class: 'cut'}));
-      const flip = cx > W - 90;
-      svg.append(s('text', {x: flip ? cx - 6 : cx + 6, y: 84, 'text-anchor': flip ? 'end' : 'start', class: 'r b'}, 'power cut'));
-      const grip = s('rect', {x: cx - 7, y: H - 20, width: 14, height: 18, rx: 4, class: 'grip'});
-      svg.append(grip);
+      svg.append(failing(s('rect', {x: cx - 7, y: H - 20, width: 14, height: 18, rx: 4, class: 'grip'})));
       svg.setAttribute('aria-label', `Journal timeline with a power cut at t=${t}: durable ${span(st.durable)}, ` +
         `written but unsynced ${span(st.unsynced)}, torn ${span(st.torn)}.`);
 

@@ -1,6 +1,6 @@
 /* The two strips share one illustration. Inherit the active site theme. */
 #tiles{
- --surface:var(--cream);--accent:var(--sun);--ease:cubic-bezier(.16,1,.3,1);
+ --surface:var(--cream);--accent:var(--pine);--ease:cubic-bezier(.16,1,.3,1);
  border-top:1px solid var(--rule);background:var(--cream);color:var(--ink);
  padding:clamp(24px,6svh,78px) 4vw;font:400 16px/1.45 var(--sans);letter-spacing:-.012em
 }
@@ -11,6 +11,7 @@
 #tiles [data-family="tests"]{--tone:var(--move);--tint:#e7dff1}
 #tiles [data-family="compiler"]{--tone:#8a452d;--tint:#f4dccc}
 #tiles [data-family="network"]{--tone:#15636b;--tint:#cfe8e6}
+#tiles [data-family]{--accent:var(--tone)}
 :root[data-theme="dark"] #tiles [data-family="store"]{--tint:#244337}
 :root[data-theme="dark"] #tiles [data-family="app"]{--tint:#283e4a}
 :root[data-theme="dark"] #tiles [data-family="authority"]{--tint:#47371f}
@@ -43,6 +44,7 @@
 #tiles .diagram text{font:15px var(--sans);font-weight:470;letter-spacing:-.02em;text-anchor:middle;stroke:none;fill:currentColor}
 #tiles .diagram text.amount{font:550 19px var(--sans);letter-spacing:-.03em}
 #tiles .diagram text.mismatch{fill:var(--refusal);font-weight:620}
+#tiles .diagram .no{--accent:var(--refusal);--tone:var(--refusal)}
 #tiles .diagram text.action{font-size:14px;font-weight:530}
 #tiles .story .diagram text{font-variant-numeric:tabular-nums}
 #tiles .story .diagram text.action{font-size:15px}
@@ -192,7 +194,7 @@
  #tiles .stamp:hover .tile svg{transform:scale(1.075)}
  #tiles .docs:hover svg{transform:translate(1px,-1px)}
 }
-#tiles .updated .price{fill:var(--refusal)}
+#tiles .updated .price{fill:var(--accent);font-weight:650}
 #tiles .updated .layer{stroke:var(--accent);fill:var(--accent)}
 @media(prefers-reduced-motion:no-preference){
  #tiles .updated .price{animation:tile-mark .22s var(--ease)}

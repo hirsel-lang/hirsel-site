@@ -155,7 +155,7 @@
             return (
               box(74, y, 252, 42, allowed ? 'face' : 'soft', 3) +
               label(183, y + 27, host, allowed ? 'amount' : '') +
-              group(297, y + 21, allowed ? path('M-8 0l6 6 11-13', 'allowed') : path('M-6-6 6 6M-6 6 6-6', 'check'))
+              group(297, y + 21, allowed ? path('M-8 0l6 6 11-13', 'allowed') : path('M-6-6 6 6M-6 6 6-6', 'check no'))
             )
           })
           .join('') +
@@ -193,11 +193,11 @@
               : group(
                   on ? 200 : 40 + (320 / vals.length) * (k + 0.5),
                   107,
-                  box(-18, -31, 36, 62, k === 2 ? 'lit' : 'hatch') + box(-14, -18, 28, 36) + label(0, 6, v, 'amount'),
+                  box(-18, -31, 36, 62, k === 2 ? 'lit no' : 'hatch') + box(-14, -18, 28, 36) + label(0, 6, v, 'amount'),
                 ),
           )
           .join('') +
-        label(200, 186, 'failed', 'amount')
+        label(200, 186, 'failed', 'amount mismatch')
     }
     if (i === 49) {
       d =
@@ -209,9 +209,9 @@
         wire('M161 113H263', on) +
         circle(on ? 247 : 182, 113, 7, 'lit') +
         path('M284 60h-20v106h20M348 60h20v106h-20') +
-        path(on ? 'M292 114l16 16 31-36' : 'M298 95l36 36m0-36-36 36', 'check') +
+        path(on ? 'M292 114l16 16 31-36' : 'M298 95l36 36m0-36-36 36', on ? 'check' : 'check no') +
         label(93, 212, 'Clock') +
-        label(316, 212, on ? 'granted' : 'refused')
+        label(316, 212, on ? 'granted' : 'refused', on ? '' : 'mismatch')
     }
     if (i === 58) {
       const limit = amount,
@@ -1176,7 +1176,7 @@
     const stamps = {
       none: circle(134, 31, 13, 'pending-place'),
       commit: circle(134, 31, 13, 'hatch') + circle(134, 31, 9) + path('M129 31l4 4 7-8', 'check'),
-      void: circle(134, 31, 13, 'hatch') + circle(134, 31, 9) + path('M130 27l8 8m0-8-8 8', 'check'),
+      void: circle(134, 31, 13, 'hatch') + circle(134, 31, 9) + path('M130 27l8 8m0-8-8 8', 'check no'),
       clock: circle(134, 31, 13) + path('M134 23v8l5 4') + path('M134 18v-3', 'thin'),
     }
     const mark = c.stamp === p.stamp ? stamps[c.stamp] : '<g class="new">' + stamps[c.stamp] + '</g>'
@@ -1296,7 +1296,7 @@
       '<g transform="translate(' + x + ' ' + y + ') rotate(' + a + ')">' + path('M-8-4.5 0 0-8 4.5Z', c) + '</g>'
     const dashed = (d, c = 'thin') => path(d, 'dashed ' + c)
     const tick = (x, y, c = 'allowed') => group(x, y, path('M-7 0l5 5 9-11', c))
-    const cross = (x, y, c = 'check') => group(x, y, path('M-6-6 6 6M-6 6 6-6', c))
+    const cross = (x, y, c = 'check no') => group(x, y, path('M-6-6 6 6M-6 6 6-6', c))
     // A Place in a bay: plain, lit (tone fill with cream text), ghost (dashed) or mark (no text).
     function chip(x, y, w, h, p) {
       const t = typeof p === 'string' ? p : p.t,
@@ -1340,7 +1340,7 @@
         else if (o.load == null) g += box(x + 7, by, 62, bh, 'thin' + (pend ? ' soft' : ''), 1.5)
       }
       if (mode === 'lost')
-        g = '<g class="soft">' + g + '</g>' + path('M' + (cx - 24) + ' ' + (T + 16) + 'l48 48m0-48-48 48', 'check new')
+        g = '<g class="soft">' + g + '</g>' + path('M' + (cx - 24) + ' ' + (T + 16) + 'l48 48m0-48-48 48', 'check no new')
       const name = o.label || (pend ? 'C · new' : 'host ' + 'ABC'[k])
       return (
         (o.wrap ? '<g class="' + o.wrap + '">' + g + '</g>' : g) +
@@ -1394,7 +1394,7 @@
             label(34, 62, 'host D', 'new') +
             group(62, 20, ticket(0, 0, '', 'face new'), 0.55) +
             path('M100 27H120', 'path') +
-            cross(130, 27, 'check new') +
+            cross(130, 27, 'check no new') +
             label(116, 62, 'refused', 'mismatch new')
           : '') +
         host(0, { fill: ['Place'] }) +
@@ -1511,7 +1511,7 @@
         head(240, 44, -90, on ? 'side' : 'lit') +
         (on
           ? path('M88 72V40q0-12 12-12H120', 'path') +
-            cross(130, 28, 'check new') +
+            cross(130, 28, 'check no new') +
             label(150, 60, '412', 'amount mismatch new')
           : tick(270, 62) + label(322, 68, 'If-Match')) +
         host(0, {
@@ -1653,7 +1653,7 @@
         box(318, 12, 64, 24, 'pending-place', 3) +
         label(350, 29, 'Place') +
         (on
-          ? path('M300 74V64', 'soft') + path('M300 40V36q0-6-6-6H226', 'soft') + cross(300, 52, 'check new')
+          ? path('M300 74V64', 'soft') + path('M300 40V36q0-6-6-6H226', 'soft') + cross(300, 52, 'check no new')
           : path('M300 74V36q0-6-6-6H226', 'thin') +
             tick(284, 56) +
             path('M350 38V68', 'thin') +
@@ -1853,7 +1853,7 @@
       )
     const arrow = (x1, x2, y, live) => wire('M' + x1 + ' ' + y + 'H' + (x2 - 6), live) + head(x2, y, live)
     const tick = (x, y) => group(x, y, path('M-7 0l5 5 9-11', 'allowed'))
-    const cross = (x, y) => group(x, y, path('M-6-6 6 6M-6 6 6-6', 'check'))
+    const cross = (x, y) => group(x, y, path('M-6-6 6 6M-6 6 6-6', 'check no'))
     function parcel(x, y, s = 1, pending = false) {
       const c = pending ? 'pending-place' : 'face',
         east = 'M0 6 22-5V19L0 30Z'
@@ -2107,6 +2107,7 @@
     return { art, action, note }
   }
 
+  const refusals = new Set(['Aborted', 'Duplicate', 'Conflict', 'Torn', 'Old data', 'Blocked', 'Same fault', 'Vacuous', 'Rejected', 'A fenced', 'No grant', 'Denied', 'Refused', 'Error', 'Capacity', 'OutOfTime', 'Missing', 'Mismatch', 'Violation', 'Stack', 'Too large'])
   function symbolScene(c, on) {
     const scene = scenes[c.n],
       labels = scene.slice(on ? 4 : 1, on ? 7 : 4)
@@ -2183,7 +2184,12 @@
       [card, unit],
       [card, stack],
     ][chapters[c.ch].art]
-    const end = (k, x) => kinds[k / 2](x, 101, on && labels[k] !== scene[k + 1])
+    const changed = (k) => on && labels[k] !== scene[k + 1],
+      failed = (k) => changed(k) && refusals.has(labels[k])
+    const end = (k, x) => {
+      const art = kinds[k / 2](x, 101, changed(k))
+      return failed(k) ? '<g class="no">' + art + '</g>' : art
+    }
     const centre = group(
       200,
       100,
@@ -2198,7 +2204,7 @@
       end(2, 349) +
       centre +
       labels
-        .map((v, k) => label([54, 200, 346][k], 190, v, 'sceneTitle' + (on && v !== scene[k + 1] ? ' new accent' : '')))
+        .map((v, k) => label([54, 200, 346][k], 190, v, 'sceneTitle' + (failed(k) ? ' new mismatch' : changed(k) ? ' new accent' : '')))
         .join('')
     return {
       art,

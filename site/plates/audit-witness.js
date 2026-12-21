@@ -67,14 +67,14 @@
       const cx = narrow ? 0 : Math.round(W * 0.06);
       const rx = narrow ? W - rw : cx + nw + 70;
       const y = i => 4 + i * (nh + gap);
-      const H = y(4) + (hot ? 2 : -gap + 6);
+      const H = y(3) + nh + 6;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.setAttribute('width', W);
       svg.setAttribute('height', H);
       svg.replaceChildren();
       const arrow = s('marker', {id: 'aw-a', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse'});
       arrow.append(s('path', {d: 'M0 0L10 5L0 10z', class: 'dot'}));
-      const arrowR = s('marker', {id: 'aw-r', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse'});
+      const arrowR = s('marker', {class: 'no', id: 'aw-r', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse'});
       const tipR = s('path', {d: 'M0 0L10 5L0 10z'});
       tipR.setAttribute('class', 'grip');
       arrowR.append(tipR);
@@ -86,7 +86,7 @@
       const mid = cx + nw / 2;
       for (let i = 0; i < 3; i++) {
         if (hot) {
-          svg.append(s('line', {x1: mid, y1: y(i + 1) - 2, x2: mid, y2: y(i) + nh + 4, class: 'edge red', 'marker-end': 'url(#aw-r)'}));
+          svg.append(s('line', {x1: mid, y1: y(i + 1) - 2, x2: mid, y2: y(i) + nh + 4, class: 'edge red no', 'marker-end': 'url(#aw-r)'}));
         } else {
           svg.append(s('line', {x1: mid, y1: y(i) + nh, x2: mid, y2: y(i + 1) - 2, class: 'edge', 'marker-end': 'url(#aw-a)'}));
         }
@@ -96,12 +96,12 @@
       svg.append(s('path', {d: `M${cx + nw} ${y(1) + nh / 2}H${jx + rw / 2}V${jy - 2}`, class: 'edge', 'marker-end': 'url(#aw-a)'}));
       PATH.forEach((n, i) => {
         const bad = hot && n.pkg === 'decimal';
-        svg.append(s('rect', {x: cx + 1, y: y(i), width: nw - 2, height: nh, rx: 6, class: bad ? 'box red' : hot ? 'box' : 'box'}));
+        svg.append(s('rect', {x: cx + 1, y: y(i), width: nw - 2, height: nh, rx: 6, class: bad ? 'box red no' : 'box'}));
         svg.append(s('text', {x: cx + 12, y: y(i) + 19, class: 'b'}, n.pkg));
-        if (hot) svg.append(s('text', {x: cx + nw - 10, y: y(i) + 19, 'text-anchor': 'end', class: 'r'}, n.fn));
-        const sub = bad ? (narrow ? 'authority: [] exceeded' : 'authority: [] · reaches ' + rogue.map(r => r.kind).join(', '))
+        if (hot) svg.append(s('text', {x: cx + nw - 10, y: y(i) + 19, 'text-anchor': 'end', class: 'r no'}, n.fn));
+        const sub = bad ? (narrow ? 'row [] exceeded' : 'authority: [] · reaches ' + rogue.map(r => r.kind).join(', '))
           : narrow && i === 0 ? 'export checkout' : n.sub;
-        svg.append(s('text', {x: cx + 12, y: y(i) + 37, class: bad ? 'r' : 'm'}, sub));
+        svg.append(s('text', {x: cx + 12, y: y(i) + 37, class: bad ? 'r no' : 'm'}, sub));
       });
       svg.append(s('rect', {x: jx + 1, y: jy, width: rw - 2, height: nh, rx: 6, class: 'box'}));
       svg.append(s('text', {x: jx + 12, y: jy + 19, class: 'b'}, 'json'));
@@ -111,9 +111,9 @@
         const py = y(3) + 2 + k * 24;
         const label = '+ ' + r.call + '()';
         const pw = Math.min(rw, (narrow ? label.length - 2 : label.length) * 7.3 + 20);
-        svg.append(s('line', {x1: cx + nw, y1: y(3) + nh / 2, x2: rx, y2: py + 10, class: 'edge red'}));
-        svg.append(s('rect', {x: rx, y: py, width: pw, height: 20, rx: 10, class: 'box redfill'}));
-        svg.append(s('text', {x: rx + 10, y: py + 14, class: 'on-red b'}, narrow ? '+ ' + r.call : label));
+        svg.append(s('line', {x1: cx + nw, y1: y(3) + nh / 2, x2: rx, y2: py + 10, class: 'edge red no'}));
+        svg.append(s('rect', {x: rx, y: py, width: pw, height: 20, rx: 10, class: 'box redfill no'}));
+        svg.append(s('text', {x: rx + 10, y: py + 14, class: 'on-red b no'}, narrow ? '+ ' + r.call : label));
       });
       svg.setAttribute('aria-label', hot
         ? `Dependency graph: decimal calls ${rogue.map(r => r.call).join(' and ')}, and the witness path runs decimal, pricing, billing, app.`

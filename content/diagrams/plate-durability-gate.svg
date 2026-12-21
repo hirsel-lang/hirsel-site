@@ -22,21 +22,22 @@
 <path d="M363.4 190H409.6"/>
 <path d="M409.6 185V195"/>
 </g>
-<rect class="accent" x="408.3" y="8" width="2.5" height="214"/>
+<rect class="accent" x="408.3" y="8" width="2.5" height="98"/>
+<rect class="accent" x="408.3" y="136" width="2.5" height="86"/>
 <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="currentColor">
 <text class="mute" x="40" y="24">journal (WAL): checksummed COMMIT frames</text>
 <text class="mute" x="40" y="100">fsync</text>
-<text class="mute" x="40" y="164">Runner’s output gate: replies held until their fsync ends</text>
+<text class="mute" x="40" y="164">Runner’s output gate: held until fsync</text>
 <text x="79.6" y="52" text-anchor="middle" font-weight="700">c1</text>
 <text x="139.0" y="52" text-anchor="middle" font-weight="700">c2</text>
 <text x="198.4" y="52" text-anchor="middle" font-weight="700">c3</text>
 <text x="277.6" y="52" text-anchor="middle" font-weight="700">c4</text>
 <text x="337.0" y="52" text-anchor="middle" font-weight="700">c5</text>
-<text x="409.6" y="78" text-anchor="middle" font-weight="700">c6 torn</text>
+<text x="402" y="78" text-anchor="end" font-weight="700">c6 torn</text>
 <text x="280.9" y="124" text-anchor="middle">c1..c3</text>
 <text x="416.2" y="124" text-anchor="middle" class="mute">c4..c5</text>
 <text x="521.8" y="124" text-anchor="middle" class="mute">c6</text>
-<text x="417.6" y="100" font-weight="700">power cut</text>
+<text x="417.6" y="18" font-weight="700">power cut</text>
 <text x="40" y="244" font-weight="700">recovery: exact prefix c1..c3</text>
 <text class="mute" x="282" y="244">c4, c5 never acknowledged · c6 torn, checksum fails</text>
 </g>

@@ -47,12 +47,12 @@
     }
     if (step >= 3) {
       if (lease) {
-        st.a = {state: 'writer', note: 'wakes, lease looks valid'};
+        st.a = {state: 'writer', note: 'lease looks valid', bad: true};
         st.mid = ['lease: Host B', 'expires t=62s', 'last write: A (stale)'];
         st.arrow = {from: 'a', label: 'PUT order/41 (lands)', ok: false};
         st.bad = true;
       } else {
-        st.a = {state: 'fenced', note: 'Fenced(epoch 2), stops'};
+        st.a = {state: 'fenced', note: 'Fenced(epoch 2), stops', bad: true};
         st.arrow = {from: 'a', label: 'PUT head If-Match: e1', reply: '412 Precondition Failed', ok: false};
         st.good = true;
       }
@@ -101,12 +101,13 @@
 
     let W = 0;
     function host(x, y, w, name, hs) {
-      const cls = hs.state === 'fenced' ? 'box red' : hs.state === 'paused' ? 'box dash' : hs.state === 'standby' ? 'box faint' : 'box';
-      svg.append(s('rect', {x, y, width: w, height: 64, rx: 8, class: cls}));
-      svg.append(s('text', {x: x + 12, y: y + 22, class: 'b'}, name));
-      const tag = hs.state === 'fenced' ? 'fenced' : hs.state;
-      svg.append(s('text', {x: x + w - 12, y: y + 22, 'text-anchor': 'end', class: hs.state === 'fenced' ? 'r b' : 'm'}, tag));
-      svg.append(s('text', {x: x + 12, y: y + 46, class: hs.state === 'fenced' ? 'r' : 'm'}, hs.note));
+      const g = s('g', {class: hs.bad ? 'no' : null});
+      const cls = hs.bad ? 'box red' : hs.state === 'writer' ? 'box red' : hs.state === 'paused' ? 'box dash' : hs.state === 'standby' ? 'box faint' : 'box';
+      g.append(s('rect', {x, y, width: w, height: 64, rx: 8, class: cls}));
+      g.append(s('text', {x: x + 12, y: y + 22, class: 'b'}, name));
+      g.append(s('text', {x: x + w - 12, y: y + 22, 'text-anchor': 'end', class: hs.bad || hs.state === 'writer' ? 'r b' : 'm'}, hs.state));
+      g.append(s('text', {x: x + 12, y: y + 46, class: hs.bad ? 'r' : 'm'}, hs.note));
+      svg.append(g);
     }
     function draw() {
       W = Math.max(300, Math.round(svg.parentNode.clientWidth));
@@ -115,8 +116,8 @@
       let H, A, B, M;
       if (narrow) {
         // stacked: Host A, store, Host B
-        A = {x: 0, y: 0, w: W}; M = {x: 0, y: 128, w: W}; B = {x: 0, y: 276, w: W};
-        H = 342;
+        A = {x: 0, y: 0, w: W}; M = {x: 0, y: 128, w: W}; B = {x: 0, y: 284, w: W};
+        H = 350;
       } else {
         const hw = Math.min(210, Math.floor(W * 0.27));
         A = {x: 0, y: 30, w: hw}; B = {x: W - hw, y: 30, w: hw};
@@ -129,23 +130,26 @@
       svg.replaceChildren();
       host(A.x, A.y, A.w, 'Host A', st.a);
       host(B.x, B.y, B.w, 'Host B', st.b);
-      const mh = narrow ? 84 : 124;
-      svg.append(s('rect', {x: M.x, y: M.y, width: M.w, height: mh, rx: 8, class: st.bad ? 'box red' : 'box tint'}));
-      svg.append(s('text', {x: M.x + 12, y: M.y + 20, class: 'm'}, mode === 'lease' ? 'object store + lease' : 'bucket'));
+      const mh = narrow ? 92 : 124;
+      const store = s('g', {class: st.bad ? 'no' : null});
+      store.append(s('rect', {x: M.x, y: M.y, width: M.w, height: mh, rx: 8, class: st.bad ? 'box red' : 'box tint'}));
+      store.append(s('text', {x: M.x + 12, y: M.y + 20, class: 'm'}, mode === 'lease' ? 'object store + lease' : 'bucket'));
       st.mid.forEach((ln, i) => {
         const stale = st.bad && i === 2;
-        svg.append(s('text', {x: M.x + 12, y: M.y + (narrow ? 42 : 50) + i * (narrow ? 18 : 24), class: stale ? 'r b' : i === 0 ? 'b' : ''}, ln));
+        store.append(s('text', {x: M.x + 12, y: M.y + (narrow ? 42 : 50) + i * (narrow ? 19 : 24), class: stale ? 'r b' : i === 0 ? 'b' : ''}, ln));
       });
+      svg.append(store);
       // the message in flight
       if (st.arrow) {
         const fromA = st.arrow.from === 'a';
         const red = !st.arrow.ok;
-        const cls = red ? 'edge red' : 'edge';
+        const cls = 'edge red';
+        const msg = s('g', {class: red ? 'no' : null});
         let x1, y1, x2, y2, lx, ly, anchor;
         if (narrow) {
-          const x = Math.round(W * 0.72);
-          if (fromA) { x1 = x; y1 = 64; x2 = x; y2 = 126; } else { x1 = x; y1 = 274; x2 = x; y2 = 214; }
-          lx = x - 8; ly = fromA ? 100 : 248; anchor = 'end';
+          const x = Math.round(W * 0.8);
+          if (fromA) { x1 = x; y1 = 64; x2 = x; y2 = 126; } else { x1 = x; y1 = 282; x2 = x; y2 = 222; }
+          lx = x - 14; ly = fromA ? 100 : 256; anchor = 'end';
         } else {
           const y = A.y + 32;
           if (fromA) { x1 = A.x + A.w; x2 = M.x - 2; } else { x1 = B.x; x2 = M.x + M.w + 2; }
@@ -153,13 +157,14 @@
           // labels sit under the sending host, clear of the store box
           lx = fromA ? A.x + 2 : B.x + B.w - 2; ly = A.y + 86; anchor = fromA ? 'start' : 'end';
         }
-        svg.append(s('line', {x1, y1, x2, y2, class: cls}));
+        msg.append(s('line', {x1, y1, x2, y2, class: cls}));
         const tip = narrow ? (fromA ? `M${x2 - 6} ${y2 - 9}L${x2} ${y2}L${x2 + 6} ${y2 - 9}` : `M${x2 - 6} ${y2 + 9}L${x2} ${y2}L${x2 + 6} ${y2 + 9}`)
           : (fromA ? `M${x2 - 9} ${y2 - 6}L${x2} ${y2}L${x2 - 9} ${y2 + 6}` : `M${x2 + 9} ${y2 - 6}L${x2} ${y2}L${x2 + 9} ${y2 + 6}`);
-        svg.append(s('path', {d: tip, class: cls}));
-        svg.append(s('text', {x: lx, y: ly, 'text-anchor': anchor, class: red ? 'r' : 'm'}, st.arrow.label));
+        msg.append(s('path', {d: tip, class: cls}));
+        msg.append(s('text', {x: lx, y: ly, 'text-anchor': anchor, class: 'r'}, st.arrow.label));
         // the store's refusal back to Host A
-        if (st.arrow.reply) svg.append(s('text', {x: lx, y: ly + 18, 'text-anchor': anchor, class: 'r b'}, st.arrow.reply));
+        if (st.arrow.reply) msg.append(s('text', {x: lx, y: ly + 18, 'text-anchor': anchor, class: 'r b'}, st.arrow.reply));
+        svg.append(msg);
       }
       svg.setAttribute('aria-label', `${mode === 'lease' ? 'Clock lease' : 'Bucket Place'}, step ${step} of 3: Host A ${st.a.state}, Host B ${st.b.state}, store shows ${st.mid.join(', ')}.`);
 

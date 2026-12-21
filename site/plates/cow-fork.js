@@ -116,22 +116,25 @@
         svg.append(s('line', {x1: ax + pw / 2, y1: ay + ph, x2: bx + pw / 2, y2: by, class: cls}));
       };
       // previous root, kept alive by snapshots, still pointing at the page it shares
-      const gx = rootX - pw - (narrow ? 20 : 48);
-      if (st.ghost && gx >= 0) {
+      // It sits on the side of the branch it still shares, so its edge never crosses the new path.
+      const gap = narrow ? 20 : 48;
+      const gx = st.ghost && st.ghost.branch === 2 ? rootX + pw + gap : rootX - pw - gap;
+      if (st.ghost && gx >= 0 && gx + pw <= W) {
         svg.append(s('rect', {x: gx, y: Y[0], width: pw, height: ph, rx: 6, class: 'box ghost'}));
         svg.append(s('text', {x: gx + 8, y: Y[0] + 17, class: 'm'}, `root v${st.ghost.v}`));
         svg.append(s('text', {x: gx + 8, y: Y[0] + 32, class: 'm'}, 'snapshot'));
         const [bx, by] = pos(st.ghost.branch);
         svg.append(s('line', {x1: gx + pw / 2, y1: Y[0] + ph, x2: bx + pw / 2, y2: by, class: 'edge dash faint'}));
       }
-      for (const b of [1, 2]) edge(0, b, st.pages[b].cold ? 'edge dash' : 'edge');
-      for (let l = 3; l < 7; l++) edge(1 + ((l - 3) >> 1), l, st.pages[l].cold ? 'edge dash' : 'edge');
+      const cls = (a, b) => st.fresh.has(a) && st.fresh.has(b) ? 'edge red' : st.pages[b].cold ? 'edge dash' : 'edge';
+      for (const b of [1, 2]) edge(0, b, cls(0, b));
+      for (let l = 3; l < 7; l++) edge(1 + ((l - 3) >> 1), l, cls(1 + ((l - 3) >> 1), l));
       st.pages.forEach((p, i) => {
         const [x, y] = pos(i);
         const fresh = st.fresh.has(i);
         svg.append(s('rect', {x, y, width: pw, height: ph, rx: 6, class: fresh ? 'box solid' : p.cold ? 'box dash faint' : 'box'}));
         svg.append(s('text', {x: x + 8, y: y + 17, class: fresh ? 'inv b' : p.cold ? 'm b' : 'b'}, LABEL[i]));
-        svg.append(s('text', {x: x + 8, y: y + 32, class: fresh ? 'inv' : 'm'}, p.cold ? 'cold' : `v${p.v}${fresh ? ' copied' : narrow ? '' : ' shared'}`));
+        svg.append(s('text', {x: x + 8, y: y + 32, class: fresh ? 'inv' : 'm'}, p.cold ? 'cold' : `v${p.v}${narrow ? '' : fresh ? ' copied' : ' shared'}`));
       });
       if (hasPack) {
         const py = Y[2] + ph + 14;
