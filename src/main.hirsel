@@ -1,11 +1,5 @@
 // hirsel.ai: typed hirsel.ai/html + hirsel.ai/datastar Rocket v1.0.5 site served over HTTP/1.1
 // by std.http.
-// Settings come from the environment (each also a flag: PORT is --port):
-//   PORT                 the TCP port to listen on, on every IPv4 address (default 8080)
-//   BUCKET_NAME          a Tigris bucket the site may use for stored content (optional)
-//   AWS_ENDPOINT_URL_S3  that bucket's S3 endpoint (optional)
-// A SIGTERM or SIGINT stops admission and gives open exchanges STOP_GRACE_MS to finish.
-//   RELEASE_CATALOG_PORT loopback listener for the signed catalog reader
 const STOP_GRACE_MS: u64 = 5000u64
 
 const BACKLOG: u16 = 512u16
@@ -19,20 +13,57 @@ type Settings {
     catalog_port: u16,
 }
 
-fn settings(e: Env, a: Args) -> Result[Settings, String] {
-    let mut r = std.config.new(Some(e), a, 5)
-    let port = std.config.port_or(mut r, "PORT", 8080)
-    let catalog_port = std.config.port_or(mut r, "RELEASE_CATALOG_PORT", 0)
-    let bucket = std.config.string_or(mut r, "BUCKET_NAME", string.new())
-    let endpoint = std.config.string_or(mut r, "AWS_ENDPOINT_URL_S3", string.new())
-    match std.config.finish(take r) {
-        Ok(()) => {},
-        Error(errors) => {
-            let mut msg = string.new()
-            std.config.push_errors(mut msg, errors)
-            return Error(take msg)
-        },
+fn overrides(a: Args) -> Result[Map[String, String], String] {
+    let mut flags: Map[String, String] = map.new()
+    let mut i = 0u64
+    while i < args.len(a) {
+        let arg = option.unwrap(args.get(a, i))
+        i += 1
+        if arg == "--" && i == args.len(a) {
+            break
+        }
+        let (name, value) = match string.split_once(arg, "=") {
+            Some((name, value)) => (string.from(name), string.from(value)),
+            None => {
+                let Some(value) = args.get(a, i) else {
+                    return Error(
+                        "expected --port, --release-catalog-port, --bucket-name or --aws-endpoint-url-s3 and a value",
+                    )
+                }
+                if string.starts_with(value, "-") && value != "-" {
+                    return Error("missing flag value")
+                }
+                i += 1
+                (string.from(arg), string.from(value))
+            },
+        }
+        let key = match name {
+            "--port" => "PORT",
+            "--release-catalog-port" => "RELEASE_CATALOG_PORT",
+            "--bucket-name" => "BUCKET_NAME",
+            "--aws-endpoint-url-s3" => "AWS_ENDPOINT_URL_S3",
+            _ => return Error("unknown flag"),
+        }
+        if map.contains(flags, key) {
+            return Error("repeated flag \(name)")
+        }
+        map.insert(mut flags, take key, take value)
     }
+    Ok(take flags)
+}
+
+fn settings(a: Args) -> Result[Settings, String] {
+    let mut flags = overrides(a)?
+    let port_text = option.unwrap_or(map.remove(mut flags, "PORT"), "8080")
+    let catalog_text = option.unwrap_or(map.remove(mut flags, "RELEASE_CATALOG_PORT"), "0")
+    let Ok(port) = (int.parse(port_text) : Result[u16, ParseError]) else {
+        return Error("invalid PORT")
+    }
+    let Ok(catalog_port) = (int.parse(catalog_text) : Result[u16, ParseError]) else {
+        return Error("invalid RELEASE_CATALOG_PORT")
+    }
+    let bucket = option.unwrap_or(map.remove(mut flags, "BUCKET_NAME"), "")
+    let endpoint = option.unwrap_or(map.remove(mut flags, "AWS_ENDPOINT_URL_S3"), "")
     let storage = if string.byte_len(bucket) > 0 && string.byte_len(endpoint) > 0 {
         Tigris(take bucket, take endpoint)
     } else {
@@ -70,12 +101,11 @@ pub fn main(
     root: Dir,
     c: Clock,
     tasks: Tasks,
-    e: Env,
     a: Args,
     process: Process,
     errors: Stderr,
 ) -> Result[(), Exit] waits {
-    let cfg = match settings(e, a) {
+    let cfg = match settings(a) {
         Ok(take cfg) => take cfg,
         Error(problem) => return quit(errors, problem),
     }

@@ -270,8 +270,8 @@ fn dependency(item: String, lock: List[String]) -> model.XrayDep {
     )
 }
 
-fn card(hcfg: String, lock: String, build: String) -> String {
-    let config = items(body(uncomment(hcfg), "pkg_v1.Package(", ")"))
+fn card(manifest: String, lock: String, build: String) -> String {
+    let config = items(body(uncomment(manifest), "pkg_v1.Package(", ")"))
     let program = items(body(field(config, "program"), "Some(Program(", "))"))
     let mut grants: List[model.XrayGrant] = list.new()
     let mut outbound = 0u32

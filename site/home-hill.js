@@ -55,14 +55,14 @@ const COPY = {
     'A `bound bytes` block reserves memory up front. If that fails, it returns `Error(Capacity)`. An allocation that exceeds the limit inside the block raises a failure. You can catch it with `isolate`. If it escapes `main`, the run ends. A `bound steps` block catches its own step exhaustion and returns `Error(OutOfTime)`.'],
   deterministic: ['Deterministic', 'One run, every time.',
     ['Given the same outside inputs and limits, every run of one build behaves identically, down to the step count and the allocation that runs out of memory. Two kinds of run fall outside: one whose program reaches native Foreign code, and one that a run stop ends (stack exhaustion, a deadlock, the host out of memory).',
-      ['replay', 'Record a run with `hirsel run --record`, then rerun it with `hirsel tape replay`. Replay takes no grants: every outside answer comes from the tape.'],
+      ['replay', 'On main, replay a closed simulation with `--sim-replay`. The v0.5.2-pre toolchain also supports recording host calls and replaying them offline.'],
       ['simulate', 'Give a test virtual capabilities from `std.sim` (clock, network, disk, S3), inject crashes and power cuts, and run it over many seeds with `hirsel test --all --sim --seeds 64` on main.']]],
   authority: ['Explicit authority', 'Only a sheep handed the key goes through the gate.',
     'Files, network, clocks, randomness, environment variables, tasks, secrets and native code are reached only through capability parameters, starting at `main`. On Linux a `Dir` cannot resolve a path outside itself (`openat2` with `RESOLVE_BENEATH`). `Net` connects and listens only where its grant allows. A `Secret` can be used, but no operation returns its bytes. A run missing a grant does not start: it exits 103 and names each missing parameter. A dependency stays inside the ceiling its row sets.'],
   local: ['Content-addressed code', 'A name can stay. The code can change.',
     'Checking a body reads only that body and the signatures it names, so Hirsel reuses a body’s check when nothing it read has changed. Each function also has a revision: a digest of its checked code and the code it reaches. Edit a callee and the caller’s revision changes, though its name and signature do not. Edit a comment and no revision changes.'],
   fast: ['Fast', 'One body rechecked. Thirty-two bytes compared at once.',
-    ['Development builds compile with Cranelift and release builds with LLVM.',
+    ['On main, Direct compiles both development and release builds. Each profile has its own cache identity.',
       ['run', 'The standard library’s byte search compares 32 bytes in one vector operation and turns the matches into a bit mask.'],
       ['build', 'After an edit to the body of `twice`, `hirsel check` rechecked one definition. Run again with no edit, it rechecked none.']]],
 };
@@ -197,6 +197,7 @@ const CODE = {
     '}',
     '// walk(5000) is Error(OutOfTime)'] },
   deterministic: { no: [], src: [
+    '# v0.5.2-pre · host recording',
     '$ hirsel run app --record run.tape \\',
     '    --grant Stdout --grant Clock',
     '14915150',
@@ -3327,3 +3328,86 @@ addEventListener('wheel', e => {
   if (Math.abs(whAcc) < WH.STEP) return;
   const d = whAcc > 0 ? 1 : -1; whAcc = 0; whHeld = true; go(d);
 }, { passive: true });
+
+// The first list comes from this server's actual lockfile. The other shelves
+// use the registry snapshot from this build and never contact it from the page.
+async function mountLibraries() {
+  const panel = document.querySelector('#ecosystem .lib-browser');
+  if (!panel) return;
+  const response = await fetch('/ecosystem.json');
+  if (!response.ok) return;
+  const index = await response.json();
+  if (!Array.isArray(index) || !index.length) return;
+  const shelves = {
+    'This site': [],
+    Agents: ['lash@1', 'llm@1', 'mcp@1', 'jsonschema@1'],
+    Data: ['analytics@2', 'parquet@1', 'postgres@1', 'sqlite@1'],
+    Games: ['physics@1', 'gfx@1', 'voxel@1', 'netcode@1'],
+    Media: ['media_container@1', 'video_transcode@1', 'webrtc_sfu@1', 'opus_native@1'],
+    All: index,
+  };
+  const make = (tag, text) => {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    return node;
+  };
+  const locked = panel.querySelector('#siteLibraries'), results = make('ul'), tools = make('div');
+  const group = make('div'), query = make('input'), status = make('span');
+  tools.className = 'lib-tools';
+  group.className = 'lib-shelves';
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', 'Browse packages');
+  query.type = 'search';
+  query.autocomplete = 'off';
+  query.placeholder = 'Search ' + index.length + ' packages';
+  query.setAttribute('aria-label', 'Search all registry packages');
+  status.className = 'sr-only';
+  status.setAttribute('role', 'status');
+  results.className = 'lib-list';
+  results.setAttribute('aria-label', 'Registry packages');
+  const symbols = new Map(index.map(row => [row.identity, row]));
+  const arrow = locked.querySelector('svg');
+  const row = entry => {
+    const item = make('li'), a = make('a');
+    const parts = entry.identity.split('/').map(encodeURIComponent).join('/').replace(/%40/g, '@');
+    a.href = 'https://pkg.hirsel.ai/p/' + parts + '/' + encodeURIComponent(entry.version);
+    a.append(make('code', entry.identity), make('span', entry.description), make('span', entry.version));
+    if (arrow) a.append(arrow.cloneNode(true));
+    item.append(a);
+    return item;
+  };
+  let active = 'This site';
+  function paint() {
+    const terms = query.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    const selected = terms.length ? 'All' : active;
+    for (const b of group.children) b.setAttribute('aria-pressed', String(b.textContent === selected));
+    locked.hidden = selected !== 'This site';
+    results.hidden = !locked.hidden;
+    results.replaceChildren();
+    results.scrollTop = 0;
+    if (!locked.hidden) {
+      status.textContent = 'Showing this server’s dependencies';
+      return;
+    }
+    const rows = selected === 'All' ? index.filter(p => {
+      const match = (p.identity + ' ' + p.description + ' ' + p.version + ' ' + p.authority_verdict).toLowerCase();
+      return terms.every(t => match.includes(t));
+    }) : shelves[selected].map(id => symbols.get('hirsel.ai/' + id)).filter(Boolean);
+    status.textContent = rows.length + (rows.length === 1 ? ' package' : ' packages');
+    if (!rows.length) {
+      results.append(make('li', 'No matching packages. Try a name like “decimal” or a task like “video”.'));
+    } else results.append(...rows.map(row));
+  }
+  for (const name of Object.keys(shelves)) {
+    const button = make('button', name);
+    button.type = 'button';
+    button.onclick = () => {active = name; query.value = ''; paint();};
+    group.append(button);
+  }
+  query.oninput = paint;
+  tools.append(group, query, status);
+  panel.prepend(tools);
+  locked.after(results);
+  paint();
+}
+mountLibraries().catch(() => { /* The server-rendered list and registry link remain usable. */ });

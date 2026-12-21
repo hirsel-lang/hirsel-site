@@ -70,7 +70,7 @@ pub fn main(site: Dir, dest: Dir, a: Args) -> Result[(), Exit] waits {
     let raw = option.unwrap(args.get(a, 1))
     let sha = trim(raw)
     let json = card(
-        read(site, "hirsel.hcfg"),
+        read(site, "hirsel.hdata"),
         read(site, "hirsel.lock"),
         slice(sha, 0, order.min(n(sha), 12)),
     )

@@ -390,6 +390,13 @@
           4,
           (j) => group(20 + j * 8, 0, path('M0 11V17M0 47V53')) + group(0, 20 + j * 8, path('M11 0H17M47 0H53')),
         ),
+      path('M31 11 50 21 31 31 12 21Z', 'face') +
+        path('M12 21 31 31V52L12 42Z', 'face') +
+        path('M31 31 50 21V42L31 52Z', 'etch') +
+        path('M21.5 16 40.5 26V33') +
+        path('M50 31q5 1 6 7') +
+        box(51, 38, 9, 12, 'face', 1.5) +
+        circle(55.5, 41.5, 1, 'lit'),
     ]
     return svg(g(icons[i]), 64)
   }
@@ -719,10 +726,19 @@
     121: ['Use a moved value', 'Owner A', 'Move', 'Owner B', 'Refused', 'Moved', 'Owner B'],
     122: ['Leave scope', 'Scope', 'Resource', 'In use', 'Scope', 'Cleanup', 'Released'],
     123: ['Take ownership', 'Caller', 'View', 'Caller', 'Caller', 'Take', 'Callee'],
-    125: ['Compile for development', 'Source', 'Cranelift', '—', 'Source', 'Cranelift', 'Native'],
+    125: ['Compile for development', 'Source', 'Direct', '—', 'Source', 'Direct', 'Native'],
     126: benchmarkScene,
-    127: ['Build release', 'Source', 'LLVM', '—', 'Source', 'LLVM', 'Native'],
+    127: ['Build release', 'Release', 'Direct', '—', 'Release', 'Direct', 'Native'],
     128: benchmarkScene,
+    129: packageScene,
+    130: packageScene,
+    131: packageScene,
+    132: packageScene,
+    133: packageScene,
+    134: packageScene,
+    135: packageScene,
+    136: packageScene,
+    137: packageScene,
   }
   const concise = {
     3: 'A branch can replace main in one step if main has stayed at the original commit since the fork.',
@@ -1825,6 +1841,272 @@
     return null
   }
 
+  // Packages & distribution #129–137. A library is a taped parcel with a hatched east face;
+  // manifests and locks are folded sheets; the registry is a shelf of named releases.
+  function packageScene(n, on) {
+    const fresh = (d, yes = on) => (yes ? '<g class="new">' + d + '</g>' : d)
+    const title = (x, y, t, lit) => label(x, y, t, 'sceneTitle' + (lit ? ' accent new' : ''))
+    const head = (x, y, live, dir = 1) =>
+      path(
+        'M' + (x - 7 * dir) + ' ' + (y - 5) + 'L' + x + ' ' + y + 'L' + (x - 7 * dir) + ' ' + (y + 5) + 'Z',
+        live ? 'lit new' : 'soft',
+      )
+    const arrow = (x1, x2, y, live) => wire('M' + x1 + ' ' + y + 'H' + (x2 - 6), live) + head(x2, y, live)
+    const tick = (x, y) => group(x, y, path('M-7 0l5 5 9-11', 'allowed'))
+    const cross = (x, y) => group(x, y, path('M-6-6 6 6M-6 6 6-6', 'check'))
+    function parcel(x, y, s = 1, pending = false) {
+      const c = pending ? 'pending-place' : 'face',
+        east = 'M0 6 22-5V19L0 30Z'
+      return group(
+        x,
+        y,
+        path('M0-16 22-5 0 6-22-5Z', c) +
+          path('M-22-5 0 6V30L-22 19Z', c) +
+          path(east, c) +
+          (pending ? '' : path(east, 'hatch') + path('M-11-10.5 11 .5V13', 'thin')),
+        s,
+      )
+    }
+    // A sheet with a folded corner and its name. A row is text, [text, class] or null (a blank slot).
+    function sheet(x, y, w, name, rows, cols = [w / 2]) {
+      const h = 34 + rows.length * 24
+      let d =
+        path('M' + x + ' ' + y + 'h' + (w - 12) + 'l12 12V' + (y + h) + 'H' + x + 'Z', 'face') +
+        path('M' + (x + w - 12) + ' ' + y + 'v12h12', 'thin') +
+        label(x + w / 2 - 5, y + 21, name) +
+        path('M' + (x + 8) + ' ' + (y + 30) + 'H' + (x + w - 8), 'thin')
+      rows.forEach((r, k) => {
+        const yy = y + 50 + k * 24
+        for (const [j, cell] of (Array.isArray(r) && Array.isArray(r[0]) ? r : [r]).entries()) {
+          const cx = x + (cols[j] ?? w / 2)
+          if (cell === null) d += path('M' + (cx - 30) + ' ' + (yy - 4) + 'h60', 'thin dashed soft')
+          else d += label(cx, yy, Array.isArray(cell) ? cell[0] : cell, Array.isArray(cell) ? cell[1] || '' : '')
+        }
+      })
+      return d
+    }
+    const padlock = (x, y, c = '') =>
+      box(x - 7, y, 14, 11, 'face', 2) + path('M' + (x - 4) + ' ' + y + 'v-3a4 4 0 0 1 8 0v3', c) + circle(x, y + 5.5, 1.3, 'side')
+    // One shelf row of the registry: plain, lit (tone fill, cream text) or a blank mark.
+    function shelfRow(x, y, w, t, lit) {
+      if (!t) return box(x, y, w, 24, 'hatch', 2)
+      return lit
+        ? box(x, y, w, 24, 'lit new', 2) + label(x + w / 2, y + 17, t, 'ink new')
+        : box(x, y, w, 24, 'face', 2) + circle(x + 9, y + 12, 2.2, 'side') + label(x + w / 2 + 5, y + 17, t)
+    }
+    let art = '',
+      action = '',
+      note = ''
+
+    if (n === 129) {
+      // The registry shelf binds decimal@1 into the manifest and its exact root into the lock.
+      art =
+        box(14, 50, 112, 112, 'face', 3) +
+        shelfRow(24, 62, 92, 'archive') +
+        shelfRow(24, 94, 92, 'decimal', on) +
+        shelfRow(24, 126, 92, '') +
+        title(70, 188, 'registry') +
+        wire('M130 106H150', on) +
+        wire('M150 106V66Q150 60 156 60H172', on) +
+        head(179, 60, on) +
+        wire('M150 106V130Q150 136 156 136H172', on) +
+        head(179, 136, on) +
+        sheet(186, 28, 200, 'hirsel.hdata', [[['std @1'], on ? ['decimal @1', 'accent new'] : null]], [52, 142]) +
+        sheet(186, 104, 200, 'hirsel.lock', [[['std'], on ? ['decimal 1.0.2', 'accent new'] : null]], [52, 142]) +
+        padlock(357, 112) +
+        title(286, 188, 'your package')
+      action = on ? 'Before the add' : 'Add decimal@1'
+      note = on
+        ? 'Hirsel chose Decimal 1.0.2 in this example and pinned its exact root in hirsel.lock.'
+        : 'The registry holds hirsel.ai/decimal. This package binds only std.'
+    }
+
+    if (n === 130) {
+      // search finds the package; info opens its card without touching the package files.
+      const rows = ['interface', 'authority', 'dependencies']
+      art =
+        box(14, 42, 156, 34, 'face', 17) +
+        circle(34, 57, 6.5) +
+        path('M38.8 61.8 44 67') +
+        label(100, 64, 'decimal') +
+        box(14, 88, 156, 74, 'face', 3) +
+        shelfRow(22, 98, 140, 'hirsel.ai/decimal', on) +
+        path('M30 138H130M30 150H104', 'thin soft') +
+        title(92, 188, 'search') +
+        arrow(176, 212, 118, on) +
+        (on
+          ? fresh(
+              box(216, 34, 170, 132, 'face', 3) +
+                label(301, 56, 'decimal@1') +
+                path('M224 66H378', 'thin') +
+                rows.map((t, k) => label(301, 92 + k * 28, t, 'accent')).join(''),
+            )
+          : box(216, 34, 170, 132, 'pending-place', 3) +
+            label(301, 56, 'decimal@1') +
+            rows.map((_, k) => box(244, 80 + k * 28, 114, 14, 'hatch', 2)).join('')) +
+        title(301, 188, on ? 'package unchanged' : 'card', on)
+      action = on ? 'Close the card' : 'Read the card'
+      note = on
+        ? 'info shows the public interface, the authority it reaches and its dependencies. Your package files are unchanged.'
+        : 'search found hirsel.ai/decimal in the registry. Read its card before you add it.'
+    }
+
+    if (n === 131) {
+      // The lock pins what the manifest asks for. An unmatched edit fails the frozen check.
+      art =
+        sheet(18, 30, 150, 'hirsel.hdata', ['std @1', 'decimal @1', on ? ['archive @1', 'accent new'] : null]) +
+        sheet(232, 30, 150, 'hirsel.lock', ['std', 'decimal 1.0.2', null]) +
+        padlock(357, 38) +
+        title(93, 162, 'manifest') +
+        title(307, 162, 'lock') +
+        wire('M174 84H226', !on) +
+        (on ? fresh(cross(200, 84)) : tick(200, 84)) +
+        label(200, 196, on ? 'lock --frozen refused' : 'lock --frozen passes', 'sceneTitle' + (on ? ' mismatch new' : ''))
+      action = on ? 'Undo the edit' : 'Edit the manifest'
+      note = on
+        ? 'The lock is missing archive@1. The frozen check stops without writing anything. Run hirsel lock to update the file.'
+        : 'The lock matches the manifest. Hirsel can use the toolchain’s std and the pinned version of Decimal.'
+    }
+
+    if (n === 132) {
+      // One update moves every member that binds archive@1 to the same release.
+      const X = [72, 200, 328]
+      art =
+        parcel(200, 30, 0.8) +
+        label(262, 38, '1.0.3', 'amount') +
+        path('M200 58V76M72 96V82Q72 76 78 76H322Q328 76 328 82V96M200 76V96', on ? 'path' : 'soft') +
+        X.map(
+          (x, k) =>
+            box(x - 52, 100, 104, 64, 'face', 3) +
+            path('M' + (x - 52) + ' 112H' + (x + 52), 'thin') +
+            circle(x - 44, 106, 1.5, 'side') +
+            label(x, 134, 'archive') +
+            label(x, 156, on ? '1.0.3' : '1.0.2', on ? 'accent new' : '') +
+            title(x, 188, ['app', 'api', 'cli'][k]),
+        ).join('')
+      action = on ? 'Before the update' : 'Update to 1.0.3'
+      note = on
+        ? 'All three members moved to 1.0.3 together after the edited workspace checked. A failed check would have written nothing.'
+        : 'Three workspace members bind archive@1 at 1.0.2. Release 1.0.3 is available.'
+    }
+
+    if (n === 133) {
+      // A fresh clone checks from the committed vendor store when the registry is unreachable.
+      art =
+        box(24, 60, 150, 92, 'face', 3) +
+        path('M24 74H174', 'thin') +
+        repeat(3, (k) => circle(33 + k * 7, 67, 1.6, k ? 'face' : 'lit')) +
+        label(99, 102, 'fresh clone') +
+        label(99, 132, on ? 'check --frozen' : 'check', on ? 'accent new' : '') +
+        title(99, 188, 'CI runner') +
+        path('M290 76a13 13 0 0 1 2-26 19 19 0 0 1 36-5 15 15 0 0 1 12 31Z', on ? 'face soft' : 'face') +
+        label(316, 98, 'registry', on ? 'soft' : '') +
+        wire('M178 84H224Q232 84 232 76V70Q232 62 240 62H276', !on) +
+        (on ? fresh(cross(232, 73)) : head(282, 62, true)) +
+        path('M274 128V172H362V136H322L314 128Z', 'face') +
+        path('M274 140H362', 'thin') +
+        (on ? fresh(repeat(3, (k) => parcel(296 + k * 22, 152, 0.42))) : repeat(3, (k) => parcel(296 + k * 22, 152, 0.42))) +
+        title(318, 196, 'vendor/', on) +
+        wire('M178 128H262', on) +
+        head(268, 128, on)
+      action = on ? 'Restore the network' : 'Cut the network'
+      note = on
+        ? 'With the network cut, check --frozen reads vendor/ alone. The build inputs are the same as before.'
+        : 'A fresh clone fetches its locked libraries from the registry. vendor/ holds the same closure in the repository.'
+    }
+
+    if (n === 134) {
+      // pack seals the library and its closure; another workspace adds the file directly.
+      art =
+        sheet(14, 50, 118, 'bytesize', ['lib.hirsel', 'hirsel.hdata']) +
+        title(73, 188, 'library') +
+        arrow(138, 166, 104, on) +
+        parcel(204, 92, 1.35, !on) +
+        (on ? fresh(label(204, 158, 'sha256 root')) : '') +
+        title(204, 188, 'bytesize.hpkg', on) +
+        arrow(240, 266, 104, on) +
+        sheet(272, 50, 118, 'hirsel.hdata', ['std @1', on ? ['bytesize @0', 'accent new'] : null]) +
+        title(331, 188, 'consumer')
+      action = on ? 'Before packing' : 'Pack and add'
+      note = on
+        ? 'pack wrote bytesize.hpkg with its exact closure and root. The consumer added the file without the registry.'
+        : 'The bytesize library has its sources and manifest. No archive exists yet.'
+    }
+
+    if (n === 135) {
+      // publish signs the release under the scope and the registry log records it.
+      art =
+        parcel(84, 92, 1.5) +
+        (on ? fresh(circle(112, 124, 12, 'lit') + path('M106 124l4 4 8-8', 'ink')) : tick(112, 124)) +
+        title(84, 188, 'example.com') +
+        arrow(150, 206, 104, on) +
+        box(212, 34, 174, 122, 'face', 3) +
+        label(299, 56, 'registry log') +
+        path('M220 66H378', 'thin') +
+        label(299, 90, 'archive 1.0.2') +
+        label(299, 116, 'decimal 1.0.2') +
+        (on ? label(299, 142, 'bytesize 0.1.0', 'accent new') : path('M264 138h70', 'thin dashed soft')) +
+        (on
+          ? fresh(label(299, 180, 'exact version: now') + label(299, 200, '@0: after 72 h'))
+          : label(299, 188, 'dry run passed'))
+      action = on ? 'Before publishing' : 'Publish'
+      note = on
+        ? 'publish signed 0.1.0 and the registry logged it. An exact version can use it now; a major selector waits out the 72-hour cooldown.'
+        : 'publish --dry-run checked bytesize under the enrolled scope example.com without signing it.'
+    }
+
+    if (n === 136) {
+      // pack app.hirsel gathers the composition, its packages and web files under one root.
+      const parts = ['app.hirsel', 'notes Place', 'web/dist']
+      art =
+        parts
+          .map(
+            (t, k) =>
+              box(18, 46 + k * 42, 150, 32, on ? 'face soft' : 'face', 3) +
+              circle(30, 62 + k * 42, 2.2, 'side') +
+              label(98, 67 + k * 42, t, on ? 'soft' : ''),
+          )
+          .join('') +
+        title(93, 188, 'App') +
+        path('M174 62H186V146H174', on ? 'path' : 'soft') +
+        arrow(186, 238, 104, on) +
+        parcel(306, 86, 1.75, !on) +
+        (on ? fresh(label(306, 160, 'one portable root')) : '') +
+        title(306, 188, 'notes.hpkg', on)
+      action = on ? 'Before packing' : 'Pack the App'
+      note = on
+        ? 'The notes.hpkg archive contains the App definition, its packages and web/dist. One root identifies all three.'
+        : 'app.hirsel composes the notes Place and its web files.'
+    }
+
+    if (n === 137) {
+      // The reviewed plan is approved; the paired host switches to the new release.
+      const rows = ['destination', 'release', 'grants']
+      art =
+        sheet(14, 34, 140, 'deploy plan', rows, [58]) +
+        (on ? fresh(rows.map((_, k) => tick(126, 80 + k * 24)).join('')) : '') +
+        title(84, 188, 'workstation') +
+        label(202, 92, 'op decide', on ? 'accent new' : '') +
+        arrow(160, 248, 104, on) +
+        path('M262 60l8-8h96l-8 8Z', 'face') +
+        path('M358 60l8-8v100l-8 8Z', 'hatch') +
+        box(262, 60, 96, 100, 'face', 2) +
+        box(270, 70, 80, 30, 'face', 2) +
+        label(310, 91, 'notes') +
+        (on
+          ? fresh(box(270, 110, 80, 40, 'lit', 2) + label(310, 136, 'release 2', 'ink'))
+          : box(270, 110, 80, 40, 'face', 2) + label(310, 136, 'release 1')) +
+        (on ? fresh(label(312, 34, 'notes.example.com', 'accent')) : '') +
+        title(310, 188, 'host')
+      action = on ? 'Before approval' : 'Approve the plan'
+      note = on
+        ? 'op decide approved the reviewed plan. The host now serves the new release at notes.example.com.'
+        : 'The saved plan names the destination, the release and its grants. The host still serves release 1.'
+    }
+
+    return { art, action, note }
+  }
+
   function symbolScene(c, on) {
     const scene = scenes[c.n],
       labels = scene.slice(on ? 4 : 1, on ? 7 : 4)
@@ -1899,6 +2181,7 @@
       [node, card],
       [unit, node],
       [card, unit],
+      [card, stack],
     ][chapters[c.ch].art]
     const end = (k, x) => kinds[k / 2](x, 101, on && labels[k] !== scene[k + 1])
     const centre = group(

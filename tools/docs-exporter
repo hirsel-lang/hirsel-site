@@ -45,7 +45,7 @@ if [[ ${1:-} == publish ]]; then
     trap 'rm -rf -- "$work" "$pkg"' EXIT
     if [[ -z $server ]]; then
         server=$work/hirsel-site
-        "$kit" build --release --frozen -o "$server"
+        .hirsel-core/seed/hirsel build . --release --frozen -o "${server#"$PWD/"}"
     fi
     server=$(realpath -- "$server")
     mkdir "$work/root" "$work/files"
@@ -54,7 +54,7 @@ if [[ ${1:-} == publish ]]; then
     cat > "$work/launch" <<POLICY
 exec_v1.Policy(profiles: [
     ("site", Profile(image: "$(quote_path "$server")", sha256: "$(sha256sum < "$server" | cut -d ' ' -f1)",
-        argv0: "hirsel-site", args: [[]], env: [("PORT", Caller)], dirs: [("work", "$(quote_path "$work/root")")])),
+        argv0: "hirsel-site", args: [[Lit("--port"), Any]], env: [], dirs: [("work", "$(quote_path "$work/root")")])),
 ])
 POLICY
     "$kit" run "$pkg" --entry local/docs_export@1/main/publish --frozen \

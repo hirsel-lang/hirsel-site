@@ -358,7 +358,7 @@ fn hub(m: Manifest, mut d: Docs) {
 }
 
 fn docs(site: Dir, repo: Dir, m: Manifest, v: Inputs) -> Docs waits {
-    let config = lines(optional(repo, "core/std/hirsel.hcfg"))
+    let config = lines(read(repo, "core/std/hirsel.hdata"))
     let mut d = Docs(pages: list.new(), sections: list.new(), nav: list.new(), index: std_index(m))
     for r in m.routes {
         let mut page = shell_page(m, r)

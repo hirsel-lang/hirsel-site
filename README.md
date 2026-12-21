@@ -19,19 +19,19 @@ curl -fsSL https://hirsel.ai/install.sh | env HIRSEL_VERSION=v0.4.2-pre sh
 | `site/` | Static assets only: stylesheets (`site.css`, `home.css`), the site search (`search.js`), the docs drawer, scroll-spy and std filter (`docs.js`), the interactive canvas (`home-hill.js`), fonts, and `_headers` |
 | `content/` | The gallery and blog: one Markdown file per gallery entry (`content/gallery/`) and per post (`content/blog/`), their WebP images, the diagrams (`content/diagrams/`), and each gallery page (`content/gallery/<slug>/`: its stage fragment, JS/worker glue). Gallery `.hirsel` sources and Wasm32 SDKs are built from pinned upstream repos at build time |
 | `tools/` | Hirsel programs that produce typed `_site/data/site-data.json`, `_site/search-index.json`, `llms.txt`, `llms-full.txt`, `sitemap.xml`, Atom feed, and compile pinned gallery Wasm SDKs |
-| `tests/site_laws.hirsel` | The server's laws (`hirsel test --locked`) covering clean URLs, docs routes and the 404 page, `_headers`, typed HTML + Rocket components, self-hosted `datastar-rocket.js` SHA-256, and live `/_ds/*` SSE endpoints |
+| `tests/site_laws.hirsel` | The server's laws (`tools/test-site`) covering clean URLs, docs routes and the 404 page, `_headers`, typed HTML + Rocket components, self-hosted `datastar-rocket.js` SHA-256, and live `/_ds/*` SSE endpoints |
 | `editions/` | Published docs editions, one directory per release tag, never edited |
 | `tools/checks/` | The search index's laws, checked against the built site data and its sources |
-| `hirsel.hcfg` | The package, pinned `html@2` and `datastar@3` libraries, and the server's limit and grants |
+| `hirsel.hdata` | The package, pinned `html@2` and `datastar@3` libraries, and the server's limit and grants |
 | `Dockerfile`, `fly.toml`, `.github/workflows/deploy.yml` | The site image and its deployment |
 | `play/`, `.github/workflows/tour.yml` | The Tour evaluator (`play.hirsel.ai`, Fly app `hirsel-play`) and its own build and deployment |
-| `releases/hirsel-toolchain` | The one Hirsel toolchain pin (release and archive SHA-256) both images build with |
+| `releases/hirsel-toolchain` | The packaged release for site generators, the catalog, demos and Tour |
+| `releases/server-toolchain` | Linux x86-64 compiler seed, SHA-256 pins and source revisions for the native site server |
 
 ## Building the site
 
-The release image uses the toolchain pinned in `releases/hirsel-toolchain` and takes its docs
-from Hirsel `main`. `tools/hirsel_toolchain.sh extract DIR OUT` downloads and verifies that
-toolchain. For a local build, install the pinned toolchain and point `--hirsel-repo`
+The site takes its docs from Hirsel `main`. `tools/hirsel_toolchain.sh extract DIR OUT` downloads
+and verifies the packaged toolchain for the generators. For a local build, put that kit on PATH and point `--hirsel-repo`
 at a clean checkout of Hirsel `main`. The build verifies and copies frozen editions from
 `editions/`. Each edition manifest records the original compiler and site commits.
 
@@ -41,6 +41,7 @@ tools/catalog-tool fetch-installer "$(cat releases/bootstrap-tag)" "$installer_d
 tools/build-site --hirsel-repo ../hirsel --installer "$installer_dir/install.sh" \
     --release-tag main --out _site
 tools/test-tools
+tools/hirsel_toolchain.sh server
 tools/test-site
 node tools/gallery_worker_check.mjs --site _site
 ```
@@ -65,6 +66,11 @@ pre-release archives and the Homebrew tap. Commands appear only for targets that
 are listed with the reason. To render other catalog states, pass `--catalog-fixture DIR` (a local
 copy of the catalog tree) and `--now SECONDS` (the clock used for pointer validity).
 
+The Ecosystem section shows the server’s direct dependencies from X-Ray. The build collects
+the other shelves and search results from the public package index, checking that every page
+reports the same registry heads. Run `tools/catalog-tool packages _site/ecosystem.json` to
+refresh that snapshot locally. The browser only requests the snapshot from this site.
+
 ## Shared libraries
 
 The gallery, profiler and served-page checks use [HTML fragment events](tools/lib/html_fragment/README.md). The gallery and docs share the [Hirsel highlighter](tools/lib/hirsel_highlight/README.md). The CLI example checks use the [shell word lexer](tools/lib/shlex/README.md). Each package documents its limits, upstream references and tests. The launchers stage the same modules into temporary consumer packages. Run `tools/test-tools` to test all three packages, bundle generation, docs exports and signed catalog fixtures.
@@ -79,8 +85,8 @@ requests, scheduled docs updates and manual dispatch. It restores the compressed
 platform and the exact pin, and checks it against the release's `SHA256SUMS` and the pinned digest on
 every run. It resolves `main` to one docs commit, fetches only that commit and builds from it. The
 job runs `tools/test-site`, catalog and pin checks, `tools/check-site`, the gallery workers, the boot smoke and
-`tools/check_examples.sh` on the runner. It then packages the tested `_site/` and static
-`hirsel-site`, the catalog reader and its Hirsel launcher into the image (`--build-context site-outputs=DIR`) and boots that image once. The
+`tools/check_examples.sh` on the runner. It then checks that the native server uses the same glibc ABI as the pinned tasks runtime.
+It packages the tested `_site/` and `hirsel-site`, the catalog reader and its Hirsel launcher into the image (`--build-context site-outputs=DIR`) and boots the image with a 512 MiB limit and no swap. The
 deploy job pushes the image with `FLY_API_TOKEN` and runs the post-deploy checks.
 
 `tour.yml` builds the Tour on pull requests that touch it and on manual dispatch. It deploys on pushes
@@ -98,7 +104,8 @@ Every HTML page on the site is rendered directly in Hirsel using `hirsel.ai/html
 `/datastar/datastar-rocket.js` and `/datastar/register.js` — zero external CDN scripts).
 
 - At startup, the server loads `_site/data/site-data.json` into typed Hirsel values (`src/model.hirsel`)
-  and pre-renders the static HTML routes into in-memory `Arc[Bytes]` buffers.
+  and pre-renders the static HTML routes into in-memory `Arc[Bytes]` buffers. It decodes one
+  documentation page at a time and keeps the questions for interactive grading.
 - The release page, its channel switcher and `/releases/v1/channels.json` read the current signed
   catalog through a loopback-only reader. It revalidates the pointer, root grants and referenced
   tag on each request. Catalog failures leave channels unavailable.
@@ -140,16 +147,23 @@ Every HTML page on the site is rendered directly in Hirsel using `hirsel.ai/html
 ## Running the server
 
 ```sh
-hirsel test --locked
-hirsel build --release -o hirsel-site
+tools/hirsel_toolchain.sh server
+tools/test-site
+.hirsel-core/seed/hirsel build . --frozen --release -o hirsel-site
 work=$(mktemp -d)
 tools/catalog-tool build "$work/catalog"
 HIRSEL=$(command -v hirsel) PORT=8080 tools/catalog/start-site "$work/catalog" ./hirsel-site
 ```
 
-Its authority is declared in `hirsel.hcfg`:
+The server setup command verifies both the seed archive and compiler, then packs the pinned
+MIME, HTML and Datastar sources under `.hirsel-core/`. Datastar uses the site's HTML archive.
+The frozen build checks the content roots in `hirsel.hdata` and `hirsel.lock`. X-Ray reads those
+same files. The catalog launcher passes `PORT` (default 8080), its loopback port and the
+optional `BUCKET_NAME` and `AWS_ENDPOINT_URL_S3` settings as arguments. Run the server alone
+with `./hirsel-site --port 8080` to omit the catalog.
+
+The manifest grants the server the following capabilities.
 
 - `Net=Listen 0.0.0.0/0`, `Net=Connect 127.0.0.1/32`
-- the `_site` directory
-- `Env` for `PORT` (default `8080`), `BUCKET_NAME`, `AWS_ENDPOINT_URL_S3`, and `RELEASE_CATALOG_PORT`
+- read-only access to the `_site` directory
 - `Clock`, `Tasks`, `Process` (for SIGTERM) and `Stderr`

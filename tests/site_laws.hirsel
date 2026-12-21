@@ -9,6 +9,11 @@ fn put(root: Dir, name: String, body: String) waits {
     result.unwrap(std.file.write(root, name, string.as_bytes(body)))
 }
 
+fn fixture_dir(root: Dir) -> Dir waits {
+    let mut name = string.with_capacity(host.TEMP_NAME_SPARE_BYTES)
+    result.unwrap(std.dir.create_temp(root, mut name))
+}
+
 fn fixture(root: Dir) -> Site waits {
     result.unwrap(std.dir.create_dir(root, "gallery"))
     result.unwrap(std.dir.create_dir(root, "docs"))
@@ -424,7 +429,8 @@ fn expect(s: Site, spec: String, trailing: bool, want: String) {
 }
 
 @test
-fn law_resolve(files: Dir) -> Result[(), ()] waits {
+fn law_resolve(root: Dir) -> Result[(), ()] waits {
+    let files = fixture_dir(root)
     let s = fixture(files)
     expect(s, "", false, "Serve index.html")
     expect(s, "", true, "Serve index.html")
@@ -480,7 +486,8 @@ fn expect_fields(rules: List[Rule], url: String, want: String) {
 }
 
 @test
-fn law_headers(files: Dir) -> Result[(), ()] waits {
+fn law_headers(root: Dir) -> Result[(), ()] waits {
+    let files = fixture_dir(root)
     let s = fixture(files)
     expect_fields(s.rules, "/", "X-Content-Type-Options: nosniff")
     expect_fields(
@@ -647,7 +654,13 @@ fn law_home_tiles_and_gallery_journal() -> Result[(), ()] {
         "One system.",
         "id=\"proofs\"",
         "id=\"serving\"",
+        "id=\"ecosystem\"",
+        "href=\"/#tile/add-a-library\"",
+        "id=\"siteLibraries\"",
+        "href=\"https://pkg.hirsel.ai/p/hirsel.ai/html@2/2.2.1\"",
         "id=\"about\"",
+        "class=\"ridge\"",
+        "https://github.com/hirsel-lang/hirsel-site/blob/0123456789ab/hirsel.hdata",
     ] {
         let Some(found) = string.find(home, at, part) else {
             fail("out of order or missing from home: \(part)")
@@ -935,7 +948,8 @@ fn sha256_hex(data: Bytes) -> String {
 // Wire law: static routes, HEAD, redirects, _headers rules, self-hosted Datastar Rocket v1.0.5
 // runtime SHA-256, and live one-shot SSE patch endpoints.
 @test
-fn law_wire(files: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> Result[(), ()] waits {
+fn law_wire(root: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> Result[(), ()] waits {
+    let files = fixture_dir(root)
     let mut loaded = fixture(files)
     loaded.data = Some(sample_site_data())
     let (take listener, addr) = result.unwrap(host.listen(n, std.net.localhost(0u16), 8))
@@ -1046,7 +1060,8 @@ fn law_wire(files: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> Result[(
 // `OutOfTime` (MEM-30: no isolate inside a bound catches it), and the live server answers the
 // probe and the state receipts as one-shot SSE patches, then keeps serving.
 @test
-fn law_xray(files: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> Result[(), ()] waits {
+fn law_xray(root: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> Result[(), ()] waits {
+    let files = fixture_dir(root)
     let fence_steps = match trip_fence(PROBE_STEPS) {
         Error(OutOfTime(steps: s, ..)) => s,
         Ok(_) => fail("trip_fence: the runaway loop finished inside the fence"),
@@ -1129,13 +1144,8 @@ fn law_xray_text() -> Result[(), ()] {
 // Verify tight Content-Security-Policy on HTML and SSE responses with zero external CDN origins
 // and exact SHA-256 hash pin for layout.THEME_BOOT_JS.
 @test
-fn law_csp_headers(
-    files: Dir,
-    n: Net,
-    c: Clock,
-    tasks: Tasks,
-    err: Stderr,
-) -> Result[(), ()] waits {
+fn law_csp_headers(root: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> Result[(), ()] waits {
+    let files = fixture_dir(root)
     let want_csp = default_csp()
     if !string.contains(want_csp, "default-src 'none'")
         || !string.contains(want_csp, "script-src 'self' 'sha256-")
@@ -1229,12 +1239,13 @@ fn law_csp_headers(
 // A served release comes from the reader, even when its tag is absent from history.
 @test
 fn law_live_release(
-    files: Dir,
+    root: Dir,
     n: Net,
     c: Clock,
     tasks: Tasks,
     err: Stderr,
 ) -> Result[(), ()] waits {
+    let files = fixture_dir(root)
     put(
         files,
         "pre",
@@ -1307,7 +1318,8 @@ fn law_live_release(
 // Verify /sitemap.xml serves HTTP 200 valid XML with application/xml; charset=utf-8
 // and canonical hirsel.ai URLs, and /robots.txt advertises it.
 @test
-fn law_sitemap(files: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> Result[(), ()] waits {
+fn law_sitemap(root: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> Result[(), ()] waits {
+    let files = fixture_dir(root)
     let sitemap_xml =
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <url><loc>https://hirsel.ai/</loc></url>\n  <url><loc>https://hirsel.ai/docs/</loc></url>\n  <url><loc>https://hirsel.ai/gallery/</loc></url>\n  <url><loc>https://hirsel.ai/releases/</loc></url>\n</urlset>\n"
     let robots_txt = "User-agent: *\nAllow: /\n\nSitemap: https://hirsel.ai/sitemap.xml\n"
@@ -1391,13 +1403,8 @@ fn is_recovery_404(a: Answer) -> bool {
 // Docs routes law: every manifest route is prerendered under its own path, and every other
 // path, `/404.html` included, answers 404 with the styled page and is never cached.
 @test
-fn law_docs_routes(
-    files: Dir,
-    n: Net,
-    c: Clock,
-    tasks: Tasks,
-    err: Stderr,
-) -> Result[(), ()] waits {
+fn law_docs_routes(root: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> Result[(), ()] waits {
+    let files = fixture_dir(root)
     let loaded = data_fixture(files)
     let (take listener, addr) = result.unwrap(host.listen(n, std.net.localhost(0u16), 8))
     let server = task.spawn(
@@ -1413,6 +1420,10 @@ fn law_docs_routes(
             string.push(mut line, route)
             fail(take line)
         }
+    }
+    let feedback = ask(n, addr, c, "GET", "/_ds/check?qid=docs-lang-12345678&choice=1")
+    if feedback.status != 200 || !body_has(feedback, "Converts the error on the way out.") {
+        fail("missing reading feedback after rendering the docs")
     }
     let json_page = ask(n, addr, c, "GET", "/docs/std/json/")
     if !body_has(json_page, "<title>json | Hirsel docs</title>")
@@ -1491,12 +1502,13 @@ fn ask_accept(
 // Markdown URL is not negotiated.
 @test
 fn law_markdown_negotiation(
-    files: Dir,
+    root: Dir,
     n: Net,
     c: Clock,
     tasks: Tasks,
     err: Stderr,
 ) -> Result[(), ()] waits {
+    let files = fixture_dir(root)
     result.unwrap(std.dir.create_dir(files, "docs"))
     result.unwrap(std.dir.create_dir(files, "docs/guide"))
     put(files, "docs/guide/index.html", "<h1>guide</h1>\n")

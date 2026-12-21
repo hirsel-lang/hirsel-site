@@ -87,12 +87,6 @@ pub type ProofStrip: codec + shareable + send {
     sources: List[List[InlineNode]],
 }
 
-pub type ListItem: codec + shareable + send {
-    id: String,
-    inlines: List[InlineNode],
-    blocks: List[Block],
-}
-
 pub type Block: codec + shareable + send {
     // "heading" | "para" | "rule" | "outcome" | "code" | "table" | "ul" | "ol" |
     // "blockquote" | "hr" | "callout" | "figure" | "diagram" | "details_code" |
@@ -114,6 +108,12 @@ pub type Block: codec + shareable + send {
     proof: Option[ProofStrip],
     cards: List[CardLink],
     matrix: Option[InstallMatrix],
+}
+
+pub type ListItem: codec + shareable + send {
+    id: String,
+    inlines: List[InlineNode],
+    blocks: List[Block],
 }
 
 // The install selector (tools/catalog-tool): one choice per option in the four rows, and one
@@ -544,13 +544,13 @@ pub type SiteData: codec + shareable + send {
     tour: TourData,
 }
 
-/// One grant in the server's own `hirsel.hcfg` program block: its kind and what it reaches.
+/// One grant in the server's own `hirsel.hdata` program block: its kind and what it reaches.
 pub type XrayGrant: codec + shareable + send {
     kind: String,
     detail: String,
 }
 
-/// One dependency row of `hirsel.hcfg`, with the version and content root `hirsel.lock` pins.
+/// One dependency row of `hirsel.hdata`, with the version and content root `hirsel.lock` pins.
 pub type XrayDep: codec + shareable + send {
     name: String,
     version: String,
@@ -560,7 +560,7 @@ pub type XrayDep: codec + shareable + send {
     authority: List[String],
 }
 
-/// The "Inspect this server" Authority Card, read at build time from `hirsel.hcfg` and
+/// The "Inspect this server" Authority Card, read at build time from `hirsel.hdata` and
 /// `hirsel.lock` by tools/site-art, never written by hand.
 pub type Xray: codec + shareable + send {
     grants: List[XrayGrant],

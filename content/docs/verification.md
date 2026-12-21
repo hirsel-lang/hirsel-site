@@ -79,6 +79,6 @@ Formal models verify bounded protocols; deterministic simulation and differentia
 
 Under `CAP-1`, every external effect enters through explicit capabilities, so Store, Runner, HTTP/2, QUIC, DTLS, and Fleet tests swap real host I/O for virtual disks with seeded power cuts and bit-rot (`std.sim.fs`), virtual packet networks (`std.sim.udp`), virtual S3 (`s3.sim` and `local_bucket`), and virtual clocks. Replay a closed simulation with its failure token, the same build and the same test settings (see [Testing and simulation](/docs/testing-and-simulation/)).
 
-In the recording build, `hirsel test --all --laws` observes every outermost `std.prop` and `std.model` call and classifies it as `held`, `truncated`, `vacuous`, `closed`, `to depth`, or `conforms`, preventing filtered-out generators from passing silently.
+`hirsel test --all --laws` observes every outermost `std.prop` and `std.model` call and classifies it as `held`, `truncated`, `vacuous`, `closed`, `to depth`, or `conforms`, preventing filtered-out generators from passing silently.
 
-Across backends, the internal CoreIR evaluator, Cranelift development backend, and LLVM release backend execute the same checked CoreIR and must agree on every completed run (`PROG-6`). When a live run does fail, `hirsel tape replay` replays it offline with zero host grants, and `hirsel tape replay --diagnose` runs a second build against the tape to name the first diverging frame.
+On `main`, [Direct](/docs/building/#record-and-replay) runs both development and release builds. Replay a closed simulation with `hirsel test --all --sim --sim-replay "$REPLAY_TOKEN"`. Direct cannot capture or replay host tapes. The v0.5.2-pre toolchain supports `hirsel tape replay` for recorded host calls.

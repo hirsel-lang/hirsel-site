@@ -14,14 +14,14 @@ caption = "The cover of this site, served from memory by the executable describe
 source  = "hirsel.ai, captured 2026-11-29"
 
 [[proof]]
-value  = "8"
-label  = "grants in hirsel.hcfg"
-source = "[hirsel.hcfg](https://github.com/hirsel-lang/hirsel-site/blob/main/hirsel.hcfg)"
+value  = "7"
+label  = "grants in hirsel.hdata"
+source = "[hirsel.hdata](https://github.com/hirsel-lang/hirsel-site/blob/main/hirsel.hdata)"
 
 [[proof]]
 value  = "4"
-label  = "environment names readable"
-source = "[hirsel.hcfg](https://github.com/hirsel-lang/hirsel-site/blob/main/hirsel.hcfg)"
+label  = "direct dependencies"
+source = "[hirsel.hdata](https://github.com/hirsel-lang/hirsel-site/blob/main/hirsel.hdata)"
 
 [[links]]
 label = "Site source"

@@ -586,7 +586,7 @@ main.doc .im-sub{margin:26px 0 8px;font:600 var(--fs-aside)/1.35 var(--sans);let
 .doc-footer .footer-links{display:inline}
 .doc-footer a{display:inline-block;padding:3px 0;color:var(--mute);text-decoration:none;border-bottom:1px solid var(--rule)}
 .doc-footer a:hover{color:var(--ink);border-bottom-color:var(--ink)}
-/* X-Ray: the footer chip opens an archival card of the server's own authority (hirsel.hcfg) */
+/* X-Ray: the footer chip opens an archival card of the server’s own authority */
 .xray-chip{flex-basis:100%;display:inline-flex;align-items:center;gap:2px;width:fit-content;max-width:100%;padding:3px 0;
   font:500 var(--fs-meta)/1.4 var(--mono);color:var(--mute);text-align:left;border-bottom:1px solid var(--rule)}
 .xray-chip:hover,.xray-chip:focus-visible{color:var(--ink);border-bottom-color:var(--ink)}
@@ -598,9 +598,10 @@ dialog.xray::backdrop{background:rgb(var(--shade-rgb) / .4)}
 .xray-top{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;
   background:var(--paper);border-bottom:1px solid var(--rule)}
 .xray-top h2{margin:0;padding:0;border:0;font:530 var(--fs-lead)/1.2 var(--display);letter-spacing:-.02em;color:var(--ink)}
-.xray-x{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;border-radius:8px;color:var(--mute)}
+.xray-x{display:inline-flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;border-radius:3px;color:var(--mute)}
 .xray-x:hover,.xray-x:focus-visible{color:var(--ink);background:rgb(var(--ink-rgb) / .06)}
 .xray-x svg{width:16px;height:16px}
+dialog .xray-lede a{color:var(--pine);text-decoration:underline;text-underline-offset:.18em}
 .xray-lede{margin:0;padding:14px 18px 0;color:var(--body-soft)}
 dialog.xray section{padding:14px 18px;border-top:1px solid var(--rule)}
 dialog.xray .xray-card{border-top:0}
@@ -612,8 +613,17 @@ dialog.xray ul{list-style:none;margin:0;padding:0;max-width:none}
 .xray-grants code,.xray-deps code{font:500 var(--fs-small)/1.4 var(--mono);color:var(--ink);min-width:9.5em}
 .xray-grants span,.xray-deps span{font-size:var(--fs-small);color:var(--body-soft);overflow-wrap:anywhere}
 .xray-deps .xray-root{min-width:0;margin-left:auto;font-size:var(--fs-micro);color:var(--mute)}
-.xray-refused{display:flex;flex-wrap:wrap;gap:6px}
-.xray-refused li{padding:3px 10px;border:1px solid var(--red);border-radius:999px;font:500 var(--fs-meta)/1.3 var(--mono);color:var(--red)}
+@media(max-width:600px){
+ .xray-grants li{display:grid;grid-template-columns:7rem minmax(0,1fr);align-items:baseline}
+ .xray-grants code{min-width:0}
+ .xray-deps li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px}
+ .xray-deps li span:nth-child(2){text-align:right}
+ .xray-deps code{min-width:0;overflow-wrap:anywhere}
+ .xray-deps .xray-root{grid-column:1/-1;grid-row:3;margin-left:0}
+ .xray-deps span:nth-child(3){grid-column:1/-1}
+}
+.xray-refused{display:flex;flex-wrap:wrap;gap:.25rem 1rem}
+.xray-refused li{font:470 var(--fs-small)/1.5 var(--sans);color:var(--red)}
 .xray-receipts{margin:0;display:grid;gap:0}
 .xray-receipts div{display:flex;flex-wrap:wrap;gap:2px 12px;padding:5px 0;border-bottom:1px solid var(--rule)}
 .xray-receipts div:last-child{border-bottom:0}

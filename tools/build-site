@@ -51,6 +51,7 @@ bundle() {
     "$HIRSEL" run tools/bundle --offline --locked --rebind-dir "site=$PWD" --rebind-dir "dest=$dest" -- "$@"
 }
 bundle prepare
+tools/catalog-tool packages "$dest/ecosystem.json"
 tools/catalog-tool matrix --release-tag "$ref" --installer "$dest/install.sh" --out "$matrix" "${catalog[@]}"
 tools/site-art build --out-dir "$dest"
 tools/build-gallery --out-dir "$dest" --gallery-cache "$cache"

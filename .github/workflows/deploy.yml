@@ -16,8 +16,7 @@ permissions:
 concurrency:
   group: site-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-# The Tour (play.hirsel.ai) builds and deploys from tour.yml; the toolchain pin both use is
-# releases/hirsel-toolchain.
+# Tour and the site generators use releases/hirsel-toolchain. The server uses releases/server-toolchain.
 env:
   HIRSEL_DOCS_REF: main
 jobs:
@@ -31,6 +30,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-hirsel
+      - name: Verify the native compiler and pack the locked server dependencies
+        run: tools/hirsel_toolchain.sh server
       - name: Run the site's laws and require every listed law to execute
         run: tools/test-site
       - name: Build and verify the site with the pinned Hirsel toolchain
@@ -62,14 +63,14 @@ jobs:
       - name: Boot-smoke hirsel-site against the generated site-data.json
         run: |
           set -euo pipefail
-          hirsel build --locked --release -o "$RUNNER_TEMP/site-outputs/hirsel-site"
-          # The image runs it on Debian bookworm, so it must not load this Ubuntu host's libraries:
-          # no program interpreter and no shared-library dependencies (the image boot below runs it).
+          .hirsel-core/seed/hirsel build . --frozen --release -o hirsel-site
           bin="$RUNNER_TEMP/site-outputs/hirsel-site"
-          if readelf -lW "$bin" | grep -q INTERP || readelf -dW "$bin" | grep -q NEEDED; then
-            echo "::error::hirsel-site is dynamically linked; the bookworm image cannot run a binary built against Ubuntu 24.04's libraries"
-            exit 1
-          fi
+          install -m 755 hirsel-site "$bin"
+          # Direct embeds its prelinked tasks runtime. Reject any host-specific linkage.
+          test "$(readelf -lW "$bin" | sed -n 's/.*Requesting program interpreter: \(.*\)\]/\1/p')" = /lib64/ld-linux-x86-64.so.2
+          test "$(readelf -dW "$bin" | awk '/NEEDED|RPATH|RUNPATH/ {print $NF}')" = '[libc.so.6]'
+          readelf --version-info "$bin" | awk '/Name: GLIBC_/ {print $3}' | sort -u > "$RUNNER_TEMP/site-abi"
+          readelf --version-info .hirsel-core/seed/toolchain/tasks-shell | awk '/Name: GLIBC_/ {print $3}' | sort -u | diff -u - "$RUNNER_TEMP/site-abi"
           tools/boot-smoke --binary "$RUNNER_TEMP/site-outputs/hirsel-site" --site "$RUNNER_TEMP/site-outputs/_site"
           tools/catalog-tool build "$RUNNER_TEMP/site-outputs/catalog"
           cp "$HIRSEL_HOME/hirsel" "$RUNNER_TEMP/site-outputs/hirsel"
@@ -79,14 +80,14 @@ jobs:
         id: image
         run: |
           set -euo pipefail
-          SITE_IMAGE="registry.fly.io/hirsel-site:rel-$(sed -n 's/^HIRSEL_RELEASE=//p' releases/hirsel-toolchain)-${GITHUB_SHA:0:7}"
+          SITE_IMAGE="registry.fly.io/hirsel-site:$(sed -n 's/^SEED=//p' releases/server-toolchain)-${GITHUB_SHA:0:7}"
           docker build --platform linux/amd64 \
             --build-context "site-outputs=$RUNNER_TEMP/site-outputs" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --label "ai.hirsel.docs.ref=$HIRSEL_DOCS_REF" \
             --label "ai.hirsel.docs.sha=$DOCS_SHA" \
             -t "$SITE_IMAGE" .
-          id=$(docker run -d -p 127.0.0.1:18080:8080 "$SITE_IMAGE")
+          id=$(docker run --memory=512m --memory-swap=512m -d -p 127.0.0.1:18080:8080 "$SITE_IMAGE")
           trap 'docker rm -f "$id" >/dev/null' EXIT
           curl --retry 20 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:18080/healthz > /dev/null \
             || { docker logs "$id"; exit 1; }

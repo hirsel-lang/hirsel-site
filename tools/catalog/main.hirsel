@@ -38,6 +38,9 @@ fn execute(
         ?=> |_| string.from("cannot open HTTPS pool")
     let mut r = reader(std.http_client.handle(pool), c)
     let command = arg(a, 0)
+    if command == "packages" && args.len(a) == 2 {
+        return save(dest, arg(a, 1), package_index(r)?)
+    }
     if command == "matrix" {
         return build_matrix(mut r, site, input, fixture, dest, a, err)
     }
@@ -56,7 +59,7 @@ fn execute(
         return verify_live(mut r, arg(a, 1), out)
     }
     Error(
-        "usage: catalog-tool test | serve | fetch-installer TAG PATH | verify-live TAG | matrix --installer PATH --out PATH [--catalog-fixture DIR] [--now SECONDS] [--release-tag REF]",
+        "usage: catalog-tool test | serve | packages PATH | fetch-installer TAG PATH | verify-live TAG | matrix --installer PATH --out PATH [--catalog-fixture DIR] [--now SECONDS] [--release-tag REF]",
     )
 }
 
@@ -77,4 +80,56 @@ pub fn main(
         return Error(Exit(status: 1u8))
     }
     Ok(())
+}
+
+// Capture a single registry view at build time. The web server only reads the result.
+type Library: codec {
+    identity: String,
+    version: String,
+    description: String,
+    authority_verdict: String
+}
+
+type RegistryHead: codec {
+    hash: String
+}
+
+type RegistryPage: codec {
+    schema: u64,
+    release_head: RegistryHead,
+    status_head: RegistryHead,
+    packages: List[Library],
+    next: Option[String]
+}
+
+fn package_index(r: Reader) -> Result[String, String] waits {
+    let base = "https://pkg.hirsel.ai/index.json?limit=100"
+    let format: std.json.Format[RegistryPage] = result.unwrap(std.json.interop(IgnoreUnknown))
+    let mut url = string.from(base)
+    let mut head = string.new()
+    let mut seen: Map[String, bool] = map.new()
+    let mut libraries: List[Library] = list.new()
+    for _ in 0u64 .. 100 {
+        let response = fetch(r, url)?
+        let page = std.json.from_string(format, response.body, 16777216)
+            ?=> |_| string.from("cannot read the package registry index")
+        let current = "\(page.release_head.hash):\(page.status_head.hash)"
+        if page.schema != 1 || (head != "" && head != current) || list.len(page.packages) == 0 {
+            return Error("inconsistent package registry index")
+        }
+        head = take current
+        for lib in page.packages {
+            if map.contains(seen, lib.identity) || lib.identity == "" || lib.version == "" {
+                return Error("duplicate or incomplete registry entry")
+            }
+            map.put(mut seen, clone(lib.identity), true)
+            list.push(mut libraries, clone(lib))
+        }
+        let Some(cursor) = clone(page.next) else {
+            return Ok(encode(libraries))
+        }
+        url = "\(base)&after="
+        std.uri.encode(mut url, string.as_bytes(cursor), Unreserved)
+    }
+    Error("too many registry pages")
 }

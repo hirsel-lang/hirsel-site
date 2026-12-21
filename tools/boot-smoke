@@ -27,7 +27,7 @@ quote_path() { printf '%s' "$1" | sed 's/[\\"]/\\&/g'; }
 cat >"$work/launch" <<POLICY
 exec_v1.Policy(profiles: [
     ("site", Profile(image: "$(quote_path "$binary")", sha256: "$(sha256sum "$binary" | cut -d ' ' -f1)",
-        argv0: "hirsel-site", args: [[]], env: [("PORT", Caller)], dirs: [("work", "$(quote_path "$root")")])),
+        argv0: "hirsel-site", args: [[Lit("--port"), Any]], env: [], dirs: [("work", "$(quote_path "$root")")])),
 ])
 POLICY
 "${HIRSEL:-hirsel}" run "$work/pkg" --offline --grant "ReadOnlyDir=$site" --grant "Exec=$work/launch site" \

@@ -8,7 +8,7 @@ mkfifo "$dir/port"
 "${HIRSEL:-/app/hirsel}" launcher run "$1" -- serve >"$dir/port" &
 shift
 IFS= read -r RELEASE_CATALOG_PORT <"$dir/port"
-export RELEASE_CATALOG_PORT
 rm -rf "$dir"
 trap - EXIT
-exec "$@"
+exec "$@" --port "${PORT-8080}" --release-catalog-port "$RELEASE_CATALOG_PORT" \
+    "--bucket-name=${BUCKET_NAME-}" "--aws-endpoint-url-s3=${AWS_ENDPOINT_URL_S3-}"

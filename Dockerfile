@@ -46,7 +46,7 @@ RUN set -eu; \
     fi; \
     printf 'docs-ref=%s docs-sha=%s\n' "${HIRSEL_DOCS_REF}" "$(git -C /src/hirsel rev-parse HEAD)"
 WORKDIR /work
-COPY hirsel.hcfg hirsel.lock ./
+COPY hirsel.hdata hirsel.lock ./
 COPY tools/ tools/
 COPY releases/ releases/
 RUN release=$(sed -n "s/^HIRSEL_RELEASE=//p" releases/hirsel-toolchain) \
@@ -69,19 +69,23 @@ RUN mkdir -p /installer /out \
 
 # ---- The server: laws, then a release build ---------------------------------------------
 FROM debian:bookworm-slim AS server
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git libc6-dev \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git curl libc6-dev \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=hirsel-toolchain / /opt/hirsel/
 ENV PATH=/opt/hirsel:$PATH
 WORKDIR /work
-COPY hirsel.hcfg hirsel.lock ./
+COPY hirsel.hdata hirsel.lock ./
+COPY tools/hirsel_toolchain.sh tools/
+COPY releases/hirsel-toolchain releases/server-toolchain releases/
+RUN tools/hirsel_toolchain.sh server
 COPY src/ src/
 COPY tests/ tests/
 COPY tools/receipts/ tools/receipts/
 COPY tools/test-site tools/
 RUN tools/test-site \
     && mkdir -p /out \
-    && hirsel build --locked --release -o /out/hirsel-site
+    && .hirsel-core/seed/hirsel build . --frozen --release -o hirsel-site \
+    && install -m 755 hirsel-site /out/hirsel-site
 COPY examples/hero/ examples/hero/
 COPY examples/home-stage/ examples/home-stage/
 COPY tools/check_examples.sh tools/

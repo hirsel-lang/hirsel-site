@@ -1,9 +1,7 @@
-// The server's whole authority: listen on any IPv4 address, read catalog results on IPv4 loopback, and read the built site below
-// _site/ (relative to where the executable starts, read-only), and read its settings.
 pkg_v1.Package(
     name: "local/hirsel_site",
     version: "1.0.0",
-    min_hirsel: "0.5.1",
+    min_hirsel: "0.6.0",
     charge: ChargeV1,
     sources: [
         ("src/main.hirsel", "main"),
@@ -21,13 +19,8 @@ pkg_v1.Package(
             Published(
                 package: "hirsel.ai/mime",
                 major: 1,
-                root: "sha256:3e59ece1992a408047e3cdfa240115f00eab82e0fad6c198a31a0aafb45ddac9",
-                locator: Git(
-                    url: "https://github.com/hirsel-lang/mime",
-                    rev: "1c5ef9168d4cfbb8dc968c5ab89feefe9cc86369",
-                    reference: None,
-                    dir: None,
-                ),
+                root: "sha256:01014244059e875052fdc3eaf3bef9f38d8bdf22b3343affde7f6469bd6c1465",
+                locator: Archive(".hirsel-core/mime.hpkg"),
                 authority: [],
             ),
         ),
@@ -37,13 +30,8 @@ pkg_v1.Package(
             Published(
                 package: "hirsel.ai/html",
                 major: 2,
-                root: "sha256:2de0790f1fe7a564effaf9a2bc7427bf8efec762f87a3991d7844cdbc9d811e5",
-                locator: Git(
-                    url: "https://github.com/hirsel-lang/html",
-                    rev: "37e2cf726072631d92f876929cf91c77dd2e081a",
-                    reference: None,
-                    dir: None,
-                ),
+                root: "sha256:8ed8cad5bf45ff265dd340da480f0f8c43f49dc4e52e3d2c584e45720bdb3c0d",
+                locator: Archive(".hirsel-core/html.hpkg"),
                 authority: [],
             ),
         ),
@@ -52,13 +40,8 @@ pkg_v1.Package(
             Published(
                 package: "hirsel.ai/datastar",
                 major: 3,
-                root: "sha256:547f60ca3ceebdfd50effe098f5d6259f61ec569095310394d6146ed98e623ee",
-                locator: Git(
-                    url: "https://github.com/hirsel-lang/datastar",
-                    rev: "b2c572ca043e7cf8dae5be0df04ff7bfca2cb87c",
-                    reference: None,
-                    dir: None,
-                ),
+                root: "sha256:ad3e962fbaddeb49ba5c9ec5509bb81454d038235896236ab5608a309c7e4b3e",
+                locator: Archive(".hirsel-core/datastar.hpkg"),
                 authority: [],
             ),
         ),
@@ -72,7 +55,6 @@ pkg_v1.Package(
             ReadOnlyDir("_site"),
             Clock,
             Tasks,
-            Env(["PORT", "BUCKET_NAME", "AWS_ENDPOINT_URL_S3", "RELEASE_CATALOG_PORT"]),
             Process,
             Stderr,
         ]),
@@ -83,7 +65,7 @@ pkg_v1.Package(
         grants: [
             Clock,
             Tasks,
-            Dir("."),
+            Dir(".hirsel-core/fixtures"),
             Stderr,
             Net(Listen(cidr: "127.0.0.1/32", first_port: 0, last_port: 65535)),
             Net(Connect(cidr: "127.0.0.1/32", first_port: 1, last_port: 65535)),

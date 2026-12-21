@@ -180,6 +180,30 @@ pub fn standing_ram(mut h: html.Writer) {
     )
 }
 
+pub fn ridge_ram(mut h: html.Writer, lead: bool) {
+    html.svg.svg(
+        mut h,
+        fn(mut a) {
+            html.svg.view_box(mut a, 96.0, 68.0, 432.0, 488.0)
+            html.toggle(mut a, AriaHidden, true)
+        },
+        fn(mut c) {
+            if lead {
+                saddled(mut c, false)
+            } else {
+                html.svg.path(
+                    mut c,
+                    fn(mut a) {
+                        html.svg.d(mut a, silhouette)
+                        html.svg.paint(mut a, Fill, CurrentColor)
+                    },
+                    html.empty,
+                )
+            }
+        },
+    )
+}
+
 pub fn crossing(mut h: html.Writer) {
     html.svg.svg(
         mut h,

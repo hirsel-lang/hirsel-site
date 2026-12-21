@@ -236,7 +236,7 @@ pub fn declared(rules: List[Rule], url: String) -> List[Field] {
 pub fn field_value(list_of: List[Field], name: String) -> Option[View[String]] in list_of {
     for f in list_of {
         if string.eq_ignore_case(f.name, name) {
-            return Some(f.value)
+            return Some(view f.value)
         }
     }
     None
@@ -273,7 +273,8 @@ pub fn resolve(site: Site, segments: List[String], trailing: bool) -> Resolved {
     string.join(mut key, parts, "/")
     let count = list.len(parts)
     // Why Hirsel moved out of the docs to /why/; the old address keeps working.
-    if (key == "docs/why" || key == "docs/why/index.html") && map.contains(site.files, "why/index.html") {
+    if (key == "docs/why" || key == "docs/why/index.html")
+        && map.contains(site.files, "why/index.html") {
         return Redirect(string.from("/why/"))
     }
     if option.is_some(site.data) {
@@ -337,21 +338,91 @@ fn insert_html(mut files: Map[String, Asset], key: String, take rendered: Bytes)
     map.insert(mut files, string.from(key), take asset)
 }
 
+// Keep the full generated JSON for the build checks, but decode one document at
+// a time. Once rendered, only its reading questions need to stay live.
+fn index_docs(
+    s: String,
+    mut c: std.json.Cursor,
+) -> Result[(std.json.Span, List[std.json.Span]), std.json.Error] {
+    let mut docs = std.json.Span(start: 0, end: 0)
+    let mut pages: List[std.json.Span] = list.new()
+    std.json.visit_object(
+        s,
+        mut c,
+        scoped fn(
+            key: String,
+            raw: String,
+            mut cur: std.json.Cursor,
+        ) -> Result[std.json.VisitControl, std.json.Error] {
+            if key == "doc_pages" {
+                if docs.end != 0 {
+                    return Error(Syntax(std.json.cursor_offset(cur)))
+                }
+                docs.start = std.json.cursor_offset(cur)
+                std.json.list_of(mut pages, raw, mut cur, std.json.read_raw_span)?
+                docs.end = std.json.cursor_offset(cur)
+            } else {
+                std.json.skip_value(raw, mut cur)?
+            }
+            Ok(Continue)
+        },
+    )?
+    if docs.end == 0 {
+        return Error(Syntax(std.json.cursor_offset(c)))
+    }
+    Ok((docs, take pages))
+}
+
+fn read_site(mut files: Map[String, Asset], source: String) -> Result[model.SiteData, String] {
+    let Ok((docs, take spans)) = std.json.decode(source, index_docs) else {
+        return Error("invalid data/site-data.json")
+    }
+    let mut header = string.from(string.slice(source, 0, docs.start))
+    string.push(mut header, "[]")
+    string.push(mut header, string.slice(source, docs.end, string.byte_len(source)))
+    let site_format: Result[std.json.Format[model.SiteData], std.json.TypedError] = std.json.typed()
+    let page_format: Result[std.json.Format[model.DocPage], std.json.TypedError] = std.json.typed()
+    let Ok(take fmt) = take site_format else {
+        return Error("cannot build SiteData JSON format")
+    }
+    let Ok(take doc) = take page_format else {
+        return Error("cannot build DocPage JSON format")
+    }
+    let Ok(mut data) = std.json.from_string_in_scope(fmt, header) else {
+        return Error("cannot parse site metadata")
+    }
+    for span in spans {
+        let raw = string.slice(source, span.start, span.end)
+        let Ok(take page) = std.json.from_string_in_scope(doc, raw) else {
+            return Error("invalid document at byte \(span.start)")
+        }
+        let pos = list.len(data.doc_pages)
+        list.push(mut data.doc_pages, take page)
+        let route = string.from(data.doc_pages[pos].route)
+        let mut key = string.from(string.slice(route, 1u64, string.byte_len(route)))
+        string.push(mut key, "index.html")
+        let mut buf: Bytes = list.with_capacity(32768)
+        if let Error(_) = pages.render_doc_page(mut buf, data, pos) {
+            return Error(failed("failed to render", key))
+        }
+        insert_html(mut files, key, take buf)
+        if option.is_none(data.doc_pages[pos].check) {
+            let _ = list.pop(mut data.doc_pages)
+        } else {
+            data.doc_pages[pos].blocks = list.new()
+            data.doc_pages[pos].ops = list.new()
+            data.doc_pages[pos].toc = list.new()
+        }
+    }
+    Ok(take data)
+}
+
 fn prerender_all(mut files: Map[String, Asset], data: model.SiteData) -> Result[(), String] {
     let mut buf: Bytes = list.with_capacity(16384)
     if let Error(_) = pages.render_home(mut buf, data) {
         return Error(string.from("failed to render /"))
     }
     insert_html(mut files, "index.html", replace(mut buf, list.with_capacity(65536)))
-    for pos in 0u64 .. list.len(data.doc_pages) {
-        let route = data.doc_pages[pos].route
-        let mut key = string.from(string.slice(route, 1u64, string.byte_len(route)))
-        string.push(mut key, "index.html")
-        if let Error(_) = pages.render_doc_page(mut buf, data, pos) {
-            return Error(failed("failed to render", key))
-        }
-        insert_html(mut files, key, replace(mut buf, list.with_capacity(32768)))
-    }
     if let Error(_) = pages.render_gallery_index(mut buf, data) {
         return Error(string.from("failed to render /gallery/"))
     }
@@ -359,7 +430,11 @@ fn prerender_all(mut files: Map[String, Asset], data: model.SiteData) -> Result[
     if let Error(_) = pages.render_journal(mut buf, data) {
         return Error(string.from("failed to render /gallery/journal/"))
     }
-    insert_html(mut files, "gallery/journal/index.html", replace(mut buf, list.with_capacity(32768)))
+    insert_html(
+        mut files,
+        "gallery/journal/index.html",
+        replace(mut buf, list.with_capacity(32768)),
+    )
     if let Error(_) = pages.render_tour_index(mut buf, data) {
         return Error(string.from("failed to render /tour/"))
     }
@@ -431,17 +506,12 @@ pub fn load(root: Dir) -> Result[Site, String] waits {
                 Ok(()) => {},
                 Error(_) => return Error(failed("cannot read UTF-8:", entry.name)),
             }
-            let fmt_res: Result[
-                std.json.Format[model.SiteData],
-                std.json.TypedError,
-            ] = std.json.typed()
-            let fmt = match take fmt_res {
-                Ok(take f) => take f,
-                Error(_) => return Error(string.from("cannot build SiteData JSON format")),
-            }
-            let parsed = match std.json.from_string(fmt, source, 134217728u64) {
-                Ok(take d) => take d,
-                Error(_) => return Error(string.from("cannot parse data/site-data.json")),
+            let parsed = match bound bytes 134217728u64 {
+                read_site(mut files, source)
+            } {
+                Ok(Ok(take data)) => take data,
+                Ok(Error(take error)) => return Error(take error),
+                Error(_) => return Error("data/site-data.json exceeded its decode budget"),
             }
             prerender_all(mut files, parsed)?
             let mut nf_page: Bytes = list.with_capacity(16384)
@@ -729,7 +799,11 @@ pub fn respond(
             // field, so the reply still carries exactly one Content-Security-Policy.
             if is_tour_page(chosen) {
                 if let Some(d) = s.data {
-                    replace_field(mut found, "Content-Security-Policy", tour_csp(d.tour.eval_origin))
+                    replace_field(
+                        mut found,
+                        "Content-Security-Policy",
+                        tour_csp(d.tour.eval_origin),
+                    )
                 }
             }
             let mut reply = std.http.response_shared(200, arc.share(asset.body), false)?
@@ -1037,9 +1111,11 @@ fn runaway(limit: u64) -> u64 {
 /// fault comes back as a value.
 pub fn trip_fence(budget: u64) -> Result[u64, OutOfTime] {
     bound steps budget {
-        match isolate(fn() -> u64 {
-            runaway(18446744073709551615u64)
-        }) {
+        match isolate(
+            fn() -> u64 {
+                runaway(18446744073709551615u64)
+            },
+        ) {
             Ok(Ok(i)) => i,
             _ => 0u64,
         }
@@ -1096,13 +1172,17 @@ fn xray_probe(
     let tripped = trip_fence(PROBE_STEPS)
     let elapsed_ns = now_ns(s) - started
     let receipt = match tripped {
-        Error(OutOfTime(steps: n, ..)) => pages.ProbeReceipt(
+        Error(
+            OutOfTime(steps: n, ..),
+        ) => pages.ProbeReceipt(
             tripped: true,
             steps: n,
             budget: PROBE_STEPS,
             elapsed_ns: elapsed_ns,
         ),
-        Ok(n) => pages.ProbeReceipt(
+        Ok(
+            n,
+        ) => pages.ProbeReceipt(
             tripped: false,
             steps: n,
             budget: PROBE_STEPS,

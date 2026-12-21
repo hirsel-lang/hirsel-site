@@ -70,7 +70,7 @@ From `v0.5.1-pre`, `hirsel search jwt` searches built-in libraries, locked depen
 
 Code review catches logic bugs; the compiler should catch authority creep.
 
-Every external dependency in `hirsel.hcfg` declares an `authority` ceiling (`authority: []` for a pure parser or math package, or `[Net, Clock, Secret]` for a client library). `hirsel check` and `hirsel audit` compute the CoreIR call-graph reach of every dependency and refuse the build if code exceeds its declared ceiling.
+Every external dependency in the package manifest declares an `authority` ceiling (`authority: []` for a pure parser or math package, or `[Net, Clock, Secret]` for a client library). `hirsel check` and `hirsel audit` compute the CoreIR call-graph reach of every dependency and refuse the build if code exceeds its declared ceiling.
 
 For your own workspace, run `hirsel audit --since` in CI against the PR's base revision:
 

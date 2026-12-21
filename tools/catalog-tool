@@ -10,6 +10,11 @@ case ${1-} in
         [ "$#" = 2 ] || { echo "usage: catalog-tool build PATH" >&2; exit 2; }
         exec "$hirsel" build "$pkg" --locked --release -o "$2"
         ;;
+    packages)
+        [ "$#" = 2 ] || { echo "usage: catalog-tool packages PATH" >&2; exit 2; }
+        dest=$(dirname "$2")
+        set -- packages "$(basename "$2")"
+        ;;
     fetch-installer)
         [ "$#" = 3 ] || { echo "usage: catalog-tool fetch-installer TAG PATH" >&2; exit 2; }
         dest=$(dirname "$3")

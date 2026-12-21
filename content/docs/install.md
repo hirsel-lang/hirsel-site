@@ -1,6 +1,6 @@
 # Install
 
-One toolchain bundles Cranelift, LLVM, `hirsel-worker` (on `main`/v0.6+ builds), the standard library, the simulation runtime, the profiler and a link kit, alongside `store@1`, `runner@1`, and `platform@1`.
+The Hirsel toolchain includes the compiler, the standard library and packages such as `store@1` and `runner@1`. On `main`, [Direct](/docs/building/#build-and-run) compiles both development and release builds. The v0.5.2-pre release uses Cranelift for development and LLVM for release builds.
 
 ## Start locally
 
@@ -10,7 +10,7 @@ Pick your build, platform and install method below; see [Releases](/releases/) f
 
 ## Your first project
 
-{{project_routes}} `hirsel new` scaffolds a package with `hirsel.hcfg`, `main.hirsel` and `tests.hirsel`:
+{{project_routes}} `hirsel new` scaffolds a package with `main.hirsel`, `tests.hirsel` and a package manifest. On `main`, the manifest is `hirsel.hdata`. Use `hirsel test --all` to run the full suite. The commands below use the v0.5.2-pre release, which reads `hirsel.hcfg` and runs the suite with `hirsel test`.
 
 ```sh
 hirsel new hello && cd hello

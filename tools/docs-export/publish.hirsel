@@ -174,8 +174,8 @@ fn ready(mut proc: Proc, web: Web, base: String) -> bool waits {
 fn render_site(e: Exec, tasks: Tasks, c: Clock, port: u16, take request: Render) -> Archive waits {
     let launch = Launch(
         program: "site",
-        args: list.new(),
-        env: [("PORT", string.into_bytes("\(port)"))],
+        args: [b"--port", string.into_bytes("\(port)")],
+        env: list.new(),
         dir: "work",
         path: "",
         io: Streams(stdin: Discard, stdout: Discard, stderr: Discard),

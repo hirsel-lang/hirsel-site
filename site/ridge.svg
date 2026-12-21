@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 150" preserveAspectRatio="none">
+  <defs>
+    <pattern id="hatch" width="4" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+      <path d="M.6 0v7" stroke="#1b483d" stroke-width=".75" opacity=".36"/>
+    </pattern>
+    <path id="far" d="M0 64Q72 81 140 77C218 70 245 45 327 40Q364 40 410 52C465 55 501 82 574 81C692 88 743 49 834 56C923 62 989 94 1097 86C1233 80 1354 17 1475 27Q1554 31 1600 56V150H0Z"/>
+    <path id="middle" d="M0 99C140 70 206 105 316 115C472 133 533 55 683 65S883 132 1082 106C1240 85 1366 43 1600 87V150H0Z"/>
+  </defs>
+  <use href="#far" fill="#809d8c" opacity=".22"/>
+  <use href="#far" fill="url(#hatch)" opacity=".42"/>
+  <use href="#middle" fill="#779389" opacity=".48"/>
+  <use href="#middle" fill="url(#hatch)"/>
+  <g fill="none" stroke="#244f43" opacity=".6" stroke-width="1.3">
+    <path d="M0 75C119 60 214 95 352 111M0 80C116 64 214 99 352 116"/>
+    <path d="M17 70v13m34-15v12m33-12v13m33-10v12m32-8v13m32-7v12m31-7v14m31-7v12m30-6v10m28-5v12m27-9v12" stroke-width="3"/>
+  </g>
+  <path fill="#173f35" d="M0 82C114 67 210 103 351 117C531 134 664 115 810 86C974 52 1038 60 1160 72Q1255 82 1350 82C1441 82 1518 72 1600 53V150H0Z"/>
+</svg>

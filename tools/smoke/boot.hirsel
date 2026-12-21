@@ -42,6 +42,20 @@ fn routes(site: Site, data: std.json.Json) -> (u64, u64) waits {
     includes(home, "id=\"tiles\"")
     includes(home, "/tiles-data.js?v=")
     includes(home, "/tiles.js?v=")
+    includes(home, "id=\"siteLibraries\"")
+    includes(home, "href=\"/#tile/add-a-library\"")
+    let packages = get(site, "/ecosystem.json")
+    media(packages, "application/json")
+    region registry {
+        let index = result.unwrap(std.json.parse(registry, text_body(packages)))
+        let Some(Arr(entries)) = std.json.pointer(index, "") else {
+            fail("expected a list of registry packages")
+        }
+        if seq.len(entries) == 0 || json_text(index, "/0/identity") == "" {
+            fail("empty registry package index")
+        }
+    }
+    let _ = get(site, "/ridge.svg")
     let journal = page(site, "/gallery/journal/")
     includes(journal, "id=\"stage\"")
     includes(journal, "id=\"finishWrite\"")
@@ -89,6 +103,19 @@ fn routes(site: Site, data: std.json.Json) -> (u64, u64) waits {
     html(not_found(site, "/does-not-exist/"))
     let Some(Arr(pages)) = std.json.pointer(data, "/doc_pages") else {
         fail("missing docs pages")
+    }
+    for doc in pages {
+        let route = json_text(doc, "/route")
+        let response = page(site, route)
+        if let Some(Arr(questions)) = std.json.pointer(doc, "/check/questions") {
+            for q in questions {
+                let id = json_text(q, "/id")
+                includes(response, id)
+                let reply = get(site, "/_ds/check?qid=\(id)&choice=0")
+                includes(reply, "ck-fb-\(id)")
+                includes(reply, "ck-fb-live")
+            }
+        }
     }
     (seq.len(pages), seq.len(chapters))
 }
@@ -167,8 +194,8 @@ pub fn main(
     )
     let launch = Launch(
         program: "site",
-        args: list.new(),
-        env: [("PORT", string.into_bytes("\(port)"))],
+        args: [b"--port", string.into_bytes("\(port)")],
+        env: list.new(),
         dir: "work",
         path: "",
         io: Streams(stdin: Discard, stdout: Piped, stderr: Piped),
