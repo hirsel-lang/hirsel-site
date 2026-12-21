@@ -11,8 +11,8 @@ main.doc.read.tour-main{padding-top:28px}
 /* ---- index ------------------------------------------------------------------------------ */
 .tour-index{max-width:1080px}
 .tour-intro{padding:28px 0 36px;border-bottom:1px solid var(--rule)}
-.tour-intro h1{margin:12px 0 0;max-width:16em;font:530 clamp(32px,5vw,52px)/1.04 var(--display);letter-spacing:-.01em;color:var(--ink);text-wrap:balance}
-.tour-lead{margin-top:18px;max-width:38em;font:400 var(--fs-lead)/1.6 var(--sans);color:var(--body);text-wrap:pretty}
+.tour-intro h1{margin:12px 0 0;max-width:16em;font:530 clamp(32px,5vw,52px)/1.08 var(--display);letter-spacing:-.032em;color:var(--ink);text-wrap:balance}
+.tour-lead{margin-top:18px;max-width:38em;font:var(--read) var(--fs-lead)/var(--leading) var(--sans);letter-spacing:var(--tracking);color:var(--body);text-wrap:pretty}
 .tour-intro-actions{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;margin-top:28px}
 .tour-intro-meta{font:500 var(--fs-small)/1.4 var(--mono);color:var(--mute)}
 .tour-map{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;margin:36px 0 0;counter-reset:none}
@@ -67,8 +67,8 @@ main.doc.read.tour-main{padding-top:28px}
 /* Narrow: a row of numbered stops; titles stay for screen readers. */
 @media (max-width:1099px){
   .tour-rail{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--rule)}
-  .tour-rail-list{margin-top:0;gap:4px}
-  .tour-stop{min-height:44px;min-width:40px;justify-content:center;padding:0}
+  .tour-rail-list{margin-top:0;gap:0}
+  .tour-stop{min-height:44px;min-width:44px;justify-content:center;padding:0}
   .tour-stop:hover{background:none}
   .tour-stop-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .tour-stop .tour-done-mark{display:none}
@@ -82,8 +82,8 @@ main.doc.read.tour-main{padding-top:28px}
 }
 
 /* ---- brief ------------------------------------------------------------------------------ */
-.tour-brief h1{margin-top:8px;font:530 clamp(26px,3.2vw,36px)/1.08 var(--display);letter-spacing:-.005em;color:var(--ink);text-wrap:balance}
-.tour-task{margin-top:12px;font:400 var(--fs-prose)/1.6 var(--sans);color:var(--body);text-wrap:pretty}
+.tour-brief h1{margin-top:8px;font:530 clamp(26px,3.2vw,36px)/1.08 var(--display);letter-spacing:-.025em;color:var(--ink);text-wrap:balance}
+.tour-task{margin-top:12px;font:var(--read) var(--fs-prose)/var(--leading) var(--sans);letter-spacing:var(--tracking);color:var(--body);text-wrap:pretty}
 .tour-facts{display:flex;flex-wrap:wrap;gap:10px 24px;margin-top:16px;padding:12px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
 .tour-facts dt{font:600 var(--fs-micro)/1.3 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--mute)}
 .tour-facts dd{margin-top:3px;font:500 var(--fs-small)/1.35 var(--mono);color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -129,7 +129,7 @@ main.doc.read.tour-main{padding-top:28px}
 .te-file::before{content:"";display:inline-block;width:7px;height:7px;margin-right:9px;border-radius:50%;background:var(--red);vertical-align:1px}
 .te-state{margin-left:auto;font:500 var(--fs-meta)/1.2 var(--mono);color:var(--mute);text-align:right}
 .te-state.is-ok{color:var(--ok)}
-.te-state.is-err{color:var(--red)}
+.te-state.is-err{color:var(--refusal)}
 .te-state.is-warn{color:var(--replay)}
 .te-state.is-busy{color:var(--ink)}
 .te-frame{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);min-height:260px;font:400 var(--edit-fs)/var(--edit-lh) var(--mono)}
@@ -151,20 +151,20 @@ main.doc.read.tour-main{padding-top:28px}
 .tour-out.is-stale::before{content:"Edited since this result";display:block;margin-bottom:6px;font:500 var(--fs-meta)/1.3 var(--mono);color:var(--mute)}
 .to-empty{padding:16px;border:1px dashed var(--rule-strong);border-radius:3px;font:400 var(--fs-small)/1.5 var(--sans);color:var(--mute)}
 .to-card{padding:14px 16px 16px;border:1px solid var(--rule);border-left:3px solid var(--rule-strong);border-radius:3px;background:var(--card)}
-.to-card.is-err{border-left-color:var(--red)}
+.to-card.is-err{border-left-color:var(--refusal)}
 .to-card.is-ok{border-left-color:var(--ok);background:rgb(var(--ok-rgb) / .06)}
 .to-card.is-warn{border-left-color:var(--replay)}
 .to-card.is-recorded{border-left-color:var(--red);border-style:solid dashed dashed solid}
 .to-head{font:600 var(--fs-aside)/1.35 var(--sans);color:var(--ink)}
 .to-card.is-ok .to-head{color:var(--ok)}
-.to-card.is-err .to-head{color:var(--red)}
+.to-card.is-err .to-head{color:var(--refusal)}
 .to-diags{display:grid;gap:8px;margin-top:10px}
 .to-diag{min-width:0}
 .to-jump,.to-row{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:baseline;gap:4px 10px;width:100%;padding:8px 10px;border-radius:8px;background:var(--code-bg);border:1px solid transparent;text-align:left;font:inherit;color:inherit}
 .to-jump{cursor:pointer;transition:border-color var(--t-state) var(--ease),background-color var(--t-state) var(--ease)}
 .to-jump:hover{border-color:var(--rule-strong)}
 .to-jump:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-.to-code{font:600 var(--fs-meta)/1.4 var(--mono);color:var(--red)}
+.to-code{font:600 var(--fs-meta)/1.4 var(--mono);color:var(--refusal)}
 .to-at{font:500 var(--fs-meta)/1.4 var(--mono);color:var(--mute);font-variant-numeric:tabular-nums}
 .to-jump .to-at{text-decoration:underline;text-decoration-color:var(--rule-strong);text-underline-offset:3px}
 .to-msg{grid-column:1/-1;font:400 var(--fs-small)/1.5 var(--mono);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
@@ -194,6 +194,9 @@ main.doc.read.tour-main{padding-top:28px}
   .is-live .te-keys{display:none}
   .te-keys{flex:1 1 100%;margin-left:0}
   .tour-intro{padding-top:12px}
+}
+@media (max-width:383px){
+  .tour-rail-list{display:grid;grid-template-columns:repeat(4,1fr);width:100%}
 }
 @media (prefers-reduced-motion:reduce){
   .tour-card,.tour-btn,.tour-stop,.to-jump,.tour-out,.tour-disclose summary::after{transition:none}

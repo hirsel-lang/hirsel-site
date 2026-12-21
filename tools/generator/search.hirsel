@@ -44,9 +44,9 @@ fn jumps() -> List[model.QuickJump] {
             excerpt: "Every std module and its operations",
         ),
         model.QuickJump(
-            title: "Packages",
-            href: "https://pkg.hirsel.ai",
-            excerpt: "The package registry: signed, capability-audited libraries",
+            title: "Package registry",
+            href: "https://pkg.hirsel.ai/",
+            excerpt: "Search packages, versions and public APIs on pkg.hirsel.ai",
         ),
         model.QuickJump(
             title: "Install",

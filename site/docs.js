@@ -105,10 +105,10 @@
     openers.forEach(function (b) { b.setAttribute("aria-expanded", open ? "true" : "false"); });
     outside().forEach(function (el) { el.inert = open; });
     if (open) {
-      var cur = sidebar.querySelector('.side-group:not(.side-site-nav) a[aria-current="page"]') || sidebar.querySelector('a[aria-current="page"]');
-      (cur || closeBtn || sidebar).focus();
+      sidebar.scrollTop = 0;
+      (closeBtn || sidebar).focus({preventScroll:true});
     } else if (restore && opener && opener.focus) {
-      opener.focus();
+      opener.focus({preventScroll:true});
     }
     if (!open) opener = null;
   }
@@ -139,7 +139,7 @@
   else if (narrow.addListener) narrow.addListener(onWidth);
 
   /* ---- The current page in the sidebar --------------------------------------------------- */
-  if (sidebar) {
+  if (sidebar && !narrow.matches) {
     var current = sidebar.querySelector('.side-group:not(.side-site-nav) a[aria-current="page"]');
     if (current) {
       var box = sidebar.getBoundingClientRect();

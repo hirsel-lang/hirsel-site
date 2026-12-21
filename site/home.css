@@ -423,6 +423,8 @@ header .menu:active{background:rgb(var(--ink-rgb) / .06)}
  :root:not(.walk-mode) #heroStage .land{width:42%}
 }
 @media(max-width:960px){
+ :root:not(.walk-mode) header.home-top .nav{display:flex}
+ :root:not(.walk-mode) header.home-top .nav a:not([href^="https:"]){display:none}
  #heroStage .land .actions{gap:6px}
  #heroStage .land .actions>*{font-size:.9375rem;min-height:46px}
  #heroStage .land .go-link{padding-inline:15px;gap:11px}
@@ -752,7 +754,7 @@ details[open]>:is(#ledger,summary) svg{transform:rotate(-90deg)}
 }
 @media(max-width:700px){
  .closing{align-items:flex-start;gap:1.3rem}
- .lib-tools input{width:100%;order:-1}
+ .lib-tools input{width:100%;margin-bottom:.65rem}
  .lib-shelves{justify-content:space-between;width:100%;gap:0 .6rem}
  .lib-shelves button{font-size:.875rem}
  .lib-tools{margin-bottom:0}
@@ -785,4 +787,12 @@ details[open]>:is(#ledger,summary) svg{transform:rotate(-90deg)}
  .pasture-base .pill-copy{padding-inline:.6rem}
  .ridge svg:nth-child(2){margin-bottom:-8px}
  .ridge svg:last-child{margin-bottom:-12px}
+}
+
+@media(max-width:425px){
+ header.top.home-top .gh{display:none}
+ :root:not(.walk-mode) header.top.home-top{gap:2px}
+}
+@media(max-width:345px){
+ header.top.home-top .nav a{font-size:.8125rem}
 }

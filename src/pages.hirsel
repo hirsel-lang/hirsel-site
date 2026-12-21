@@ -477,12 +477,9 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
                                             html.a_text(
                                                 mut ho,
                                                 fn(mut a) {
-                                                    blocks.set_href_safe(
-                                                        mut a,
-                                                        "https://pkg.hirsel.ai",
-                                                    )
+                                                    blocks.set_href_safe(mut a, layout.REGISTRY_URL)
                                                 },
-                                                "Packages",
+                                                "Package registry",
                                             )
                                             html.a_text(
                                                 mut ho,
@@ -1886,11 +1883,7 @@ fn render_server(mut h: html.Writer, x: model.Xray) {
                                             icons.arrow_right(mut b)
                                         },
                                     )
-                                    section_link(
-                                        mut row,
-                                        "https://pkg.hirsel.ai",
-                                        "Package registry",
-                                    )
+                                    section_link(mut row, layout.REGISTRY_URL, "Package registry")
                                 },
                             )
                         },
@@ -3277,9 +3270,11 @@ pub fn render_blog_index(mut out: Bytes, data: model.SiteData) -> Result[(), htm
                             )
                         },
                     )
+                    let mut featured = false
                     for post in data.blog_posts {
                         if post.slug == "brownout" {
                             if let Some(fig) = post.hero_figure {
+                                featured = true
                                 html.article(
                                     mut col,
                                     fn(mut a) {
@@ -3327,6 +3322,9 @@ pub fn render_blog_index(mut out: Bytes, data: model.SiteData) -> Result[(), htm
                         },
                         fn(mut ol) {
                             for post in data.blog_posts {
+                                if featured && post.slug == "brownout" {
+                                    continue
+                                }
                                 let mut href = string.from("/blog/")
                                 string.push(mut href, post.slug)
                                 string.push(mut href, "/")

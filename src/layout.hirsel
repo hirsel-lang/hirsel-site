@@ -174,98 +174,55 @@ fn nav_link(mut h: html.Writer, key: String, active_key: String, href: String, l
     )
 }
 
-// The one primary link set every hirsel.ai page renders; the registry's site_header
-// mirrors it.
-pub fn site_nav_links(mut nv: html.Writer, active_key: String) {
-    nav_link(mut nv, "why", active_key, "/why/", "Why")
-    nav_link(mut nv, "tour", active_key, "/tour/", "Language tour")
-    nav_link(mut nv, "docs", active_key, "/docs/", "Docs")
-    nav_link(mut nv, "ecosystem", active_key, "/#ecosystem", "Ecosystem")
-    nav_link(mut nv, "gallery", active_key, "/gallery/", "Gallery")
+pub const REGISTRY_URL: String = "https://pkg.hirsel.ai/"
+
+fn site_nav_links(mut nv: html.Writer, active_key: String, mobile: bool) {
+    for (
+        key,
+        href,
+        label,
+    ) in [
+        ("why", "/why/", "Why"),
+        ("tour", "/tour/", "Language tour"),
+        ("docs", "/docs/", "Docs"),
+        ("registry", REGISTRY_URL, "Package registry"),
+        ("ecosystem", "/#ecosystem", "Ecosystem"),
+        ("gallery", "/gallery/", "Gallery"),
+        ("blog", "/blog/", "Blog"),
+    ] {
+        if mobile {
+            mobile_site_link(mut nv, key, active_key, href, label)
+        } else {
+            nav_link(mut nv, key, active_key, href, label)
+        }
+    }
 }
 
 pub fn render_top_header(mut h: html.Writer, active_key: String) {
-    html.header(
-        mut h,
-        fn(mut a) {
-            html.class(mut a, "top")
-        },
-        fn(mut hd) {
-            html.button(
-                mut hd,
-                fn(mut a) {
-                    html.class(mut a, "menu-btn")
-                    html.set_id(mut a, option.unwrap(html.id(string.from("menuBtn"))))
-                    html.button_type(mut a, Button)
-                    html.aria(mut a, ARIA_LABEL, "Open navigation")
-                    html.idref(mut a, AriaControls, option.unwrap(html.id(string.from("sidebar"))))
-                    html.toggle(mut a, AriaExpanded, false)
-                },
-                fn(mut b) {
-                    icons.menu(mut b)
-                },
-            )
-            html.a(
-                mut hd,
-                fn(mut a) {
-                    html.class(mut a, "brand")
-                    blocks.set_href_safe(mut a, "/")
-                    html.aria(mut a, ARIA_LABEL, "Hirsel home")
-                },
-                fn(mut br) {
-                    icons.ram_mark(mut br)
-                    html.span_text(
-                        mut br,
-                        fn(mut a) {
-                            html.class(mut a, "lettering")
-                        },
-                        "hirsel",
-                    )
-                },
-            )
-            html.nav(
-                mut hd,
-                fn(mut a) {
-                    html.class(mut a, "nav")
-                    html.aria(mut a, ARIA_LABEL, "Site")
-                },
-                fn(mut nv) {
-                    site_nav_links(mut nv, active_key)
-                },
-            )
-            html.div(
-                mut hd,
-                fn(mut a) {
-                    html.class(mut a, "right")
-                },
-                fn(mut rt) {
-                    rocket.render_search_trigger(mut rt)
-                    html.a(
-                        mut rt,
-                        fn(mut a) {
-                            html.class(mut a, "gh")
-                            blocks.set_href_safe(mut a, GITHUB_REPO)
-                            html.aria(mut a, ARIA_LABEL, "Source on GitHub")
-                            html.attr(mut a, Title, "Source on GitHub")
-                        },
-                        fn(mut c) {
-                            icons.github_logo(mut c)
-                        },
-                    )
-                    rocket.render_theme_toggle(mut rt)
-                },
-            )
-        },
-    )
+    render_header(mut h, active_key, false, html.empty)
 }
 
-/// The unified 58px SiteHeader mounted on the homepage, with walk-mode controls nested inside
-/// so the interactive hill tour swaps cleanly without a second header component.
 pub fn render_home_header(mut h: html.Writer, walk_controls: scoped fn(mut html.Writer)) {
+    render_header(mut h, "home", true, walk_controls)
+}
+
+fn render_header(
+    mut h: html.Writer,
+    active_key: String,
+    home: bool,
+    walk_controls: scoped fn(mut html.Writer),
+) {
     html.header(
         mut h,
         fn(mut a) {
-            html.class(mut a, "top home-top")
+            html.class(
+                mut a,
+                if home {
+                    "top home-top"
+                } else {
+                    "top"
+                },
+            )
         },
         fn(mut hd) {
             html.button(
@@ -305,11 +262,13 @@ pub fn render_home_header(mut h: html.Writer, walk_controls: scoped fn(mut html.
                 mut hd,
                 fn(mut a) {
                     html.class(mut a, "nav")
-                    blocks.set_id_safe(mut a, "ovNav")
+                    if home {
+                        blocks.set_id_safe(mut a, "ovNav")
+                    }
                     html.aria(mut a, ARIA_LABEL, "Site")
                 },
                 fn(mut nv) {
-                    site_nav_links(mut nv, "")
+                    site_nav_links(mut nv, active_key, false)
                 },
             )
             html.div(
@@ -498,7 +457,7 @@ pub fn render_home_footer(mut h: html.Writer, ref_name: String, xray: model.Xray
                         mut body,
                         "Build",
                         [
-                            ("Packages", "https://pkg.hirsel.ai"),
+                            ("Package registry", REGISTRY_URL),
                             ("Self-hosted Fleet", "/docs/fleet-and-scaling/"),
                             ("Profiler", "/profiler/"),
                             ("Releases", "/releases/"),
@@ -618,9 +577,9 @@ pub fn render_footer(mut h: html.Writer, ref_name: String, xray: model.Xray) {
                             html.a_text(
                                 mut ln,
                                 fn(mut a) {
-                                    blocks.set_href_safe(mut a, "https://pkg.hirsel.ai")
+                                    blocks.set_href_safe(mut a, REGISTRY_URL)
                                 },
-                                "Packages",
+                                "Package registry",
                             )
                             html.text(mut ln, " · ")
                             html.a_text(
@@ -999,12 +958,7 @@ fn render_mobile_site_group(mut s: html.Writer, active_key: String) {
                 },
                 fn(mut ul) {
                     mobile_site_link(mut ul, "home", active_key, "/", "Home")
-                    mobile_site_link(mut ul, "why", active_key, "/why/", "Why")
-                    mobile_site_link(mut ul, "tour", active_key, "/tour/", "Language tour")
-                    mobile_site_link(mut ul, "docs", active_key, "/docs/", "Docs")
-                    mobile_site_link(mut ul, "ecosystem", active_key, "/#ecosystem", "Ecosystem")
-                    mobile_site_link(mut ul, "gallery", active_key, "/gallery/", "Gallery")
-                    mobile_site_link(mut ul, "blog", active_key, "/blog/", "Blog")
+                    site_nav_links(mut ul, active_key, true)
                     mobile_site_link(mut ul, "releases", active_key, "/releases/", "Releases")
                 },
             )

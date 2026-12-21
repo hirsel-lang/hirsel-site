@@ -628,6 +628,11 @@ fn law_home_tiles_and_gallery_journal() -> Result[(), ()] {
     let home = result.unwrap(string.from_utf8(take buf))
     let mut at = 0u64
     for part in [
+        "id=\"ovNav\"",
+        "href=\"https://pkg.hirsel.ai/\">Package registry</a>",
+        "href=\"/#ecosystem\">Ecosystem</a>",
+        "id=\"sidebar\"",
+        "href=\"https://pkg.hirsel.ai/\">Package registry</a>",
         "<main id=\"content\" tabindex=\"-1\"",
         "id=\"land\"",
         "Good fences make fast systems.",
