@@ -4,6 +4,7 @@ type Palette {
     paper: String,
     red: String,
     on_red: String,
+    pine: String,
     moss: String,
     umber: String
 }
@@ -63,6 +64,7 @@ fn palette(css: String, dark: bool) -> Palette {
         paper: token(block, "paper"),
         red: token(block, "refusal"),
         on_red: token(block, "cream"),
+        pine: token(block, "pine"),
         moss: token(block, "ok"),
         umber: token(block, "umber"),
     )
@@ -161,7 +163,32 @@ fn theme(path: String, tag: String, mut attrs: List[Attr], p: Palette, root: boo
     if n(role) == 0 {
         return
     }
-    if role == "mute" {
+    let shape = !is_text(tag) && tag != "g"
+    if role == "pine-line" || role == "accent-line" || role == "pine-wash" {
+        if !shape {
+            fail("\(path): \(role) is for shapes, never text")
+        }
+        if role == "pine-wash" {
+            set(mut attrs, "fill", p.pine)
+            set(mut attrs, "fill-opacity", "0.08")
+            set(mut attrs, "stroke", "none")
+        } else {
+            set(
+                mut attrs,
+                "stroke",
+                if role == "pine-line" {
+                    view p.pine
+                } else {
+                    view p.red
+                },
+            )
+        }
+    } else if role == "pine" {
+        set(mut attrs, "fill", p.pine)
+        if shape {
+            set(mut attrs, "stroke", "none")
+        }
+    } else if role == "mute" {
         if !is_text(tag) && tag != "g" {
             fail("\(path): mute is for text")
         }
@@ -179,7 +206,7 @@ fn theme(path: String, tag: String, mut attrs: List[Attr], p: Palette, root: boo
         }
         set(mut attrs, "fill", fill)
         set(mut attrs, "stroke", "none")
-    } else if role == "on-accent" {
+    } else if role == "on-accent" || role == "on-pine" {
         set(
             mut attrs,
             if is_text(tag) {
@@ -257,15 +284,17 @@ fn check_label(path: String, label: String, state: Paint, p: Palette) {
     } else {
         upper(state.fill)
     }
-    let bg = if fill == p.on_red {
-        view p.red
-    } else if fill == p.ink || fill == p.mute {
-        view p.paper
+    let grounds = if fill == p.on_red {
+        [clone(p.red), clone(p.pine)]
+    } else if fill == p.ink || fill == p.mute || fill == p.pine || fill == p.red {
+        [clone(p.paper), clone(p.paper)]
     } else {
-        fail("\(path): text \(label) fill \(fill) is not ink, mute or on-red")
+        fail("\(path): text \(label) fill \(fill) is not ink, mute, pine, refusal or on-fill")
     }
-    if contrast(fill, bg) < 4.5 {
-        fail("\(path): text \(label) \(fill) on \(bg) is under 4.5:1")
+    for bg in grounds {
+        if contrast(fill, bg) < 4.5 {
+            fail("\(path): text \(label) \(fill) on \(bg) is under 4.5:1")
+        }
     }
 }
 

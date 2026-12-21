@@ -1,35 +1,38 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 280" width="720" height="280">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 282" width="720" height="282" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">
 <title>The h2 engine holds no authority; the conn tasks do the I/O</title>
-<defs><marker id="h2-engine-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
-<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="none" stroke="currentColor" stroke-width="1.25">
-<rect x="10" y="10" width="700" height="78" rx="8" stroke-dasharray="4 4"/>
-<rect x="24" y="24" width="160" height="50" rx="6"/>
-<rect x="272" y="24" width="176" height="50" rx="6"/>
-<rect x="536" y="24" width="160" height="50" rx="6"/>
-<rect class="accent" x="240" y="160" width="240" height="96" rx="8"/>
-<path d="M184 49H270" marker-end="url(#h2-engine-arrow)"/>
-<path d="M448 49H534" marker-end="url(#h2-engine-arrow)"/>
-<path d="M330 74V158" marker-end="url(#h2-engine-arrow)"/>
-<path d="M390 160V76" marker-end="url(#h2-engine-arrow)"/>
+<defs><marker id="h2-engine-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path fill="currentColor" d="M1 1L9 5L1 9z"/></marker><marker id="h2-engine-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="pine" d="M1 1L9 5L1 9z"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-width="1.25">
+<rect x="10" y="30" width="700" height="84" rx="8" stroke-dasharray="4 4" stroke-opacity=".55"/>
+<rect x="26" y="48" width="160" height="50" rx="6"/>
+<rect x="280" y="48" width="176" height="50" rx="6"/>
+<rect x="534" y="48" width="160" height="50" rx="6"/>
+<path d="M186 73H278" marker-end="url(#h2-engine-a)"/>
+<path d="M456 73H532" marker-end="url(#h2-engine-a)"/>
+<path d="M330 98V166" marker-end="url(#h2-engine-a)"/>
+<path class="pine-line" d="M392 168V100" marker-end="url(#h2-engine-p)"/>
+<rect class="pine-wash" x="236" y="168" width="248" height="96" rx="8"/>
+<rect class="pine-line" x="236" y="168" width="248" height="96" rx="8" stroke-width="1.6"/>
+<rect class="accent" x="14" y="186" width="2" height="36" rx="1"/>
+<rect x="500" y="186" width="2" height="36" rx="1" fill="currentColor"/>
 </g>
-<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="currentColor">
-<text x="36" y="46" font-weight="700">reader task</text>
-<text class="mute" x="36" y="64">owns ReadHalf</text>
-<text x="284" y="46" font-weight="700">connection task</text>
-<text class="mute" x="284" y="64">timers, streams</text>
-<text x="548" y="46" font-weight="700">writer task</text>
-<text class="mute" x="548" y="64">owns WriteHalf</text>
-<text class="mute" x="190" y="42">chunks</text>
-<text class="mute" x="454" y="42">out</text>
-<text class="mute" x="24" y="108">conn: reaches Net · Clock · Tasks · Secret</text>
-<text x="322" y="142" text-anchor="end">receive(bytes)</text>
-<text x="398" y="142">Event + out bytes</text>
-<text class="on-accent" x="256" y="188" font-weight="700">engine</text>
-<text class="on-accent" x="256" y="210">no authority</text>
-<text class="on-accent" x="256" y="230">every byte reserved at new</text>
-<text class="mute" x="24" y="196">floods end in</text>
-<text x="24" y="216">ENHANCE_YOUR_CALM</text>
-<text class="mute" x="500" y="196">DATA is a range of the</text>
-<text class="mute" x="500" y="216">caller's input, not copied</text>
+<g fill="currentColor">
+<text x="10" y="20" font-size="11.5">conn: reaches Net · Clock · Tasks · Secret</text>
+<text x="40" y="69" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600">reader task</text>
+<text x="40" y="88" font-size="11.5">owns ReadHalf</text>
+<text x="294" y="69" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600">connection task</text>
+<text class="mute" x="294" y="88" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif">timers, streams</text>
+<text x="548" y="69" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600">writer task</text>
+<text x="548" y="88" font-size="11.5">owns WriteHalf</text>
+<text class="mute" x="232" y="66" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle">chunks</text>
+<text class="mute" x="494" y="66" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle">out</text>
+<text x="322" y="144" font-size="11.5" text-anchor="end">receive(bytes)</text>
+<text x="400" y="144" font-size="11.5">Event + out bytes</text>
+<text class="pine" x="254" y="194" font-size="13" font-weight="600">engine</text>
+<text x="254" y="216" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-weight="600">no authority</text>
+<text x="254" y="238" font-size="11.5">every byte reserved at new</text>
+<text class="mute" x="24" y="198" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5">floods end in</text>
+<text class="accent" x="24" y="217" font-size="11.5" font-weight="600">ENHANCE_YOUR_CALM</text>
+<text class="mute" x="510" y="198" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5">DATA is a range of the</text>
+<text class="mute" x="510" y="217" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5">caller’s input, not copied</text>
 </g>
 </svg>

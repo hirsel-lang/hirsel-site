@@ -1,39 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 540" width="340" height="540">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 540" width="340" height="540" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">
 <title>Store internals: 4 KiB CoW B+tree with 1,022 B inline spill, WAL durability gate, Tiered S3-FIFO cold packs, S3 CAS head, and projectors or forks</title>
-<defs><marker id="store-engine-narrow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
-<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="none" stroke="currentColor" stroke-width="1.25">
+<defs><marker id="store-engine-narrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path fill="currentColor" d="M1 1L9 5L1 9z"/></marker><marker id="store-engine-narrow-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="pine" d="M1 1L9 5L1 9z"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-width="1.25">
 <rect x="10" y="10" width="320" height="92" rx="6"/>
 <rect x="10" y="126" width="320" height="86" rx="6"/>
-<rect class="accent" x="24" y="174" width="190" height="26" rx="13"/>
+<rect class="pine" x="24" y="176" width="190" height="26" rx="13.0"/>
 <rect x="10" y="236" width="320" height="74" rx="6"/>
 <rect x="10" y="334" width="320" height="86" rx="6"/>
 <rect x="22" y="364" width="136" height="46" rx="5"/>
 <rect x="182" y="364" width="136" height="46" rx="5"/>
 <rect x="10" y="444" width="320" height="84" rx="6"/>
-<path d="M170 102V124" marker-end="url(#store-engine-narrow-arrow)"/>
-<path d="M170 212V234" marker-end="url(#store-engine-narrow-arrow)"/>
-<path d="M170 310V332" marker-start="url(#store-engine-narrow-arrow)" marker-end="url(#store-engine-narrow-arrow)"/>
-<path d="M160 387H180" marker-start="url(#store-engine-narrow-arrow)" marker-end="url(#store-engine-narrow-arrow)"/>
-<path d="M170 420V442" marker-end="url(#store-engine-narrow-arrow)"/>
+<path d="M170 102V124" marker-end="url(#store-engine-narrow-a)"/>
+<path class="pine-line" d="M170 212V234" marker-end="url(#store-engine-narrow-p)"/>
+<path d="M170 310V332" marker-start="url(#store-engine-narrow-a)" marker-end="url(#store-engine-narrow-a)"/>
+<path d="M160 387H180" marker-start="url(#store-engine-narrow-a)" marker-end="url(#store-engine-narrow-a)"/>
+<path d="M170 420V442" marker-end="url(#store-engine-narrow-a)"/>
 </g>
-<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="currentColor">
-<text x="24" y="33" font-weight="700">store.run · 4 KiB CoW B+tree</text>
-<text class="mute" x="24" y="53">Table · SeqTable · Cell · Log</text>
-<text class="mute" x="24" y="73">≤ 1,022 B inline · &gt; 1,022 B BLOB</text>
-<text class="mute" x="24" y="91">MVCC snapshots · bound steps</text>
-<text x="24" y="149" font-weight="700">WAL + commit tickets</text>
-<text class="mute" x="24" y="167">XXH3-64 frames · holds replies</text>
-<text class="on-accent" x="119" y="191" text-anchor="middle" font-weight="700">store.durable gate</text>
-<text x="24" y="259" font-weight="700">Durable authority</text>
-<text class="mute" x="24" y="279">Directory · log@1 (WAL + fsync)</text>
-<text class="mute" x="24" y="299">Direct S3 · objects@1 (CAS head)</text>
-<text x="24" y="355" font-weight="700">Tiered &amp; Cold storage</text>
-<text x="32" y="384" font-weight="700">Hot RAM</text>
-<text class="mute" x="32" y="401">S3-FIFO cache</text>
-<text x="192" y="384" font-weight="700">Cold packs</text>
-<text class="mute" x="192" y="401">PAGE + BLOB</text>
-<text x="24" y="467" font-weight="700">Projectors, outbox &amp; forks</text>
-<text class="mute" x="24" y="487">store.projector (Local · Follower)</text>
-<text class="mute" x="24" y="505">outbox rows · fork · mark_version</text>
+<g fill="currentColor">
+<text x="24" y="33" font-size="12.5" font-weight="600">store.run · 4 KiB CoW B+tree</text>
+<text x="24" y="53" font-size="11.5">Table · SeqTable · Cell · Log</text>
+<text x="24" y="72" font-size="11.5">≤ 1,022 B inline · &gt; 1,022 B BLOB</text>
+<text x="24" y="91" font-size="11.5">MVCC snapshots · bound steps</text>
+<text x="24" y="149" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600">WAL + commit tickets</text>
+<text x="24" y="168" font-size="11.5">XXH3-64 frames · holds replies</text>
+<text class="on-pine" x="119" y="193" font-weight="600" text-anchor="middle">store.durable gate</text>
+<text x="24" y="259" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600">Durable authority</text>
+<text x="24" y="279" font-size="11.5">Directory · log@1 (WAL + fsync)</text>
+<text x="24" y="298" font-size="11.5">Direct S3 · objects@1 (CAS head)</text>
+<text x="24" y="355" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600">Tiered &amp; Cold storage</text>
+<text x="32" y="383" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-weight="600">Hot RAM</text>
+<text x="32" y="400" font-size="11">S3-FIFO cache</text>
+<text x="192" y="383" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-weight="600">Cold packs</text>
+<text x="192" y="400" font-size="11">PAGE + BLOB</text>
+<text x="24" y="467" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600">Projectors, outbox &amp; forks</text>
+<text x="24" y="488" font-size="11.5">store.projector (Local · Follower)</text>
+<text x="24" y="507" font-size="11.5">outbox rows · fork · mark_version</text>
 </g>
 </svg>

@@ -170,7 +170,7 @@ fn bar(mut svg: String, chart: Chart, name: String, r: Range, y: u64) {
 
 fn bars(data: List[Row], narrow: bool) -> String {
     let step = if narrow {
-        58u64
+        60u64
     } else {
         44u64
     }
@@ -182,7 +182,7 @@ fn bars(data: List[Row], narrow: bool) -> String {
     }
     let w = chart.width
     let mut svg = string.from(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 \(w) \(h)\" width=\"\(w)\" height=\"\(h)\" font-family=\"JetBrains Mono, ui-monospace, monospace\" font-size=\"12\" fill=\"currentColor\">\n",
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 \(w) \(h)\" width=\"\(w)\" height=\"\(h)\" font-family=\"JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace\" font-size=\"12\" fill=\"currentColor\">\n",
     )
     string.push(
         mut svg,
@@ -190,33 +190,37 @@ fn bars(data: List[Row], narrow: bool) -> String {
     )
     let center = scale(chart, 1.0)
     string.push(
-        mut svg, "<text x=\"\(coord(center - 8.0))\" y=\"16\" text-anchor=\"end\">← Hirsel ahead</text>\n",
+        mut svg, "<text x=\"\(coord(center - 8.0))\" y=\"16\" text-anchor=\"end\" font-family=\"Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif\" font-weight=\"600\">← Hirsel ahead</text>\n",
     )
-    string.push(mut svg, "<text x=\"\(coord(center + 8.0))\" y=\"16\">Rust ahead →</text>\n")
+    string.push(
+        mut svg, "<text x=\"\(coord(center + 8.0))\" y=\"16\" font-family=\"Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif\" font-weight=\"600\">Rust ahead →</text>\n",
+    )
     let ticks: List[f64] = [0.5, 0.75, 1.0, 1.25, 1.5]
     for i in 0u64 .. list.len(ticks) {
         let t = ticks[i]
         let x = coord(scale(chart, t))
-        let opacity = if i == 2 {
-            "0.6"
+        let (opacity, label) = if i == 2 {
+            ("0.7", "font-weight=\"600\"")
         } else {
-            "0.15"
+            ("0.15", "class=\"mute\"")
         }
         line(mut svg, x, "30", x, "\(h - 26)", opacity)
         string.push(
-            mut svg, "<text x=\"\(x)\" y=\"\(h - 8)\" text-anchor=\"middle\" class=\"mute\">\(fixed(t, 2))×</text>\n",
+            mut svg, "<text x=\"\(x)\" y=\"\(h - 8)\" text-anchor=\"middle\" font-size=\"11\" \(label)>\(fixed(t, 2))×</text>\n",
         )
     }
     let mut y = 44u64
     for row in data {
         let baseline = if narrow {
-            y + 2
+            y + 11
         } else {
             y + 13
         }
-        string.push(mut svg, "<text x=\"0\" y=\"\(baseline)\">\(row.label)</text>\n")
+        string.push(
+            mut svg, "<text x=\"0\" y=\"\(baseline)\" font-weight=\"600\">\(row.label)</text>\n",
+        )
         let top = if narrow {
-            y + 18
+            y + 19
         } else {
             y + 4
         }

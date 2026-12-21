@@ -1,40 +1,41 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -26 340 586" width="340" height="586">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 566" width="340" height="566" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">
 <title>The realtime stack, from UDP up to the selective forwarding unit</title>
-<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="none" stroke="currentColor" stroke-width="1.25">
-<rect class="accent" x="10" y="10" width="320" height="46" rx="8"/>
-<rect x="10" y="64" width="320" height="38" rx="6"/>
-<rect x="10" y="108" width="320" height="38" rx="6"/>
-<rect x="10" y="152" width="320" height="38" rx="6"/>
-<rect x="10" y="196" width="320" height="38" rx="6"/>
-<rect x="10" y="242" width="320" height="28" rx="6" stroke-dasharray="4 4"/>
-<rect x="10" y="290" width="320" height="46" rx="6"/>
-<rect x="10" y="344" width="320" height="38" rx="6"/>
-<rect x="10" y="388" width="320" height="38" rx="6"/>
-<rect x="10" y="432" width="320" height="38" rx="6"/>
-<rect x="10" y="476" width="320" height="38" rx="6"/>
-<rect x="10" y="522" width="320" height="28" rx="6" stroke-dasharray="4 4"/>
+<g fill="none" stroke="currentColor" stroke-width="1.25">
+<rect class="pine-wash" x="10" y="10" width="320" height="50" rx="8"/>
+<rect class="pine-line" x="10" y="10" width="320" height="50" rx="8" stroke-width="1.6"/>
+<rect x="10" y="66" width="320" height="40" rx="6"/>
+<rect x="10" y="112" width="320" height="40" rx="6"/>
+<rect x="10" y="158" width="320" height="40" rx="6"/>
+<rect x="10" y="204" width="320" height="40" rx="6"/>
+<rect x="10" y="250" width="320" height="28" rx="6" stroke-dasharray="4 4" stroke-opacity=".55"/>
+<rect x="10" y="296" width="320" height="50" rx="6"/>
+<rect x="10" y="352" width="320" height="32" rx="6"/>
+<rect x="10" y="390" width="320" height="40" rx="6"/>
+<rect x="10" y="436" width="320" height="40" rx="6"/>
+<rect x="10" y="482" width="320" height="40" rx="6"/>
+<rect x="10" y="528" width="320" height="28" rx="6" stroke-dasharray="4 4" stroke-opacity=".55"/>
 </g>
-<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="currentColor">
-<text class="on-accent" x="24" y="30" font-weight="700">webrtc_sfu</text>
-<text class="on-accent" x="24" y="48">binds store · runner · lease_directory</text>
-<text x="24" y="80"><tspan font-weight="700">rtp</tspan><tspan class="mute"> · rtp_jitter</tspan></text>
-<text class="mute" x="24" y="95">RTCP, feedback, clock sync</text>
-<text x="24" y="124"><tspan font-weight="700">srtp</tspan><tspan class="mute"> · sframe</tspan></text>
-<text class="mute" x="24" y="139">media protection, end to end</text>
-<text x="24" y="168"><tspan font-weight="700">dtls</tspan><tspan class="mute"></tspan></text>
-<text class="mute" x="24" y="183">DTLS 1.2, DTLS-SRTP key exporter</text>
-<text x="24" y="212"><tspan font-weight="700">stun_ice</tspan><tspan class="mute"> · turn</tspan></text>
-<text class="mute" x="24" y="227">connectivity checks, relay</text>
-<text class="mute" x="24" y="260">UDP sockets</text>
-<text x="24" y="310" font-weight="700">media_record</text>
-<text class="mute" x="24" y="328">SFU rooms to media files</text>
-<text x="24" y="367"><tspan font-weight="700">media_container</tspan><tspan class="mute"> · media_bits</tspan></text>
-<text x="24" y="404"><tspan font-weight="700">moq</tspan><tspan class="mute"></tspan></text>
-<text class="mute" x="24" y="419">Media over QUIC</text>
-<text x="24" y="448"><tspan font-weight="700">webtransport</tspan><tspan class="mute"></tspan></text>
-<text class="mute" x="24" y="463">HTTP/3</text>
-<text x="24" y="492"><tspan font-weight="700">quic</tspan><tspan class="mute"></tspan></text>
-<text class="mute" x="24" y="507">QUIC v1, TLS 1.3</text>
-<text class="mute" x="24" y="540">UDP sockets</text>
+<g fill="currentColor">
+<text class="pine" x="24" y="31" font-size="13" font-weight="600">webrtc_sfu</text>
+<text x="24" y="50" font-size="11.5">binds store · runner · lease_directory</text>
+<text x="24" y="83" font-weight="600">rtp<tspan class="mute" font-weight="400"> · rtp_jitter</tspan></text>
+<text class="mute" x="24" y="99" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5">RTCP, feedback, clock sync</text>
+<text x="24" y="129" font-weight="600">srtp<tspan class="mute" font-weight="400"> · sframe</tspan></text>
+<text class="mute" x="24" y="145" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5">media protection, end to end</text>
+<text x="24" y="175" font-weight="600">dtls</text>
+<text class="mute" x="24" y="191" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5">DTLS 1.2, DTLS-SRTP key exporter</text>
+<text x="24" y="221" font-weight="600">stun_ice<tspan class="mute" font-weight="400"> · turn</tspan></text>
+<text class="mute" x="24" y="237" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5">connectivity checks, relay</text>
+<text class="mute" x="170" y="268" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="600" letter-spacing="0.08em" text-anchor="middle">UDP SOCKETS</text>
+<text x="24" y="317" font-size="13" font-weight="600">media_record</text>
+<text class="mute" x="24" y="336" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5">SFU rooms to media files</text>
+<text x="24" y="372" font-weight="600">media_container<tspan class="mute" font-weight="400"> · media_bits</tspan></text>
+<text x="24" y="407" font-weight="600">moq</text>
+<text class="mute" x="24" y="423" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5">Media over QUIC</text>
+<text x="24" y="453" font-weight="600">webtransport</text>
+<text class="mute" x="24" y="469" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5">HTTP/3</text>
+<text x="24" y="499" font-weight="600">quic</text>
+<text class="mute" x="24" y="515" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5">QUIC v1, TLS 1.3</text>
+<text class="mute" x="170" y="546" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="600" letter-spacing="0.08em" text-anchor="middle">UDP SOCKETS</text>
 </g>
 </svg>

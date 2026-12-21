@@ -1,35 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 522" width="340" height="522">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 520" width="340" height="520" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">
 <title>Place query diffs flow through Runner's bounded render hook and datastar.render into live SSE patches on the browser DOM</title>
-<defs><marker id="datastar-sse-narrow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
-<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="none" stroke="currentColor" stroke-width="1.25">
-<rect x="44" y="16" width="252" height="68" rx="6"/>
-<rect x="44" y="120" width="252" height="76" rx="6"/>
-<rect class="accent" x="44" y="242" width="252" height="100" rx="8"/>
-<rect x="44" y="398" width="252" height="98" rx="6"/>
-<path d="M170 84V118" marker-end="url(#datastar-sse-narrow-arrow)"/>
-<path d="M126 196V240" marker-end="url(#datastar-sse-narrow-arrow)"/>
-<path d="M214 242V198" marker-end="url(#datastar-sse-narrow-arrow)"/>
-<path d="M296 158H322V438H298" marker-end="url(#datastar-sse-narrow-arrow)"/>
-<path d="M44 438H18V50H42" stroke-dasharray="4 4" marker-end="url(#datastar-sse-narrow-arrow)"/>
+<defs><marker id="datastar-sse-narrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path fill="currentColor" d="M1 1L9 5L1 9z"/></marker><marker id="datastar-sse-narrow-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="pine" d="M1 1L9 5L1 9z"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-width="1.25">
+<rect x="44" y="16" width="252" height="60" rx="6"/>
+<path d="M170 76V112" marker-end="url(#datastar-sse-narrow-a)"/>
+<rect x="44" y="114" width="252" height="78" rx="6"/>
+<path d="M126 192V236" marker-end="url(#datastar-sse-narrow-a)"/>
+<path class="pine-line" d="M214 238V194" marker-end="url(#datastar-sse-narrow-p)"/>
+<rect class="pine-wash" x="44" y="238" width="252" height="100" rx="8"/>
+<rect class="pine-line" x="44" y="238" width="252" height="100" rx="8" stroke-width="1.6"/>
+<rect x="44" y="352" width="2" height="12" rx="1" fill="currentColor"/>
+<rect class="accent" x="44" y="372" width="2" height="12" rx="1"/>
+<path class="pine-line" d="M296 153H322V452H298" marker-end="url(#datastar-sse-narrow-p)"/>
+<rect x="44" y="404" width="252" height="100" rx="6"/>
+<path d="M44 476H18V46H42" stroke-dasharray="4 4" stroke-opacity=".7" marker-end="url(#datastar-sse-narrow-a)"/>
 </g>
-<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="currentColor">
-<text x="58" y="40" font-weight="700">Place query</text>
-<text class="mute" x="58" y="60">Store commits · Caller-scoped</text>
-<text class="mute" x="178" y="106">Batch</text>
-<text x="58" y="144" font-weight="700">Runner HTTP stream</text>
-<text class="mute" x="58" y="164">auth guard · release fence</text>
-<text class="mute" x="58" y="182">bound bytes · steps · isolate</text>
-<text x="118" y="222" text-anchor="end">batch + img</text>
-<text x="222" y="222">img + event</text>
-<text class="on-accent" x="60" y="268" font-weight="700">datastar.render</text>
-<text class="on-accent" x="60" y="290">no raw HTML · no authority</text>
-<text class="on-accent" x="60" y="310">complete → 1 patch</text>
-<text class="on-accent" x="60" y="328">delta → keyed row patches</text>
-<text class="mute" x="170" y="364" text-anchor="middle">SSE · data-withdrawn on expiry</text>
-<text class="mute" x="170" y="382" text-anchor="middle">over budget → 503 {"refused":"reset"}</text>
-<text x="58" y="422" font-weight="700">Browser DOM</text>
-<text class="mute" x="58" y="442">datastar.js only · stable ids</text>
-<text class="mute" x="58" y="460">@post + Idempotency-Key</text>
-<text class="mute" x="58" y="478">→ command → datastar.reply</text>
+<g fill="currentColor">
+<text x="58" y="40" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600">Place query</text>
+<text x="58" y="60" font-size="11.5">Store commits · Caller-scoped</text>
+<text class="mute" x="178" y="98" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11">Batch</text>
+<text x="58" y="138" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600">Runner HTTP stream</text>
+<text x="58" y="158" font-size="11.5">auth guard · release fence</text>
+<text x="58" y="177" font-size="11.5">bound bytes · steps · isolate</text>
+<text class="mute" x="118" y="218" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11" text-anchor="end">batch + image</text>
+<text class="mute" x="222" y="218" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11">image + event</text>
+<text class="pine" x="60" y="263" font-size="13" font-weight="600">datastar.render</text>
+<text x="60" y="285" font-size="11.5">no raw HTML · no authority</text>
+<text x="60" y="304" font-size="11.5">complete → 1 patch</text>
+<text x="60" y="323" font-size="11.5">delta → keyed row patches</text>
+<text class="mute" x="52" y="362" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11">on expiry <tspan fill="currentColor" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">data-withdrawn=&quot;&quot;</tspan></text>
+<text class="mute" x="52" y="382" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11">over budget <tspan class="accent" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="600">503 {&quot;refused&quot;:&quot;reset&quot;}</tspan></text>
+<text class="mute" x="318" y="394" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11" text-anchor="end">SSE</text>
+<text x="58" y="428" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600">Browser DOM</text>
+<text x="58" y="448" font-size="11.5">datastar.js only · stable ids</text>
+<text x="58" y="468" font-size="11.5">@post + Idempotency-Key</text>
+<text x="58" y="487" font-size="11.5">→ command → datastar.reply</text>
 </g>
 </svg>

@@ -1,47 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 300" width="740" height="300">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 300" width="740" height="300" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">
 <title>Order 41 at the fulfillment desk: the provider holds a receipt for the charge, the step journal says Started with no result, and the run waits in doubt with its PSP slot held</title>
-<defs>
-<marker id="workflow-engine-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
-<pattern id="workflow-engine-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V6" stroke="currentColor" stroke-width="1.2" stroke-opacity=".5"/></pattern>
-</defs>
-<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="none" stroke="currentColor" stroke-width="1.25">
+<defs><marker id="workflow-engine-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path fill="currentColor" d="M1 1L9 5L1 9z"/></marker><pattern id="workflow-engine-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path class="pine-line" d="M0 0V5" stroke-width="1.4"/></pattern></defs>
+<g fill="none" stroke="currentColor" stroke-width="1.25">
 <rect x="12" y="112" width="138" height="56" rx="6"/>
-<path d="M150 140H180" marker-end="url(#workflow-engine-arrow)"/>
-<rect x="182" y="16" width="344" height="268" rx="10"/>
-<rect x="200" y="56" width="22" height="14" rx="3" fill="url(#workflow-engine-hatch)"/>
-<rect x="228" y="56" width="22" height="14" rx="3"/>
-<rect x="256" y="56" width="22" height="14" rx="3"/>
-<rect class="accent" x="200" y="92" width="308" height="48" rx="6"/>
-<path d="M508 106H574" marker-end="url(#workflow-engine-arrow)"/>
-<path d="M574 128H508" stroke-dasharray="3 4" stroke-opacity=".55"/>
-<path d="M536 122l10 10M546 122l-10 10" stroke-width="1.6"/>
+<path d="M150 140H180" marker-end="url(#workflow-engine-a)"/>
+<rect x="182" y="16" width="344" height="268" rx="10" stroke-width="1.5"/>
+<rect class="pine-line" x="200" y="56" width="22" height="14" rx="3" fill="url(#workflow-engine-hatch)"/>
+<rect x="228" y="56" width="22" height="14" rx="3" stroke-opacity=".6"/>
+<rect x="256" y="56" width="22" height="14" rx="3" stroke-opacity=".6"/>
+<rect class="pine-wash" x="200" y="88" width="308" height="54" rx="6"/>
+<rect class="pine-line" x="200" y="88" width="308" height="54" rx="6" stroke-width="1.6"/>
+<path d="M508 104H574" marker-end="url(#workflow-engine-a)"/>
+<path class="accent-line" d="M574 128H508" stroke-dasharray="3 4"/>
+<path class="accent-line" d="M536 123l10 10M546 123l-10 10" stroke-width="1.8"/>
 <rect x="576" y="80" width="146" height="66" rx="6"/>
 <rect x="200" y="178" width="92" height="26" rx="13"/>
 <rect x="300" y="178" width="96" height="26" rx="13"/>
-<rect x="404" y="178" width="104" height="26" rx="13" stroke-dasharray="4 3"/>
-<rect x="200" y="226" width="308" height="40" rx="6"/>
-<path d="M508 246H574" marker-end="url(#workflow-engine-arrow)"/>
-<rect x="576" y="212" width="146" height="70" rx="6"/>
+<rect x="404" y="178" width="104" height="26" rx="13" stroke-dasharray="4 3" stroke-opacity=".6"/>
+<rect x="200" y="222" width="308" height="44" rx="6"/>
+<path d="M508 244H574" marker-end="url(#workflow-engine-a)"/>
+<rect x="576" y="208" width="146" height="74" rx="6"/>
 </g>
-<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="currentColor">
-<text x="24" y="136" font-weight="700">order 41</text>
-<text class="mute" x="24" y="154">€24 field guide</text>
-<text x="200" y="40" font-weight="700">fulfillment desk</text>
-<text class="mute" x="508" y="40" text-anchor="end">one Place</text>
-<text class="mute" x="290" y="67">PSP slots: 1 active, 2 free</text>
-<text class="on-accent" x="212" y="112" font-weight="700">step 0 · Started, no result</text>
-<text class="on-accent" x="212" y="130">In doubt: reply missing</text>
-<text class="mute" x="551" y="99" text-anchor="middle" font-size="10">charge</text>
-<text x="588" y="102" font-weight="700">PSP</text>
-<text class="mute" x="588" y="120">receipt: charged</text>
-<text class="mute" x="588" y="136">original key</text>
-<text x="246" y="195" text-anchor="middle">warehouse</text>
-<text x="348" y="195" text-anchor="middle">email</text>
-<text class="mute" x="456" y="195" text-anchor="middle">analytics DLQ</text>
-<text class="mute" x="200" y="168" font-size="10">fanout after the charge fold</text>
-<text class="mute" x="212" y="250">status outbox · v2 Charged</text>
-<text x="588" y="236" font-weight="700">partner sink</text>
-<text class="mute" x="588" y="254">v2 · Charged</text>
-<text class="mute" x="588" y="270" font-size="10">late v1 refused</text>
+<g fill="currentColor">
+<text x="26" y="136" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600">order 41</text>
+<text class="mute" x="26" y="155" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5">€24 field guide</text>
+<text x="200" y="40" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600">fulfillment desk</text>
+<text class="mute" x="508" y="40" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5" text-anchor="end">one Place</text>
+<text class="mute" x="290" y="67" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5">PSP slots: 1 active, 2 free</text>
+<text class="pine" x="214" y="110" font-weight="600">step 0 · Started, no result</text>
+<text x="214" y="129" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600">In doubt: <tspan font-weight="400">reply missing</tspan></text>
+<text class="mute" x="551" y="97" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10.5" text-anchor="middle">charge</text>
+<text x="590" y="102" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600">PSP</text>
+<text x="590" y="120" font-size="11.5">receipt: charged</text>
+<text x="590" y="137" font-size="11.5">original key</text>
+<text class="mute" x="200" y="168" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="600" letter-spacing="0.08em">FANOUT AFTER THE CHARGE FOLD</text>
+<text x="246" y="195" font-size="11.5" text-anchor="middle">warehouse</text>
+<text x="348" y="195" font-size="11.5" text-anchor="middle">email</text>
+<text class="mute" x="456" y="195" font-size="11" text-anchor="middle">analytics DLQ</text>
+<text x="214" y="248" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600">status outbox<tspan class="mute" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="400" font-size="11.5">  v2 Charged</tspan></text>
+<text x="590" y="230" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600">partner sink</text>
+<text x="590" y="249" font-size="11.5">v2 · Charged</text>
+<text class="accent" x="590" y="268" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600">late v1 refused</text>
 </g>
 </svg>

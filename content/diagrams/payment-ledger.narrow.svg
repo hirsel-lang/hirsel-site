@@ -1,59 +1,63 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -26 340 474" width="340" height="474">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 478" width="340" height="478" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">
 <title>Six merchant shards on three hosts: one owner per shard, a fenced stale write, a killed host and tiered storage</title>
-<defs>
-<marker id="payment-ledger-narrow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
-<pattern id="payment-ledger-narrow-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V8" stroke="currentColor" stroke-width="1" stroke-opacity=".22"/></pattern>
-</defs>
-<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="none" stroke="currentColor" stroke-width="1.25">
-<rect x="28" y="10" width="170" height="42" rx="6"/>
-<path d="M60 52V68" marker-end="url(#payment-ledger-narrow-arrow)"/>
-<path d="M28 31H14V254H26" marker-end="url(#payment-ledger-narrow-arrow)"/>
-<path d="M14 254V354H28" stroke-dasharray="3 4" stroke-opacity=".4"/>
-<rect x="28" y="70" width="280" height="96" rx="8"/>
-<rect x="28" y="206" width="280" height="96" rx="8"/>
-<rect x="28" y="318" width="280" height="72" rx="8" fill="url(#payment-ledger-narrow-hatch)" stroke-dasharray="4 3"/>
+<defs><marker id="payment-ledger-narrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path fill="currentColor" d="M1 1L9 5L1 9z"/></marker><pattern id="payment-ledger-narrow-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V8" stroke="currentColor" stroke-width="1" stroke-opacity=".2"/></pattern></defs>
+<g fill="none" stroke="currentColor" stroke-width="1.25">
+<rect x="28" y="10" width="176" height="44" rx="6"/>
+<path d="M60 54V68" marker-end="url(#payment-ledger-narrow-a)"/>
+<path d="M28 32H14V256H26" marker-end="url(#payment-ledger-narrow-a)"/>
+<path d="M14 256V356H28" stroke-dasharray="3 4" stroke-opacity=".35"/>
+<rect x="28" y="70" width="280" height="98" rx="8"/>
+<rect x="28" y="208" width="280" height="98" rx="8"/>
+<rect x="28" y="322" width="280" height="74" rx="8" fill="url(#payment-ledger-narrow-hatch)" stroke-dasharray="4 3" stroke-opacity=".55"/>
 <rect x="38" y="98" width="81" height="34" rx="4"/>
 <rect x="129" y="98" width="81" height="34" rx="4"/>
 <rect x="220" y="98" width="81" height="34" rx="4"/>
-<rect x="38" y="234" width="81" height="34" rx="4"/>
-<rect class="accent" x="129" y="234" width="81" height="34" rx="4"/>
-<rect x="220" y="234" width="81" height="34" rx="4"/>
-<path d="M170 132V232" stroke-dasharray="3 3"/>
-<path d="M164 180l12 12M176 180l-12 12" stroke-width="1.75"/>
-<rect x="212" y="140" width="40" height="16" rx="3"/>
-<rect x="258" y="140" width="40" height="16" rx="3"/>
-<rect x="212" y="276" width="40" height="16" rx="3"/>
-<rect x="258" y="276" width="40" height="16" rx="3"/>
-<rect x="212" y="349" width="40" height="16" rx="3" stroke-opacity=".35"/>
-<rect x="258" y="349" width="40" height="16" rx="3" stroke-opacity=".35"/>
-<rect class="knockout" x="100" y="346" width="76" height="22" rx="11"/>
-<path d="M298 148H324V406" marker-end="url(#payment-ledger-narrow-arrow)"/>
-<path d="M298 284H324"/>
-<rect x="28" y="408" width="304" height="30" rx="6"/>
+<rect x="38" y="236" width="81" height="34" rx="4"/>
+<rect class="pine" x="129" y="236" width="81" height="34" rx="4"/>
+<rect x="220" y="236" width="81" height="34" rx="4"/>
+<path class="accent-line" d="M170 132V234" stroke-dasharray="3 3"/>
+<path class="accent-line" d="M164 181l12 12M176 181l-12 12" stroke-width="2"/>
+<rect x="212" y="142" width="40" height="16" rx="3"/>
+<rect x="258" y="142" width="40" height="16" rx="3"/>
+<rect x="212" y="280" width="40" height="16" rx="3"/>
+<rect x="258" y="280" width="40" height="16" rx="3"/>
+<rect x="212" y="355" width="40" height="16" rx="3" stroke-opacity=".35"/>
+<rect x="258" y="355" width="40" height="16" rx="3" stroke-opacity=".35"/>
+<rect class="knockout" x="100" y="348" width="76" height="22" rx="11"/>
+<path d="M298 150H324V408" marker-end="url(#payment-ledger-narrow-a)"/>
+<path d="M298 288H324"/>
+<rect x="28" y="410" width="304" height="32" rx="6"/>
 </g>
-<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="currentColor">
-<text x="40" y="28" font-weight="700">client</text>
-<text class="mute" x="40" y="44">request_id · amount</text>
-<text x="40" y="88" font-weight="700">host-a</text>
-<text class="mute" x="296" y="88" text-anchor="end">online</text>
-<text x="40" y="224" font-weight="700">host-b</text>
-<text class="mute" x="296" y="224" text-anchor="end">online</text>
-<text class="mute" x="40" y="336" font-weight="700">host-c</text>
-<text x="138" y="361" text-anchor="middle" font-weight="700" letter-spacing="1.5">KILLED</text>
-<text x="46" y="113" font-weight="700">M0</text><text class="mute" x="72" y="113">e=1</text><text class="mute" x="46" y="127" font-size="10">owner</text>
-<text x="137" y="113" font-weight="700">M2</text><text class="mute" x="163" y="113">e=2</text><text class="mute" x="137" y="127" font-size="10">moved</text>
-<text x="228" y="113" font-weight="700">M5</text><text class="mute" x="254" y="113">e=2</text><text class="mute" x="228" y="127" font-size="10">moved</text>
-<text x="46" y="249" font-weight="700">M1</text><text class="mute" x="72" y="249">e=1</text><text class="mute" x="46" y="263" font-size="10">owner</text>
-<text class="on-accent" x="137" y="249" font-weight="700">M3</text><text class="on-accent" x="163" y="249">e=2</text><text class="on-accent" x="137" y="263" font-size="10">owner</text>
-<text x="228" y="249" font-weight="700">M4</text><text class="mute" x="254" y="249">e=1</text><text class="mute" x="228" y="263" font-size="10">owner</text>
-<text class="mute" x="160" y="190" text-anchor="end" font-size="10">e=1</text>
-<text class="mute" x="182" y="190" font-size="10">fenced</text>
-<text class="mute" x="320" y="190" text-anchor="end" font-size="10">spill</text>
-<g font-size="9.5" letter-spacing=".6" text-anchor="middle">
-<text x="232" y="152">MEM</text><text x="278" y="152">NVME</text>
-<text x="232" y="288">MEM</text><text x="278" y="288">NVME</text>
-<text class="mute" x="232" y="361">MEM</text><text class="mute" x="278" y="361">NVME</text>
-</g>
-<text x="180" y="428" text-anchor="middle" font-weight="700" letter-spacing=".8">REMOTE OBJECT STORAGE</text>
+<g fill="currentColor">
+<text x="40" y="29" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600">client</text>
+<text x="40" y="46" font-size="11.5">request_id · amount</text>
+<text x="40" y="89" font-weight="600">host-a</text>
+<text class="mute" x="296" y="89" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11" text-anchor="end">online</text>
+<text x="40" y="227" font-weight="600">host-b</text>
+<text class="mute" x="296" y="227" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11" text-anchor="end">online</text>
+<text class="mute" x="40" y="341">host-c</text>
+<text x="46" y="113" font-size="11.5" font-weight="600">M0<tspan class="mute" font-weight="400">  e=1</tspan></text>
+<text class="mute" x="46" y="126" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10">owner</text>
+<text x="137" y="113" font-size="11.5" font-weight="600">M2<tspan class="mute" font-weight="400">  e=2</tspan></text>
+<text class="mute" x="137" y="126" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10">moved</text>
+<text x="228" y="113" font-size="11.5" font-weight="600">M5<tspan class="mute" font-weight="400">  e=2</tspan></text>
+<text class="mute" x="228" y="126" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10">moved</text>
+<text x="46" y="251" font-size="11.5" font-weight="600">M1<tspan class="mute" font-weight="400">  e=1</tspan></text>
+<text class="mute" x="46" y="264" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10">owner</text>
+<text class="on-pine" x="137" y="251" font-size="11.5" font-weight="600">M3<tspan class="on-pine" font-weight="400">  e=2</tspan></text>
+<text class="on-pine" x="137" y="264" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="600">owner</text>
+<text x="228" y="251" font-size="11.5" font-weight="600">M4<tspan class="mute" font-weight="400">  e=1</tspan></text>
+<text class="mute" x="228" y="264" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10">owner</text>
+<text class="accent" x="160" y="191" font-size="10.5" text-anchor="end">e=1</text>
+<text class="accent" x="182" y="191" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600">fenced</text>
+<text x="232" y="153" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="9" font-weight="600" text-anchor="middle">MEM</text>
+<text x="278" y="153" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="9" font-weight="600" text-anchor="middle">NVME</text>
+<text x="232" y="291" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="9" font-weight="600" text-anchor="middle">MEM</text>
+<text x="278" y="291" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="9" font-weight="600" text-anchor="middle">NVME</text>
+<text class="mute" x="232" y="366" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="9" font-weight="600" text-anchor="middle">MEM</text>
+<text class="mute" x="278" y="366" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="9" font-weight="600" text-anchor="middle">NVME</text>
+<text x="138" y="363" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="0.08em" text-anchor="middle">KILLED</text>
+<text class="mute" x="318" y="192" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10.5" text-anchor="end">spill</text>
+<text x="180" y="430" font-family="Geist, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="0.08em" text-anchor="middle">REMOTE OBJECT STORAGE</text>
 </g>
 </svg>
