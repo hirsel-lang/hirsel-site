@@ -14,12 +14,7 @@ type Edition {
 }
 
 fn sha(data: Bytes) -> String {
-    let digest = std.sha256.hash(data)
-    let mut out = string.from("sha256:")
-    for i in 0u64 .. 32 {
-        std.string.push_uint(mut out, int.widen(digest[i]), 16, 2, '0')
-    }
-    out
+    "sha256:\(std.digest.sha256_hex(data))"
 }
 
 fn version(tag: String) -> (List[u64], bool, String) {
@@ -36,7 +31,7 @@ fn version(tag: String) -> (List[u64], bool, String) {
             i += 1
         }
         let start = i
-        while digit(at(tag, i)) {
+        while int.is_ascii_digit(at(tag, i)) {
             i += 1
         }
         let number: Result[u64, ParseError] = int.parse(string.slice(tag, start, i))
@@ -53,7 +48,7 @@ fn version(tag: String) -> (List[u64], bool, String) {
     }
     for j in i + 1 .. n(tag) {
         let b = at(tag, j)
-        if !(digit(b) || letter(b) || b == b'.') {
+        if !(int.is_ascii_digit(b) || int.is_ascii_alpha(b) || b == b'.') {
             fail("invalid edition tag \(tag)")
         }
     }

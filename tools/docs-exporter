@@ -2,7 +2,7 @@
 set -eu
 pkg=$(mktemp -d)
 trap 'rm -rf "$pkg"' EXIT
-cp tools/docs-export/*.hirsel tools/docs-export/hirsel.{hcfg,lock} tools/viewer.hirsel tools/lib/html_fragment/src/*.hirsel "$pkg/"
+cp tools/docs-export/*.hirsel tools/docs-export/hirsel.{hdata,lock} tools/viewer.hirsel tools/lib/html_fragment/src/*.hirsel "$pkg/"
 if [[ ${1:-} == test ]]; then
     "${HIRSEL:-hirsel}" test "$pkg" --frozen --rerun -j 2
     exit 0

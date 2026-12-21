@@ -39,15 +39,6 @@ pub fn mode(s: String) -> Result[bool, Refusal] noalloc {
     }
 }
 
-const HEX: String = "0123456789abcdef"
-
-fn push_hex(mut out: String, b: u8) {
-    let hi: u64 = int.widen(b >> 4)
-    let lo: u64 = int.widen(b & 15)
-    string.push(mut out, string.slice(HEX, hi, hi + 1))
-    string.push(mut out, string.slice(HEX, lo, lo + 1))
-}
-
 // The Bidi_Control scalar whose UTF-8 encoding starts at b[i], or 0: U+061C, U+200E-U+200F,
 // U+202A-U+202E and U+2066-U+2069, which a Hirsel string literal may not hold as written.
 fn bidi_control(b: Bytes, i: u64) -> u32 noalloc {
@@ -101,7 +92,7 @@ pub fn quote(mut out: String, s: String) {
                 string.push(mut out, "\\t")
             } else {
                 string.push(mut out, "\\x")
-                push_hex(mut out, c)
+                string.push(mut out, std.hex.encode_slice(b, i, i + 1))
             }
             i += 1
         }
@@ -173,12 +164,7 @@ pub fn emit(curriculum: String, archive: Bytes, local: bool) -> Result[String, R
         let compiler_id = text(top, "compiler_id")?
         let archive_sha256 = text(top, "archive_sha256")?
 
-        let mut digest = string.with_capacity(64)
-        let sum = std.sha256.hash(archive)
-        for i in 0u64 .. 32 {
-            push_hex(mut digest, sum[i])
-        }
-        if digest != archive_sha256 {
+        if std.digest.sha256_hex(archive) != archive_sha256 {
             return Error(ArchiveHash)
         }
 
@@ -239,7 +225,7 @@ pub fn emit(curriculum: String, archive: Bytes, local: bool) -> Result[String, R
         string.push(mut out, "pub fn archive() -> Bytes { b\"")
         for i in 0u64 .. list.len(archive) {
             string.push(mut out, "\\x")
-            push_hex(mut out, archive[i])
+            string.push(mut out, std.hex.encode_slice(archive, i, i + 1))
         }
         string.push(mut out, "\" }\npub fn self_test_source() -> String { ")
         quote(mut out, solution)

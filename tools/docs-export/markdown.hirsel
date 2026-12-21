@@ -28,7 +28,7 @@ fn cli_status(mut out: String, line: String, code: String, start: u64) -> u64 {
         return start
     }
     let mut i = start
-    while space(at(line, i)) {
+    while int.is_ascii_whitespace(at(line, i)) {
         i += 1
     }
     if !string.starts_with(tail(line, i), "<!--") {
@@ -57,21 +57,21 @@ fn cli_status(mut out: String, line: String, code: String, start: u64) -> u64 {
 
 fn rewrite(mut out: String, index: Links, source: String, line: String) waits {
     let mut i = 0u64
-    while space(at(line, i)) {
+    while int.is_ascii_whitespace(at(line, i)) {
         i += 1
     }
     if at(line, i) == b'[' {
         let close = find(line, i, "]")
         if close > i + 1
             && at(line, close + 1) == b':'
-            && space(at(line, close + 2))
+            && int.is_ascii_whitespace(at(line, close + 2))
             && !string.contains(string.slice(line, i, close), "^") {
             i = close + 2
-            while space(at(line, i)) {
+            while int.is_ascii_whitespace(at(line, i)) {
                 i += 1
             }
             let mut end = i
-            while end < n(line) && !space(at(line, end)) {
+            while end < n(line) && !int.is_ascii_whitespace(at(line, end)) {
                 end += 1
             }
             string.push(mut out, string.slice(line, 0, i))
@@ -108,7 +108,7 @@ fn rewrite(mut out: String, index: Links, source: String, line: String) waits {
         } else if at(line, i) == b']' && at(line, i + 1) == b'(' {
             let mut end = i + 2
             while end < n(line)
-                && !space(at(line, end))
+                && !int.is_ascii_whitespace(at(line, end))
                 && at(line, end) != b')'
                 && at(line, end) != b'`' {
                 end += 1
@@ -137,7 +137,7 @@ fn expand(
     installer: String,
     matrix: Matrix,
 ) -> String waits {
-    let bootstrap = rtrim(read(root, "releases/bootstrap-tag"))
+    let bootstrap = string.from(std.string.trim_ascii(read(root, "releases/bootstrap-tag")))
     let release = if tag != "main" {
         clone(tag)
     } else {

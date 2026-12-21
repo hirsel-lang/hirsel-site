@@ -26,21 +26,19 @@ fn grouped(value: u64) -> String {
 }
 
 fn leb(b: Bytes, mut i: u64, end: u64) -> u64 {
-    let mut value = 0u64
-    let mut scale = 1u64
-    while i < end && scale <= 268435456 {
-        let x = b[i]
-        i += 1
-        if scale == 268435456 && x > 15 {
-            fail("invalid Wasm u32")
-        }
-        value += int.widen(x & 127u8) * scale
-        if x < 128 {
-            return value
-        }
-        scale *= 128
+    if i > end {
+        fail("truncated Wasm u32")
     }
-    fail("truncated Wasm u32")
+    let mut r = result.unwrap(bitpack.cursor(b, i, end))
+    let policy = bitpack.VarintPolicy(max_octets: 5u8, max_value: 4294967295u64, minimal: false)
+    match bitpack.take_uleb128(mut r, policy) {
+        Ok(value) => {
+            i = bitpack.position(r)
+            value
+        }
+        Error(MissingOctet(_)) => fail("truncated Wasm u32"),
+        Error(_) => fail("invalid Wasm u32"),
+    }
 }
 
 fn descriptor_count(b: Bytes) -> u32 {

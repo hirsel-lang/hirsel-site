@@ -141,31 +141,11 @@ fn at(s: String, i: u64) -> u8 {
     }
 }
 
-fn space(b: u8) -> bool {
-    b == b' ' || (b >= 9 && b <= 13)
-}
-
-fn digit(b: u8) -> bool {
-    b >= b'0' && b <= b'9'
-}
-
-fn letter(b: u8) -> bool {
-    (b >= b'a' && b <= b'z') || (b >= b'A' && b <= b'Z')
-}
-
 fn find(s: String, start: u64, key: String) -> u64 {
     match std.string.find(s, start, key) {
         Some(i) => i,
         None => n(s)
     }
-}
-
-fn rtrim(s: String) -> String {
-    let mut end = n(s)
-    while end > 0 && space(at(s, end - 1)) {
-        end -= 1
-    }
-    string.from(string.slice(s, 0, end))
 }
 
 fn alternate(mut headers: String, route: String, md: String) {

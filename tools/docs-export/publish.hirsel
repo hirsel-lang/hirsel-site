@@ -15,7 +15,7 @@ fn alternates_of(headers: String) -> Paths {
         if line == "" || at(line, 0) == b'#' {
             continue
         }
-        if !space(at(line, 0)) {
+        if !int.is_ascii_whitespace(at(line, 0)) {
             route = string.from(string.trim(line))
             continue
         }
@@ -277,7 +277,7 @@ pub fn publish(
         let mut cfg = std.http_client.limits(134217728)
         cfg.decode = false
         cfg.redirects = Return
-        let pool = result.unwrap(std.http_client.pool(net, c, tasks, System, cfg))
+        let pool = result.unwrap(std.http_client.pool(net, c, tasks, System, PublicWeb1, cfg))
         let port = free_port(net)
         let request = Render(
             web: Web(client: std.http_client.handle(pool), clock: c),
