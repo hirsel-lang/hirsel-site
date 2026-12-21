@@ -999,6 +999,8 @@ html.cmdk-on{overflow:hidden}
 .side-page.active{color:var(--ink);background:var(--paper);box-shadow:inset 2px 0 0 var(--red)}
 .side-tags{display:inline-flex;align-items:center;gap:7px;flex:none}
 /* Shared layout for the gallery's three runnable examples. */
+.gallery-page :is(#stage,#controls,#faultK,#bDrop){scroll-margin-top:calc(var(--top) + clamp(24px,15vh,140px))}
+.gallery-page #bDrop:target,.gallery-page #faultK:target + .faults li:first-child button{outline:2px solid var(--pine);outline-offset:3px}
 .pl-wide{max-width:1240px;margin:0 auto;padding:0 24px}
 .pl-hero{position:relative;padding:44px 0 24px}
 .pl-hero .topo{position:absolute;right:0;top:6px;width:min(100%,300px);height:auto;color:rgb(var(--ink-rgb) / .08);pointer-events:none}

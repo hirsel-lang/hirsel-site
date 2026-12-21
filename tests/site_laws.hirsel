@@ -1193,6 +1193,8 @@ fn law_csp_headers(root: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> Re
     let _ = fixture(files)
     result.unwrap(std.dir.create_dir(files, "tour"))
     result.unwrap(std.dir.create_dir(files, "tour/1"))
+    result.unwrap(std.dir.create_dir(files, "tour/chapters"))
+    put(files, "tour/chapters/index.html", "<h1>All chapters</h1>")
     put(files, "tour/index.html", "<h1>tour</h1>\n")
     put(files, "tour/1/index.html", "<h1>chapter</h1>\n")
     let mut tour_rules = string.from(RULES)
@@ -1227,7 +1229,7 @@ fn law_csp_headers(root: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> Re
     }
     let mut want_api_header = string.from("content-security-policy: ")
     string.push(mut want_api_header, API_CSP)
-    for path in ["/", "/docs/", "/gallery/"] {
+    for path in ["/", "/docs/", "/gallery/", "/tour/chapters/"] {
         let resp = ask(n, addr, c, "GET", string.from(path))
         if resp.status != 200 || !has(resp, want_header) {
             fail("HTML response missing Content-Security-Policy")

@@ -44,6 +44,9 @@ fn routes(site: Site, data: std.json.Json) -> (u64, u64) waits {
     includes(home, "/tiles.js?v=")
     includes(home, "id=\"siteLibraries\"")
     includes(home, "href=\"/#tile/add-a-library\"")
+    includes(home, "href=\"https://brownout.hirsel.ai/\"")
+    includes(home, "href=\"/gallery/workflow-engine/#stage\"")
+    includes(home, "href=\"/docs/install/#start-locally\"")
     let packages = get(site, "/ecosystem.json")
     media(packages, "application/json")
     region registry {
@@ -56,6 +59,15 @@ fn routes(site: Site, data: std.json.Json) -> (u64, u64) waits {
         }
     }
     let _ = get(site, "/ridge.svg")
+    let gallery = page(site, "/gallery/")
+    includes(gallery, "href=\"/gallery/workflow-engine/#faultK\"")
+    includes(gallery, "href=\"/gallery/payment-ledger/#controls\"")
+    let workflow = page(site, "/gallery/workflow-engine/")
+    includes(workflow, "id=\"stage\"")
+    includes(workflow, "id=\"faultK\"")
+    let ledger = page(site, "/gallery/payment-ledger/")
+    includes(ledger, "id=\"controls\"")
+    includes(ledger, "id=\"bDrop\"")
     let journal = page(site, "/gallery/journal/")
     includes(journal, "id=\"stage\"")
     includes(journal, "id=\"finishWrite\"")
@@ -63,6 +75,10 @@ fn routes(site: Site, data: std.json.Json) -> (u64, u64) waits {
     let policy = tour_policy(home, origin)
     let tour = page(site, "/tour/")
     exact(tour, CSP, policy)
+    includes(tour, "data-chapter=\"1\"")
+    includes(tour, "id=\"tourCode\"")
+    includes(tour, "href=\"/tour/chapters/\"")
+    let overview = page(site, "/tour/chapters/")
     let Some(Arr(chapters)) = std.json.pointer(data, "/tour/chapters") else {
         fail("missing Tour chapters")
     }
@@ -73,6 +89,7 @@ fn routes(site: Site, data: std.json.Json) -> (u64, u64) waits {
         let id = option.unwrap(std.json.as_u64(node))
         let path = "/tour/\(id)/"
         includes(tour, "href=\"\(path)\"")
+        includes(overview, "href=\"\(path)\"")
         let chapter = page(site, path)
         exact(chapter, CSP, policy)
         includes(chapter, "data-eval=\"\(origin)/eval\"")
@@ -84,13 +101,14 @@ fn routes(site: Site, data: std.json.Json) -> (u64, u64) waits {
     let docs = page(site, "/docs/")
     includes(docs, "id=\"sidebar\"")
     includes(docs, "id=\"content\"")
-    includes(page(site, "/docs/install/"), "data-im")
+    let install = page(site, "/docs/install/")
+    includes(install, "data-im")
+    includes(install, "id=\"start-locally\"")
     for path in [
         "/docs/language/",
         "/docs/places/",
         "/docs/std/",
         "/docs/spec/",
-        "/gallery/",
         "/blog/",
         "/releases/",
     ] {

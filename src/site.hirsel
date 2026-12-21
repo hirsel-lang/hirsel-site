@@ -48,9 +48,11 @@ pub fn tour_csp(origin: String) -> String {
     take s
 }
 
-/// Whether a served file key is one of the Tour's pre-rendered HTML pages.
+/// Only the interactive chapters need access to the evaluator.
 pub fn is_tour_page(key: String) -> bool {
-    string.starts_with(key, "tour/") && string.ends_with(key, "index.html")
+    key != "tour/chapters/index.html"
+        && string.starts_with(key, "tour/")
+        && string.ends_with(key, "index.html")
 }
 
 /// The 404 body when the site has no typed data to render the styled page from.
@@ -436,15 +438,19 @@ fn prerender_all(mut files: Map[String, Asset], data: model.SiteData) -> Result[
         replace(mut buf, list.with_capacity(32768)),
     )
     if let Error(_) = pages.render_tour_index(mut buf, data) {
-        return Error(string.from("failed to render /tour/"))
+        return Error(string.from("failed to render /tour/chapters/"))
     }
-    insert_html(mut files, "tour/index.html", replace(mut buf, list.with_capacity(32768)))
+    insert_html(mut files, "tour/chapters/index.html", replace(mut buf, list.with_capacity(32768)))
     for pos in 0u64 .. list.len(data.tour.chapters) {
         let mut key = string.from("tour/")
         string.push(mut key, "\(data.tour.chapters[pos].id)")
         string.push(mut key, "/index.html")
         if let Error(_) = pages.render_tour_chapter(mut buf, data, pos) {
             return Error(failed("failed to render", key))
+        }
+        // The entry URL and the first chapter share one editor and one canonical URL.
+        if pos == 0 {
+            insert_html(mut files, "tour/index.html", clone(buf))
         }
         insert_html(mut files, key, replace(mut buf, list.with_capacity(32768)))
     }

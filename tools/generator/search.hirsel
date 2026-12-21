@@ -269,20 +269,32 @@ fn search_index(
         search_page(mut idx, "/gallery/\(p.slug)/", p.title, "gallery", "Gallery")
         entry(mut idx, "", p.title, excerpt(p.description), "", 2, "", "")
     }
-    search_page(mut idx, "/tour/", "Tour of Hirsel", "docs", "Tour")
+    search_page(mut idx, "/tour/chapters/", "All chapters", "docs", "Tour")
     entry(
         mut idx,
         "",
-        "Tour of Hirsel",
-        "Eight short chapters you edit and run on a live Hirsel evaluator.",
-        "tour learn playground",
-        2,
+        "All chapters",
+        "Choose a lesson in the Tour of Hirsel and see your progress.",
+        "chapters progress",
+        0,
         "",
         "",
     )
     for c in t.chapters {
         search_page(mut idx, "/tour/\(c.id)/", c.title, "docs", "Tour")
-        entry(mut idx, "", c.title, excerpt(c.prompt), "tour", 0, "", "")
+        if c.id == 1 {
+            entry(
+                mut idx,
+                "", "Language tour · \(c.title)",
+                excerpt(c.prompt),
+                "tour of hirsel learn playground",
+                2,
+                "",
+                "",
+            )
+        } else {
+            entry(mut idx, "", c.title, excerpt(c.prompt), "tour", 0, "", "")
+        }
     }
     search_page(mut idx, "/profiler/", "Profiler viewer", "docs", "Tools")
     entry(

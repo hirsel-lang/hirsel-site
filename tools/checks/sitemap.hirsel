@@ -160,6 +160,7 @@ fn search_laws(
         "/",
         "/gallery/",
         "/gallery/journal/",
+        "/tour/chapters/",
         "/blog/",
         "/releases/",
         "/llms.txt",
@@ -169,8 +170,11 @@ fn search_laws(
     ] {
         add(mut wanted, path)
     }
+    // The evaluator also runs at /tour/, an alias of the first chapter.
     for path in routes {
-        add(mut wanted, path)
+        if path != "/tour/" {
+            add(mut wanted, path)
+        }
     }
     guide_urls(h, ref, guides, idx, mut wanted)
     check_posts(h, idx, search, mut wanted)

@@ -1949,7 +1949,7 @@ fn render_home_proofs(mut h: html.Writer) {
                         "Multiplayer arena",
                         "Brownout",
                         "The centre square scores points for your robot, but halves its compute budget. Can your controller keep up?",
-                        "/blog/brownout/",
+                        "https://brownout.hirsel.ai/",
                     )
                     proof_card(
                         mut gr,
@@ -1963,7 +1963,7 @@ fn render_home_proofs(mut h: html.Writer) {
                         "Browser simulation",
                         "Durable workflows",
                         "Recover an order after a worker crashes, then redeliver a failed notification.",
-                        "/gallery/workflow-engine/",
+                        "/gallery/workflow-engine/#stage",
                     )
                 },
             )
@@ -2008,7 +2008,11 @@ fn render_home_about(mut h: html.Writer) {
                             html.class(mut a, "home-next")
                         },
                         fn(mut actions) {
-                            section_link(mut actions, "/docs/install/", "Install Hirsel")
+                            section_link(
+                                mut actions,
+                                "/docs/install/#start-locally",
+                                "Install Hirsel",
+                            )
                             section_link(mut actions, "/tour/", "Try in your browser")
                         },
                     )
@@ -2476,7 +2480,7 @@ fn fit_cases() -> List[FitCase] {
             fits: true,
             body: "A posting and its request receipt commit in one transaction, so a retried request gets the original answer instead of a second charge. Calls to an outside processor still need a retry and reconciliation protocol with that processor.",
             link: "Drop the reply in the payment ledger",
-            href: "/gallery/payment-ledger/",
+            href: "/gallery/payment-ledger/#bDrop",
         ),
         FitCase(
             id: "sandbox",
@@ -2965,7 +2969,11 @@ pub fn render_gallery_index(mut out: Bytes, data: model.SiteData) -> Result[(), 
                         html.plain,
                         "The provider charged the card, then the worker died before reading the reply. Take over order 41 and finish it without a duplicate charge.",
                     )
-                    section_link(mut intro, "/gallery/workflow-engine/", "Open the workflow engine")
+                    section_link(
+                        mut intro,
+                        "/gallery/workflow-engine/#stage",
+                        "Open the workflow engine",
+                    )
                     html.p(
                         mut intro,
                         fn(mut a) {
@@ -3580,7 +3588,10 @@ pub fn render_blog_post(mut out: Bytes, data: model.SiteData, pos: u64) -> Resul
                                         mut ac,
                                         fn(mut a) {
                                             html.class(mut a, "go-link")
-                                            blocks.set_href_safe(mut a, "/docs/install/")
+                                            blocks.set_href_safe(
+                                                mut a,
+                                                "/docs/install/#start-locally",
+                                            )
                                         },
                                         fn(mut b) {
                                             html.text(mut b, "Install Hirsel")
@@ -3908,7 +3919,10 @@ pub fn render_releases_page(
                                         mut go,
                                         fn(mut a) {
                                             html.class(mut a, "go-link")
-                                            blocks.set_href_safe(mut a, "/docs/install/")
+                                            blocks.set_href_safe(
+                                                mut a,
+                                                "/docs/install/#start-locally",
+                                            )
                                         },
                                         fn(mut b) {
                                             html.text(mut b, "Install Hirsel")
@@ -4727,9 +4741,9 @@ fn render_tour_rail(mut h: html.Writer, data: model.SiteData, current: u32) {
                 mut nv,
                 fn(mut a) {
                     html.class(mut a, "tour-rail-home")
-                    blocks.set_href_safe(mut a, "/tour/")
+                    blocks.set_href_safe(mut a, "/tour/chapters/")
                 },
-                "Tour of Hirsel",
+                "All chapters",
             )
             html.ol(
                 mut nv,
@@ -4806,8 +4820,8 @@ pub fn render_tour_index(mut out: Bytes, data: model.SiteData) -> Result[(), htm
     }
     let chrome = tour_chrome(
         data,
-        "Tour of Hirsel",
-        "/tour/",
+        "All chapters · Tour of Hirsel",
+        "/tour/chapters/",
         "Eight short chapters. Fix a program a Hirsel fence refuses or stops, then run it on a live evaluator.",
         None,
         take first,
@@ -4840,39 +4854,13 @@ pub fn render_tour_index(mut out: Bytes, data: model.SiteData) -> Result[(), htm
                                 },
                                 "Tour of Hirsel",
                             )
-                            html.h1_text(mut hd, html.plain, "Feel each fence, then pass it.")
+                            html.h1_text(mut hd, html.plain, "All chapters")
                             html.p_text(
                                 mut hd,
                                 fn(mut a) {
-                                    html.class(mut a, "tour-lead")
+                                    html.class(mut a, "tour-intro-meta")
                                 },
-                                "Each chapter hands you a small program that Hirsel refuses or stops — a missing capability, a moved value, a step or byte limit, or a history invariant. Fix it in the browser and run it on a real Hirsel evaluator.",
-                            )
-                            html.div(
-                                mut hd,
-                                fn(mut a) {
-                                    html.class(mut a, "tour-intro-actions")
-                                },
-                                fn(mut ac) {
-                                    html.a(
-                                        mut ac,
-                                        fn(mut a) {
-                                            html.class(mut a, "go-link tour-start")
-                                            blocks.set_href_safe(mut a, "/tour/1/")
-                                        },
-                                        fn(mut b) {
-                                            html.text(mut b, "Start Chapter 1")
-                                            icons.arrow_right(mut b)
-                                        },
-                                    )
-                                    html.p_text(
-                                        mut ac,
-                                        fn(mut a) {
-                                            html.class(mut a, "tour-intro-meta")
-                                        },
-                                        "About 15 minutes · no install · progress stays in this browser",
-                                    )
-                                },
+                                "About 15 minutes · no install · progress stays in this browser",
                             )
                         },
                     )
@@ -5008,7 +4996,7 @@ pub fn render_tour_chapter(
         let p = data.tour.chapters[pos - 1]
         Some(layout.PagerLink(href: tour_href(p.id), title: string.from(p.title)))
     } else {
-        Some(layout.PagerLink(href: "/tour/", title: "Tour of Hirsel"))
+        Some(layout.PagerLink(href: "/tour/chapters/", title: "All chapters"))
     }
     let next = if pos + 1 < total {
         let x = data.tour.chapters[pos + 1]
@@ -5084,59 +5072,6 @@ pub fn render_tour_chapter(
                                     html.class(mut a, "tour-task")
                                 },
                                 ch.prompt,
-                            )
-                            html.dl(
-                                mut b,
-                                fn(mut a) {
-                                    html.class(mut a, "tour-facts")
-                                },
-                                fn(mut dl) {
-                                    tour_fact(mut dl, "Input", ch.input)
-                                    tour_fact(mut dl, "Pass returns", ch.expected)
-                                    tour_fact(mut dl, "Limits", tour_limits(ch))
-                                },
-                            )
-                            html.details(
-                                mut b,
-                                fn(mut a) {
-                                    html.class(mut a, "tour-disclose tour-hint")
-                                },
-                                fn(mut d) {
-                                    html.summary_text(mut d, html.plain, "Hint")
-                                    html.p_text(mut d, html.plain, ch.hint)
-                                },
-                            )
-                            html.details(
-                                mut b,
-                                fn(mut a) {
-                                    html.class(mut a, "tour-disclose tour-solution")
-                                },
-                                fn(mut d) {
-                                    html.summary_text(mut d, html.plain, "Solution")
-                                    blocks.render_code_panel(mut d, ch.solution_card)
-                                    html.button_text(
-                                        mut d,
-                                        fn(mut a) {
-                                            html.class(mut a, "tour-btn tour-use")
-                                            blocks.set_id_safe(mut a, "tourUse")
-                                            html.button_type(mut a, Button)
-                                            html.data(
-                                                mut a,
-                                                option.unwrap(html.name("solution")),
-                                                ch.solution,
-                                            )
-                                            html.flag(mut a, Hidden, true)
-                                        },
-                                        "Use solution",
-                                    )
-                                    html.p_text(
-                                        mut d,
-                                        fn(mut a) {
-                                            html.class(mut a, "tour-felt")
-                                        },
-                                        ch.felt,
-                                    )
-                                },
                             )
                         },
                     )
@@ -5444,7 +5379,7 @@ pub fn render_tour_chapter(
                                                                 )
                                                                 blocks.set_href_safe(
                                                                     mut a,
-                                                                    "/docs/install/",
+                                                                    "/docs/install/#start-locally",
                                                                 )
                                                             },
                                                             fn(mut b) {
@@ -5487,6 +5422,67 @@ pub fn render_tour_chapter(
                                     html.class(mut a, "tour-ref")
                                 },
                                 tour_reference(data, ch),
+                            )
+                        },
+                    )
+                    html.div(
+                        mut t,
+                        fn(mut a) {
+                            html.class(mut a, "tour-help")
+                        },
+                        fn(mut b) {
+                            html.dl(
+                                mut b,
+                                fn(mut a) {
+                                    html.class(mut a, "tour-facts")
+                                },
+                                fn(mut dl) {
+                                    tour_fact(mut dl, "Input", ch.input)
+                                    tour_fact(mut dl, "Pass returns", ch.expected)
+                                    tour_fact(mut dl, "Limits", tour_limits(ch))
+                                },
+                            )
+                            html.details(
+                                mut b,
+                                fn(mut a) {
+                                    html.class(mut a, "tour-disclose tour-hint")
+                                },
+                                fn(mut d) {
+                                    html.summary_text(mut d, html.plain, "Hint")
+                                    html.p_text(mut d, html.plain, ch.hint)
+                                },
+                            )
+                            html.details(
+                                mut b,
+                                fn(mut a) {
+                                    html.class(mut a, "tour-disclose tour-solution")
+                                },
+                                fn(mut d) {
+                                    html.summary_text(mut d, html.plain, "Solution")
+                                    blocks.render_code_panel(mut d, ch.solution_card)
+                                    html.button_text(
+                                        mut d,
+                                        fn(mut a) {
+                                            html.class(mut a, "tour-btn tour-use")
+                                            blocks.set_id_safe(mut a, "tourUse")
+                                            html.button_type(mut a, Button)
+                                            html.data(
+                                                mut a,
+                                                option.unwrap(html.name("solution")),
+                                                ch.solution,
+                                            )
+                                            html.flag(mut a, Hidden, true)
+                                        },
+                                        "Use solution",
+                                    )
+                                    html.p_text(
+                                        mut d,
+                                        fn(mut a) {
+                                            html.class(mut a, "tour-felt")
+                                        },
+                                        ch.felt,
+                                    )
+                                },
                             )
                         },
                     )

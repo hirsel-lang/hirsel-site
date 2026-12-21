@@ -159,10 +159,13 @@ fn tour(site: Site) waits {
     for path in ["/tour/", "/tour/1/", "/tour/8/"] {
         let r = get(site, path)
         exact(r, CSP, policy)
-        if path != "/tour/" {
-            includes(r, "data-eval=\"https://play.hirsel.ai/eval\"")
-        }
+        includes(r, "data-eval=\"https://play.hirsel.ai/eval\"")
+        includes(r, "id=\"tourCode\"")
+        includes(r, "href=\"/tour/chapters/\"")
     }
+    let overview = get(site, "/tour/chapters/")
+    includes(overview, "href=\"/tour/1/\"")
+    includes(overview, "href=\"/tour/8/\"")
 }
 
 fn guides(site: Site, root: Dir, out: Stdout) waits {

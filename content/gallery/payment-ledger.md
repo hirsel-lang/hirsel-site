@@ -33,7 +33,7 @@ source = "[hirsel-lang/systems@d9943f8c](https://github.com/hirsel-lang/systems/
 
 [[links]]
 label = "Operate the ledger"
-href  = "/gallery/payment-ledger/"
+href  = "/gallery/payment-ledger/#controls"
 live  = true
 
 [[links]]

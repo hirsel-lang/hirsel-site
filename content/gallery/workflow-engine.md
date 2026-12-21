@@ -33,7 +33,7 @@ source = "[hirsel-lang/systems@d9943f8c](https://github.com/hirsel-lang/systems/
 
 [[links]]
 label = "Crash the worker"
-href  = "/gallery/workflow-engine/"
+href  = "/gallery/workflow-engine/#faultK"
 live  = true
 
 [[links]]
