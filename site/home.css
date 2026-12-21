@@ -387,6 +387,8 @@ header .menu:active{background:rgb(var(--ink-rgb) / .06)}
 #plate,#range,.earth{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #plate{top:auto;bottom:0;height:min(calc(100% - var(--topsize)*.52),60vw);color:var(--ink);overflow:hidden;isolation:isolate}
 .earth{background:linear-gradient(180deg,var(--sky) 0%,var(--ridge) 68%,var(--ink) 100%);mask:url(/land.webp?v=a3ea5282e4d5) center/100% 100% no-repeat}
+#weather{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#plate.windy .earth{visibility:hidden}
 .sun{position:absolute;top:21%;left:64.6%;transform:translate(-50%,-50%);width:min(7vw,13svh);aspect-ratio:1;border-radius:50%;background:var(--sun)}
 #range{pointer-events:auto}
 #range.over-ram{cursor:pointer}

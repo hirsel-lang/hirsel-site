@@ -2608,6 +2608,207 @@ function crossing() {
 }
 
 
+/* wind.webp holds how far each point of land.webp may lean: nothing at a root or a fence post, most at
+   the tip of a spruce. Rebuild it when the engraving changes. */
+const WIND_MAP = '/wind.webp?v=8533f4799b2e';
+const WIND_VERT = `
+attribute vec4 at;
+varying vec2 p;
+varying vec2 lean;
+void main() {
+  p = at.xy;
+  lean = at.zw;
+  gl_Position = vec4(at.x * 2. - 1., 1. - at.y * 2., 0., 1.);
+}`;
+const WIND_FRAG = `
+precision highp float;
+uniform sampler2D land, wind;
+uniform vec3 sky, ridge, ink;
+uniform float cloud, dark, brushY;
+varying vec2 p;
+varying vec2 lean;
+float hash(vec2 c) { return fract(sin(dot(c, vec2(41.3, 289.1))) * 9371.7); }
+float noise(vec2 c) {
+  vec2 i = floor(c), f = fract(c);
+  f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+void main() {
+  float w = texture2D(wind, p).r, lever = w * w * 400.;
+  float b = lean.x + lean.y * (1. - smoothstep(.14, .26, abs(p.y - brushY)));
+  float a = texture2D(land, p - vec2(b, -.08 * b * b) * lever * .055 / vec2(3200., 1600.)).a;
+  vec3 c = mix(mix(sky, ridge, min(1., p.y / .68)), ink, max(0., (p.y - .68) / .32));
+  float edge = p.x + .3 * (p.y - .5) - cloud;
+  float n = noise(vec2(edge * 7., p.y * 5.)) * .65 + noise(vec2(edge * 17., p.y * 11.)) * .35;
+  float s = 1. - smoothstep(.03, .2, abs(edge) + .16 * (n - .4));
+  c = mix(c, ink, .6 * s * (1. - dark));
+  a = mix(a + a * (1. - a) * .9 * s, a * (1. - .55 * s), dark);
+  gl_FragColor = vec4(c * a, a);
+}`;
+function weather() {
+  const plate = $('plate'), earth = plate.querySelector('.earth'), range = $('range');
+  const COLS = 128, GUST = 7.6, STEP_S = 1 / 120;
+  const picture = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+  // Each column of the hill is a damped spring. The gust pushes on them all, a pointer on those nearby.
+  const wind = new Float32Array(COLS + 1), windV = new Float32Array(COLS + 1);
+  const brush = new Float32Array(COLS + 1), brushV = new Float32Array(COLS + 1);
+  const mesh = new Float32Array((COLS + 1) * 8);
+  let canvas, gl, at, land, art, reach, visible = false, failed = false, loading = false;
+  let raf = 0, timer = 0, last = 0, spare = 0, gust = -1, brushY = .7, brushTo = .7, slow = 0, px = 0;
+
+  function program() {
+    const pr = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, WIND_VERT], [gl.FRAGMENT_SHADER, WIND_FRAG]]) {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src); gl.compileShader(sh); gl.attachShader(pr, sh);
+    }
+    gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return false;
+    gl.useProgram(pr);
+    at = Object.fromEntries(['land', 'wind', 'sky', 'ridge', 'ink', 'cloud', 'dark', 'brushY'].map(k => [k, gl.getUniformLocation(pr, k)]));
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    const loc = gl.getAttribLocation(pr, 'at');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, 0, 0);
+    gl.uniform1i(at.land, 0); gl.uniform1i(at.wind, 1);
+    return true;
+  }
+  function upload(unit, format, source) {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+    if (source) gl.texImage2D(gl.TEXTURE_2D, 0, format, format, gl.UNSIGNED_BYTE, source);
+  }
+  function inks() {
+    const css = getComputedStyle(document.documentElement);
+    for (const k of ['sky', 'ridge', 'ink']) {
+      const v = parseInt(css.getPropertyValue('--' + k).trim().slice(1), 16);
+      gl.uniform3f(at[k], (v >> 16) / 255, (v >> 8 & 255) / 255, (v & 255) / 255);
+    }
+    gl.uniform1f(at.dark, document.documentElement.dataset.theme === 'dark' ? 1 : 0);
+  }
+  // Scale the engraving to the screen once, so a still frame samples exact texels.
+  function size() {
+    const d = Math.min(2, devicePixelRatio || 1), w = Math.round(plate.clientWidth * d), h = Math.round(plate.clientHeight * d);
+    if (!w || !h || canvas.width === w && canvas.height === h && land) return;
+    canvas.width = w; canvas.height = h;
+    land = document.createElement('canvas');
+    land.width = w; land.height = h;
+    const c = land.getContext('2d');
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(art, 0, 0, w, h);
+    gl.viewport(0, 0, w, h);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.ALPHA, gl.ALPHA, gl.UNSIGNED_BYTE, land);
+    land.width = land.height = 1;
+    paint();
+  }
+  function paint() {
+    for (let i = 0; i <= COLS; i++) for (let j = 0; j < 2; j++) mesh.set([i / COLS, j, wind[i], brush[i]], i * 8 + j * 4);
+    gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.DYNAMIC_DRAW);
+    gl.uniform1f(at.cloud, gust < 0 ? -9 : (gust - 1.9) / 3.6);
+    gl.uniform1f(at.brushY, brushY);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, (COLS + 1) * 2);
+  }
+  const push = (t, x) => {
+    const u = t - .5 - 3.3 * x;
+    return sm(u / .9) * (1 - sm((u - 1.5) / 1.5)) * (.82 + .2 * Math.sin(5.1 * u + 9 * x) + .12 * Math.sin(8.7 * u - 14 * x));
+  };
+  function step() {
+    if (gust >= 0 && (gust += STEP_S) >= GUST) gust = -1;
+    brushY += (brushTo - brushY) * .06;
+    let energy = 0;
+    for (let i = 0; i <= COLS; i++) {
+      const x = i / COLS, k = 58 + 16 * Math.sin(i * .9) + 9 * Math.sin(i * 2.3), damp = 3.1;
+      windV[i] += ((gust < 0 ? 0 : push(gust, x)) * k - wind[i] * k - windV[i] * damp) * STEP_S;
+      wind[i] += windV[i] * STEP_S;
+      brushV[i] += (-brush[i] * k - brushV[i] * damp) * STEP_S;
+      brush[i] += brushV[i] * STEP_S;
+      energy = Math.max(energy, Math.abs(wind[i]) + Math.abs(windV[i]) * .1, Math.abs(brush[i]) + Math.abs(brushV[i]) * .1);
+    }
+    return gust >= 0 || energy > .012;
+  }
+  function tick(now) {
+    const dt = last ? now - last : 1000 / 60;
+    last = now;
+    // A device that cannot keep up gets the still engraving back.
+    slow = dt > 40 ? slow + 1 : Math.max(0, slow - 1);
+    if (slow > 20) return retire();
+    let busy = true;
+    for (spare += Math.min(50, dt) / 1000; spare >= STEP_S && busy; spare -= STEP_S) busy = step();
+    if (!busy) for (const a of [wind, windV, brush, brushV]) a.fill(0);
+    paint();
+    if (busy) raf = requestAnimationFrame(tick);
+    else { raf = 0; if (!timer) rest(); }
+  }
+  const wake = () => { if (!raf) { last = spare = 0; raf = requestAnimationFrame(tick); } };
+  function rest(ms = 9000 + Math.random() * 6000) {
+    clearTimeout(timer);
+    timer = setTimeout(() => { timer = 0; gust = 0; wake(); }, ms);
+  }
+  function halt() { cancelAnimationFrame(raf); clearTimeout(timer); raf = timer = 0; }
+  function retire() { failed = true; halt(); plate.classList.remove('windy'); canvas?.remove(); }
+  async function start() {
+    if (loading || failed) return;
+    loading = true;
+    try {
+      const [, src] = /url\("?([^")]+)/.exec(getComputedStyle(earth).maskImage);
+      const [a, map] = await Promise.all([picture(src), picture(WIND_MAP)]);
+      art = a;
+      canvas = document.createElement('canvas');
+      canvas.id = 'weather';
+      canvas.addEventListener('webglcontextlost', retire);
+      gl = canvas.getContext('webgl', { antialias: false, premultipliedAlpha: true });
+      if (!gl || !program()) return retire();
+      upload(1, gl.RGB, map);
+      upload(0, gl.ALPHA);
+      const small = document.createElement('canvas');
+      small.width = 400; small.height = 200;
+      const c = small.getContext('2d', { willReadFrequently: true });
+      c.drawImage(map, 0, 0, 400, 200);
+      reach = c.getImageData(0, 0, 400, 200).data;
+      inks();
+      earth.after(canvas);
+      size();
+      plate.classList.add('windy');
+      new ResizeObserver(size).observe(plate);
+      sync();
+    } catch { retire(); }
+  }
+  function sync() {
+    if (failed) return;
+    if (!visible || document.hidden || motion.matches) {
+      if (!gl) return;
+      halt();
+      gust = -1;
+      for (const a of [wind, windV, brush, brushV]) a.fill(0);
+      paint();
+    } else if (!gl) idle(start);
+    else if (!raf && !timer) rest(2600);
+  }
+  function rustle(e, force) {
+    if (!reach || failed || motion.matches) return;
+    const box = range.getBoundingClientRect();
+    const x = (e.clientX - box.left) / box.width, y = (e.clientY - box.top) / box.height;
+    if (x < 0 || x >= 1 || y < 0 || y >= 1 || reach[4 * (400 * Math.floor(y * 200) + Math.floor(x * 400))] < 20) return;
+    brushTo = y;
+    if (!raf) brushY = y;
+    for (let i = 0; i <= COLS; i++) brushV[i] = Math.max(-9, Math.min(9, brushV[i] + force * Math.exp(-(((i / COLS - x) / .028) ** 2))));
+    wake();
+  }
+  range.addEventListener('pointermove', e => {
+    if (e.pointerType === 'mouse' && !e.buttons) rustle(e, Math.max(-3, Math.min(3, (e.clientX - px) * .3)));
+    px = e.clientX;
+  });
+  range.addEventListener('pointerdown', e => { if (e.isPrimary) rustle(e, 7); });
+  new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); }).observe(plate);
+  document.addEventListener('visibilitychange', sync);
+  motion.addEventListener('change', sync);
+  addEventListener('hirsel:theme', () => { if (gl && !failed) { inks(); paint(); } });
+}
+
+
 /* scenes on their way out, each on its own clock, fading from the alpha it had when it was left:
    a second step taken mid-walk fades what is on screen from where it stood, never re-shows it */
 let scene = null, fading = [], view = null;
@@ -3115,6 +3316,7 @@ for (const [trail, stops] of Object.entries(TRAILS)) {
 }
 
 crossing();
+weather();
 const h0 = location.hash.slice(1), v0 = viewOfHash(h0);
 setView('hill', true);
 if (v0 && !document.getElementById(h0)) setView(v0, true);

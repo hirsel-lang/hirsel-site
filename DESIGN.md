@@ -176,7 +176,10 @@ first and provide links in both directions between it and the source.
 The leader walks through the gate once when the cover comes into view.
 The other rams wander a few steps along the slope between bites. Hover over one ram or tap among
 the flock to see the nearest ones react. Pause the scene out of view.
-Reduced motion keeps the leader at the end of the trail and acknowledges
+Every so often a gust crosses the hill from the left. It bends the spruces and
+carries a cloud shadow over the mountains, then leaves the engraving still. The
+fence never moves. A pointer passing through the trees rustles them.
+Reduced motion holds the weather still, keeps the leader at the end of the trail and acknowledges
 a tap with a change in the shadow under the ram.
 
 Each stop in the guided walk has a URL, a heading and a caption. Keep the
