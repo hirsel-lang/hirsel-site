@@ -9,9 +9,9 @@ summary = "This site, served by a Hirsel executable built on `std.http`, `std.ro
 [visual]
 kind    = "screenshot"
 src     = "img/hirsel-ai/hirsel-home.webp"
-alt     = "The hirsel.ai cover: the hirsel wordmark and the line Good fences make fast systems, over a hillside of small black ram marks with one in red, and an install command at the bottom left."
-caption = "The cover of this site, served from memory by the executable described here."
-source  = "hirsel.ai, captured 2026-11-29"
+alt     = "The Hirsel homepage shows “Good fences make fast systems.” beside a flock on an engraved hillside. A ram with a red saddle has crossed the fence."
+caption = "The Hirsel homepage."
+source  = "hirsel.ai, captured 2026-12-21"
 
 [[proof]]
 value  = "7"

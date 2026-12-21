@@ -10,9 +10,9 @@ post    = "package-registry"
 [visual]
 kind    = "screenshot"
 src     = "img/registry/math-package-page.webp"
-alt     = "The pkg.hirsel.ai page for hirsel.ai/math@1: the package name, its summary, version 1.0.0 published 29 Nov 2026, section tabs, a search box and the earlier manual trust step from Nov 2026."
-caption = "A package page (captured 2026-11-29). Current toolchains ship a built-in pinned route to pkg.hirsel.ai, so no manual trust step is needed."
-source  = "pkg.hirsel.ai/p/hirsel.ai/math@1, captured 2026-11-29"
+alt     = "The public API tab for hirsel.ai/math@1, with 321 exports grouped by module, a symbol search and links to the source and versions."
+caption = "Browse the 321 exports in math 1.0.3 by module or search for a symbol."
+source  = "pkg.hirsel.ai/p/hirsel.ai/math@1, captured 2026-12-21"
 
 [[proof]]
 value  = "2"
