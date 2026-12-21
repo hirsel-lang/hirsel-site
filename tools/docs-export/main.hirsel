@@ -51,29 +51,40 @@ fn required(opts: Map[String, String], name: String) -> String {
     string.from(s)
 }
 
+// No argv word can hold NUL, so it marks a flag that was not given.
+const ABSENT: String = "\x00"
+
 fn options(argv: Args, cmd: String) -> Map[String, String] {
+    let mut r = cli.config.new(None, argv, 8)
+    let keys: List[(String, String)] = if cmd == "build" {
+        [
+            ("RELEASE_TAG", "--release-tag"),
+            ("HIRSEL_REPO", "--hirsel-repo"),
+            ("INSTALLER", "--installer"),
+            ("INSTALL_MATRIX", "--install-matrix"),
+            ("OUT_DIR", "--out-dir"),
+            ("LASTMOD", "--lastmod"),
+        ]
+    } else if cmd == "verify" {
+        [("LIVE", "--live"), ("ORIGIN", "--origin")]
+    } else {
+        [("LIVE", "--live")]
+    }
     let mut opts: Map[String, String] = map.new()
-    let mut i = 1u64
-    while i < args.len(argv) {
-        let k = option.unwrap(args.get(argv, i))
-        let Some(v) = args.get(argv, i + 1) else {
-            fail("missing value for \(k)")
+    for (key, flag) in keys {
+        let v = cli.config.string_or(mut r, key, string.from(ABSENT))
+        if v == "" {
+            fail("invalid option \(flag)")
         }
-        let allowed = if cmd == "build" {
-            k == "--release-tag"
-                || k == "--hirsel-repo"
-                || k == "--installer"
-                || k == "--install-matrix"
-                || k == "--out-dir"
-                || k == "--lastmod"
-        } else {
-            k == "--live" || (cmd == "verify" && k == "--origin")
+        if v != ABSENT {
+            map.insert(mut opts, string.from(flag), take v)
         }
-        if !allowed || map.get(opts, k) != None || v == "" {
-            fail("invalid option \(k)")
-        }
-        map.insert(mut opts, string.from(k), string.from(v))
-        i += 2
+    }
+    let _ = cli.config.positionals(mut r, 1, 1)
+    if let Error(errors) = cli.config.finish(take r) {
+        let mut text = string.new()
+        cli.config.push_errors(mut text, errors)
+        fail(text)
     }
     opts
 }

@@ -19,7 +19,24 @@ pkg_v1.Package(
         ("bundle.hirsel", "main"),
         ("profiler.hirsel", "main"),
     ],
-    dependencies: [("std", Toolchain(package: "std", major: 1, authority: []))],
+    dependencies: [
+        ("std", Toolchain(package: "std", major: 1, authority: [])),
+        (
+            "cli",
+            Published(
+                package: "hirsel.ai/cli",
+                major: 2,
+                root: "sha256:80cbe8e1d57439214553517bf6bb4a4114525865537c8cd86e81a4fd3bf22364",
+                locator: Git(
+                    url: "https://github.com/hirsel-lang/cli",
+                    rev: "b24ecdf1bcb6e886f53120ef98fe82195dcd18f5",
+                    reference: None,
+                    dir: None,
+                ),
+                authority: [Stdout, Stderr, Env, Args],
+            ),
+        ),
+    ],
     build: Some(Build(root_limit: Some(536870912))),
     program: Some(Program(module: Some("main"))),
     tests: Some(Tests(sources: [("tests.hirsel", "main")], root_limit: Some(67108864), grants: [Dir("."), Tasks], runs: [])),
