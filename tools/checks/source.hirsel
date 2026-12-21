@@ -270,6 +270,11 @@ fn social(root: Dir, layout: String) waits {
         || dimension(b, 12) != 0x49484452 {
         fail("social card is not PNG")
     }
+    let digest = hash_bytes(b)
+    let version = string.slice(digest, 0, 12)
+    if url != "https://hirsel.ai/\(path)?v=\(version)" {
+        fail("update SOCIAL_CARD_URL to use \(path)?v=\(version)")
+    }
     let compact = join(words(layout), "")
     for key in [
         "og:image",

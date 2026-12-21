@@ -194,7 +194,11 @@ fn item(j: Json, i: u64) -> View[Json] in j {
 }
 
 fn hash(s: String) -> String {
-    let digest = sha256.hash(string.as_bytes(s))
+    hash_bytes(string.as_bytes(s))
+}
+
+fn hash_bytes(data: Bytes) -> String {
+    let digest = sha256.hash(data)
     let mut t = string.new()
     for i in 0u64 .. 32 {
         std.string.push_uint(mut t, int.widen(digest[i]), 16, 2, '0')

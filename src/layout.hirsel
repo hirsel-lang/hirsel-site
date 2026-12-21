@@ -87,11 +87,11 @@ pub fn index_url(data: model.SiteData) -> String {
 /// The origin og:url and rel=canonical name every page under.
 const SITE_ORIGIN: String = "https://hirsel.ai"
 
-/// The link-preview card every page names: 1200×630, version-free (site/social-card.png).
-pub const SOCIAL_CARD_URL: String = "https://hirsel.ai/social-card.png"
+/// The first 12 hex digits of the PNG's SHA-256 give link previews a fresh cache key.
+pub const SOCIAL_CARD_URL: String = "https://hirsel.ai/social-card.png?v=58fa7092d79e"
 
 const SOCIAL_CARD_ALT: String =
-    "Hirsel: the ram mark and wordmark, with the line Good fences make fast systems."
+    "Hirsel — Good fences make fast systems. A ram with a red saddle leads a flock across an engraved hillside."
 
 /// The Open Graph (`property=`) and X card (`name=`) tags link unfurlers read for the title,
 /// summary and preview image, and, for a page with a valid path, its canonical URL.
