@@ -79,7 +79,7 @@ fn reading_time(s: String) -> u32 {
     }
 }
 
-fn alternate(site: Dir, body: String) -> String waits {
+fn alternate(site: Dir, body: String, plates: Map[String, String]) -> String waits {
     let mut result = string.new()
     let mut fenced = false
     let mut started = false
@@ -97,7 +97,9 @@ fn alternate(site: Dir, body: String) -> String waits {
         }
         if !fenced && string.starts_with(s, "@plate(") {
             let name = before(before(after(s, "("), ")"), " ")
-            let (_, take prose) = plate_copy(name)
+            let Some(prose) = map.get(plates, name) else {
+                fail("missing Markdown description for plate \(name)")
+            }
             let mut title = trim(before(after(s, "\""), "\""))
             if title == "" {
                 title = diagram_title(read(site, "content/diagrams/plate-\(name).svg"))
@@ -113,7 +115,13 @@ fn alternate(site: Dir, body: String) -> String waits {
     take result
 }
 
-fn post(site: Dir, dest: Dir, m: Manifest, slug: String) -> (model.BlogPost, List[Section]) waits {
+fn post(
+    site: Dir,
+    dest: Dir,
+    m: Manifest,
+    slug: String,
+    plates: Map[String, String],
+) -> (model.BlogPost, List[Section]) waits {
     let raw = read(site, "content/blog/\(slug).md")
     if !string.starts_with(raw, "+++\n") || !string.contains(raw, "\n+++\n") {
         fail("missing post metadata \(slug)")
@@ -169,7 +177,7 @@ fn post(site: Dir, dest: Dir, m: Manifest, slug: String) -> (model.BlogPost, Lis
     }
     let title = required(f, "title")
     let lede = required(f, "lede")
-    save(dest, "blog/\(slug).md", "# \(title)\n\n> \(lede)\n\n\(alternate(site,body))")
+    save(dest, "blog/\(slug).md", "# \(title)\n\n> \(lede)\n\n\(alternate(site,body,plates))")
     let Article(
         blocks: take bs,
         sections: take secs,
@@ -224,8 +232,9 @@ fn blog(site: Dir, dest: Dir, m: Manifest) -> Blog waits {
     }
     let mut out = Blog(posts: list.new(), sections: list.new())
     let mut updated = string.new()
+    let plates: Map[String, String] = decode(read(site, "tools/docs-export/plates.json"), "plates")
     for slug in files(site, "content/blog") {
-        let (take p, take secs) = post(site, dest, m, slug)
+        let (take p, take secs) = post(site, dest, m, slug, plates)
         if p.updated > updated {
             updated = clone(p.updated)
         }

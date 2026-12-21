@@ -1,33 +1,18 @@
-fn plate_copy(name: String) -> (String, String) {
+fn plate_caption(name: String) -> String {
     if name == "durability-gate" {
-        return (
-            "Drag the power cut along one journal. Runner releases a reply only after the `fsync` that covers its commit, so every reply a client saw survives, and recovery keeps an exact prefix of commit order.",
-            "Interactive in the HTML page. One journal of six commits, two `fsync` batches and Runner's output gate on a timeline, with a power cut you can move. A commit whose `fsync` finished before the cut is durable and its reply was released. A commit written but not yet synced was never acknowledged, so losing it breaks no promise. A frame being written at the cut is torn: its checksum fails and recovery discards it. Recovery always keeps an exact prefix of commit order.",
-        )
+        return "Drag the power cut along one journal. Runner releases a reply only after the `fsync` that covers its commit, so every reply a client saw survives, and recovery keeps an exact prefix of commit order."
     }
     if name == "s3-fencing" {
-        return (
-            "Pause the writer, let a second host claim the Place, then wake the first. Under a clock lease the stale write lands. On a Bucket Place the conditional PUT answers `412` and the old holder latches `Fenced(epoch 2)`.",
-            "Interactive in the HTML page. Host A holds the Place at epoch 1. Pause Host A; Host B claims the head with `If-Match: <ETag>` and becomes epoch 2; wake Host A. In a clock-lease system Host A's lease check passed before the pause, so its write lands beside Host B's: split brain. On a Hirsel Bucket Place, Host A's next head advance carries the old ETag, S3 answers `412 Precondition Failed`, and Host A latches `Fenced(epoch 2)`. No safety rule reads a clock.",
-        )
+        return "Pause the writer, let a second host claim the Place, then wake the first. Under a clock lease the stale write lands. On a Bucket Place the conditional PUT answers `412` and the old holder latches `Fenced(epoch 2)`."
     }
     if name == "cow-fork" {
-        return (
-            "Every put copies one root-to-leaf path of 4 KiB `Arc[Page]` nodes and shares the rest. Mark a version, fork a child Place at that cut, and spill sealed pages to a cold pack: no read changes.",
-            "Interactive in the HTML page. A copy-on-write B+tree of 4 KiB `Arc[Page]` nodes. Put Key copies the root, one branch and one leaf, and the new version shares every other page with the old one. Mark Version commits a `store.Position` label with the rows. `ForkAt::Cut` provisions a child Place from that exact version as a resealed copy with its own Store identity, so later parent writes never reach it. Spill Cold Pack seals clean Tiered pages into an immutable `PAGE` pack and turns their edges into `Cold(PagePtr)`; a later read of a cold page fetches it and reruns, with the same result.",
-        )
+        return "Every put copies one root-to-leaf path of 4 KiB `Arc[Page]` nodes and shares the rest. Mark a version, fork a child Place at that cut, and spill sealed pages to a cold pack: no read changes."
     }
     if name == "audit-witness" {
-        return (
-            "Give `decimal`, declared with `authority: []`, one rogue call. The witness path shows how the new capability reaches your export, and `hirsel audit --since` exits `2`.",
-            "Interactive in the HTML page. A workspace `app` depends on `billing`, which depends on `pricing` and `json`; `pricing` depends on `decimal`, whose row declares `authority: []`. Add a `host.connect` (kind `Net`) or `env.get` (kind `Env`) call inside `decimal`: its reach exceeds its row's empty ceiling, `app`'s export newly reaches the kind through the witness path `app -> billing -> pricing -> decimal`, and `hirsel audit --since origin/main` exits `2` instead of `0`. `hirsel check` refuses the same workspace.",
-        )
+        return "Give `decimal`, declared with `authority: []`, one rogue call. The witness path shows how the new capability reaches your export, and `hirsel audit --since` exits `2`."
     }
     if name == "reactive-diff" {
-        return (
-            "Edit one committed row and see what Runner sends this subscriber. A covered row is one keyed row and no query run, a read-set hit reruns the query, and any other write sends nothing.",
-            "Interactive in the HTML page. One subscriber watches a `board` query over eight rows. Its answer covers four `tickets` rows, and its body also reads one `techs` row, which is in its read set but not covered. Editing a covered row is a Cover-only hit: Runner sends that one keyed row and runs no query. Editing the read row reruns the query once and sends its diff. Editing any other row sends this subscriber nothing.",
-        )
+        return "Edit one committed row and see what Runner sends this subscriber. A covered row is one keyed row and no query run, a read-set hit reruns the query, and any other write sends nothing."
     }
     fail("unknown plate \(name)")
 }
@@ -86,7 +71,7 @@ fn diagram(
 }
 
 fn plate(site: Dir, m: Manifest, name: String, num: u32, caption: String) -> model.Block waits {
-    let (take default_caption, _) = plate_copy(name)
+    let default_caption = plate_caption(name)
     let label = if caption == "" {
         take default_caption
     } else {
