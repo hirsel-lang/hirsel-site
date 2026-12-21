@@ -79,7 +79,7 @@ fn reading_time(s: String) -> u32 {
     }
 }
 
-fn alternate(site: Dir, body: String, plates: Map[String, String]) -> String waits {
+fn alternate(site: Dir, built: Dir, body: String, plates: Map[String, String]) -> String waits {
     let mut result = string.new()
     let mut fenced = false
     let mut started = false
@@ -95,16 +95,26 @@ fn alternate(site: Dir, body: String, plates: Map[String, String]) -> String wai
         if fence(s) > 0 {
             fenced = !fenced
         }
-        if !fenced && string.starts_with(s, "@plate(") {
+        if !fenced && (string.starts_with(s, "@plate(") || string.starts_with(s, "@diagram(")) {
+            let interactive = string.starts_with(s, "@plate(")
             let name = before(before(after(s, "("), ")"), " ")
-            let Some(prose) = map.get(plates, name) else {
-                fail("missing Markdown description for plate \(name)")
+            let stem = if interactive {
+                "plate-\(name)"
+            } else {
+                clone(name)
             }
             let mut title = trim(before(after(s, "\""), "\""))
             if title == "" {
-                title = diagram_title(read(site, "content/diagrams/plate-\(name).svg"))
+                title = diagram_title(read(site, "content/diagrams/\(stem).svg"))
             }
-            string.push(mut result, "![\(title)](/diagrams/plate-\(name).svg)\n\n\(prose)")
+            let url = diagram_url(built, stem)
+            string.push(mut result, "![\(title)](\(url))")
+            if interactive {
+                let Some(prose) = map.get(plates, name) else {
+                    fail("missing Markdown description for plate \(name)")
+                }
+                string.push(mut result, "\n\n\(prose)")
+            }
         } else {
             string.push(mut result, line)
         }
@@ -177,7 +187,7 @@ fn post(
     }
     let title = required(f, "title")
     let lede = required(f, "lede")
-    save(dest, "blog/\(slug).md", "# \(title)\n\n> \(lede)\n\n\(alternate(site,body,plates))")
+    save(dest, "blog/\(slug).md", "# \(title)\n\n> \(lede)\n\n\(alternate(site,dest,body,plates))")
     let Article(
         blocks: take bs,
         sections: take secs,

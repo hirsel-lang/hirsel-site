@@ -1,4 +1,18 @@
 @test
+fn diagram_tracks_served_bytes(root: Dir) waits {
+    save(root, "diagrams/demo.svg", "<svg>one</svg>")
+    assert(
+        diagram(root, "@diagram(demo \"Example\")")
+            == "![Example](https://hirsel.ai/diagrams/demo.svg?v=74e6852ec4c3)",
+    )
+    save(root, "diagrams/demo.svg", "<svg>two</svg>")
+    assert(
+        diagram(root, "@diagram(demo \"Example\")")
+            == "![Example](https://hirsel.ai/diagrams/demo.svg?v=efb5070a3033)",
+    )
+}
+
+@test
 fn release_markdown(root: Dir) waits {
     let source = "docs/START.md"
     save(
@@ -23,7 +37,7 @@ fn release_markdown(root: Dir) waits {
     )
     let matrix = Matrix(markdown: "", prose: map.new())
     let plates: Map[String, String] = map.new()
-    let md = render(root, index, page, "", matrix, plates)
+    let md = render(root, root, index, page, "", matrix, plates)
     assert(
         md
             == "# Start\n\n> Documentation for Hirsel `v1.0.2-pre`. Use your installed toolchain for its exact language rules.\n\n[link](https://hirsel.ai/docs/more.md#one) `[code](more.md)`\n~~~\n[example](more.md)\n~~~\n[ref]: https://github.com/hirsel-lang/hirsel/blob/v1.0.2-pre/file.rs\n",

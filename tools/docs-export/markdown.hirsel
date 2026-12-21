@@ -167,7 +167,14 @@ fn expand(
     replace(s, "\n@install-matrix\n", "\n\(matrix.markdown)")
 }
 
-fn diagram(line: String) -> String {
+fn diagram_url(built: Dir, stem: String) -> String waits {
+    let path = "diagrams/\(stem).svg"
+    let hash = sha(string.as_bytes(read(built, path)))
+    let key = string.slice(hash, 7, 19)
+    "\(ORIGIN)/\(path)?v=\(key)"
+}
+
+fn diagram(built: Dir, line: String) -> String waits {
     let Some(body) = string.strip_suffix(string.trim(line), ")") else {
         fail("invalid diagram \(line)")
     }
@@ -186,11 +193,12 @@ fn diagram(line: String) -> String {
             title = string.from(string.slice(caption, 1, n(caption) - 1))
         }
     }
-    "![\(title)](\(ORIGIN)/diagrams/\(key).svg)"
+    let url = diagram_url(built, key)
+    "![\(title)](\(url))"
 }
 
 fn insert_plate(
-    root: Dir,
+    built: Dir,
     body: String,
     prose: Map[String, String],
     name: String,
@@ -208,7 +216,8 @@ fn insert_plate(
         }
         cursor = next
     }
-    let svg = read(root, "content/diagrams/plate-\(name).svg")
+    let url = diagram_url(built, "plate-\(name)")
+    let svg = read(built, "diagrams/plate-\(name).svg")
     let Some((_, rest)) = string.split_once(svg, "<title>") else {
         fail("missing title for \(name)")
     }
@@ -223,15 +232,14 @@ fn insert_plate(
         }
         string.push(mut out, "\n")
     }
-    string.push(
-        mut out, "![\(alt)](\(ORIGIN)/diagrams/plate-\(name).svg)\n\n\(required(prose, name))\n\n",
-    )
+    string.push(mut out, "![\(alt)](\(url))\n\n\(required(prose, name))\n\n")
     string.push(mut out, tail(body, cursor))
     out
 }
 
 fn render(
     root: Dir,
+    built: Dir,
     index: Links,
     p: Page,
     installer: String,
@@ -251,7 +259,7 @@ fn render(
     let mut i = 0u64
     while let Some((line, next)) = string.next_line(source, i) {
         if local && string.starts_with(line, "@diagram(") {
-            string.push(mut body, diagram(line))
+            string.push(mut body, diagram(built, line))
             i = next
             while i < n(source) && at(source, i) == b'\n' {
                 i += 1
@@ -273,24 +281,24 @@ fn render(
     }
     if p.route == "/docs/place-store/" {
         body = insert_plate(
-            root,
+            built,
             body,
             plates,
             "durability-gate",
             "durability, commit tickets and s3 cas",
         )
-        body = insert_plate(root, body, plates, "s3-fencing", "fence writers")
-        body = insert_plate(root, body, plates, "cow-fork", "cross-place exact-version forks")
+        body = insert_plate(built, body, plates, "s3-fencing", "fence writers")
+        body = insert_plate(built, body, plates, "cow-fork", "cross-place exact-version forks")
     }
     if p.route == "/docs/fleet-and-scaling/" {
-        body = insert_plate(root, body, plates, "s3-fencing", "bare-box fleet")
+        body = insert_plate(built, body, plates, "s3-fencing", "bare-box fleet")
     }
     if p.route == "/docs/packages/" {
-        body = insert_plate(root, body, plates, "audit-witness", "auditing package authority")
+        body = insert_plate(built, body, plates, "audit-witness", "auditing package authority")
     }
     if p.route == "/docs/places/" {
         body = insert_plate(
-            root,
+            built,
             body,
             plates,
             "reactive-diff",

@@ -36,6 +36,14 @@ fn diagram_title(svg: String) -> String {
     )
 }
 
+// Hash the themed SVG emitted by site-art. A palette change can change the
+// served bytes without changing the source drawing.
+fn diagram_url(built: Dir, name: String) -> String waits {
+    let path = "diagrams/\(name).svg"
+    let key = digest(read(built, path))
+    "/\(path)?v=\(key)"
+}
+
 fn diagram(
     site: Dir,
     m: Manifest,
@@ -55,7 +63,18 @@ fn diagram(
     }
     model.DiagramData(
         number: num,
-        name: clone(name),
+        src: diagram_url(m.built, name),
+        src_dark: diagram_url(m.built, "\(name).dark"),
+        narrow_src: if nw > 0 {
+            diagram_url(m.built, "\(name).narrow")
+        } else {
+            ""
+        },
+        narrow_src_dark: if nw > 0 {
+            diagram_url(m.built, "\(name).narrow.dark")
+        } else {
+            ""
+        },
         title: take title,
         width,
         height,

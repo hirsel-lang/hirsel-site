@@ -20,6 +20,7 @@ type Row {
 }
 
 type Manifest {
+    built: Dir,
     tag: String,
     routes: List[Route],
     rows: List[Row],
@@ -601,7 +602,7 @@ fn check_entries(repo: Dir, prefix: String, names: List[String]) waits {
     }
 }
 
-fn manifest(site: Dir, repo: Dir, tag: String) -> Manifest waits {
+fn manifest(site: Dir, repo: Dir, built: Dir, tag: String) -> Manifest waits {
     let mut routes = guides(site, repo)
     let mut rows: List[Row] = list.new()
     let mut spec = string.new()
@@ -724,7 +725,7 @@ fn manifest(site: Dir, repo: Dir, tag: String) -> Manifest waits {
             ),
         )
     }
-    Manifest(tag: clone(tag), routes: take routes, rows: take rows, groups: take groups)
+    Manifest(built, tag: clone(tag), routes: take routes, rows: take rows, groups: take groups)
 }
 
 fn resolve_path(base: String, rel: String) -> String {

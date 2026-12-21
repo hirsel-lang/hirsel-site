@@ -13,7 +13,7 @@ pub fn main(
     if tag != "main" && !release_tag(tag) {
         fail("invalid release tag \(tag)")
     }
-    let m = manifest(site, repo, tag)
+    let m = manifest(site, repo, dest, tag)
     let v = inputs(site, dest, matrix_dir, matrix_name, tag)
     let g = gallery(dest)
     let xray: model.Xray = decode(read(dest, "data/xray.json"), "xray")

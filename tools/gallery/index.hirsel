@@ -221,7 +221,13 @@ fn groups(
     facts: List[Facts],
     version: String,
 ) -> List[model.GalleryGroup] waits {
-    let m = Manifest(tag: "main", routes: list.new(), rows: list.new(), groups: list.new())
+    let m = Manifest(
+        built: dest,
+        tag: "main",
+        routes: list.new(),
+        rows: list.new(),
+        groups: list.new(),
+    )
     let keys: List[String] = ["live", "platform", "network", "compute"]
     let labels: List[
         String,

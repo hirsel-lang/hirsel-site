@@ -399,20 +399,6 @@ pub fn render_figure(mut h: html.Writer, fig: model.FigureData) {
     )
 }
 
-/// A built diagram's URL: `/diagrams/<name>[.narrow][.dark].svg` (tools/site-art).
-fn diagram_src(name: String, narrow: bool, dark: bool) -> String {
-    let mut s = string.from("/diagrams/")
-    string.push(mut s, name)
-    if narrow {
-        string.push(mut s, ".narrow")
-    }
-    if dark {
-        string.push(mut s, ".dark")
-    }
-    string.push(mut s, ".svg")
-    take s
-}
-
 fn diagram_img(mut m: html.Writer, src: String, cls: String, width: u32, height: u32, alt: String) {
     html.img(
         mut m,
@@ -442,12 +428,12 @@ fn diagram_imgs(mut m: html.Writer, dg: model.DiagramData) {
     } else {
         "theme-dark"
     }
-    diagram_img(mut m, diagram_src(dg.name, false, false), light_cls, dg.width, dg.height, dg.title)
-    diagram_img(mut m, diagram_src(dg.name, false, true), dark_cls, dg.width, dg.height, dg.title)
+    diagram_img(mut m, dg.src, light_cls, dg.width, dg.height, dg.title)
+    diagram_img(mut m, dg.src_dark, dark_cls, dg.width, dg.height, dg.title)
     if has_narrow {
         diagram_img(
             mut m,
-            diagram_src(dg.name, true, false),
+            dg.narrow_src,
             "theme-light dg-narrow",
             dg.narrow_width,
             dg.narrow_height,
@@ -455,7 +441,7 @@ fn diagram_imgs(mut m: html.Writer, dg: model.DiagramData) {
         )
         diagram_img(
             mut m,
-            diagram_src(dg.name, true, true),
+            dg.narrow_src_dark,
             "theme-dark dg-narrow",
             dg.narrow_width,
             dg.narrow_height,

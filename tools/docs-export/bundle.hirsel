@@ -228,7 +228,7 @@ fn export_docs(
         if !string.ends_with(name, ".md") {
             fail("invalid alternate \(p.alt_url)")
         }
-        let md = render(root, index, p, installer, selector, plates)
+        let md = render(root, out, index, p, installer, selector, plates)
         save(out, name, md)
         alternate(mut headers, p.route, p.alt_url)
         map.insert(mut docs, clone(p.route), take md)

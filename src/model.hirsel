@@ -52,7 +52,10 @@ pub type FigureData: codec + shareable + send {
 
 pub type DiagramData: codec + shareable + send {
     number: u32,
-    name: String,
+    src: String,
+    src_dark: String,
+    narrow_src: String,
+    narrow_src_dark: String,
     title: String,
     // intrinsic sizes from the viewBoxes; narrow_width is 0 when there is no narrow drawing
     width: u32,
