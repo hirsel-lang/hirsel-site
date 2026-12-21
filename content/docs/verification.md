@@ -1,6 +1,6 @@
 # Verification
 
-Hirsel combines five verification layers across its compiler, storage engine, reactive runner, and fleet protocol: Lean 4 soundness proofs, unbounded-node Veil and Lean induction proofs, 33 TLA+ files (24 model modules and 9 trace wrappers) with seeded mutants and live trace validation, deterministic crash simulation, and triple-engine differential testing.
+Hirsel combines five verification layers across its compiler, storage engine, reactive runner, and fleet protocol: Lean 4 soundness proofs, unbounded-node Veil and Lean induction proofs, TLA+ models with seeded mutants and live trace validation, deterministic crash simulation, and triple-engine differential testing.
 
 Every count on this page comes from [`proofs/`](https://github.com/hirsel-lang/hirsel/tree/main/proofs) on `main`.
 
@@ -41,30 +41,32 @@ Bounded model checking caps the number of hosts and open move permits. To prove 
 
 Beside `FleetMoveVeil.lean`, five Lean induction modules in [`proofs/fleet/`](https://github.com/hirsel-lang/hirsel/tree/main/proofs/fleet) (`FleetAuthority`, `FleetProjection`, `FleetReceipts`, `FleetCapacity`, and `FleetEvidenceVeil`, audited by `FleetAudit.lean`) prove abstract authority, transport-to-writer projection, receipt uniqueness, capacity conservation, and independent-evidence safety properties along with reachable counterexamples for negative controls.
 
-## 33 TLA+ files, mutants, witnesses, and live traces
+<a id="sec-27-tla-modules-mutants-witnesses-and-live-traces"></a>
 
-Store, Runner, Fleet, and Git publication share 33 `.tla` files (24 model modules and 9 trace wrappers) checked with pinned TLC (`tla2tools.jar` v1.8.0 and `CommunityModules-deps.jar`, verified by SHA-256 in `proofs/gate/check/host.hirsel`).
+## TLA+ models, mutants, witnesses, and live traces
+
+Store, Runner, Fleet, and Git publication share 34 `.tla` files (25 model modules and 9 trace wrappers) checked with pinned TLC (`tla2tools.jar` v1.8.0 and `CommunityModules-deps.jar`, verified by SHA-256 in `proofs/gate/check/host.hirsel`).
 
 | Subsystem | TLA+ files | Largest state space | Seeded mutants caught | Reachability witnesses | Trace validation |
 | --- | ---: | --- | ---: | ---: | --- |
 | [Store](https://github.com/hirsel-lang/hirsel/tree/main/proofs/store) | 16 | 26,340,042 distinct states (`StoreStreamPark` `park_twice`, depth 40) | 72 / 72 | 63 distinct witness invariants | `TraceStoreRetention.tla`, `TraceStoreForkJournal.tla` |
 | [Runner](https://github.com/hirsel-lang/hirsel/tree/main/proofs/runner) | 5 | 724,931 distinct states (`RunnerGate`); 632,048 (`RunnerCredit` `credit-giver`) | 10 / 10 (9 TLA+ + 1 trace) | 14 witness invariants | `TraceRunnerGate.tla`, `TraceRunnerCutGroup.tla` |
-| [Fleet](https://github.com/hirsel-lang/hirsel/tree/main/proofs/fleet) | 11 | Exhaustive bounded `FleetControl`, `FleetTopology`, `FleetAdmission`, `FleetEvidence`, `FleetIssuer`, `FleetProgress` | 12 negative controls (+ 4 progress/unfair pairs) | 18 witness configs | `TraceFleet.tla` + `TraceFleet{Topology,Admission,Evidence,Issuer}.tla` |
+| [Fleet](https://github.com/hirsel-lang/hirsel/tree/main/proofs/fleet) | 12 | Exhaustive bounded `FleetCredits`, `FleetControl`, `FleetTopology`, `FleetAdmission`, `FleetEvidence`, `FleetIssuer`, `FleetProgress` | 18 negative configs (+ 4 progress/unfair pairs) | 18 witness configs | `TraceFleet.tla` + `TraceFleet{Topology,Admission,Evidence,Issuer}.tla` |
 | [Git](https://github.com/hirsel-lang/hirsel/tree/main/proofs/git) | 1 | Bounded `Publication` | — | — | — |
 
 ### What the TLA+ suite models
 
 - Store covers Tiered pack retention, forks, pins, and Snapshot leases (`StoreRetention`, up to 3,662,469 distinct states with crash); fork journals and sequence ordering (`StoreForkJournal`, `StoreSequence`); Tiered export catch-up across demotion and rebuild (`StoreCatchUp`); host-stream retirement (`StoreJanitor`); attached Place stream parking and wake (`StoreStreamPark`, 26.3M states on `--deep`); in-place page edits and tended cuts with weak fairness (`StoreInPlace`); Directory and Bucket follower captures (`StoreFollowerCapture`, `StoreBucketFollower`, `StoreBucketCheckpoint`, `StoreBucketResidency`); Bucket reclaim horizons (`StoreHorizon`); and direct pack introduction and replay (`StoreDirectPack`, `StoreDirectReplay`). Executable [Hirsel laws](https://github.com/hirsel-lang/hirsel/tree/main/proofs/store/models) cross-check crash recovery, stream behavior and damage to the journal.
 - Runner covers the output durability gate (`RunnerGate`: no byte released before its commit is durable, commitless replies held behind commits they observed, duplicate replies identical across joins and reopens), cut-group coordination (`RunnerCutGroup`), and the WebSocket call-credit controller (`RunnerCredit`: FIFO head eligibility, credit reclaim, share restoration, idle floors, and temporal liveness `OldestServed` under fairness).
-- Fleet covers shared controller election (`FleetControl`: observer window, progress-conditioned Adopt CAS, deposed writers, and crash fencing), adaptive path/relay topology (`FleetTopology`), admission and receipt reconciliation (`FleetAdmission`), independent failure-domain evidence (`FleetEvidence`), fenced issuance (`FleetIssuer`), and cyclic progress under fairness (`FleetProgress`), paired with executable Hirsel move-kernel models in `core/programs/fleet_kernel/`.
+- Fleet checks worker credit conservation and prevents stale refunds (`FleetCredits`). It also covers shared controller election (`FleetControl`: observer window, progress-conditioned Adopt CAS, deposed writers, and crash fencing), adaptive path/relay topology (`FleetTopology`), admission and receipt reconciliation (`FleetAdmission`), independent failure-domain evidence (`FleetEvidence`), fenced issuance (`FleetIssuer`), and cyclic progress under fairness (`FleetProgress`), paired with executable Hirsel move-kernel models in `core/programs/fleet_kernel/`.
 - Git covers publication ordering (`Publication`).
 
 ### Why mutants, witnesses, and traces matter
 
 A passing TLA+ check can still be useless if an invariant is vacuously true or if the implementation drifts from the spec. Three rules close those loopholes:
 
-1. Every model pairs its safety checks with **reachability witnesses** (`NoJoinReleased`, `NoReclaim`, `NoEarlyErase`, and others) that TLC *must* violate, proving the interesting states are actually reachable within the bound.
-2. Every subsystem keeps **seeded one-rule mutants** (`mutants.txt` and negative configs) that intentionally break a single protocol rule, such as releasing a group at seal instead of acknowledgement, letting a younger waiter bypass the FIFO head, or bypassing a watched Adopt head. The suite fails unless TLC catches the exact named invariant.
+1. The suites pair safety checks with **reachability witnesses** (`NoJoinReleased`, `NoReclaim`, `NoEarlyErase`, and others) that TLC *must* violate, proving the interesting states are actually reachable within the bound.
+2. Store, Runner, and Fleet use **seeded one-rule mutants** (`mutants.txt` and negative configs) that intentionally break a single protocol rule, such as releasing a group at seal instead of acknowledgement, letting a younger waiter bypass the FIFO head, or bypassing a watched Adopt head. The suite fails unless TLC catches the exact named invariant.
 3. **NDJSON trace validation** (`TraceStoreRetention.tla`, `TraceRunnerGate.tla`, and `TraceFleet{Topology,Admission,Evidence,Issuer}.tla`) checks NDJSON traces emitted by tests and committed fixtures (`proofs/store/traces/`, `proofs/runner/traces/`, and `proofs/fleet/traces/*.ndjson`) against the TLA+ step relations. Every row must correspond to a legal model action; negative traces (`retention-trace-f1.ndjson`, `runner-gate-trace-release-at-seal.ndjson`, and Fleet fault traces such as `missing-drain.ndjson` or `corrupt-decision.ndjson`) must be refused at the exact offending step.
 
 Follow the [proof checker setup](https://github.com/hirsel-lang/hirsel/tree/main/proofs/gate/check#running-it-locally) to configure the pinned tools and define `proofs_check`. Run each suite from the repository root.

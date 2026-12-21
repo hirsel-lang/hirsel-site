@@ -92,7 +92,7 @@ fn home_stats(site: Dir, t: model.HeroTimings) -> List[model.HomeStat] waits {
     let mut tc = 0u64
     let mut caught = 0u32
     let mut seeded = 0u32
-    let mut modules = 0u32
+    let mut tla_files = 0u32
     for line in lines(verify) {
         if !string.starts_with(line, "|") {
             continue
@@ -103,13 +103,17 @@ fn home_stats(site: Dir, t: model.HeroTimings) -> List[model.HomeStat] waits {
                 continue
             }
             count = list.len(cs)
+            tc = count
             for i in 0u64 .. count {
                 if cs[i] == "Seeded mutants caught" {
                     mc = i
                 }
-                if cs[i] == "TLA+ modules" {
+                if cs[i] == "TLA+ files" {
                     tc = i
                 }
+            }
+            if tc == count {
+                fail("verification table missing TLA+ files column")
             }
             continue
         }
@@ -119,7 +123,7 @@ fn home_stats(site: Dir, t: model.HeroTimings) -> List[model.HomeStat] waits {
         if string.starts_with(cs[tc], "---") {
             continue
         }
-        modules += number(cs[tc])
+        tla_files += number(cs[tc])
         if let Some((a, b)) = string.split_once(cs[mc], " / ") {
             caught += number(a)
             seeded += number(before(b, " "))
@@ -141,7 +145,7 @@ fn home_stats(site: Dir, t: model.HeroTimings) -> List[model.HomeStat] waits {
         ),
         model.HomeStat(
             value: "\(caught)/\(seeded)",
-            label: "seeded protocol bugs caught across \(modules) TLA+ modules · ownership soundness proved in Lean 4",
+            label: "seeded protocol bugs caught across \(tla_files) TLA+ files · ownership soundness proved in Lean 4",
             href: "/docs/verification/",
         ),
         model.HomeStat(

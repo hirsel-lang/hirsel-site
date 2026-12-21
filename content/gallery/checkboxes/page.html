@@ -2,7 +2,7 @@
   <header class="pl-hero">
     <svg class="topo" viewBox="0 0 320 110" aria-hidden="true" fill="none"><path d="M12 104C68 82 114 34 192 26c56-6 92 14 126 30" stroke="currentColor" stroke-width="1"/><path d="M38 106C94 84 134 48 206 42c48-4 82 12 112 28" stroke="currentColor" stroke-width="1"/><path d="M72 108C124 88 158 62 222 58c40-2 68 10 96 26" stroke="currentColor" stroke-width="1"/><path d="M114 108C158 92 186 76 238 74c30-1 54 9 80 22" stroke="currentColor" stroke-width="1"/></svg>
     <h1>One million checkboxes</h1>
-    <p class="lede">A board of a million checkboxes that anyone can toggle, shared live with everyone who has it open. At checkboxes.hirsel.ai one native Hirsel binary serves the page, the WebSocket calls and the board's durable Store, with no Node process, Redis, separate database or reverse proxy beside it.</p>
+    <p class="lede">Flip a box on the live board and watch it change in every open tab. One Hirsel binary commits each toggle to its local Store and sends updates over WebSockets.</p>
     <div class="cb-actions">
       <a class="cb-go" href="https://checkboxes.hirsel.ai/">Open checkboxes.hirsel.ai<span aria-hidden="true">&#8599;</span></a>
       <a class="cb-src" href="https://github.com/hirsel-lang/checkboxes">Source on GitHub<span aria-hidden="true">&#8599;</span></a>
@@ -177,6 +177,7 @@
       <div class="run-head"><span>Run it locally</span><a href="https://github.com/hirsel-lang/checkboxes/blob/{{commit}}/README.md#run-locally">README</a></div>
 <pre class="pl-code run-code"><code><span class="ln"><span class="c"># with a Hirsel toolchain built from the revision in HIRSEL-PIN on your PATH</span></span>
 <span class="ln">git clone https://github.com/hirsel-lang/checkboxes &amp;&amp; cd checkboxes</span>
+<span class="ln">git switch --detach {{commit}}</span>
 <span class="ln">hirsel sdk ts . --locked --output web/sdk/board</span>
 <span class="ln">hirsel run . --locked -- --origin http://127.0.0.1:7700   <span class="c"># open http://127.0.0.1:7700/</span></span></code></pre>
     </div>

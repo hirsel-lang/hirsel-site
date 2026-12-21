@@ -2,15 +2,7 @@
   <header class="pl-hero">
     <svg class="topo" viewBox="0 0 320 110" aria-hidden="true" fill="none"><path d="M12 104C68 82 114 34 192 26c56-6 92 14 126 30" stroke="currentColor" stroke-width="1"/><path d="M38 106C94 84 134 48 206 42c48-4 82 12 112 28" stroke="currentColor" stroke-width="1"/><path d="M72 108C124 88 158 62 222 58c40-2 68 10 96 26" stroke="currentColor" stroke-width="1"/><path d="M114 108C158 92 186 76 238 74c30-1 54 9 80 22" stroke="currentColor" stroke-width="1"/></svg>
     <h1>Durable workflow &amp; job engine</h1>
-    <p class="lede">The card was charged. The worker never got the reply. What should the next worker do? This page answers with one Hirsel Place that runs durable keyed steps, a concurrency quota on the payment provider, fanout with a dead-letter queue, a versioned status outbox and payload-drift fencing, with no workflow cluster, Redis queue or webhook sidecar. The stage below runs that Hirsel code as a {{wasm_bytes}}-byte Wasm module with no imports. Step through order 41, inject a fault, and watch an independent audit check every cut.</p>
-    <dl class="wf-facts">
-      <div><dt>compute.wasm</dt><dd>{{wasm_bytes}} B</dd></div>
-      <div><dt>Wasm imports</dt><dd>0</dd></div>
-      <div><dt>SDK entries</dt><dd>{{wasm_entries}}</dd></div>
-      <div><dt>Systems</dt><dd><a href="https://github.com/hirsel-lang/systems/tree/{{commit}}">hirsel-lang/systems@{{commit_short}}</a></dd></div>
-      <div><dt>Hirsel</dt><dd><code>{{hirsel_version}}</code></dd></div>
-      <div><dt>SHA-256</dt><dd><code title="{{wasm_digest}}">{{wasm_digest_short}}</code></dd></div>
-    </dl>
+    <p class="lede">The card was charged, then the worker died before reading the reply. What should the next worker do? Step through order 41, inject a fault, and watch how the workflow recovers.</p>
     <nav class="pl-toc" aria-label="On this page"><a href="#req-title"><span>01</span>Requirements</a><a href="#cmp-title"><span>02</span>The usual stack</a><a href="#bound-title"><span>03</span>Native and simulated</a><a href="#src-title"><span>04</span>Source</a></nav>
   </header>
 </div>
@@ -182,6 +174,14 @@
     <p class="part-no">04</p>
     <h2 id="src-title" class="pl-h2">The Hirsel source, verbatim</h2>
     <p class="pl-lead">These files are copied from <a href="https://github.com/hirsel-lang/systems/tree/{{commit}}">hirsel-lang/systems@{{commit_short}}</a>, pinned upstream to Hirsel <code>289a47a9</code>. The core package is 1,158 lines of production code, including <code>browser.hirsel</code>, the Wasm entry points. The Place package is 1,096 lines, and the laws add 548. <code>worker.hirsel</code> holds the keyed charge with its <a href="https://github.com/hirsel-lang/systems/blob/{{commit}}/packages/workflow-engine-place/worker.hirsel#L102-L127">typed doubt and lookup branch</a>, the <a href="https://github.com/hirsel-lang/systems/blob/{{commit}}/packages/workflow-engine-place/worker.hirsel#L243-L288">charge fold</a> that releases the slot and stages fanout, and the <a href="https://github.com/hirsel-lang/systems/blob/{{commit}}/packages/workflow-engine-place/worker.hirsel#L363-L383">generation-fenced redrive</a>. <code>place.hirsel</code> admits orders and <a href="https://github.com/hirsel-lang/systems/blob/{{commit}}/packages/workflow-engine-place/place.hirsel#L128-L167">dispatches them through the quota</a>.</p>
+    <dl class="wf-facts">
+      <div><dt>compute.wasm</dt><dd>{{wasm_bytes}} B</dd></div>
+      <div><dt>Wasm imports</dt><dd>0</dd></div>
+      <div><dt>SDK entries</dt><dd>{{wasm_entries}}</dd></div>
+      <div><dt>Systems</dt><dd><a href="https://github.com/hirsel-lang/systems/tree/{{commit}}">hirsel-lang/systems@{{commit_short}}</a></dd></div>
+      <div><dt>Hirsel</dt><dd><code>{{hirsel_version}}</code></dd></div>
+      <div><dt>SHA-256</dt><dd><code title="{{wasm_digest}}">{{wasm_digest_short}}</code></dd></div>
+    </dl>
     <div class="code-tabs">
       <div class="ct-bar" role="tablist" aria-label="Source files">
         <button type="button" role="tab" id="tab-worker" aria-controls="panel-worker" aria-selected="true">place/worker.hirsel <span>{{lines:worker}}</span></button>
@@ -206,9 +206,10 @@
 
     <div class="run">
       <div class="run-head"><span>Run it yourself</span><a href="https://github.com/hirsel-lang/systems/tree/{{commit}}">hirsel-lang/systems@{{commit_short}}</a></div>
-<pre class="pl-code run-code"><code><span class="ln"><span class="c"># with the Hirsel toolchain at 289a47a9 on your PATH; Node 25 and Python 3 for the fixture</span></span>
+<pre class="pl-code run-code"><code><span class="ln"><span class="c"># with the Hirsel toolchain from HIRSEL-PIN on your PATH, plus Node 25 and Python 3 for the fixture</span></span>
 <span class="ln">git clone https://github.com/hirsel-lang/systems</span>
 <span class="ln">cd systems</span>
+<span class="ln">git switch --detach {{commit}}</span>
 <span class="ln">hirsel test packages/workflow-engine-core --frozen --rerun</span>
 <span class="ln">hirsel test packages/workflow-engine-place --frozen --rerun</span>
 <span class="ln">scripts/build-workflow-wasm                         <span class="c"># this page's module and SDK</span></span>

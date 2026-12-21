@@ -392,6 +392,12 @@
     typeTimer = setTimeout(render, 60);
   });
   dlg.addEventListener("keydown", function (e) {
+    // A native search input otherwise consumes the first Escape to clear its text.
+    if (e.key === "Escape" && !e.isComposing) {
+      e.preventDefault();
+      close();
+      return;
+    }
     if (e.altKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
       e.preventDefault();
       stepCat(e.key === "ArrowDown" ? 1 : -1);

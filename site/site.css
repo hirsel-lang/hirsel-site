@@ -147,7 +147,7 @@ main.doc p:target{background:rgb(var(--red-rgb) / .07);box-shadow:-10px 0 0 rgb(
 .hub-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0 32px}
 .hub-cards .nav-card .sub{font-size:var(--fs-small);line-height:1.45;color:var(--body)}
 @media (max-width:640px){.hub-cards{grid-template-columns:1fr}}
-.anchor-target{display:block;height:0}
+.anchor-target{display:block;height:0;scroll-margin-top:calc(var(--top) + 52px)}
 /* 404: the art's top third is headroom for the ram's perch on the right four; the bottom padding
    balances it so the landed figure and its copy sit centred */
 main.doc.read.not-found{--nf-w:min(100vw - 48px,520px);display:grid;place-items:center;min-height:calc(100svh - var(--top));padding:24px 24px calc(var(--nf-w) * .33 + 40px)}
@@ -998,6 +998,26 @@ html.cmdk-on{overflow:hidden}
 }
 .side-page.active{color:var(--ink);background:var(--paper);box-shadow:inset 2px 0 0 var(--red)}
 .side-tags{display:inline-flex;align-items:center;gap:7px;flex:none}
+/* Shared layout for the gallery's three runnable examples. */
+.pl-wide{max-width:1240px;margin:0 auto;padding:0 24px}
+.pl-hero{position:relative;padding:44px 0 24px}
+.pl-hero .topo{position:absolute;right:0;top:6px;width:min(100%,300px);height:auto;color:rgb(var(--ink-rgb) / .08);pointer-events:none}
+.pl-hero h1{position:relative;margin:0 0 14px;font:530 clamp(2.125rem,4vw,3.25rem)/1.08 var(--sans);letter-spacing:-.032em;color:var(--ink);text-wrap:balance}
+.pl-hero .lede{position:relative;margin:0;max-width:64ch;font:var(--read) 1.125rem/var(--leading) var(--sans);letter-spacing:var(--tracking);color:var(--body);text-wrap:pretty}
+.pl-toc{position:relative;display:flex;flex-wrap:wrap;gap:0 20px;margin-top:12px;font:500 var(--fs-small)/1.3 var(--sans)}
+.pl-toc a{display:inline-flex;align-items:center;min-height:44px;gap:7px;color:var(--pine);text-decoration:underline;text-decoration-color:var(--rule-strong);text-underline-offset:.25em}
+.pl-toc a span{font:500 var(--fs-meta)/1 var(--mono);color:var(--mute)}
+.pl-toc a:hover,.pl-toc a:focus-visible{text-decoration-color:currentColor}
+main.doc .pl-h2{margin:0 0 12px;padding:0;border:0;font:510 clamp(1.625rem,3.2vw,2.125rem)/1.15 var(--sans);letter-spacing:-.027em;scroll-margin-top:96px}
+.pl-lead{font:var(--read) var(--fs-prose)/var(--leading) var(--sans);max-width:64ch;margin-bottom:24px}
+@media (max-width:700px){
+  .pl-wide{padding:0 16px}
+  .pl-hero{padding:28px 0 16px}
+  .pl-hero .topo{width:220px}
+  .pl-hero .lede,.pl-lead{font-size:1rem}
+  .pl-toc{column-gap:16px}
+  .gallery-page :is(.ct-bar,.seg,.jobs) button,.gallery-page .ck :is(.b,.f){min-height:44px}
+}
 .gallery .part:first-of-type{margin-top:8px}
 .g-group{margin-top:52px;padding-top:24px;border-top:1px solid var(--rule)}
 .g-group.first{margin-top:0;padding-top:0;border-top:0}

@@ -1,6 +1,6 @@
 {
     "durability-gate":
-        "Interactive in the HTML page. One journal of six commits, two `fsync` batches and Runner's output gate on a timeline, with a power cut you can move. A commit whose `fsync` finished before the cut is durable and its reply was released. A commit written but not yet synced was never acknowledged, so losing it breaks no promise. A frame being written at the cut is torn: its checksum fails and recovery discards it. Recovery always keeps an exact prefix of commit order.",
+        "Interactive in the HTML page. One journal of six commits, three `fsync` batches and Runner's output gate on a timeline, with a power cut you can move. A commit whose `fsync` finished before the cut is durable and its reply was released. A commit written but not yet synced was never acknowledged, so losing it breaks no promise. A frame being written at the cut is torn: its checksum fails and recovery discards it. Recovery always keeps an exact prefix of commit order.",
     "s3-fencing":
         "Interactive in the HTML page. Host A holds the Place at epoch 1. Pause Host A; Host B claims the head with `If-Match: <ETag>` and becomes epoch 2; wake Host A. In a clock-lease system Host A's lease check passed before the pause, so its write lands beside Host B's: split brain. On a Hirsel Bucket Place, Host A's next head advance carries the old ETag, S3 answers `412 Precondition Failed`, and Host A latches `Fenced(epoch 2)`. No safety rule reads a clock.",
     "cow-fork":

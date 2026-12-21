@@ -1,6 +1,6 @@
 # Profiler
 
-`hirsel prof` builds and samples a native Hirsel program, writing a self-contained `.hprof` profile you can inspect on the command line or open in the [timeline viewer](/profiler/).
+`hirsel prof` samples a native Hirsel program and saves a `.hprof` archive. Inspect it on the command line, export timeline JSON for the [browser viewer](/profiler/), or generate a self-contained HTML report.
 
 To find the hottest functions in a CPU profile, start with [Find the hot spot](/docs/cookbook/#find-the-hot-spot). This page covers capturing a profile on `main`, opening it in the viewer, and how the rolling-capture and incident protocols fit in.
 
@@ -8,7 +8,7 @@ To find the hottest functions in a CPU profile, start with [Find the hot spot](/
 
 `hirsel prof timeline`, `hirsel prof view`, `hirsel prof stages`, `hirsel prof units`, `hirsel prof losses`, and `hirsel prof snapshot` live on Hirsel `main` in the **HPROF v1** binary format (`HPROF\0\0\1`, a framed single-file archive with 13 typed sections and a trailing CRC-32 checksum, specified in [`core/hosts/prof_image/hprof_format.hirsel`](https://github.com/hirsel-lang/hirsel/blob/main/core/hosts/prof_image/hprof_format.hirsel) and [Profile file](/docs/spec/profiling/#profile-file)).
 
-The published `v0.5.2-pre` and earlier toolchains have none of these commands. They write the retired pre-1.0 SQLite `.hprof` format and query it with `prof run --tasks`, `prof top`, `prof tail`, and `prof sql`. The `main` reader refuses SQLite profiles with no migration, and `prof sql` is retired on `main`. Use a toolchain built from `main` for everything below.
+The published `v0.5.2-pre` and earlier toolchains have none of these commands. They write the retired pre-1.0 SQLite `.hprof` format and query it with `prof top`, `prof tail`, and `prof sql`. The `main` reader refuses SQLite profiles with no migration, and `prof sql` is retired on `main`. Use a toolchain built from `main` for everything below.
 
 The [viewer page](/profiler/) itself needs no toolchain; it opens timeline JSON written by a `main` toolchain.
 
@@ -47,7 +47,7 @@ CPU sampling is on by default (`cycles` at 997 Hz; pass `--no-cpu` to skip CPU s
 To tune CPU sampling rate, stack copy size, or PMU events on a Direct `prof run` capture:
 
 ```sh
-hirsel prof run . --set host.prof.cpu_hz=199 --out app.hprof
+hirsel prof run . --set host.prof.cpu_hz=199 --out sampled.hprof
 ```
 
 Pass `--pmu LIST` for a comma-separated event list, `--set host.prof.stack_bytes=BYTES` to adjust the Linux stack copy size, or `--kernel` to include Linux kernel frames when host perf permissions allow it.

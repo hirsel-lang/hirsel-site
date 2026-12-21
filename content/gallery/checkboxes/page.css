@@ -1,18 +1,8 @@
 /* /gallery/checkboxes/: the write-up of the live board, on hirsel.ai's paper. The hero, part
    headings, seams, notes, source tabs and run block follow /gallery/payment-ledger/. */
 .read.gallery-page{--pl-card:var(--card);--pl-hair:rgb(var(--ink-rgb) / .10);font-variant-numeric:tabular-nums}
-.pl-wide{max-width:1240px;margin:0 auto;padding:0 24px}
-.pl-hero{position:relative;overflow:hidden;padding:44px 0 24px}
-.pl-hero .topo{position:absolute;right:-16px;top:6px;width:300px;height:auto;color:rgb(var(--ink-rgb) / .08);pointer-events:none}
-.pl-hero h1{
-  position:relative;margin:0 0 14px;font-family:var(--display);font-weight:400;font-synthesis:none;
-  font-size:clamp(32px,4.6vw,52px);line-height:1.03;letter-spacing:-.03em;color:var(--ink);text-wrap:balance;
-}
-.pl-hero .lede{position:relative;margin:0;max-width:64ch;font-size:var(--fs-lead);line-height:1.55;color:var(--body);text-wrap:pretty}
 .pl-body{padding-top:8px}
 .pl-body .part-no{margin:64px 0 6px}
-main.doc .pl-h2{margin:0 0 12px;padding:0;border:0;font-size:clamp(26px,3.2vw,34px);line-height:1.08;letter-spacing:-.03em}
-.pl-lead{font-size:var(--fs-prose);line-height:1.6;max-width:72ch!important;margin-bottom:24px!important}
 .code-tabs{border-radius:10px;overflow:hidden;background:var(--code-bg);border:1px solid rgb(var(--ink-rgb) / .13)}
 .ct-bar{display:flex;gap:2px;padding:6px 6px 0;overflow-x:auto;scrollbar-width:none;background:rgb(var(--ink-rgb) / .038);border-bottom:1px solid rgb(var(--ink-rgb) / .1)}
 .ct-bar::-webkit-scrollbar{display:none}
@@ -37,14 +27,7 @@ main.doc .pl-h2{margin:0 0 12px;padding:0;border:0;font-size:clamp(26px,3.2vw,34
 .run-head a{color:var(--ink)!important}
 .run-code{padding:14px 18px;overflow-x:auto}
 .run-code .ln{padding:0}
-.pl-hero .lede{max-width:72ch}
-.pl-toc{position:relative;display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:16px;font:500 var(--fs-meta)/1.3 var(--mono)}
-.pl-toc a{display:inline-flex;align-items:baseline;gap:7px;color:var(--ink)!important;text-decoration:none!important;border-bottom:1px solid var(--rule);padding-bottom:2px;
-  transition:color var(--t-state) var(--ease),border-color var(--t-state) var(--ease)}
-.pl-toc a span{color:var(--red);font-weight:600}
-.pl-toc a:hover,.pl-toc a:focus-visible{color:var(--red)!important;border-bottom-color:var(--red)}
 .pl-body section{scroll-margin-top:72px}
-.pl-body h2.pl-h2{scroll-margin-top:96px}
 .seams code,.bd code{font-size:var(--fs-code-in)}
 .why2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin:0 0 28px}
 .why2-col{padding:16px 18px 6px;border-top:2px solid var(--ink)}
@@ -59,22 +42,21 @@ main.doc .why2-col h3,main.doc .bd h3,main.doc .sub-h{margin:0 0 10px!important;
 .bd p{margin:0!important;font-size:var(--fs-ui);line-height:1.6;max-width:none!important}
 
 /* ---- Hero: the way in, the board, the four facts ------------------------------------------- */
-.cb-actions{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-top:22px}
+.cb-actions{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin-top:20px}
 main.doc a.cb-go{
-  display:inline-flex;align-items:center;gap:9px;padding:11px 18px 11px 20px;border-radius:999px;
+  display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:11px 18px;border-radius:3px;
   background:var(--red-fill);color:var(--on-red);font-size:var(--fs-aside);font-weight:600;line-height:1.2;text-decoration:none;
-  box-shadow:0 1px 2px rgb(var(--shade-rgb) / .14);
-  transition:background-color var(--t-state) var(--ease),transform var(--t-state) var(--ease),box-shadow var(--t-state) var(--ease);
+  transition:background-color var(--t-state) var(--ease);
 }
-main.doc a.cb-go:hover,main.doc a.cb-go:focus-visible{background:color-mix(in srgb,var(--red-fill) 86%,#000);transform:translateY(-1px);box-shadow:0 8px 20px -12px rgb(var(--shade-rgb) / .55)}
+main.doc a.cb-go:hover,main.doc a.cb-go:focus-visible{background:color-mix(in srgb,var(--red-fill) 86%,var(--ink))}
 main.doc a.cb-go:focus-visible,main.doc a.cb-src:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 main.doc a.cb-src{
-  display:inline-flex;align-items:center;gap:7px;font-size:var(--fs-aside);font-weight:600;color:var(--ink);text-decoration:none;
+  min-height:44px;display:inline-flex;align-items:center;gap:7px;font-size:var(--fs-aside);font-weight:600;color:var(--ink);text-decoration:none;
   border-bottom:1px solid var(--rule-strong);padding-bottom:1px;transition:color var(--t-state) var(--ease),border-color var(--t-state) var(--ease)
 }
 main.doc a.cb-src span{color:var(--red)}
 main.doc a.cb-src:hover{color:var(--red);border-bottom-color:var(--red)}
-.cb-actions+.pl-toc{margin-top:22px}
+.cb-actions+.pl-toc{margin-top:12px}
 
 .cb-fig{margin:6px 0 0}
 .cb-mat{position:relative;display:block;padding:8px;border:1px solid var(--rule);border-radius:12px;background:var(--paper)}
@@ -137,14 +119,8 @@ a.cb-mat:hover .cb-badge,a.cb-mat:focus-visible .cb-badge{color:var(--on-red);bo
   .cb-facts div:nth-child(n+3){border-top:1px solid var(--rule)}
 }
 @media (max-width:700px){
-  .pl-wide{padding:0 16px}
-  .pl-hero{padding:32px 0 20px}
-  .pl-hero .topo{width:220px;right:-30px}
-  .pl-hero .lede{font-size:var(--fs-body)}
-  .pl-lead{font-size:var(--fs-body)}
   .why2{grid-template-columns:minmax(0,1fr);gap:8px}
   .why2-col{padding:14px 0 4px}
-  .pl-toc{gap:6px 14px;font-size:var(--fs-meta)}
   .cb-mat{padding:6px}
   .cb-badge{bottom:12px;right:12px;font-size:var(--fs-micro)}
   .cb-facts div,.cb-facts div+div{padding:12px 12px 14px 0}

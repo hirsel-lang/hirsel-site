@@ -149,7 +149,9 @@ overlays.
 Vermilion traces the route on the cover. Use refusal for a failed check and
 ok for a successful one. Pair each with a written verdict. Diagrams generated
 by `tools/art/svg.hirsel` read the light and dark palettes from the stylesheet.
-Use the semantic palette names in new work. Older controls still use `--red`
+Use `pine` and `on-pine` for the main operation and its label. Use `pine-wash`
+with `pine-line` for related steps and `accent-line` for the active path.
+Keep refusal red for the step that actually fails. Older controls still use `--red`
 as an alias for the action colour.
 
 ## Typography and reading
