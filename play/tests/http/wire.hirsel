@@ -25,7 +25,11 @@ pub fn start(client: Client, peer: u64, raw: String) -> Pending waits {
     let until = At(client.clock, host.mono_ns(client.clock) + 9000000000)
     let Spawned(take p, take input, take output, _) = result.unwrap(exec.spawn(client.programs, launch))
     let mut tx = option.unwrap(take input)
-    result.unwrap(std.net.send_all(mut tx, string.as_bytes(raw), b"", until))
+    match std.net.send_all(mut tx, string.as_bytes(raw), b"", until) {
+        // nc exits at once while nothing listens; receive then returns None.
+        Error(SendError(cause: Network(Reset), ..)) => {},
+        take sent => result.unwrap(take sent),
+    }
     Pending(process: take p, input: take tx, output: option.unwrap(take output), until)
 }
 

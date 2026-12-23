@@ -246,13 +246,6 @@ fn project(
             single("limit", code, string.from(message), None, chapter, starter)
         },
         Error(Refused(Busy)) => return Error(busy()),
-        Error(Refused(Unsupported(reason))) => {
-            if std.string.ends_with(reason, ", which has no value") {
-                single("compile", "ENGINE_UNSUPPORTED", "A constant used by this export has no value", None, chapter, starter)
-            } else {
-                return Error(unavailable())
-            }
-        },
         Error(Refused(Internal(_))) => return Error(refusal(500, "engine_error", 0)),
         Error(Refused(_)) => return Error(unavailable()),
     }

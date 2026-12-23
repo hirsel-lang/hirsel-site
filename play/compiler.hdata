@@ -1,0 +1,15 @@
+registry.Settings(
+    host: Host(
+        registry: Some(Registry(check: Some(Check(
+            cpu_seconds: Some(3),
+            memory_bytes: Some(268435456),
+            wall_ms: Some(5000),
+            output_bytes: Some(16777216),
+            diagnostics_bytes: Some(8192),
+            raw_bytes: Some(4194304),
+            total_bytes: Some(4194304),
+            image_bytes: Some(67108864),
+        )))),
+        compiler: Some(CompilerPool(workers: Some(1), queue: Some(0))),
+    ),
+)
