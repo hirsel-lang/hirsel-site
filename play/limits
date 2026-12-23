@@ -8,8 +8,32 @@ user=$1
 shift
 root=/sys/fs/cgroup
 group=$root/tour
+
+# Fly's init mounts memory and pids as cgroup v1 and leaves v2, in unified, without them. Give
+# them to v2 and mount it at $root. Changes nothing unless this is root in the machine's own
+# namespaces (the numbers are the kernel's fixed ones) and no v1 group of either is in use.
+v1_to_v2() {
+    [ "$(id -u)" = 0 ] &&
+        [ "$(readlink /proc/self/ns/pid)" = 'pid:[4026531836]' ] &&
+        [ "$(readlink /proc/self/ns/user)" = 'user:[4026531837]' ] &&
+        [ "$(readlink /proc/self/ns/cgroup)" = 'cgroup:[4026531835]' ] &&
+        [ "$(readlink /proc/self/ns/mnt)" = "$(readlink /proc/1/ns/mnt)" ] &&
+        [ "$(stat -f -c %T "$root/memory" "$root/pids" "$root/unified" | tr '\n' ' ')" = \
+            'cgroupfs cgroupfs cgroup2fs ' ] &&
+        [ -z "$(find "$root/memory" "$root/pids" -mindepth 1 -type d 2>&1)" ] &&
+        umount "$root/memory" "$root/pids" "$root/unified" &&
+        mount -t cgroup2 -o nosuid,nodev,noexec cgroup2 "$root" || return
+    # The kernel hands the controllers over a moment after the last unmount.
+    for _ in $(seq 50); do
+        grep -qw memory "$root/cgroup.controllers" &&
+            grep -qw pids "$root/cgroup.controllers" && return
+        sleep 0.1
+    done
+    return 1
+}
+
 {
-    [ -e "$root/cgroup.controllers" ] &&
+    { [ -e "$root/cgroup.controllers" ] || v1_to_v2; } &&
         mkdir -p "$group/run" &&
         echo $$ > "$group/run/cgroup.procs" &&
         echo '+memory +pids' > "$root/cgroup.subtree_control" &&
