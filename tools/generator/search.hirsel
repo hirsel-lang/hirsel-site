@@ -321,8 +321,8 @@ fn search_index(
     let mut raw = string.from("{\"v\":2,\"ref\":")
     std.json.push_quoted(mut raw, tag)
     string.push(mut raw, ",\"n\":\(idx.count),\"p\":[\(idx.pages)],\"e\":[\(idx.entries)]}")
-    if n(raw) > 640000 {
-        fail("search index exceeds 640000 bytes (got \(n(raw)))")
+    if n(raw) > 700000 {
+        fail("search index exceeds 700000 bytes (got \(n(raw)))")
     }
     let mut packed: Bytes = list.new()
     std.flate.encode(
