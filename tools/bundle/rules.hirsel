@@ -2,24 +2,28 @@ pub const PLAY: String = "https://play.hirsel.ai"
 
 pub const LOCAL: String = "http://127.0.0.1:8080"
 
+// The reviewed installer served at /install.sh.
+pub const INSTALLER_SHA256: String =
+    "73c2b30b4c2a183b2007ebdba497a308b9552e53560a785177104fdfa850000d"
+
 // Keep the installer and the selector's supported hosts in agreement.
 pub fn supported(installer: String) -> bool {
-    let mut linux = false
-    let mut mac = false
+    let mut x64 = false
+    let mut arm = false
     let mut i = 0u64
     while let Some((line, next)) = std.string.next_line(installer, i) {
         i = next
         if let Some(target) = std.string.strip_prefix(std.string.trim_ascii(line), "target=") {
             if target == "x86_64-unknown-linux-gnu" {
-                linux = true
-            } else if target == "aarch64-apple-darwin" {
-                mac = true
+                x64 = true
+            } else if target == "aarch64-unknown-linux-gnu" {
+                arm = true
             } else {
                 return false
             }
         }
     }
-    linux && mac
+    x64 && arm
 }
 
 pub fn tour(headers: String, origin: String) -> String {
@@ -34,7 +38,7 @@ pub fn tour(headers: String, origin: String) -> String {
     take out
 }
 
-pub fn validator(mut out: String, path: String, data: Bytes) {
+pub fn digest(data: Bytes) -> String {
     let hash = std.sha256.hash(data)
     let mut hex: Bytes = list.new()
     std.hex.append_from(
@@ -44,6 +48,9 @@ pub fn validator(mut out: String, path: String, data: Bytes) {
             hash[i]
         },
     )
-    let digest = result.unwrap(string.from_utf8(take hex))
-    string.push(mut out, "\n/\(path)\n  ETag: \"\(digest)\"\n")
+    result.unwrap(string.from_utf8(take hex))
+}
+
+pub fn validator(mut out: String, path: String, data: Bytes) {
+    string.push(mut out, "\n/\(path)\n  ETag: \"\(digest(data))\"\n")
 }

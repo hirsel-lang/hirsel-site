@@ -246,7 +246,7 @@ fn matrix_controls(
     let canary = unavailable("canary", "", "no canary release is published")
     let data = matrix(pre, canary, q, PRE_TAG, "  target=\(X64)\n", iso(START), "main")
     assert(list.len(data.cells) == 36 && list.len(data.choices) == 10)
-    assert(!data.cells[0].available && data.cells[2].available)
+    assert(data.cells[0].available && data.cells[2].available)
     assert(data.cells[9].available && data.cells[10].available && data.cells[11].available)
     assert(!data.cells[29].available && data.prose.shell_note == "")
     assert(string.contains(data.markdown, data.cells[9].command))

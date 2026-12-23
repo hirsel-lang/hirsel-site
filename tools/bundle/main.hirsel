@@ -51,6 +51,9 @@ fn prepare(site: Dir, dest: Dir) waits {
     if !rules.supported(read_text(dest, "install.sh")) {
         fail("unexpected installer target set")
     }
+    if rules.digest(read(dest, "install.sh")) != rules.INSTALLER_SHA256 {
+        fail("the installer is not the reviewed one")
+    }
     copy_tree(result.unwrap(std.dir.narrow(site, "site")), dest, true)
     result.unwrap(std.dir.create_dir(dest, "data"))
     result.unwrap(std.dir.create_dir(dest, "blog"))

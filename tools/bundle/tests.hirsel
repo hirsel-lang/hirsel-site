@@ -1,10 +1,10 @@
 @test
 fn targets() {
-    let linux = "  target=x86_64-unknown-linux-gnu\n"
-    let both = "\(linux)target=aarch64-apple-darwin  \n"
+    let x64 = "  target=x86_64-unknown-linux-gnu\n"
+    let both = "\(x64)target=aarch64-unknown-linux-gnu  \n"
     assert(rules.supported(both))
-    assert(!rules.supported(linux))
-    assert(!rules.supported("\(both)target=other\n"))
+    assert(!rules.supported(x64))
+    assert(!rules.supported("\(both)target=aarch64-apple-darwin\n"))
 }
 
 @test

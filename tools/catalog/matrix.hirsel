@@ -322,6 +322,11 @@ fn enable(mut cell: Cell, host: String, tag: String, digest: String, take source
     cell.note = "\(requires(host)) \(note)"
 }
 
+const MAC_TAG: String = "v0.4.2-pre"
+
+const MAC_ARCHIVE_SHA256: String =
+    "8ef8badb87fcbd9a9ce2cd600b29cd62647de96be5b6a88982ff2080cb35c188"
+
 fn pre_cell(
     mut cell: Cell,
     host: String,
@@ -332,17 +337,19 @@ fn pre_cell(
 ) {
     let name = label(host)
     let digest = host_digest(pre, host)
-    if cell.method == "shell" {
+    if cell.method == "shell" && host == MAC {
+        enable(mut cell, host, MAC_TAG, MAC_ARCHIVE_SHA256, "GitHub \(MAC_TAG) release installer")
+        cell
+            .command = "curl -fsSL \(DOWNLOAD)/\(MAC_TAG)/install.sh | env HIRSEL_VERSION=\(MAC_TAG) sh"
+    } else if cell.method == "shell" {
         if let None = pre.record {
             cell.reason = "No signed prerelease was available at qualification time: \(pre.reason)."
         } else if pre.tag != bootstrap {
             cell
                 .reason = "The signed pre channel names \(pre.tag), but the hosted installer serves only \(bootstrap)."
         } else if digest == "" || !selects(installer, host) {
-            cell.reason = "The hosted \(bootstrap) installer has no \(name) build."
-            if host != MAC {
-                string.push(mut cell.reason, " Use Homebrew or the tarball.")
-            }
+            cell
+                .reason = "The hosted \(bootstrap) installer has no \(name) build. Use Homebrew or the tarball."
         } else {
             enable(
                 mut cell,
@@ -512,7 +519,7 @@ fn gaps(pre: Channel, canary: Channel, q: Qualified) -> List[Gap] {
         let fallback = if host_digest(pre, MAC) != "" {
             "macOS installs \(pre.tag) from the signed channel."
         } else {
-            "No verified macOS build exists for this tag; Apple Silicon users can use the legacy v0.4.2-pre standalone workflow."
+            "The shell installer on Apple Silicon installs \(MAC_TAG), the last macOS build, for standalone projects."
         }
         list.push(
             mut rows,

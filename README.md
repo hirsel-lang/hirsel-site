@@ -4,11 +4,15 @@ The website of the [Hirsel](https://github.com/hirsel-lang/hirsel) programming l
 the Hirsel program that serves it. It runs on [Fly.io](https://fly.io).
 
 See the [install guide](https://hirsel.ai/docs/install/) for current Linux x86_64 and ARM64
-prereleases. The legacy hosted bootstrap script is pinned to `v0.4.2-pre` on Linux x86_64 and
-macOS 26+ on Apple Silicon (standalone workflow).
+prereleases. The hosted bootstrap script is pinned to `v0.5.2-pre` and runs on Linux x86_64 and
+ARM64. On macOS 26+ on Apple Silicon, use the `v0.4.2-pre` installer from its release
+(standalone workflow).
 
 ```sh
-curl -fsSL https://hirsel.ai/install.sh | env HIRSEL_VERSION=v0.4.2-pre sh
+# Linux
+curl -fsSL https://hirsel.ai/install.sh | env HIRSEL_VERSION=v0.5.2-pre sh
+# macOS
+curl -fsSL https://github.com/hirsel-lang/hirsel/releases/download/v0.4.2-pre/install.sh | env HIRSEL_VERSION=v0.4.2-pre sh
 ```
 
 ## Layout

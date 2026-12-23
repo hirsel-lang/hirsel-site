@@ -28,7 +28,7 @@ fn routes(cells: List[Cell], exact: String, floor: String) -> String {
     let mut out = string.new()
     let methods: List[
         (String, String),
-    ] = [("shell", "hosted installer"), ("brew", "Homebrew install"), ("tarball", "tarball")]
+    ] = [("shell", "shell installer"), ("brew", "Homebrew install"), ("tarball", "tarball")]
     for (method, word) in methods {
         let mut hosts: List[String] = list.new()
         for c in cells {

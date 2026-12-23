@@ -41,7 +41,7 @@ fn release_tag(s: String) -> bool {
 
 fn install_command(tag: String, hosts: List[String]) -> String {
     if !list.contains(hosts, "aarch64-unknown-linux-gnu") {
-        return bootstrap_command(tag)
+        return "curl -fsSL https://github.com/hirsel-lang/hirsel/releases/download/\(tag)/install.sh | env HIRSEL_VERSION=\(tag) sh"
     }
     let mut cases: List[String] = list.new()
     for host in hosts {
