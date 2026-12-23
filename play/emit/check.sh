@@ -13,10 +13,10 @@ cd "$(dirname "$0")"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp -R hirsel.hdata emit.hirsel main.hirsel laws.hirsel roundtrip "$work/"
-"$compiler" test "$work" --offline --test-timeout 300
-"$compiler" build "$work" --offline -o "$work/tour_emit"
 cp fixtures/curriculum.json fixtures/lesson.hpkg fixtures/roundtrip.json "$work/"
 cd "$work"
+"$compiler" test . --all --offline --test-timeout 300
+"$compiler" build . --offline -o tour_emit
 
 fail() {
     echo "check.sh: $1" >&2
@@ -32,7 +32,7 @@ done
 # The generated module compiles and its literals read back as the curriculum's text.
 : > empty.hpkg
 ./tour_emit roundtrip.json empty.hpkg roundtrip/curriculum.hirsel 0
-"$compiler" test roundtrip --offline --test-timeout 300
+(cd roundtrip && "$compiler" test . --all --offline --test-timeout 300)
 
 # refuses ARGS... STATUS: tour_emit exits STATUS and writes no out.hirsel.
 refuses() {

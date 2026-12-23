@@ -36,7 +36,8 @@ exec_v1.Policy(profiles: [
         dirs: [("work", "$(quote_path "$work")")], env: [])),
 ])
 POLICY
-"$compiler" build "$work/src" --offline -o "$work/check" \
-    --grant ReadOnlyDir=. --grant ReadOnlyDir=/proc --grant Clock --grant Stdout --grant Stderr --grant Tasks \
-    --grant "Exec=$work/exec.hdata play,nc"
+root=$PWD
+(cd "$work/src" && "$compiler" build . --offline -o "$work/check" \
+    --grant "ReadOnlyDir=$root" --grant ReadOnlyDir=/proc --grant Clock --grant Stdout --grant Stderr --grant Tasks \
+    --grant "Exec=$work/exec.hdata play,nc")
 sh -c 'exec "$1" "$2" "$$"' check-http "$work/check" "--hirsel-exec=$work/exec.hdata play,nc"

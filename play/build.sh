@@ -12,7 +12,8 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp -R hirsel.hdata curriculum.json src lesson emit "$work/"
 cd "$work"
-"$compiler" pack lesson --offline -o lesson.hpkg
-"$compiler" build emit --offline -o tour_emit
+(cd lesson && "$compiler" pack . --offline -o lesson.hpkg)
+mv lesson/lesson.hpkg .
+(cd emit && "$compiler" build . --offline -o ../tour_emit)
 ./tour_emit curriculum.json lesson.hpkg src/curriculum.hirsel "${PLAY_LOCAL:-0}"
 "$compiler" build --offline --release -o "$output"
