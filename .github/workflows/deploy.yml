@@ -66,7 +66,8 @@ jobs:
           install -m 755 hirsel-site "$bin"
           # Direct embeds its prelinked tasks runtime. Reject any host-specific linkage.
           test "$(readelf -lW "$bin" | sed -n 's/.*Requesting program interpreter: \(.*\)\]/\1/p')" = /lib64/ld-linux-x86-64.so.2
-          test "$(readelf -dW "$bin" | awk '/NEEDED|RPATH|RUNPATH/ {print $NF}')" = '[libc.so.6]'
+          # A program with threads also names glibc's libpthread, which the runtime image has.
+          test -z "$(readelf -dW "$bin" | awk '/NEEDED|RPATH|RUNPATH/ && $NF != "[libc.so.6]" && $NF != "[libpthread.so.0]"')"
           readelf --version-info "$bin" | awk '/Name: GLIBC_/ {print $3}' | sort -u > "$RUNNER_TEMP/site-abi"
           readelf --version-info "$HIRSEL_HOME/toolchain/tasks-shell" | awk '/Name: GLIBC_/ {print $3}' | sort -u | diff -u - "$RUNNER_TEMP/site-abi"
           tools/boot-smoke --binary "$RUNNER_TEMP/site-outputs/hirsel-site" --site "$RUNNER_TEMP/site-outputs/_site"
