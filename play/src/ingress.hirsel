@@ -2,6 +2,7 @@ const HEAD_MAX: u64 = 8192
 const FIELD_MAX: u64 = 32
 pub const READ_NS: u64 = 2000000000
 const EVAL_NS: u64 = 6000000000
+const DRAIN_NS: u64 = 1000000000
 
 pub type Connection: send {
     socket: Socket,
@@ -19,6 +20,15 @@ pub fn serve(take conn: Connection) waits {
     let (take reader, take writer) = net.split(take socket)
     let mut r = take reader
     let mut w = take writer
+    answer(mut r, mut w, peer, until, clock, ready, gate)
+    // Closing with unread input sends a reset, which can discard the reply.
+    let _ = net.finish(take w, take r, clock, host.mono_ns(clock) + DRAIN_NS)
+}
+
+fn answer(
+    mut r: ReadHalf, mut w: WriteHalf, peer: Ip, until: u64, clock: Clock,
+    ready: Latest[bool], gate: Sender[admission.Message],
+) waits {
     let mut buffer: Bytes = list.with_capacity(HEAD_MAX)
     let mut head = std.http1.head()
     let mut origin: Option[String] = None
