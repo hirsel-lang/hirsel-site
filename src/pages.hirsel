@@ -712,9 +712,10 @@ pub fn render_home(mut out: Bytes, data: model.SiteData) -> Result[(), html.Erro
 }
 
 // ---- The Gallery journal, the Decimal audit and the Verification Loop ------------------
-// The stage is examples/home-stage built to Wasm (tools/build-gallery measures its bytes, digest,
-// imports and entries from the served module). Without script it shows the Place and the seed-42
-// cuts recorded in receipts/seed-42.json; site/home-stage.js runs the same cuts live in a worker.
+// The stage is examples/home-stage. tools/build-gallery records its power cuts and builds its fence
+// to Wasm, whose bytes, digest, imports and entries it measures from the served module. Without
+// script the page shows the Place and the recorded cut after byte 42; site/home-stage.js shows the
+// others and runs the fence in a worker.
 // The audit and loop timings come from examples/hero/ and its measured.json.
 fn render_crossing(mut h: html.Writer) {
     html.div(
@@ -789,13 +790,19 @@ fn stage_cut_row(mut h: html.Writer, cut: model.StageCut) {
                     html.data(mut a, option.unwrap(html.name("k")), "cut")
                 },
                 fn(mut td) {
-                    html.text(mut td, "byte ")
-                    html.text(mut td, u32_text(cut.frame_offset))
+                    html.text(mut td, "after byte ")
+                    html.text(mut td, u32_text(cut.byte))
                     html.text(mut td, " of ")
-                    html.text(mut td, u32_text(cut.frame_bytes))
-                    html.text(mut td, " at offset ")
-                    html.text(mut td, u32_text(cut.segment_offset))
+                    html.text(mut td, u32_text(cut.bytes))
                 },
+            )
+            html.td_text(
+                mut tr,
+                fn(mut a) {
+                    html.class(mut a, "num")
+                    html.data(mut a, option.unwrap(html.name("k")), "found")
+                },
+                u32_text(cut.found),
             )
             html.td_text(
                 mut tr,
@@ -803,18 +810,7 @@ fn stage_cut_row(mut h: html.Writer, cut: model.StageCut) {
                     html.class(mut a, "num")
                     html.data(mut a, option.unwrap(html.name("k")), "postings")
                 },
-                u32_text(cut.posting_count),
-            )
-            html.td(
-                mut tr,
-                fn(mut a) {
-                    html.data(mut a, option.unwrap(html.name("k")), "ordinals")
-                },
-                fn(mut td) {
-                    html.text(mut td, cut.original_ordinal)
-                    html.text(mut td, " then ")
-                    html.text(mut td, cut.retry_ordinal)
-                },
+                u32_text(cut.postings),
             )
             html.td(
                 mut tr,
@@ -835,9 +831,9 @@ fn stage_cut_row(mut h: html.Writer, cut: model.StageCut) {
                             )
                         },
                         if cut.held {
-                            "INVARIANT HELD"
+                            "PAID ONCE"
                         } else {
-                            "INVARIANT BROKEN"
+                            "PAID TWICE"
                         },
                     )
                 },
@@ -866,7 +862,7 @@ fn render_stage_cut(mut h: html.Writer, stage: model.HomeStage) {
             html.p_text(
                 mut ar,
                 html.plain,
-                "The naive writer saves the transfer before its receipt. Hirsel writes both in one frame and discards a partial frame on recovery.",
+                "The naive writer saves the payment, then its receipt in a second write. Hirsel saves both in one write, and drops a part-written one when it reopens the ledger.",
             )
             html.details(
                 mut ar,
@@ -874,13 +870,13 @@ fn render_stage_cut(mut h: html.Writer, stage: model.HomeStage) {
                     html.class(mut a, "engine")
                 },
                 fn(mut d) {
-                    html.summary_text(mut d, html.plain, "How the simulation runs")
+                    html.summary_text(mut d, html.plain, "How these results were recorded")
                     html.p_text(
                         mut d,
                         fn(mut a) {
                             html.class(mut a, "atk-label")
                         },
-                        "Real store@1 wire frames & recovery in 0-import Wasm (byte-verified against native Directory Store)",
+                        "These results were recorded when the site was built. A program paid once with each writer and copied the ledger's files, cut off after each byte of the last write. It reopened every copy, sent the payment again and saved what the ledger then held. Move the slider to see the result for any byte.",
                     )
                 },
             )
@@ -895,19 +891,27 @@ fn render_stage_cut(mut h: html.Writer, stage: model.HomeStage) {
                         mut c,
                         fn(mut a) {
                             html.class(mut a, "seed")
-                            html.idref(mut a, For, option.unwrap(html.id(string.from("stageSeed"))))
+                            html.idref(mut a, For, option.unwrap(html.id(string.from("stageByte"))))
                         },
-                        "Seed",
+                        "Cut power after byte",
                     )
                     html.input(
                         mut c,
                         fn(mut a) {
-                            blocks.set_id_safe(mut a, "stageSeed")
-                            html.input_type(mut a, Number)
+                            blocks.set_id_safe(mut a, "stageByte")
+                            html.input_type(mut a, Range)
                             html.attr(mut a, Min, "0")
-                            html.attr(mut a, Max, "4294967295")
+                            html.attr(mut a, Max, u32_text(stage.longest_write))
                             html.attr(mut a, Value, "42")
                         },
+                    )
+                    html.span_text(
+                        mut c,
+                        fn(mut a) {
+                            html.class(mut a, "byte-at")
+                            blocks.set_id_safe(mut a, "stageByteAt")
+                        },
+                        "42",
                     )
                     html.label(
                         mut c,
@@ -923,12 +927,10 @@ fn render_stage_cut(mut h: html.Writer, stage: model.HomeStage) {
                                     html.flag(mut a, Checked, true)
                                 },
                             )
-                            html.text(mut l, " Compare Naive vs Hirsel")
+                            html.text(mut l, " Compare both writers")
                         },
                     )
-                    stage_button(mut c, "stageCut", "atk-go", "Run seed", true)
-                    stage_button(mut c, "stageReplay", "atk-sec", "Run default seed 42", true)
-                    stage_button(mut c, "stageLink", "atk-sec", "Copy replay link", false)
+                    stage_button(mut c, "stageLink", "atk-sec", "Copy link", false)
                 },
             )
             html.table(
@@ -943,7 +945,7 @@ fn render_stage_cut(mut h: html.Writer, stage: model.HomeStage) {
                         fn(mut a) {
                             blocks.set_id_safe(mut a, "cutCap")
                         },
-                        "Seed 42, recorded by the build",
+                        "Power cut after byte 42",
                     )
                     html.thead(
                         mut t,
@@ -954,10 +956,10 @@ fn render_stage_cut(mut h: html.Writer, stage: model.HomeStage) {
                                 html.plain,
                                 fn(mut tr) {
                                     html.th_text(mut tr, html.plain, "Writer")
-                                    html.th_text(mut tr, html.plain, "Frame position")
-                                    html.th_text(mut tr, html.plain, "Postings")
-                                    html.th_text(mut tr, html.plain, "Receipt")
-                                    html.th_text(mut tr, html.plain, "Verdict")
+                                    html.th_text(mut tr, html.plain, "Last write")
+                                    html.th_text(mut tr, html.plain, "Found after restart")
+                                    html.th_text(mut tr, html.plain, "After the retry")
+                                    html.th_text(mut tr, html.plain, "Result")
                                 },
                             )
                         },
@@ -984,7 +986,7 @@ fn render_stage_cut(mut h: html.Writer, stage: model.HomeStage) {
                 fn(mut p) {
                     html.text(
                         mut p,
-                        "In the recorded interruption, the separate receipt was lost. The first ledger paid twice. Hirsel discarded the torn frame and posted once on retry.",
+                        "The separate receipt was lost, so the retry paid again. Hirsel dropped the part-written payment and paid once on the retry.",
                     )
                 },
             )
@@ -1255,7 +1257,7 @@ fn render_stage(mut h: html.Writer, stage: model.HomeStage) {
                         stage.wasm_digest_short,
                     )
                     html.text(mut r, " · reproduce locally: ")
-                    html.code_text(mut r, html.plain, "hirsel test")
+                    html.code_text(mut r, html.plain, "hirsel test --all --grant Tasks")
                     html.span_text(
                         mut r,
                         fn(mut a) {
@@ -1418,7 +1420,7 @@ pub fn render_journal(mut out: Bytes, data: model.SiteData) -> Result[(), html.E
     let chrome = layout.PageChrome(
         title: "Did we pay twice? — Hirsel gallery",
         path: "/gallery/journal/",
-        description: "Interrupt a journal write and compare two ways to record a payment and its receipt.",
+        description: "Cut the power at any byte of a payment and compare two ways to save the payment and its receipt.",
         nav_key: "gallery",
         shell_mode: "reading",
         main_class: "journal-page",

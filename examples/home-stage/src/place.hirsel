@@ -14,14 +14,12 @@ fn expires(_req: u32, r: Receipt) -> Option[u64] { Some(r.expires_at_ms) }
 fn journal(t: Tables) -> store.SeqTable[Post] { clone(t.postings) }
 
 pub fn schema(mut d: store.Declare) -> Result[Tables, store.Error] {
-    let post_c: std.codec.Codec[Post] = std.codec.of()
-    let receipt_c: std.codec.Codec[Receipt] = std.codec.of()
-    let accounts = store.declare_table(
-        mut d, "accounts", std.codec.key_u32(), std.codec.of_u64(),
+    let accounts: store.TableDecl[u32, u64] = store.declare_table(mut d, "accounts")?
+    let postings: store.TableDecl[u64, Post] = store.declare_seq_table(
+        mut d, "postings", std.codec.of(),
     )?
-    let postings = store.declare_seq_table(mut d, "postings", post_c)?
-    let mut receipts = store.declare_table(
-        mut d, "receipts", std.codec.key_u32(), receipt_c,
+    let mut receipts: store.TableDecl[u32, Receipt] = store.declare_table(
+        mut d, "receipts",
     )?
     store.expire_rows(mut d, mut receipts, code.describe(expires))?
     Ok(Tables(

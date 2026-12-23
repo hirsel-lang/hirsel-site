@@ -1,0 +1,131 @@
+pub fn open_book(
+    tasks: Tasks,
+    d: Dir,
+    clock: Clock,
+    mode: store.Mode,
+) -> Result[(store.Db, place.Tables), store.Error] waits {
+    let options = store.writer_opening(Directory, 67108864u64, store.default_settings())
+    let mut db = store.open(tasks, d, clock, provide.random(7u64), options)?
+    let t = store.bind_declaration(mut db, mode, place.schema)?
+    Ok((take db, take t))
+}
+
+pub fn fund_accounts(mut db: store.Db, t: place.Tables) -> Result[(), store.Error] waits {
+    let res = store.run(
+        mut db,
+        None,
+        clone(t),
+        fn(mut tx: store.Tx, t: place.Tables) -> Result[(), store.Error] {
+            store.put(mut tx, t.accounts, 1u32, 1000u64)?
+            store.put(mut tx, t.accounts, 2u32, 500u64)?
+            Ok(())
+        },
+    )?
+    let Committed(done) = res else {
+        fail("fund refused")
+    }
+    store.durable(mut db, done.ticket)
+}
+
+pub fn post_payment(
+    mut db: store.Db,
+    t: place.Tables,
+    take input: place.Post,
+) -> Result[Result[place.Receipt, place.PostError], store.Error] waits {
+    let res = store.run(
+        mut db,
+        None,
+        (clone(t), take input),
+        fn(
+            mut tx: store.Tx,
+            env: (place.Tables, place.Post),
+        ) -> Result[place.Receipt, place.PostError] {
+            place.post(
+                mut tx,
+                clone(env.0),
+                store.Caller(issuer: 2u8, subject: b"local"),
+                clone(env.1),
+            )
+        },
+    )?
+    match res {
+        Committed(done) => {
+            store.durable(mut db, done.ticket)?
+            Ok(Ok(clone(done.value)))
+        },
+        Aborted(undone) => Ok(Error(clone(undone.value))),
+        _ => fail("unexpected store outcome"),
+    }
+}
+
+/// The first half of a writer that keeps the payment and its receipt apart: it moves the money
+/// unless the request already has a receipt.
+pub fn pay_without_receipt(
+    mut db: store.Db,
+    t: place.Tables,
+    take input: place.Post,
+) -> Result[place.Receipt, store.Error] waits {
+    let res = store.run(
+        mut db,
+        None,
+        (clone(t), take input),
+        fn(
+            mut tx: store.Tx,
+            env: (place.Tables, place.Post),
+        ) -> Result[place.Receipt, store.Error] {
+            let t = view env.0
+            let p = view env.1
+            if let Some(take prev) = store.fetch(tx, t.receipts, p.request)? {
+                return Ok(take prev)
+            }
+            let from = option.unwrap_or(store.fetch(tx, t.accounts, p.from)?, 0u64)
+            store.put(mut tx, t.accounts, p.from, from - p.amount)?
+            let to = option.unwrap_or(store.fetch(tx, t.accounts, p.to)?, 0u64)
+            store.put(mut tx, t.accounts, p.to, to + p.amount)?
+            let ordinal = store.put_next(mut tx, t.postings, clone(p))?
+            let expires_at_ms = store.info(mut tx).at + 86_400_000u64
+            Ok(place.Receipt(request: p.request, ordinal, amount: p.amount, expires_at_ms))
+        },
+    )?
+    let Committed(done) = res else {
+        fail("payment refused")
+    }
+    store.durable(mut db, done.ticket)?
+    Ok(clone(done.value))
+}
+
+/// The second half: it saves the receipt in a transaction of its own.
+pub fn save_receipt(
+    mut db: store.Db,
+    t: place.Tables,
+    take r: place.Receipt,
+) -> Result[(), store.Error] waits {
+    let res = store.run(
+        mut db,
+        None,
+        (clone(t), take r),
+        fn(mut tx: store.Tx, env: (place.Tables, place.Receipt)) -> Result[(), store.Error] {
+            store.put(mut tx, env.0.receipts, env.1.request, clone(env.1))
+        },
+    )?
+    let Committed(done) = res else {
+        fail("receipt refused")
+    }
+    store.durable(mut db, done.ticket)
+}
+
+pub fn balance(db: store.Db, t: place.Tables, account: u32) -> Result[u64, store.Error] waits {
+    let reader = store.reader(db)?
+    let snapshot = store.snapshot(db)
+    Ok(option.unwrap_or(store.get(reader, snapshot, t.accounts, account)?, 0u64))
+}
+
+pub fn posting_count(db: store.Db, t: place.Tables) -> Result[u32, store.Error] waits {
+    let reader = store.reader(db)?
+    let snapshot = store.snapshot(db)
+    let mut count = 0u64
+    while let Some(_) = store.seq_get(reader, snapshot, t.postings, count)? {
+        count += 1
+    }
+    Ok(int.narrow(count))
+}

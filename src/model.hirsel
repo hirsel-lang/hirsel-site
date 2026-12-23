@@ -423,18 +423,18 @@ pub type StageService: codec + shareable + send {
     seam: String,
 }
 
-/// One recorded seed-42 power cut from examples/home-stage/receipts/seed-42.json.
+/// The recorded result of one power cut: examples/home-stage/src/record.hirsel cuts a payment's
+/// last write at every byte when the site is built, and the page prints the cut after byte 42.
 pub type StageCut: codec + shareable + send {
     // "naive" | "hirsel"
     mode: String,
-    step_count: u32,
-    segment_offset: u32,
-    frame_offset: u32,
-    frame_bytes: u32,
-    posting_count: u32,
-    discrepancy: u32,
-    original_ordinal: String,
-    retry_ordinal: String,
+    byte: u32,
+    bytes: u32,
+    // postings on reopening, then after the retry
+    found: u32,
+    postings: u32,
+    from_balance: u32,
+    to_balance: u32,
     held: bool,
 }
 
@@ -452,6 +452,8 @@ pub type HomeStage: codec + shareable + send {
     source_href: String,
     services: List[StageService],
     cuts: List[StageCut],
+    // the length of the longer writer's last write
+    longest_write: u32,
     cap1_command: String,
     cap1_stderr: String,
     cap1_source: CodeCard,

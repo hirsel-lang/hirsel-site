@@ -253,6 +253,7 @@ fn sample_site_data() -> model.SiteData {
                 source_href: "https://github.com/hirsel-lang/hirsel-site",
                 services: list.new(),
                 cuts: list.new(),
+                longest_write: 97u32,
                 cap1_command: "hirsel check",
                 cap1_stderr: "",
                 cap1_source: model.CodeCard(
@@ -701,7 +702,7 @@ fn law_home_tiles_and_gallery_journal() -> Result[(), ()] {
         "<details id=\"workbench\"",
         "<summary id=\"ledger\"",
         "id=\"stage\"",
-        "id=\"stageSeed\"",
+        "id=\"stageByte\"",
         "id=\"stageLink\"",
         "</details>",
         "</main>",
@@ -714,7 +715,7 @@ fn law_home_tiles_and_gallery_journal() -> Result[(), ()] {
     Ok(())
 }
 
-// Verify the Gallery journal prints the module facts and seed-42 verdicts it is given, not
+// Verify the Gallery journal prints the module facts and recorded cuts it is given, not
 // numbers of its own, and that its container keeps Datastar morphs away from the live state
 // site/home-stage.js writes into it.
 @test
@@ -728,14 +729,12 @@ fn law_stage_prints_its_measured_receipts() -> Result[(), ()] {
         .cuts = [
         model.StageCut(
             mode: "naive",
-            step_count: 9u32,
-            segment_offset: 150u32,
-            frame_offset: 61u32,
-            frame_bytes: 97u32,
-            posting_count: 2u32,
-            discrepancy: 1u32,
-            original_ordinal: "0",
-            retry_ordinal: "1",
+            byte: 61u32,
+            bytes: 97u32,
+            found: 1u32,
+            postings: 2u32,
+            from_balance: 500u32,
+            to_balance: 1000u32,
             held: false,
         ),
     ]
@@ -756,7 +755,7 @@ fn law_stage_prints_its_measured_receipts() -> Result[(), ()] {
         ) {
         fail("#stage must ignore morphs and name its versioned worker")
     }
-    for want in ["7,654,321 B", "c0ffee123456", "byte 61 of 97 at offset 150", "INVARIANT BROKEN"] {
+    for want in ["7,654,321 B", "c0ffee123456", "after byte 61 of 97", "PAID TWICE"] {
         if let None = string.find(journal, stage, want) {
             fail("the stage does not print a measured receipt it was given")
         }

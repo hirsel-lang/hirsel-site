@@ -35,7 +35,8 @@ header.top.home-top #wm{font-size:var(--fs-subhead);line-height:1;flex:none;colo
 .atk-ctl{margin-top:14px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px}
 .atk-ctl[hidden]{display:none}
 .atk-ctl .seed{font:600 var(--fs-ui)/1 var(--sans);color:var(--ink)}
-.atk-ctl input[type=number]{width:14ch;min-height:44px;padding:0 10px;border:1px solid var(--rule-strong);border-radius:8px;background:var(--paper);color:var(--ink);font:500 var(--fs-ui)/1 var(--mono)}
+.atk-ctl input[type=range]{flex:1 1 14rem;min-width:0;height:44px;margin:0;accent-color:var(--ink)}
+.atk-ctl .byte-at{min-width:3ch;font:600 var(--fs-ui)/1 var(--mono);text-align:right;font-variant-numeric:tabular-nums}
 .atk-ctl input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .atk-ctl .cmp{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-ui);color:var(--body)}
 .atk-ctl .cmp input{width:18px;height:18px;accent-color:var(--ink)}
@@ -533,7 +534,7 @@ details[open]>:is(#ledger,summary) svg{transform:rotate(-90deg)}
 #stage .atk+.atk{border-top:1px solid var(--rule);padding-top:1.5rem}
 #stage .atk>p{margin-top:.75rem}
 #stage .atk-ctl{gap:.7rem 1rem;align-items:center;margin-block:1.25rem}
-#stage .atk-ctl :is(input[type=number],button),.stack-box{min-height:44px;border-radius:3px;font-size:.9375rem}
+#stage .atk-ctl button,.stack-box{min-height:44px;border-radius:3px;font-size:.9375rem}
 #stage .atk-go{background:var(--pine);color:var(--cream)}
 #stage .atk-ctl label{font-size:.875rem}
 #stage .atk-ctl .atk-sec{color:var(--pine);border:none;background:none;padding:0;text-decoration:underline;text-underline-offset:.24em}

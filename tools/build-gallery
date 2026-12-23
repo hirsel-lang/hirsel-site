@@ -31,8 +31,8 @@ snapshot() {
     tar -xf "$work/$repo.tar" -C "$work/$repo"
 }
 
-snapshot systems d9943f8cc7df0b72a7d1f0426244ca4ebc3bc5c4
-snapshot checkboxes e3b3f1bfbcfe9d79002ea8b7a71deab0d88ee430
+snapshot systems abfd3f5f066bfbec55b8ba5af99d212f48391b84
+snapshot checkboxes 0a51763805a166d31f6682c1562f2d11ab255161
 "$kit" --version >"$work/version"
 
 sdk() (
@@ -68,7 +68,9 @@ rm -rf "$work/examples/home-stage/receipts"
 (
     cd "$work"
     sdk home-stage examples/home-stage local/home_stage@1/browser --frozen \
-        cut_byte metered_replay open query infinite_loop
+        infinite_loop
+    (cd examples/home-stage && "$kit" run . --frozen --entry local/home_stage@1/record/main \
+        --grant Tasks --grant Stdout) >cuts.json
     status=0
     (cd examples/home-stage/cap1-refusal-fixture && "$kit" check consumer --frozen) >cap.out 2>cap.err || status=$?
     printf '%s\n' "$status" >cap.exit

@@ -1,4 +1,6 @@
+// The TOML reader works within a step limit, which only a program that may start tasks can set.
 pub fn main(
+    _tasks: Tasks,
     site: Dir,
     repo: Dir,
     dest: Dir,

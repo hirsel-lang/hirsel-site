@@ -1,19 +1,19 @@
-/* The Gallery journal (#stage): drives examples/home-stage's real Store frame writer and recovery,
-   built to Wasm and run in /home-stage/home-stage-worker.js. The page prints the build's recorded
-   seed-42 cut; this script replaces it with the worker's own report and runs the fence attacks.
-   Replay links are `/gallery/journal/?replay=<seed>` (plus `&naive=0` for Hirsel alone) and re-run the cut. */
+/* The Gallery journal (#stage): shows what the build recorded when it cut power at each byte of a
+   payment's last write (examples/home-stage), and runs the fence attacks in
+   /home-stage/home-stage-worker.js. The page prints the cut after byte 42; this script shows the
+   others. Links are `/gallery/journal/?byte=<n>` (plus `&naive=0` for Hirsel alone). */
 (() => {
   const stage = document.getElementById('stage');
   if (!stage) return;
   const $ = id => document.getElementById(id);
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  const seedIn = $('stageSeed'), compare = $('stageCompare');
-  const cutBtn = $('stageCut'), replayBtn = $('stageReplay'), loopBtn = $('fenceLoop'), netBtn = $('fenceNet');
+  const byteIn = $('stageByte'), byteOut = $('stageByteAt'), compare = $('stageCompare');
+  const loopBtn = $('fenceLoop'), netBtn = $('fenceNet');
   const cutOut = $('cutOut'), fenceOut = $('fenceOut'), stackOut = $('stackOut'), netOut = $('fenceNetOut');
   const lines = stage.querySelectorAll('.stage-src .ln');
   const fmt = n => Number(n).toLocaleString('en-US');
   const text = (el, s) => { if (el) el.textContent = s; };
-  let ready = false, busy = false, seq = 0, pending = null;
+  let ready = false, busy = false, seq = 0, shorter = Number(byteIn.max);
   const waiting = new Map();
 
   const finish = $('finishWrite'), trial = $('trialText'), cut = $('interrupt'), panel = $('workbench'), summary = $('ledger');
@@ -22,7 +22,7 @@
     if (['#stage', '#atkCut', '#stageSrc'].includes(location.hash)) panel.open = true;
   }
   reveal();
-  if (new URLSearchParams(location.search).has('replay')) panel.open = true;
+  if (new URLSearchParams(location.search).has('byte')) panel.open = true;
   addEventListener('hashchange', reveal);
   summary.addEventListener('click', () => {
     if (!panel.open) requestAnimationFrame(() => {
@@ -30,7 +30,7 @@
     });
   });
   function buttons() {
-    for (const b of [cut, finish, cutBtn, replayBtn, loopBtn]) {
+    for (const b of [cut, finish, loopBtn]) {
       b.disabled = !ready || busy;
       b.setAttribute('aria-disabled', String(busy || !ready));
     }
@@ -43,8 +43,8 @@
     const count = document.createElement('span');
     header.className = 'labels';
     label.textContent = r.mode === 'naive' ? 'Separate receipt' : 'Atomic write';
-    count.textContent = r.posting_count + (r.posting_count === 1 ? ' posting' : ' postings');
-    count.className = r.invariant_held ? 'held' : 'broken';
+    count.textContent = r.postings + (r.postings === 1 ? ' posting' : ' postings');
+    count.className = r.held ? 'held' : 'broken';
     header.append(label, count);
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     const fill = document.createElementNS(svg.namespaceURI, 'rect');
@@ -62,8 +62,9 @@
     box.append(header, svg, values);
     return box;
   }
-  cut.addEventListener('click', () => runCut(seedOf() ?? lastSeed, true));
-  finish.addEventListener('click', () => runCut(seedOf() ?? lastSeed, true, true));
+  // Any byte before the shorter write ends, so that both writers are interrupted.
+  cut.addEventListener('click', () => showCut(1 + Math.floor(Math.random() * (shorter - 1)), true));
+  finish.addEventListener('click', () => showCut(Number(byteIn.max), true));
   text(trial, 'Loading the payment ledger…');
   for (const el of stage.querySelectorAll('.stage-live')) el.hidden = false;
   netOut.hidden = true;
@@ -86,7 +87,7 @@
     text(trial, offline);
     text($('rcLive'), ' · live: n/a');
     buttons();
-    text(cutOut, 'The live stage could not start here (' + why + '). The table shows the cut the build recorded for seed 42.');
+    text(cutOut, 'The live stage could not start here (' + why + '). The table shows the recorded cut after byte 42.');
   }
   const startup = setTimeout(() => { if (!ready) unavailable('timed out'); }, 30000);
   if (!worker) unavailable('no module workers');
@@ -103,8 +104,7 @@
         text($('rcLive'), ' · verified in this tab');
         text(trial, 'Cut power during a transfer of 250. Does the retry move the money twice?');
         buttons();
-        if (pending) { const p = pending; pending = null; runCut(p.seed, p.compare, p.complete); }
-        else runCut(42, true);
+        showCut(byteIn.valueAsNumber, compare.checked);
         return;
       }
       if (data.kind === 'fatal') { clearTimeout(startup); return unavailable(data.message); }
@@ -128,103 +128,69 @@
   function row(r) {
     const tr = document.createElement('tr');
     tr.dataset.mode = r.mode;
-    const held = r.invariant_held === true;
     cell(tr, 'th', r.mode === 'naive' ? 'Naive' : 'Hirsel');
-    cell(tr, 'td', 'byte ' + r.frame_offset + ' of ' + r.frame_bytes + ' at offset ' + r.segment_offset, 'cut');
-    cell(tr, 'td', String(r.posting_count), 'postings').className = 'num';
-    cell(tr, 'td', r.original.ordinal + ' then ' + r.retry.ordinal, 'ordinals');
+    cell(tr, 'td', r.byte === r.bytes ? 'all ' + r.bytes + ' bytes written' : 'after byte ' + r.byte + ' of ' + r.bytes, 'cut');
+    cell(tr, 'td', String(r.found), 'found').className = 'num';
+    cell(tr, 'td', String(r.postings), 'postings').className = 'num';
     const v = document.createElement('span');
-    v.className = held ? 'verdict held' : 'verdict broken';
-    v.textContent = held ? 'INVARIANT HELD' : 'INVARIANT BROKEN';
+    v.className = r.held ? 'verdict held' : 'verdict broken';
+    v.textContent = r.held ? 'PAID ONCE' : 'PAID TWICE';
     cell(tr, 'td', v, 'verdict');
     return tr;
   }
-  let lastSeed = 42, lastComplete = false;
-  function seedOf() {
-    const n = seedIn.valueAsNumber;
-    return Number.isInteger(n) && n >= 0 && n <= 0xffffffff ? n : null;
-  }
-  async function runCut(seed, both, complete = false) {
+  async function showCut(byte, both) {
     if (busy) return;
     busy = true;
     buttons();
-
-    text(cut.querySelector('span'), 'Retrying…');
-    text(trial, complete ? 'Finishing both writes…' : 'Power cut. Retrying the transfer…');
-    lastSeed = seed;
-    seedIn.value = seed; compare.checked = both;
-    syncReset();
-    text(cutOut, (complete ? 'Completing the write at seed ' : 'Cutting power at seed ') + seed + '…');
+    byteIn.value = byte; compare.checked = both;
+    text(byteOut, byte);
     try {
       const out = [];
-      /* Hirsel runs last, so the live machine the fence attacks query is the durable one. */
-      for (const mode of both ? ['naive', 'hirsel'] : ['hirsel']) out.push(await ask({kind: complete ? 'finish_write' : 'cut_power', seed, mode}));
+      for (const mode of both ? ['naive', 'hirsel'] : ['hirsel']) out.push(await ask({kind: 'cut', byte, mode}));
       tbody.replaceChildren(...out.map(row));
       const h = out[out.length - 1], n = out.length > 1 ? out[0] : null;
-      lastComplete = complete;
+      if (n) shorter = Math.min(n.bytes, h.bytes);
       if (!chart.isConnected) $('balances').replaceWith(chart);
       chart.replaceChildren(...out.map(comparison));
-      text(cut.querySelector('span'), 'Cut power');
-      text(trial, !n ? 'After retry, Hirsel recorded ' + h.posting_count + ' posting.' :
-        n.posting_count === 2 && h.invariant_held ? 'Both ledgers total 1,500. The first writer lost the receipt and paid twice. Hirsel discarded the torn write and posted once on retry.' :
-        n.invariant_held && h.invariant_held ? 'Both receipts survived. Each writer recognised the retry and paid once.' : 'The payment check failed. Inspect the ledger below.');
-      text($('cutCap'), 'Seed ' + seed + (complete ? ', complete write' : ', interrupted write') + ', live in this tab');
-      text(cutOut, (n ? 'Naive posted the 250 transfer ' + n.posting_count + ' times (balances ' +
-          fmt(n.from_balance) + ' / ' + fmt(n.to_balance) + '); ' : '') +
-        'Hirsel posted it ' + (h.posting_count === 1 ? 'once' : h.posting_count + ' times') +
-        ' (balances ' + fmt(h.from_balance) + ' / ' + fmt(h.to_balance) + ') and recovered in ' +
-        fmt(h.step_count) + ' Wasm steps' + (n ? ' (naive ' + fmt(n.step_count) + ').' : '.'));
+      const whole = h.byte === h.bytes;
+      text(trial, (whole ? 'Both writes finished. ' : 'Power cut after byte ' + byte + '. ') + (
+        !n ? 'After the retry, Hirsel had paid once.' :
+        !n.held ? 'The first writer had paid but lost the receipt, so the retry paid again. Hirsel paid once.' :
+        whole ? 'Each writer recognised the retry and paid once.' :
+        'The separate receipt is a shorter write and had already finished, so both writers paid once.'));
+      text($('cutCap'), whole ? 'Complete write' : 'Power cut after byte ' + byte);
+      text(cutOut, out.map(r => (r.mode === 'naive' ? 'Naive' : 'Hirsel') + ' found ' + r.found +
+        (r.found === 1 ? ' posting' : ' postings') + ' after the restart and had ' + r.postings +
+        ' after the retry (balances ' + fmt(r.from_balance) + ' and ' + fmt(r.to_balance) + ').').join(' '));
     } catch (e) {
-      text(cut.querySelector('span'), 'Retry cut');
-      if (ready) text(trial, 'The run failed. Open the ledger for details or try again.');
-      text(cutOut, 'The cut failed: ' + e.message);
+      if (ready) text(trial, 'The result could not be shown. Try again.');
+      text(cutOut, 'The result could not be shown: ' + e.message);
     } finally {
       busy = false;
       buttons();
+      // The slider may have moved while the result was on its way.
+      if (ready && (byteIn.valueAsNumber !== byte || compare.checked !== both)) showCut(byteIn.valueAsNumber, compare.checked);
     }
   }
-  cutBtn.addEventListener('click', () => {
-    if (busy) return;
-    const seed = seedOf();
-    if (seed === null) {
-      seedIn.value = lastSeed;
-      syncReset();
-      seedIn.focus();
-      return text(cutOut, 'Enter a whole number from 0 to 4294967295. Restored seed ' + lastSeed + '.');
-    }
-    runCut(seed, compare.checked);
-  });
-  function syncReset() {
-    replayBtn.hidden = seedOf() === 42 && compare.checked;
-  }
-  seedIn.addEventListener('input', syncReset);
-  compare.addEventListener('change', syncReset);
-  syncReset();
-  replayBtn.addEventListener('click', () => runCut(42, true));
+  const update = () => { text(byteOut, byteIn.value); if (ready) showCut(byteIn.valueAsNumber, compare.checked); };
+  byteIn.addEventListener('input', update);
+  compare.addEventListener('change', update);
 
-  function replayLink() {
-    const u = new URL('/gallery/journal/', location.href);
-    u.searchParams.set('replay', String(seedOf() ?? lastSeed));
-    if (lastComplete) u.searchParams.set('write', 'full');
-    if (!compare.checked) u.searchParams.set('naive', '0');
-    return u.href;
-  }
   $('stageLink').addEventListener('click', e => {
     const button = e.currentTarget;
-    const mark = state => text(button, state === 'copied' ? 'Link copied' : state === 'failed' ? 'Retry copy' : 'Copy replay link');
-    button.dispatchEvent(new CustomEvent('hirsel:copy', {bubbles: true, detail: {text: replayLink(), mark}}));
+    const link = new URL('/gallery/journal/', location.href);
+    link.searchParams.set('byte', byteIn.value);
+    if (!compare.checked) link.searchParams.set('naive', '0');
+    const mark = state => text(button, state === 'copied' ? 'Link copied' : state === 'failed' ? 'Retry copy' : 'Copy link');
+    button.dispatchEvent(new CustomEvent('hirsel:copy', {bubbles: true, detail: {text: link.href, mark}}));
   });
 
   const params = new URLSearchParams(location.search);
-  if (params.has('replay')) {
-    const n = params.get('replay').trim() ? Number(params.get('replay')) : NaN;
-    if (Number.isInteger(n) && n >= 0 && n <= 0xffffffff) {
-      pending = {seed: n, complete: params.get('write') === 'full', compare: params.get('naive') !== '0'};
-      seedIn.value = n; compare.checked = pending.compare;
-      syncReset();
-      const to = matchMedia('(max-width:1120px)').matches ? $('atkCut') : stage;
-      requestAnimationFrame(() => to.scrollIntoView({behavior: 'instant', block: 'start'}));
-    }
+  if (/^\d+$/.test(params.get('byte') ?? '')) {
+    byteIn.value = params.get('byte'); compare.checked = params.get('naive') !== '0';
+    text(byteOut, byteIn.value);
+    const to = matchMedia('(max-width:1120px)').matches ? $('atkCut') : stage;
+    requestAnimationFrame(() => to.scrollIntoView({behavior: 'instant', block: 'start'}));
   }
 
   /* ---- Attack the fence ----------------------------------------------------------------- */
@@ -234,8 +200,8 @@
     if (line && !motion.matches) { line.classList.remove('struck'); void line.offsetWidth; line.classList.add('struck'); }
     try {
       const r = await ask({kind: 'attack_fence', attack: 'cap1'});
-      text(netOut.querySelector('.fence-err'), r.receipt.stderr);
-      text(fenceOut, 'Refused at compile time: authority = [] ceiling, exit ' + r.receipt.exit_code + '. The pure package never got a binary.');
+      text(netOut.querySelector('.fence-err'), r.stderr);
+      text(fenceOut, 'Refused at compile time: authority = [] ceiling, exit ' + r.exit_code + '. The pure package never got a binary.');
     } catch {
       text(fenceOut, 'Refused at compile time: authority = [] ceiling. The pure package never got a binary.');
     }
@@ -246,10 +212,8 @@
     text(fenceOut, 'Running a loop that never returns...');
     try {
       const r = await ask({kind: 'attack_fence', attack: 'infinite_loop'});
-      const q = r.query;
-      text(fenceOut, r.fault + ' after ' + fmt(r.step_count) + ' steps. The Place kept running: a follow-up query read ' +
-        q.posting_count + (q.posting_count === 1 ? ' posting' : ' postings') + ', ' +
-        (q.invariant_held ? 'invariant held.' : 'invariant broken.'));
+      text(fenceOut, r.fault + ' after ' + fmt(r.step_count) + ' steps. The module still answers: a second call stopped at step ' +
+        fmt(r.again) + ' too.');
     } catch (e) {
       text(fenceOut, 'The loop attack failed: ' + e.message);
     } finally {

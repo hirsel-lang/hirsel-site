@@ -17,12 +17,12 @@ source   = "local run, captured 2026-11-29"
 [[proof]]
 value  = "1"
 label  = "native binary serves pages, WebSockets and the Store"
-source = "[Dockerfile at e3b3f1b](https://github.com/hirsel-lang/checkboxes/blob/e3b3f1bfbcfe9d79002ea8b7a71deab0d88ee430/Dockerfile)"
+source = "[Dockerfile at 0a51763](https://github.com/hirsel-lang/checkboxes/blob/0a51763805a166d31f6682c1562f2d11ab255161/Dockerfile)"
 
 [[proof]]
-value  = "78"
+value  = "97"
 label  = "code lines of Hirsel for the Place"
-source = "[main.hirsel at e3b3f1b](https://github.com/hirsel-lang/checkboxes/blob/e3b3f1bfbcfe9d79002ea8b7a71deab0d88ee430/main.hirsel#L1-L94)"
+source = "[main.hirsel at 0a51763](https://github.com/hirsel-lang/checkboxes/blob/0a51763805a166d31f6682c1562f2d11ab255161/main.hirsel#L1-L112)"
 
 [[proof]]
 value  = "39,616 B"
@@ -32,7 +32,7 @@ source = "[historical matched run, 2026-11-25 (stale)](/gallery/checkboxes/#benc
 [[proof]]
 value  = "1 GB"
 label  = "Store volume, Fly, Frankfurt"
-source = "[checkboxes README](https://github.com/hirsel-lang/checkboxes/blob/e3b3f1bfbcfe9d79002ea8b7a71deab0d88ee430/README.md#deploy-on-fly)"
+source = "[checkboxes README](https://github.com/hirsel-lang/checkboxes/blob/0a51763805a166d31f6682c1562f2d11ab255161/README.md#deploy-on-fly)"
 
 [[links]]
 label = "Play it live"

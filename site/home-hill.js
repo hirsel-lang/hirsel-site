@@ -1,7 +1,6 @@
 // Keep links to runs shared before the experiment moved into the Gallery.
-if (new URLSearchParams(location.search).has('replay') ||
-    ['#stage', '#atkCut', '#stageSrc', '#ledger', '#hero', '#workbench'].includes(location.hash)) {
-  location.replace('/gallery/journal/' + location.search + location.hash);
+if (['#stage', '#atkCut', '#stageSrc', '#ledger', '#hero', '#workbench'].includes(location.hash)) {
+  location.replace('/gallery/journal/' + location.hash);
 }
 
 /* ---------- content ---------- */

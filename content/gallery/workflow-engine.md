@@ -14,22 +14,22 @@ caption = "The worker died after the PSP committed the charge. The provider hold
 [[proof]]
 value  = "{{wasm_bytes}} B"
 label  = "compute.wasm"
-source = "[hirsel-lang/systems@d9943f8c](https://github.com/hirsel-lang/systems/tree/d9943f8cc7df0b72a7d1f0426244ca4ebc3bc5c4)"
+source = "[hirsel-lang/systems@abfd3f5f](https://github.com/hirsel-lang/systems/tree/abfd3f5f066bfbec55b8ba5af99d212f48391b84)"
 
 [[proof]]
 value  = "0"
 label  = "Wasm imports"
-source = "[hirsel-lang/systems@d9943f8c](https://github.com/hirsel-lang/systems/tree/d9943f8cc7df0b72a7d1f0426244ca4ebc3bc5c4)"
+source = "[hirsel-lang/systems@abfd3f5f](https://github.com/hirsel-lang/systems/tree/abfd3f5f066bfbec55b8ba5af99d212f48391b84)"
 
 [[proof]]
 value  = "{{wasm_entries}}"
 label  = "SDK entries"
-source = "[hirsel-lang/systems@d9943f8c](https://github.com/hirsel-lang/systems/tree/d9943f8cc7df0b72a7d1f0426244ca4ebc3bc5c4)"
+source = "[hirsel-lang/systems@abfd3f5f](https://github.com/hirsel-lang/systems/tree/abfd3f5f066bfbec55b8ba5af99d212f48391b84)"
 
 [[proof]]
 value  = "8,558"
 label  = "states model-checked, four oracles on every edge"
-source = "[hirsel-lang/systems@d9943f8c](https://github.com/hirsel-lang/systems/tree/d9943f8cc7df0b72a7d1f0426244ca4ebc3bc5c4)"
+source = "[hirsel-lang/systems@abfd3f5f](https://github.com/hirsel-lang/systems/tree/abfd3f5f066bfbec55b8ba5af99d212f48391b84)"
 
 [[links]]
 label = "Crash the worker"
@@ -38,5 +38,5 @@ live  = true
 
 [[links]]
 label = "Source"
-href  = "https://github.com/hirsel-lang/systems/tree/d9943f8cc7df0b72a7d1f0426244ca4ebc3bc5c4"
+href  = "https://github.com/hirsel-lang/systems/tree/abfd3f5f066bfbec55b8ba5af99d212f48391b84"
 +++

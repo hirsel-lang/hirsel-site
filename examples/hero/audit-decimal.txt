@@ -1,11 +1,9 @@
-local/audit_decimal@1: min_hirsel 0.5.0; highest dependency minimum 0.5.0 (hirsel.ai/decimal@1)
-hirsel.ai/decimal@1 1.0.2 sha256:fe6ead571ba825cb4698175d4c6ecd560144d70a73dffffe2394e9ee1928e674 (registry:https://pkg.hirsel.ai)
+local/audit_decimal@1: min_hirsel 0.6.0; highest dependency minimum 0.5.0 (hirsel.ai/decimal@1)
+hirsel.ai/decimal@1 1.0.3 sha256:5981242066756ae0ad0ba9ba8fd03ab188bb25b750cbfa813a222ce73fa82ecb (git:https://github.com/hirsel-lang/decimal#f7deced7b70f8b8e92db9977434bad629f85ca46)
   min_hirsel: 0.5.0
-  ./hirsel.hcfg: dependencies.decimal authority = []
-hirsel.ai/decimal@1: active; single-operator signed-log wipeable preview (quorum 0), unwitnessed
+  hirsel.hdata: dependencies.decimal authority = []
   carried authority
   reached kinds
-    decimal/Decimal: []
     decimal/add: []
     decimal/coefficient_parts: []
     decimal/compare: []

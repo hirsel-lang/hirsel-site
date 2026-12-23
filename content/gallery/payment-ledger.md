@@ -14,22 +14,22 @@ caption = "Each merchant shard has one owner host. M3 moved to host-b at epoch 2
 [[proof]]
 value  = "{{wasm_bytes}} B"
 label  = "compute.wasm"
-source = "[hirsel-lang/systems@d9943f8c](https://github.com/hirsel-lang/systems/tree/d9943f8cc7df0b72a7d1f0426244ca4ebc3bc5c4)"
+source = "[hirsel-lang/systems@abfd3f5f](https://github.com/hirsel-lang/systems/tree/abfd3f5f066bfbec55b8ba5af99d212f48391b84)"
 
 [[proof]]
 value  = "0"
 label  = "Wasm imports"
-source = "[hirsel-lang/systems@d9943f8c](https://github.com/hirsel-lang/systems/tree/d9943f8cc7df0b72a7d1f0426244ca4ebc3bc5c4)"
+source = "[hirsel-lang/systems@abfd3f5f](https://github.com/hirsel-lang/systems/tree/abfd3f5f066bfbec55b8ba5af99d212f48391b84)"
 
 [[proof]]
 value  = "{{wasm_entries}}"
 label  = "SDK entries"
-source = "[hirsel-lang/systems@d9943f8c](https://github.com/hirsel-lang/systems/tree/d9943f8cc7df0b72a7d1f0426244ca4ebc3bc5c4)"
+source = "[hirsel-lang/systems@abfd3f5f](https://github.com/hirsel-lang/systems/tree/abfd3f5f066bfbec55b8ba5af99d212f48391b84)"
 
 [[proof]]
 value  = "90,000"
 label  = "minor units, conserved"
-source = "[hirsel-lang/systems@d9943f8c](https://github.com/hirsel-lang/systems/tree/d9943f8cc7df0b72a7d1f0426244ca4ebc3bc5c4)"
+source = "[hirsel-lang/systems@abfd3f5f](https://github.com/hirsel-lang/systems/tree/abfd3f5f066bfbec55b8ba5af99d212f48391b84)"
 
 [[links]]
 label = "Operate the ledger"

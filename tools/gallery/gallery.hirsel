@@ -55,7 +55,8 @@ fn card(source: String, label: String) -> model.CodeCard {
     model.CodeCard(lang_label: clone(label), is_output: false, has_refusal, lines: take rows)
 }
 
-pub fn main(site: Dir, build: Dir, dest: Dir) -> Result[(), Exit] waits {
+// The TOML reader works within a step limit, which only a program that may start tasks can set.
+pub fn main(_tasks: Tasks, site: Dir, build: Dir, dest: Dir) -> Result[(), Exit] waits {
     let version = trim(read(build, "version"))
     let stage = home_stage(site, build, dest, version)
     directory(dest, "gallery")

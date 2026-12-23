@@ -1,0 +1,149 @@
+// Records what a ledger holds after a power cut at every byte of its last write. It pays once,
+// copies the Store's files cut off at each byte in turn, reopens each copy, sends the payment
+// again and reads the ledger back, all through the Store's public interface.
+type Files = List[(String, Bytes)]
+
+/// What one cut left: the postings found on reopening, then the ledger after the retry.
+pub type Cut: codec {
+    found: u32,
+    postings: u32,
+    from_balance: u32,
+    to_balance: u32,
+}
+
+/// One writer's results. `cuts[n]` is the cut after `n` bytes of a last write of `bytes` bytes,
+/// so the last entry is the complete write.
+pub type Writer: codec {
+    mode: String,
+    bytes: u32,
+    cuts: List[Cut],
+}
+
+pub type Recording: codec {
+    writers: List[Writer],
+}
+
+const ROOM: u64 = 131_072u64
+
+pub fn payment() -> place.Post {
+    place.Post(request: 7u32, from: 1u32, to: 2u32, amount: 250u64)
+}
+
+pub fn mount(tasks: Tasks, clock: Clock) -> (Dir, Task[std.sim.fs.Fs]) {
+    std.sim.fs.mount(tasks, clock, std.sim.fs.new(), ROOM, bytes 16777216u64)
+}
+
+fn read_files(d: Dir) -> Files waits {
+    let mut entries: List[std.dir.Entry] = list.new()
+    result.unwrap(std.dir.list(d, mut entries, None))
+    let mut out: Files = list.new()
+    for entry in entries {
+        let mut data: Bytes = list.new()
+        result.unwrap(std.file.read(d, mut data, entry.name))
+        list.push(mut out, (string.from(entry.name), take data))
+    }
+    take out
+}
+
+/// The one file the last write appended to, with its length before and after.
+fn last_write(before: Files, after: Files) -> (String, u64, u64) {
+    let mut grown: Option[(String, u64, u64)] = None
+    for at in 0 .. list.len(after) {
+        let file = view after[at]
+        assert(before[at].0 == file.0)
+        let start = list.len(before[at].1)
+        assert(list.slice(file.1, 0, start) == before[at].1)
+        if list.len(file.1) > start {
+            assert(option.is_none(grown))
+            grown = Some((string.from(file.0), start, list.len(file.1)))
+        }
+    }
+    option.unwrap(take grown)
+}
+
+fn pay(mut db: store.Db, t: place.Tables, separate: bool) -> place.Receipt waits {
+    if separate {
+        return result.unwrap(ledger.pay_without_receipt(mut db, t, payment()))
+    }
+    result.unwrap(result.unwrap(ledger.post_payment(mut db, t, payment())))
+}
+
+/// Reopens the files as they were `cut` bytes into the last write, and retries the payment.
+fn reopen(
+    tasks: Tasks,
+    clock: Clock,
+    after: Files,
+    name: String,
+    end: u64,
+    separate: bool,
+) -> Cut waits {
+    let (d, server) = mount(tasks, clock)
+    for file in after {
+        let len = if file.0 == name {
+            end
+        } else {
+            list.len(file.1)
+        }
+        result.unwrap(std.file.write(d, file.0, list.slice(file.1, 0, len)))
+    }
+    let (take opened, t) = result.unwrap(ledger.open_book(tasks, d, clock, Open))
+    let mut db = take opened
+    let found = result.unwrap(ledger.posting_count(db, t))
+    let _ = pay(mut db, t, separate)
+    let left = Cut(
+        found,
+        postings: result.unwrap(ledger.posting_count(db, t)),
+        from_balance: int.narrow(result.unwrap(ledger.balance(db, t, 1u32))),
+        to_balance: int.narrow(result.unwrap(ledger.balance(db, t, 2u32))),
+    )
+    result.unwrap(store.close(take db))
+    drop(take d)
+    let _ = result.unwrap(task.join(take server))
+    take left
+}
+
+/// Pays once and cuts the last write at every `step` bytes, and at its end.
+pub fn writer(tasks: Tasks, separate: bool, step: u64) -> Writer waits {
+    let (clock, _hand) = provide.clock(0u64, 1000u64)
+    let (d, _server) = mount(tasks, clock)
+    let (take opened, t) = result.unwrap(ledger.open_book(tasks, d, clock, Migrate))
+    let mut db = take opened
+    result.unwrap(ledger.fund_accounts(mut db, t))
+    let mut before = read_files(d)
+    let receipt = if separate {
+        let paid = pay(mut db, t, true)
+        before = read_files(d)
+        result.unwrap(ledger.save_receipt(mut db, t, clone(paid)))
+        take paid
+    } else {
+        pay(mut db, t, false)
+    }
+    assert(receipt.ordinal == 0u64)
+    let after = read_files(d)
+    result.unwrap(store.close(take db))
+    let (name, start, end) = last_write(before, after)
+    let mut cuts: List[Cut] = list.new()
+    let mut at = start
+    while at < end {
+        list.push(mut cuts, reopen(tasks, clock, after, name, at, separate))
+        at += step
+    }
+    list.push(mut cuts, reopen(tasks, clock, after, name, end, separate))
+    Writer(
+        mode: string.from(
+            if separate {
+                "naive"
+            } else {
+                "hirsel"
+            },
+        ),
+        bytes: int.narrow(end - start),
+        cuts: take cuts,
+    )
+}
+
+pub fn main(tasks: Tasks, out: Stdout) -> Result[(), Exit] waits {
+    let recording = Recording(writers: [writer(tasks, true, 1u64), writer(tasks, false, 1u64)])
+    stdout.write(out, result.unwrap(std.json.text(recording))) ?=> |_| Exit(status: 74)
+    Ok(())
+}

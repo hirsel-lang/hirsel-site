@@ -12,12 +12,11 @@
 //   workflow-engine  the worker reaches ready with order 41 admitted; one step advances the tick
 //                    and changes the view; the crash fault never applies a second charge.
 //
-//   home-stage       the Gallery journal's worker (examples/home-stage): seed 42 cut at byte 191 of
-//                    the 258-byte atomic frame at segment offset 263. The naive writer posts the payment
-//                    twice (receipt ordinal 0 then 1, invariant broken); Hirsel posts it once (0
-//                    then 0, held). Both cuts must equal receipts/seed-42.json, which the journal page
-//                    prints without script. The busy loop stops with OutOfTime at 1,000 steps and
-//                    a follow-up query still reads one posting. CAP-1 is the committed receipt.
+//   home-stage       the Gallery journal's worker (examples/home-stage): cuts.json holds what a
+//                    restart found after a power cut at every byte of the payment's last write.
+//                    The writer without a receipt pays twice at every cut before its last byte;
+//                    Hirsel pays once at every cut. The busy loop runs here and stops with
+//                    OutOfTime at 1,000 steps, twice. CAP-1 is the compiler's own refusal.
 //
 // It also holds the page's displayed size, SHA-256 and SDK entry count to the served bytes.
 //
@@ -25,7 +24,7 @@
 //        gallery_worker_check.mjs --base URL      (a deployed site; also checks the served pages)
 import {mkdtempSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join, dirname} from 'node:path';
+import {join} from 'node:path';
 import {pathToFileURL, fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 
@@ -229,10 +228,9 @@ for (const g of GALLERIES) {
 }
 
 // ---- The Gallery journal -------------------------------------------------------------------
-const HOME_STAGE = {slug: 'home-stage', worker: 'home-stage-worker.js', entries: 5};
+const HOME_STAGE = {slug: 'home-stage', worker: 'home-stage-worker.js', entries: 1};
 const STAGE_FILES = ['home-stage-worker.js', 'index.js', 'codec.js', 'compute.wasm', 'metadata.json',
-  'cap1-refusal.json', 'stack-collapse.json'];
-const RECEIPTS = join(dirname(fileURLToPath(import.meta.url)), '..', 'examples', 'home-stage', 'receipts');
+  'cap1-refusal.json', 'cuts.json'];
 
 async function homeStage() {
   const g = HOME_STAGE;
@@ -251,49 +249,31 @@ async function homeStage() {
     const meta = JSON.parse(readFileSync(join(dir, 'metadata.json'), 'utf8'));
     check(meta.sha256 === digest && meta.bytes === wasm.byteLength && meta.wasm_import_count === 0,
       `${g.slug}: metadata.json names the served module (${meta.bytes} B, ${meta.wasm_import_count} imports)`);
-    const recorded = JSON.parse(readFileSync(join(RECEIPTS, 'seed-42.json'), 'utf8'));
-    const cap1 = JSON.parse(readFileSync(join(RECEIPTS, 'cap1-refusal.json'), 'utf8'));
+    const {writers} = JSON.parse(readFileSync(join(dir, 'cuts.json'), 'utf8'));
     const {ready, send} = await start(dir, g);
     if (check(ready.kind === 'ready', `${g.slug}: worker ready (${ready.kind}${ready.message ? `: ${ready.message}` : ''})`)) {
       check(ready.imports === 0, `${g.slug}: compute.wasm imports nothing (${ready.imports})`);
       check(ready.entries === g.entries, `${g.slug}: SDK exposes ${g.entries} entries (${ready.entries})`);
       check(ready.bytes === wasm.byteLength, `${g.slug}: worker read ${ready.bytes} bytes, served ${wasm.byteLength}`);
       check(ready.sha256 === digest, `${g.slug}: worker reports the served SHA-256 (${ready.sha256 && ready.sha256.slice(0, 12)})`);
-      const fields = c => show({mode: c.mode, step_count: c.step_count, segment_offset: c.segment_offset,
-        frame_offset: c.frame_offset, frame_bytes: c.frame_bytes, original: c.original, retry: c.retry,
-        posting_count: c.posting_count, from_balance: c.from_balance, to_balance: c.to_balance,
-        discrepancy: c.discrepancy, invariant_held: c.invariant_held});
-      for (const mode of ['naive', 'hirsel']) {
-        const full = (await send({kind: 'finish_write', seed: 42, mode})).result;
-        check(full.frame_offset === full.frame_bytes && full.invariant_held &&
-          full.posting_count === 1 && full.from_balance === 750 && full.to_balance === 750 &&
-          full.original.ordinal === full.retry.ordinal, mode + ': a complete write survives retry exactly once');
+      const cut = async (byte, mode) => (await send({kind: 'cut', byte, mode})).result;
+      const paid = async (byte, mode, times) => {
+        const c = await cut(byte, mode);
+        return c.byte === byte && c.postings === times && c.held === (times === 1) &&
+          c.from_balance === 1000 - 250 * times && c.to_balance === 500 + 250 * times;
+      };
+      for (const {mode, bytes} of writers) {
+        check(await paid(0, mode, mode === 'naive' ? 2 : 1) && await paid(bytes - 1, mode, mode === 'naive' ? 2 : 1),
+          `${g.slug}: ${mode} pays ${mode === 'naive' ? 'twice' : 'once'} when the power goes before byte ${bytes}`);
+        check(await paid(bytes, mode, 1) && (await cut(bytes + 1, mode)).byte === bytes,
+          `${g.slug}: ${mode} pays once after all ${bytes} bytes`);
       }
-      const cuts = {};
-      for (const mode of ['naive', 'hirsel']) {
-        const c = (await send({kind: 'cut_power', seed: 42, mode})).result;
-        cuts[mode] = c;
-        const want = recorded.cuts.find(x => x.mode === mode);
-        check(fields(c) === fields(want), `${g.slug}: the live ${mode} cut equals receipts/seed-42.json (${fields(c)})`);
-        check(c.frame_offset > 0 && c.frame_offset < c.frame_bytes && c.segment_offset === 72 + c.frame_offset,
-          `${g.slug}: ${mode} power cut at byte ${c.frame_offset} of ${c.frame_bytes} at offset ${c.segment_offset}`);
-      }
-      check(cuts.naive.frame_bytes !== cuts.hirsel.frame_bytes,
-        `${g.slug}: naive cuts its separate receipt frame (${cuts.naive.frame_bytes} B), Hirsel cuts its atomic post frame (${cuts.hirsel.frame_bytes} B)`);
-      check(Number(cuts.naive.posting_count) === 2 && cuts.naive.retry.ordinal === '1' &&
-        cuts.naive.from_balance === 500 && cuts.naive.to_balance === 1000 && cuts.naive.invariant_held === false,
-        `${g.slug}: naive posts the retried transfer twice and breaks balances (500 / 1,000, invariant broken)`);
-      check(Number(cuts.hirsel.posting_count) === 1 && cuts.hirsel.retry.ordinal === cuts.hirsel.original.ordinal &&
-        cuts.hirsel.from_balance === 750 && cuts.hirsel.to_balance === 750 && cuts.hirsel.invariant_held === true,
-        `${g.slug}: Hirsel discards the torn frame, commits once on retry (750 / 750, invariant held)`);
       const loop = (await send({kind: 'attack_fence', attack: 'infinite_loop'})).result;
-      check(loop.fault === 'OutOfTime' && loop.step_count === 1000, `${g.slug}: the busy loop stops with OutOfTime at 1,000 steps (${loop.fault}, ${loop.step_count})`);
-      check(Number(loop.query.posting_count) === 1 && loop.query.invariant_held === true,
-        `${g.slug}: a follow-up query after the loop still reads one posting`);
-      const q = (await send({kind: 'query'})).result;
-      check(fields(q) === fields(cuts.hirsel), `${g.slug}: the machine is unchanged by the fence`);
+      check(loop.fault === 'OutOfTime' && loop.step_count === 1000 && loop.again === 1000,
+        `${g.slug}: the busy loop stops at 1,000 steps, twice (${loop.step_count}, ${loop.again})`);
       const net = (await send({kind: 'attack_fence', attack: 'cap1'})).result;
-      check(net.receipt.stderr === cap1.stderr && net.receipt.exit_code === 2, `${g.slug}: CAP-1 serves the committed refusal`);
+      check(net.stderr.includes('reaches Net, which authority = [] does not grant') && net.exit_code !== 0,
+        `${g.slug}: the worker serves the compiler's refusal`);
     }
     // The page's receipt bar and the stage's worker link.
     let page;
@@ -305,11 +285,10 @@ async function homeStage() {
     if (base) {
       const worker = /data-worker="([^"]+)"/.exec(page);
       check(worker && worker[1].startsWith('/home-stage/home-stage-worker.js?v='), `${g.slug}: the page names its versioned worker`);
-      for (const cut of recorded.cuts) {
-        check(page.includes(`byte ${cut.frame_offset} of ${cut.frame_bytes} at offset ${cut.segment_offset}`),
-          `${g.slug}: the no-JS table prints the recorded ${cut.mode} cut`);
+      for (const {bytes} of writers) {
+        check(page.includes(`after byte 42 of ${bytes}`), `${g.slug}: the table without scripts prints the cut after byte 42 of ${bytes}`);
       }
-      check(page.includes('INVARIANT BROKEN') && page.includes('INVARIANT HELD'), `${g.slug}: the no-JS table prints both verdicts`);
+      check(page.includes('PAID TWICE') && page.includes('PAID ONCE'), `${g.slug}: the table without scripts prints both results`);
     }
   } catch (error) {
     check(false, `${g.slug}: ${error && error.stack || error}`);
