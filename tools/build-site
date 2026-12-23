@@ -48,7 +48,8 @@ cp -- "$installer" "$dest/install.sh"
 
 tools/check-site --check
 bundle() {
-    "$HIRSEL" run tools/bundle --offline --locked --rebind-dir "site=$PWD" --rebind-dir "dest=$dest" -- "$@"
+    local site=$PWD
+    (cd tools/bundle && "$HIRSEL" run . --offline --locked --rebind-dir "site=$site" --rebind-dir "dest=$dest" -- "$@")
 }
 bundle prepare
 tools/catalog-tool packages "$dest/ecosystem.json"

@@ -14,27 +14,5 @@ pkg_v1.Package(
     ],
     dependencies: [("std", Toolchain(package: "std", major: 1, authority: []))],
     build: Some(Build(root_limit: Some(134217728))),
-    program: Some(Program(
-        module: Some("main"),
-        grants: Some([
-            ReadOnlyDir("site"),
-            ReadOnlyDir("input"),
-            ReadOnlyDir("fixture"),
-            Dir("dest"),
-            Clock,
-            Tasks,
-            Stderr,
-            Stdout,
-            Net(Listen(cidr: "127.0.0.1/32", first_port: 0, last_port: 65535)),
-            Net(Resolve("*")),
-            Net(Connect(
-                cidr: "0.0.0.0/0",
-                first_port: 443,
-                last_port: 443,
-                public_only: Some(true),
-            )),
-            Net(Connect(cidr: "::/0", first_port: 443, last_port: 443, public_only: Some(true))),
-            Net(Tls("* 443-443 System")),
-        ]),
-    )),
+    program: Some(Program(module: Some("main"))),
 )

@@ -16,16 +16,19 @@ done
 pkg=$(mktemp -d)
 trap 'rm -rf "$pkg"' EXIT
 mkdir "$pkg/samples"
-cp tools/lib/hirsel_highlight/src/*.hirsel tools/docs-export/guide_links.hirsel tools/generator/*.hirsel tools/generator/hirsel.hcfg tools/generator/hirsel.lock src/model.hirsel "$pkg/"
-"${HIRSEL:-hirsel}" run "$pkg" --locked --rebind-dir "site=$PWD" \
-    --rebind-dir "repo=$(cd "$repo" && pwd -P)" --rebind-dir "dest=$(cd "$out" && pwd -P)" \
-    --rebind-dir "matrix_dir=$(cd "$(dirname "$matrix")" && pwd -P)" \
-    --rebind-dir "samples=$pkg/samples" \
+cp tools/lib/hirsel_highlight/src/*.hirsel tools/docs-export/guide_links.hirsel tools/generator/*.hirsel tools/generator/hirsel.hdata tools/generator/hirsel.lock src/model.hirsel "$pkg/"
+site=$PWD
+repo=$(cd "$repo" && pwd -P)
+out=$(cd "$out" && pwd -P)
+matrix_dir=$(cd "$(dirname "$matrix")" && pwd -P)
+cd "$pkg"
+"${HIRSEL:-hirsel}" run . --locked --rebind-dir "site=$site" --rebind-dir "repo=$repo" \
+    --rebind-dir "dest=$out" --rebind-dir "matrix_dir=$matrix_dir" --rebind-dir "samples=$pkg/samples" \
     -- "$ref" "$(basename "$matrix")" "$play"
+"${HIRSEL:-hirsel}" fmt samples >/dev/null
 gzip -9c "$out/search-index.json" > "$pkg/search.gz"
 packed=$(wc -c < "$pkg/search.gz")
 if [ "$packed" -gt 200000 ]; then
     echo "generate-site: compressed index exceeds 200000 bytes (got $packed)" >&2
     exit 1
 fi
-"${HIRSEL:-hirsel}" fmt "$pkg/samples" >/dev/null

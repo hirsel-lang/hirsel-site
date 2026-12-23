@@ -38,7 +38,7 @@ fn spread(label: String, answers: List[u64]) {
     }
 }
 
-fn questions(h: Host, groups: Json, guides: Json) waits {
+fn questions(h: Host, groups: std.json.Json, guides: std.json.Json) waits {
     let stack = words("handler places store reactive durable packing fleet simulation packages")
     let language = words("safe parallel memory bounded deterministic authority local fast")
     let mut ids: Names = std.set.new()
@@ -134,7 +134,7 @@ fn questions(h: Host, groups: Json, guides: Json) waits {
     say(h, "\(total) reading questions")
 }
 
-fn tours(curriculum: Json) -> List[String] {
+fn tours(curriculum: std.json.Json) -> List[String] {
     let chapters = get(curriculum, "chapters")
     let mut routes: List[String] = ["/tour/"]
     for i in 0u64 .. count(chapters) {
@@ -345,7 +345,7 @@ fn github(path: String, s: String) {
     }
 }
 
-fn source(h: Host, guides: Json, groups: Json, routes: List[String]) waits {
+fn source(h: Host, guides: std.json.Json, groups: std.json.Json, routes: List[String]) waits {
     region r {
         questions(h, groups, guides)
         if count(parse(r, read(h.root, "releases/history.json"))) == 0 {
@@ -376,7 +376,7 @@ fn source(h: Host, guides: Json, groups: Json, routes: List[String]) waits {
     }
 }
 
-fn question_output(groups: Json, site: Json) {
+fn question_output(groups: std.json.Json, site: std.json.Json) {
     let pages = get(site, "doc_pages")
     let mut by_route: Map[String, u64] = map.new()
     for i in 0u64 .. count(pages) {

@@ -2,7 +2,7 @@
 # Each library also builds as a standalone package, with no site grants.
 set -eu
 for package in tools/lib/html_fragment tools/lib/hirsel_highlight tools/lib/shlex tools/bundle; do
-    "${HIRSEL:-hirsel}" test "$package" --offline --locked --rerun -j 2
+    (cd "$package" && "${HIRSEL:-hirsel}" test . --all --offline --locked --rerun -j 2)
 done
 tools/docs-exporter test
 tools/catalog-tool test

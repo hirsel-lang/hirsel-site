@@ -65,7 +65,7 @@ fn alternate(h: Host, mut urls: Names, path: String) waits {
     add(mut urls, path)
 }
 
-fn guide_urls(h: Host, ref: String, guides: Json, idx: Index, mut wanted: Names) waits {
+fn guide_urls(h: Host, ref: String, guides: std.json.Json, idx: Index, mut wanted: Names) waits {
     let llms = read(h.out, "llms.txt")
     let intro = head(llms, "##")
     for cmd in [
@@ -147,10 +147,10 @@ fn guide_urls(h: Host, ref: String, guides: Json, idx: Index, mut wanted: Names)
 fn search_laws(
     h: Host,
     ref: String,
-    guides: Json,
+    guides: std.json.Json,
     routes: List[String],
-    site: Json,
-    search: Json,
+    site: std.json.Json,
+    search: std.json.Json,
 ) -> Index waits {
     let sitemap = sitemap_urls(read(h.out, "sitemap.xml"))
     require(read(h.out, "robots.txt"), "Sitemap: https://hirsel.ai/sitemap.xml", "robots.txt")

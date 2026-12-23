@@ -18,6 +18,16 @@ fn save(dest: Dir, path: String, data: String) -> Result[(), String] waits {
     Ok(())
 }
 
+fn connections(n: Net, c: Clock, tasks: Tasks) -> Result[std.http_client.Pool, String] {
+    let mut limits = std.http_client.limits(LIMIT)
+    limits.redirects = Return
+    limits.decode = false
+    limits.conns_max = 6
+    let pool = std.http_client.pool(n, c, tasks, System, PublicWeb1, limits)
+        ?=> |_| string.from("cannot open HTTPS pool")
+    Ok(take pool)
+}
+
 fn execute(
     a: Args,
     site: Dir,
@@ -30,12 +40,7 @@ fn execute(
     err: Stderr,
     out: Stdout,
 ) -> Result[(), String] waits {
-    let mut limits = std.http_client.limits(LIMIT)
-    limits.redirects = Return
-    limits.decode = false
-    limits.conns_max = 6
-    let pool = std.http_client.pool(n, c, tasks, System, limits)
-        ?=> |_| string.from("cannot open HTTPS pool")
+    let pool = connections(n, c, tasks)?
     let mut r = reader(std.http_client.handle(pool), c)
     let command = arg(a, 0)
     if command == "packages" && args.len(a) == 2 {
@@ -43,9 +48,6 @@ fn execute(
     }
     if command == "matrix" {
         return build_matrix(mut r, site, input, fixture, dest, a, err)
-    }
-    if command == "serve" && args.len(a) == 1 {
-        return serve(mut r, n, out)
     }
     if command == "test" && args.len(a) == 1 {
         controls(site, mut r)?
@@ -59,7 +61,7 @@ fn execute(
         return verify_live(mut r, arg(a, 1), out)
     }
     Error(
-        "usage: catalog-tool test | serve | packages PATH | fetch-installer TAG PATH | verify-live TAG | matrix --installer PATH --out PATH [--catalog-fixture DIR] [--now SECONDS] [--release-tag REF]",
+        "usage: catalog-tool test | packages PATH | fetch-installer TAG PATH | verify-live TAG | matrix --installer PATH --out PATH [--catalog-fixture DIR] [--now SECONDS] [--release-tag REF]",
     )
 }
 
@@ -80,6 +82,27 @@ pub fn main(
         return Error(Exit(status: 1u8))
     }
     Ok(())
+}
+
+// The site image runs only this entry, so it reaches no directory.
+pub fn server(
+    c: Clock,
+    tasks: Tasks,
+    n: Net,
+    err: Stderr,
+    out: Stdout,
+) -> Result[(), Exit] waits {
+    if let Error(e) = listen(c, tasks, n, out) {
+        let _ = stderr.write_line(err, "catalog: \(e)")
+        return Error(Exit(status: 1u8))
+    }
+    Ok(())
+}
+
+fn listen(c: Clock, tasks: Tasks, n: Net, out: Stdout) -> Result[(), String] waits {
+    let pool = connections(n, c, tasks)?
+    let mut r = reader(std.http_client.handle(pool), c)
+    serve(mut r, n, out)
 }
 
 // Capture a single registry view at build time. The web server only reads the result.

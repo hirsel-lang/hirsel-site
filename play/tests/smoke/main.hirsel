@@ -27,7 +27,7 @@ pub fn main(argv: Args, root: Dir, out: Stdout, clock: Clock, tasks: Tasks, n: N
     let raw = contract.read(root, "curriculum.json")
     let mut limits = std.http_client.limits(8192)
     limits.conns_max = 1
-    let pool = result.unwrap(std.http_client.pool(n, clock, tasks, System, limits))
+    let pool = result.unwrap(std.http_client.pool(n, clock, tasks, System, PublicWeb1, limits))
     let client = std.http_client.handle(pool)
     region r {
         let curriculum = result.unwrap(std.json.parse(r, raw))

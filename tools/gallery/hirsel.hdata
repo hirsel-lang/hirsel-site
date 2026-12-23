@@ -42,17 +42,31 @@ pkg_v1.Package(
                 authority: [],
             ),
         ),
-        ("toml", Published(package: "hirsel.ai/toml", major: 1, root: "sha256:3fc05edf936d37bcf20ada502d60e21dc9d7a55fa9ff723f6ec79c693c88b10b", locator: Registry("https://pkg.hirsel.ai"), authority: [])),
+        (
+            "toml",
+            Published(
+                package: "hirsel.ai/toml",
+                major: 1,
+                root: "sha256:8ef280ccb670e45f61fff13d7fc85c26cedf0cca26396a8f19e89dbc0ca0a614",
+                locator: Git(
+                    url: "https://github.com/hirsel-lang/formats",
+                    rev: "cfe48e74fe37e390c24d57d37b2c6cdc0665e840",
+                    reference: Some("refs/tags/v1.0.4"),
+                    dir: Some("packages/toml"),
+                ),
+                authority: [],
+            ),
+        ),
         (
             "markdown",
             Published(
                 package: "hirsel.ai/markdown",
                 major: 1,
-                root: "sha256:cf69d0b308d4261df6b84a48660fa2e31d12e9e450c076fb4b34ea3678d54a11",
+                root: "sha256:9257faca8c4b1d3c4d263c03e98e06cc3bf54367689c6d03df75dfa6c4297573",
                 locator: Git(
                     url: "https://github.com/hirsel-lang/markdown",
-                    rev: "fb5408f83c48e6fec9c2f3910902fad04efee5f4",
-                    reference: None,
+                    rev: "f4bf1cf43d6c3e2745771534628d507f2350ade8",
+                    reference: Some("refs/tags/v1.0.4"),
                     dir: None,
                 ),
                 authority: [],

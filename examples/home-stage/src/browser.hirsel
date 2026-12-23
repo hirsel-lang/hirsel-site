@@ -11,7 +11,7 @@ pub type Replay: codec {
     invariant_held: bool,
 }
 
-pub type Session {
+pub opaque type Session {
     rows: journal.Rows,
     original: place.Receipt,
     retry: place.Receipt,

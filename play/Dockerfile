@@ -30,7 +30,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev \
 COPY --from=hirsel-toolchain / /opt/hirsel/
 RUN test -x /opt/hirsel/hirsel
 WORKDIR /build
-COPY hirsel.hcfg curriculum.json build.sh ./
+COPY hirsel.hdata curriculum.json build.sh ./
 COPY emit/ emit/
 COPY lesson/ lesson/
 COPY src/ src/

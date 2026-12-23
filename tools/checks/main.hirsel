@@ -1,4 +1,3 @@
-type Json = std.json.Json
 
 type Names = std.set.Set[String]
 
@@ -145,25 +144,25 @@ fn contains(items: List[String], s: String) -> bool {
     false
 }
 
-fn field(j: Json, k: String) -> Option[View[Json]] in j {
+fn field(j: std.json.Json, k: String) -> Option[View[std.json.Json]] in j {
     if let Obj(ms) = j {
         return std.json.find(ms, k)
     }
     None
 }
 
-fn get(j: Json, k: String) -> View[Json] in j {
+fn get(j: std.json.Json, k: String) -> View[std.json.Json] in j {
     let Some(x) = field(j, k) else {
         fail("missing JSON field \(k)")
     }
     x
 }
 
-fn str(j: Json) -> View[String] in j {
+fn str(j: std.json.Json) -> View[String] in j {
     option.unwrap(std.json.as_text(j))
 }
 
-fn value(j: Json, k: String) -> View[String] in j {
+fn value(j: std.json.Json, k: String) -> View[String] in j {
     if let Some(x) = field(j, k) {
         if let Some(s) = std.json.as_text(x) {
             return s
@@ -172,21 +171,21 @@ fn value(j: Json, k: String) -> View[String] in j {
     ""
 }
 
-fn yes(j: Json, k: String) -> bool {
+fn yes(j: std.json.Json, k: String) -> bool {
     if let Some(True) = field(j, k) {
         return true
     }
     false
 }
 
-fn count(j: Json) -> u64 {
+fn count(j: std.json.Json) -> u64 {
     let Arr(xs) = j else {
         fail("expected array")
     };
     seq.len(xs)
 }
 
-fn item(j: Json, i: u64) -> View[Json] in j {
+fn item(j: std.json.Json, i: u64) -> View[std.json.Json] in j {
     let Arr(xs) = j else {
         fail("expected array")
     };
@@ -272,7 +271,7 @@ pub fn main(
             check_placements(h, site, mut targets, idx)
             say(h, "internal links verified")
             let pool = result
-                .unwrap(std.http_client.pool(n, c, tasks, System, std.http_client.limits(16777216)))
+                .unwrap(std.http_client.pool(n, c, tasks, System, PublicWeb1, std.http_client.limits(16777216)))
             let client = std.http_client.handle(pool)
             let base = option.unwrap(args.get(argv, 2))
             served(h, client, idx, base)
@@ -283,7 +282,7 @@ pub fn main(
     Ok(())
 }
 
-fn parse(r: Region, s: String) -> Json in r {
+fn parse(r: Region, s: String) -> std.json.Json in r {
     let j = result.unwrap(std.json.parse(r, s))
     j
 }

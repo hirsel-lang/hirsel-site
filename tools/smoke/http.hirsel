@@ -39,7 +39,7 @@ fn pool(n: Net, c: Clock, tasks: Tasks, follow: bool, max: u64) -> std.http_clie
     if !follow {
         limits.redirects = Return
     }
-    result.unwrap(std.http_client.pool(n, c, tasks, System, limits))
+    result.unwrap(std.http_client.pool(n, c, tasks, System, PublicWeb1, limits))
 }
 
 fn deadline(c: Clock, ms: u64) -> u64 {

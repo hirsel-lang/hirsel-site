@@ -511,7 +511,7 @@ fn markdown(mut c: Cli, path: String, s: String, template: bool) {
     examples(mut c, path, block, first_line)
 }
 
-fn walk_cli(mut c: Cli, j: Json, path: String, tag: String) {
+fn walk_cli(mut c: Cli, j: std.json.Json, path: String, tag: String) {
     match j {
         Obj(ms) => {
             if let Some(Arr(lines)) = field(j, "lines") {
@@ -721,7 +721,7 @@ fn cli_cases(h: Host, s: String) waits {
     }
 }
 
-fn check_cli(h: Host, data: Json, paths: List[String], editions: List[String]) waits {
+fn check_cli(h: Host, data: std.json.Json, paths: List[String], editions: List[String]) waits {
     let current = value(data, "ref_name") == "main"
     let s = native_source(h, "main")
     cli_cases(h, s)

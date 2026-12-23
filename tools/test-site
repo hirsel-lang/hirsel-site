@@ -7,8 +7,11 @@ trap 'rm -rf "$work"' EXIT
 server=.hirsel-core/seed/hirsel
 "$server" fetch . --frozen
 mkdir -p .hirsel-core/fixtures
-"$hirsel" test tools/receipts --locked --offline --rerun -j 2
-"$hirsel" build tools/receipts --locked --offline -o "$work/check"
+(
+    cd tools/receipts
+    "$hirsel" test . --all --locked --offline --rerun -j 2
+    "$hirsel" build . --locked --offline -o "$work/check"
+)
 list_status=0
 run_status=0
 "$server" test . --all --frozen -j 2 --list --json > "$work/list.json" || list_status=$?

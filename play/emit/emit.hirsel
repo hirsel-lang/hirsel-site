@@ -102,14 +102,11 @@ pub fn quote(mut out: String, s: String) {
     string.push(mut out, "\"")
 }
 
-fn object[in a](
-    ms: IndexedSpan[std.json.Member] in a, what: String,
-) -> Result[std.json.ObjectIndex[in a], Refusal] {
-    let x = std.json.index(ms)
+fn unique[in a](x: std.json.ObjectIndex[in a], what: String) -> Result[(), Refusal] {
     if std.json.has_duplicates(x) {
         return Error(Duplicate(string.from(what)))
     }
-    Ok(take x)
+    Ok(())
 }
 
 fn text[in a](x: std.json.ObjectIndex[in a], k: String) -> Result[String, Refusal] {
@@ -158,7 +155,8 @@ pub fn emit(curriculum: String, archive: Bytes, local: bool) -> Result[String, R
         let Obj(top_members) = doc else {
             return Error(NotObject(string.from("curriculum")))
         }
-        let top = object(top_members, "curriculum")?
+        let top = std.json.index(top_members)
+        unique(top, "curriculum")?
         let toolchain = text(top, "toolchain")?
         let revision = text(top, "revision")?
         let compiler_id = text(top, "compiler_id")?
@@ -185,7 +183,8 @@ pub fn emit(curriculum: String, archive: Bytes, local: bool) -> Result[String, R
             let Obj(members) = chapter else {
                 return Error(NotObject(string.from("chapters")))
             }
-            let c = object(members, "chapters")?
+            let c = std.json.index(members)
+            unique(c, "chapters")?
             if count(c, "id")? != want {
                 return Error(ChapterIds)
             }
@@ -201,7 +200,9 @@ pub fn emit(curriculum: String, archive: Bytes, local: bool) -> Result[String, R
             let Obj(result_members) = starter_result else {
                 return Error(NotObject(string.from("starter_result")))
             }
-            let code = text(object(result_members, "starter_result")?, "code")?
+            let result_fields = std.json.index(result_members)
+            unique(result_fields, "starter_result")?
+            let code = text(result_fields, "code")?
             if want == 1 {
                 solution = text(c, "solution")?
             }

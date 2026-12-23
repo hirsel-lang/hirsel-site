@@ -24,7 +24,7 @@ quote_path() { printf "%s" "$1" | sed 's/[\\"]/\\&/g'; }
 cp -R play/tests/http "$work/src"
 cp play/tests/contract.hirsel "$work/src/"
 # Pin the two executable images for this invocation. The test supplies the Docker ENTRYPOINT.
-cat > "$work/exec.hcfg" <<POLICY
+cat > "$work/exec.hdata" <<POLICY
 exec_v1.Policy(profiles: [
     ("play", Profile(image: "$(quote_path "$binary")", sha256: "$(sha256sum < "$binary" | cut -d' ' -f1)",
         argv0: "hirsel-play", args: [[Rest]], dirs: [("work", "$(quote_path "$work")")],
@@ -38,5 +38,5 @@ exec_v1.Policy(profiles: [
 POLICY
 "$compiler" build "$work/src" --offline -o "$work/check" \
     --grant ReadOnlyDir=. --grant ReadOnlyDir=/proc --grant Clock --grant Stdout --grant Stderr --grant Tasks \
-    --grant "Exec=$work/exec.hcfg play,nc"
-sh -c 'exec "$1" "$2" "$$"' check-http "$work/check" "--hirsel-exec=$work/exec.hcfg play,nc"
+    --grant "Exec=$work/exec.hdata play,nc"
+sh -c 'exec "$1" "$2" "$$"' check-http "$work/check" "--hirsel-exec=$work/exec.hdata play,nc"

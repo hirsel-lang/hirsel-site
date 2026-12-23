@@ -5,7 +5,7 @@ set -eu
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 mkfifo "$dir/port"
-"${HIRSEL:-/app/hirsel}" launcher run "$1" -- serve >"$dir/port" &
+"${HIRSEL:-/app/hirsel}" launcher run "$1" >"$dir/port" &
 shift
 IFS= read -r RELEASE_CATALOG_PORT <"$dir/port"
 rm -rf "$dir"

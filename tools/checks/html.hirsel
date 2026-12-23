@@ -18,7 +18,7 @@ fn page_ids(page: String) -> Names {
 
 fn built_html(
     h: Host,
-    site: Json,
+    site: std.json.Json,
     ref: String,
     routes: List[String],
     paths: List[String],

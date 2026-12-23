@@ -20,8 +20,8 @@ export HIRSEL="$kit"
 git=$(realpath "$(command -v git)")
 pkg=$(mktemp -d)
 trap 'rm -rf "$pkg"' EXIT
-cp tools/viewer.hirsel tools/lib/html_fragment/src/*.hirsel tools/checks/*.hirsel tools/checks/hirsel.hcfg tools/checks/hirsel.lock tools/lib/shlex/shlex.hirsel "$pkg/"
-policy=$pkg/exec.hcfg
+cp tools/viewer.hirsel tools/lib/html_fragment/src/*.hirsel tools/checks/*.hirsel tools/checks/hirsel.hdata tools/checks/hirsel.lock tools/lib/shlex/shlex.hirsel "$pkg/"
+policy=$pkg/exec.hdata
 pin() { sha256sum "$1" | cut -d ' ' -f1; }
 quote_path() { printf '%s' "$1" | sed 's/[\\"]/\\&/g'; }
 cat >"$policy" <<POLICY
@@ -34,10 +34,12 @@ exec_v1.Policy(profiles: [
         env: [], dirs: [("repo", "$(quote_path "$repo")")])),
 ])
 POLICY
-"$kit" run "$pkg" --locked --offline --grant "ReadOnlyDir=$PWD" --grant "ReadOnlyDir=$repo" --grant "ReadOnlyDir=${out:-.}" \
+site=$PWD
+built=$(cd "${out:-.}" && pwd -P)
+(cd "$pkg" && "$kit" run . --locked --offline --grant "ReadOnlyDir=$site" --grant "ReadOnlyDir=$repo" --grant "ReadOnlyDir=$built" \
     --grant Stderr --grant Clock --grant Tasks --grant "Exec=$policy git,hirsel" \
     --grant 'Net=Resolve pkg.hirsel.ai,localhost;Connect 0.0.0.0/0 443-443 public;Connect 2000::/3 443-443 public;Tls pkg.hirsel.ai 443-443 System;Connect 127.0.0.0/8 1-65535;Connect ::1/128 1-65535' \
-    -- "$out" "${RELEASE_TAG:-}" "${SITE_URL:-}"
+    -- "$out" "${RELEASE_TAG:-}" "${SITE_URL:-}")
 if [ -n "$out" ]; then
     tools/site-art check --out-dir "$out"
 else

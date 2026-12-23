@@ -4,7 +4,8 @@ pkg=$(mktemp -d)
 trap 'rm -rf "$pkg"' EXIT
 cp tools/docs-export/*.hirsel tools/docs-export/hirsel.{hdata,lock} tools/viewer.hirsel tools/lib/html_fragment/src/*.hirsel "$pkg/"
 if [[ ${1:-} == test ]]; then
-    "${HIRSEL:-hirsel}" test "$pkg" --frozen --rerun -j 2
+    cd "$pkg"
+    "${HIRSEL:-hirsel}" test . --all --frozen --rerun -j 2
     exit 0
 fi
 
@@ -57,11 +58,12 @@ exec_v1.Policy(profiles: [
         argv0: "hirsel-site", args: [[Lit("--port"), Any]], env: [], dirs: [("work", "$(quote_path "$work/root")")])),
 ])
 POLICY
-    "$kit" run "$pkg" --entry local/docs_export@1/main/publish --frozen \
-        --grant ReadOnlyDir=. --grant "ReadOnlyDir=$site" --dir "$work/files" \
+    root=$PWD
+    (cd "$pkg" && "$kit" run . --entry local/docs_export@1/main/publish --frozen \
+        --grant "ReadOnlyDir=$root" --grant "ReadOnlyDir=$site" --dir "$work/files" \
         --grant "Exec=$work/launch site" --grant Clock --grant Tasks --grant Stdout \
         --grant 'Net=Listen 127.0.0.1/32 0-65535;Connect 127.0.0.1/32 1-65535' \
-        -- "$tag" "$release" "$revision" > "$work/receipt"
+        -- "$tag" "$release" "$revision") > "$work/receipt"
     if [[ ! -s $work/files/manifest.json ]]; then
         echo "docs_edition: missing edition manifest" >&2
         exit 1
@@ -92,12 +94,15 @@ if [[ ${1:-} == build ]]; then
         lastmod=$(git -C "$repo" log -1 --format=%cs HEAD)
         set -- "$@" --lastmod "$lastmod"
     fi
-    bindings=(--grant "ReadOnlyDir=$repo" --grant "ReadOnlyDir=$(dirname "$matrix")"
-              --grant "ReadOnlyDir=$(dirname "$installer")" --dir "$out")
+    folder() { (cd -- "$1" && pwd -P); }
+    bindings=(--grant "ReadOnlyDir=$(folder "$repo")" --grant "ReadOnlyDir=$(folder "$(dirname "$matrix")")"
+              --grant "ReadOnlyDir=$(folder "$(dirname "$installer")")" --dir "$(folder "$out")")
     network='Connect 127.0.0.1/32 1-1'
 else
-    bindings=(--grant ReadOnlyDir=. --grant ReadOnlyDir=. --grant ReadOnlyDir=. --grant ReadOnlyDir=.)
+    bindings=(--grant "ReadOnlyDir=$PWD" --grant "ReadOnlyDir=$PWD" --grant "ReadOnlyDir=$PWD" --grant "ReadOnlyDir=$PWD")
     network='Resolve *;Connect 0.0.0.0/0 443-443 public;Connect ::/0 443-443 public;Tls * 443-443 System;Connect 127.0.0.0/8 1-65535;Connect ::1/128 1-65535'
 fi
-"${HIRSEL:-hirsel}" run "$pkg" --frozen --grant ReadOnlyDir=. "${bindings[@]}" \
+root=$PWD
+cd "$pkg"
+"${HIRSEL:-hirsel}" run . --frozen --grant "ReadOnlyDir=$root" "${bindings[@]}" \
     --grant Clock --grant Tasks --grant Stdout --grant "Net=$network" -- "$@"

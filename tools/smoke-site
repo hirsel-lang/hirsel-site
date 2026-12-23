@@ -14,7 +14,8 @@ while [ "$#" -gt 0 ]; do
 done
 pkg=$(mktemp -d)
 trap 'rm -rf "$pkg"' EXIT
-cp tools/smoke/deploy.hcfg "$pkg/hirsel.hcfg"
+cp tools/smoke/deploy.hdata "$pkg/hirsel.hdata"
 cp tools/smoke/http.hirsel tools/smoke/deploy.hirsel tools/viewer.hirsel tools/lib/html_fragment/src/*.hirsel tools/catalog/statements.hirsel "$pkg/"
-"${HIRSEL:-hirsel}" run "$pkg" --offline -- "${base%/}" "${origin%/}" "${catalog%/}"
+releases=$PWD/releases
+(cd "$pkg" && "${HIRSEL:-hirsel}" run . --offline --rebind-dir "root=$releases" -- "${base%/}" "${origin%/}" "${catalog%/}")
 timeout 300 node tools/gallery_worker_check.mjs --base "${base%/}"

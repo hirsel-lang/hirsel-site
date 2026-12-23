@@ -21,7 +21,7 @@ else
     cp -R "$site" "$root/_site"
 fi
 mkdir "$work/pkg"
-cp tools/smoke/boot.hcfg "$work/pkg/hirsel.hcfg"
+cp tools/smoke/boot.hdata "$work/pkg/hirsel.hdata"
 cp tools/smoke/boot.hirsel tools/smoke/http.hirsel tools/viewer.hirsel tools/lib/html_fragment/src/*.hirsel "$work/pkg/"
 quote_path() { printf '%s' "$1" | sed 's/[\\"]/\\&/g'; }
 cat >"$work/launch" <<POLICY
@@ -30,6 +30,7 @@ exec_v1.Policy(profiles: [
         argv0: "hirsel-site", args: [[Lit("--port"), Any]], env: [], dirs: [("work", "$(quote_path "$root")")])),
 ])
 POLICY
-"${HIRSEL:-hirsel}" run "$work/pkg" --offline --grant "ReadOnlyDir=$site" --grant "Exec=$work/launch site" \
+cd "$work/pkg"
+"${HIRSEL:-hirsel}" run . --offline --grant "ReadOnlyDir=$site" --grant "Exec=$work/launch site" \
     --grant 'Net=Listen 127.0.0.1/32 0-65535;Connect 127.0.0.1/32 1-65535' \
     --grant Clock --grant Tasks --grant Stdout --grant Stderr

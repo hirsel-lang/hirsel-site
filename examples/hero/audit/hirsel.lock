@@ -3,9 +3,9 @@ pkg_v1.Lock(
     packages: [
         ("hirsel.ai/decimal@1", LockRow(
             kind: Published(
-                version: "1.0.2",
-                root: "sha256:fe6ead571ba825cb4698175d4c6ecd560144d70a73dffffe2394e9ee1928e674",
-                source: Registry("https://pkg.hirsel.ai"),
+                version: "1.0.3",
+                root: "sha256:5981242066756ae0ad0ba9ba8fd03ab188bb25b750cbfa813a222ce73fa82ecb",
+                source: Git(url: "https://github.com/hirsel-lang/decimal", rev: "f7deced7b70f8b8e92db9977434bad629f85ca46"),
             ),
             edges: ["std@1"],
         )),

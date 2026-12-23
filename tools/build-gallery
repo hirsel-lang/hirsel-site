@@ -11,6 +11,8 @@ while [ "$#" -gt 0 ]; do
 done
 mkdir -p "${out:?missing --out-dir}" "${cache:?missing --gallery-cache}/repos"
 kit=$(realpath "$(command -v "${HIRSEL:-hirsel}")")
+site=$PWD
+out=$(cd "$out" && pwd -P)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export GIT_NO_REPLACE_OBJECTS=1
@@ -40,7 +42,8 @@ sdk() (
         shift
         set -- "$@" --entry "$module/$entry"
     done
-    "$kit" sdk ts "$pkg" --target wasm32-unknown-unknown "$@" "$mode" -o "$work/$name"
+    cd "$pkg"
+    "$kit" sdk ts . --target wasm32-unknown-unknown "$@" "$mode" -o "$work/$name"
 )
 
 systems_sdk() (
@@ -49,7 +52,7 @@ systems_sdk() (
     pkg=packages/$name-core
     cp -R "$work/systems" "$work/build-$name"
     cd "$work/build-$name"
-    printf 'pkg_v1.Workspace(members: ["%s"])\n' "$pkg" >hirsel.hcfg
+    printf 'pkg_v1.Workspace(members: ["%s"])\n' "$pkg" >hirsel.hdata
     "$kit" lock "$pkg"
     sdk "$name" "$pkg" "$module" --locked "$@"
 )
@@ -67,7 +70,7 @@ rm -rf "$work/examples/home-stage/receipts"
     sdk home-stage examples/home-stage local/home_stage@1/browser --frozen \
         cut_byte metered_replay open query infinite_loop
     status=0
-    "$kit" check examples/home-stage/cap1-refusal-fixture/consumer --frozen >cap.out 2>cap.err || status=$?
+    (cd examples/home-stage/cap1-refusal-fixture && "$kit" check consumer --frozen) >cap.out 2>cap.err || status=$?
     printf '%s\n' "$status" >cap.exit
 )
 
@@ -75,5 +78,5 @@ cp -R tools/gallery "$work/pkg"
 cp tools/lib/html_fragment/src/*.hirsel tools/lib/hirsel_highlight/src/*.hirsel "$work/pkg/"
 cp src/model.hirsel tools/generator/metadata.hirsel tools/generator/text.hirsel tools/generator/inline.hirsel tools/generator/routes.hirsel \
     tools/generator/blocks.hirsel tools/generator/media.hirsel tools/generator/grammar.hirsel "$work/pkg/"
-"$kit" run "$work/pkg" --locked --rebind-dir "site=$PWD" \
-    --rebind-dir "build=$work" --rebind-dir "dest=$(cd "$out" && pwd -P)"
+cd "$work/pkg"
+"$kit" run . --locked --rebind-dir "site=$site" --rebind-dir "build=$work" --rebind-dir "dest=$out"

@@ -1,11 +1,11 @@
 // Store format 23 wire frame encoder & recovery matching place.schema's five collections:
 // 1: accounts (Table), 2: postings (SeqTable rows), 3: postings counter,
 // 4: receipts (Table), 5: receipts expiry index.
-pub type Rows = store.pager.JournalReplay
+pkg type Rows = store.pager.JournalReplay
 
-pub const RECEIPT_TTL_MS: u64 = 86_400_000u64
+pkg const RECEIPT_TTL_MS: u64 = 86_400_000u64
 
-pub fn open_empty() -> Rows {
+pkg fn open_empty() -> Rows {
     let mut roots = store.pages.empty_roots()
     let mut stamp = 1u64
     for (id, kind) in [(1u32, 1u8), (2u32, 1u8), (3u32, 3u8), (4u32, 1u8), (5u32, 2u8)] {
@@ -15,7 +15,7 @@ pub fn open_empty() -> Rows {
     result.unwrap(store.pager.journal_replay(take initial, stamp - 1, store.types.default_limits()))
 }
 
-pub fn balance(rows: Rows, account: u32) -> u64 {
+pkg fn balance(rows: Rows, account: u32) -> u64 {
     let mut key = result.unwrap(store.catalog.prefix(1u32))
     list.put_word_be(mut key, account)
     let Some(raw) = store.pages.get_page_row(rows.state.tips[0].roots.collections, key) else {
@@ -24,19 +24,19 @@ pub fn balance(rows: Rows, account: u32) -> u64 {
     result.unwrap(std.codec.decode(std.codec.of_u64(), list.slice(raw, 2, list.len(raw))))
 }
 
-pub fn posting_count(rows: Rows) -> u64 {
+pkg fn posting_count(rows: Rows) -> u64 {
     let entry = option.unwrap(store.pages.collection_by_id(rows.state.tips[0].roots.collections.root, 2))
     entry.rows
 }
 
-pub fn posting(rows: Rows, ordinal: u64) -> place.Post {
+pkg fn posting(rows: Rows, ordinal: u64) -> place.Post {
     let mut key = result.unwrap(store.catalog.prefix(2u32))
     list.put_word_be(mut key, ordinal)
     let raw = option.unwrap(store.pages.get_page_row(rows.state.tips[0].roots.collections, key))
     result.unwrap(std.codec.decode(std.codec.of(), list.slice(raw, 2, list.len(raw))))
 }
 
-pub fn posting_receipt(rows: Rows, ordinal: u64) -> place.Receipt {
+pkg fn posting_receipt(rows: Rows, ordinal: u64) -> place.Receipt {
     let p = posting(rows, ordinal)
     place.Receipt(
         request: p.request,
@@ -46,7 +46,7 @@ pub fn posting_receipt(rows: Rows, ordinal: u64) -> place.Receipt {
     )
 }
 
-pub fn lookup(rows: Rows, request: u32) -> Option[place.Receipt] {
+pkg fn lookup(rows: Rows, request: u32) -> Option[place.Receipt] {
     let mut key = result.unwrap(store.catalog.prefix(4u32))
     list.put_word_be(mut key, request)
     let Some(raw) = store.pages.get_page_row(rows.state.tips[0].roots.collections, key) else {
@@ -55,7 +55,7 @@ pub fn lookup(rows: Rows, request: u32) -> Option[place.Receipt] {
     Some(result.unwrap(std.codec.decode(std.codec.of(), list.slice(raw, 2, list.len(raw)))))
 }
 
-pub fn apply(mut rows: Rows, segment: Bytes) -> bool {
+pkg fn apply(mut rows: Rows, segment: Bytes) -> bool {
     let head = result.unwrap(store.manifest.disk_read_header("stage", segment, 2u8, None, None))
     let frame = match store.manifest.disk_read_frame("stage", head.context, segment, 72, 0u8) {
         Ok(f) => clone(f),
@@ -82,26 +82,26 @@ pub fn apply(mut rows: Rows, segment: Bytes) -> bool {
     true
 }
 
-fn row(mut ops: store.pages.DataRows, take key: Bytes, take value: Bytes) {
+pkg fn row(mut ops: store.pages.DataRows, take key: Bytes, take value: Bytes) {
     store.pages.push_data_row(
         mut ops,
         store.format.DataOp(key: take key, value: Some(PageValue(take value)), trim: None, prior: None),
     )
 }
 
-fn encoded[T: codec](value: T) -> Bytes {
+pkg fn encoded[T: codec](value: T) -> Bytes {
     let mut raw = b"\x00\x00"
     result.unwrap(std.codec.encode(std.codec.of(), mut raw, value))
     take raw
 }
 
-fn account_key(account: u32) -> Bytes {
+pkg fn account_key(account: u32) -> Bytes {
     let mut key = result.unwrap(store.catalog.prefix(1u32))
     list.put_word_be(mut key, account)
     take key
 }
 
-fn segment(rows: Rows, mut ops: store.pages.DataRows, seq: u64, previous_end: u64) -> Bytes {
+pkg fn segment(rows: Rows, mut ops: store.pages.DataRows, seq: u64, previous_end: u64) -> Bytes {
     // Identity of the fresh Directory in open_book (provide.random(7)).
     let id = store.types.StoreKey(hi: 0x63cbe1e459320dd7u64, lo: 0x044c3cd7f43c661cu64)
     let ctx = store.format.DiskContext(store: id, role: 2u8, seq: seq)
@@ -121,14 +121,14 @@ fn segment(rows: Rows, mut ops: store.pages.DataRows, seq: u64, previous_end: u6
     take out
 }
 
-pub fn fund_frame(rows: Rows, seq: u64, previous_end: u64) -> Bytes {
+pkg fn fund_frame(rows: Rows, seq: u64, previous_end: u64) -> Bytes {
     let mut ops = store.pages.new_data_rows()
     row(mut ops, account_key(1u32), encoded(1000u64))
     row(mut ops, account_key(2u32), encoded(500u64))
     segment(rows, mut ops, seq, previous_end)
 }
 
-pub fn post_frame(rows: Rows, naive: bool, input: place.Post, seq: u64, previous_end: u64) -> Bytes {
+pkg fn post_frame(rows: Rows, naive: bool, input: place.Post, seq: u64, previous_end: u64) -> Bytes {
     let ordinal = posting_count(rows)
     let from_bal = balance(rows, input.from)
     assert(from_bal >= input.amount)
@@ -159,7 +159,7 @@ pub fn post_frame(rows: Rows, naive: bool, input: place.Post, seq: u64, previous
     segment(rows, mut ops, seq, previous_end)
 }
 
-pub fn receipt_frame(rows: Rows, r: place.Receipt, seq: u64, previous_end: u64) -> Bytes {
+pkg fn receipt_frame(rows: Rows, r: place.Receipt, seq: u64, previous_end: u64) -> Bytes {
     let mut ops = store.pages.new_data_rows()
     let mut key = result.unwrap(store.catalog.prefix(4u32))
     list.put_word_be(mut key, r.request)

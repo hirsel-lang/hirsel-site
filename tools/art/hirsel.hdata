@@ -10,7 +10,21 @@ pkg_v1.Package(
         ("ratios.hirsel", "main"),
         ("svg.hirsel", "main"),
     ],
-    dependencies: [("std", Toolchain(package: "std", major: 1, authority: [])), ("xml", Published(package: "hirsel.ai/xml", major: 1, root: "sha256:44bf9a3d35249dd8616a3764591425273c5b19ba799ea49698540bc1859853ac", locator: Registry("https://pkg.hirsel.ai"), authority: []))],
+    dependencies: [("std", Toolchain(package: "std", major: 1, authority: [])), (
+            "xml",
+            Published(
+                package: "hirsel.ai/xml",
+                major: 1,
+                root: "sha256:fa46d27fe6033628629fd1c3bba780ce4670d50f07ca8c4aa3b95b4058622857",
+                locator: Git(
+                    url: "https://github.com/hirsel-lang/formats",
+                    rev: "cfe48e74fe37e390c24d57d37b2c6cdc0665e840",
+                    reference: Some("refs/tags/v1.0.4"),
+                    dir: Some("packages/xml"),
+                ),
+                authority: [],
+            ),
+        )],
     build: Some(Build(root_limit: Some(268435456))),
     program: Some(Program(module: Some("main"), grants: Some([ReadOnlyDir("site"), Dir("dest")]))),
 )

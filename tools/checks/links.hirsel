@@ -16,7 +16,7 @@ fn anchor(mut links: Links, route: String, id: String) {
     add(mut links.ids, "\(route)#\(id)")
 }
 
-fn block_ids(mut links: Links, route: String, j: Json) {
+fn block_ids(mut links: Links, route: String, j: std.json.Json) {
     match j {
         Obj(ms) => {
             let kind = value(j, "kind")
@@ -99,7 +99,7 @@ fn check_url(links: Links, here: String, raw: String) {
     }
 }
 
-fn walk_links(links: Links, here: String, node: Json) {
+fn walk_links(links: Links, here: String, node: std.json.Json) {
     match node {
         Obj(ms) => {
             if value(node, "name") == "href" {
@@ -131,7 +131,7 @@ fn walk_links(links: Links, here: String, node: Json) {
     }
 }
 
-fn links(data: Json, paths: List[String], routes: List[String]) -> Links {
+fn links(data: std.json.Json, paths: List[String], routes: List[String]) -> Links {
     let mut l = Links(paths: std.set.new(), docs: std.set.new(), ids: std.set.new())
     for path in [
         "/",
@@ -232,7 +232,7 @@ fn links(data: Json, paths: List[String], routes: List[String]) -> Links {
     take l
 }
 
-fn inline_text(mut s: String, nodes: Json) {
+fn inline_text(mut s: String, nodes: std.json.Json) {
     for i in 0u64 .. count(nodes) {
         let node = item(nodes, i)
         string.push(mut s, value(node, "text"))
@@ -244,7 +244,7 @@ fn inline_text(mut s: String, nodes: Json) {
     }
 }
 
-fn check_placements(h: Host, site: Json, mut targets: Links, idx: Index) waits {
+fn check_placements(h: Host, site: std.json.Json, mut targets: Links, idx: Index) waits {
     let mut placed: Strings = map.new()
     for key in ["doc_pages", "blog_posts"] {
         let pages = get(site, key)

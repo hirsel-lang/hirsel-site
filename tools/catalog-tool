@@ -3,12 +3,16 @@
 # compiler or the program access to a common ancestor of unrelated paths.
 set -eu
 hirsel=${HIRSEL:-hirsel}
-pkg=tools/catalog
-input=. fixture=. dest=.
+net='Listen 127.0.0.1/32 0-65535;Resolve *;Connect 0.0.0.0/0 443-443 public;Connect ::/0 443-443 public;Tls * 443-443 System'
+folder() { (cd "$1" && pwd -P); }
+site=$PWD input=$PWD fixture=$PWD dest=$PWD
 case ${1-} in
     build)
         [ "$#" = 2 ] || { echo "usage: catalog-tool build PATH" >&2; exit 2; }
-        exec "$hirsel" build "$pkg" --locked --release -o "$2"
+        out=$(folder "$(dirname "$2")")/$(basename "$2")
+        cd tools/catalog
+        exec "$hirsel" build . --locked --release --entry local/site_catalog@1/main/server \
+            --grant Clock --grant Tasks --grant "Net=$net" --grant Stderr --grant Stdout -o "$out"
         ;;
     packages)
         [ "$#" = 2 ] || { echo "usage: catalog-tool packages PATH" >&2; exit 2; }
@@ -42,6 +46,8 @@ case ${1-} in
         if [ -n "$fixed" ]; then set -- "$@" --now "$fixed"; fi
         ;;
 esac
-exec "$hirsel" run "$pkg" --locked --rebind-dir "site=$PWD" \
-    --rebind-dir "input=$(cd "$input" && pwd -P)" --rebind-dir "fixture=$(cd "$fixture" && pwd -P)" \
-    --rebind-dir "dest=$(cd "$dest" && pwd -P)" -- "$@"
+input=$(folder "$input") fixture=$(folder "$fixture") dest=$(folder "$dest")
+cd tools/catalog
+exec "$hirsel" run . --locked --grant "ReadOnlyDir=$site" --grant "ReadOnlyDir=$input" \
+    --grant "ReadOnlyDir=$fixture" --dir "$dest" --grant Clock --grant Tasks --grant "Net=$net" \
+    --grant Stderr --grant Stdout -- "$@"

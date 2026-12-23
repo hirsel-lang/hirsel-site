@@ -10,7 +10,7 @@ output=$2
 cd "$(dirname "$0")"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cp -R hirsel.hcfg curriculum.json src lesson emit "$work/"
+cp -R hirsel.hdata curriculum.json src lesson emit "$work/"
 cd "$work"
 "$compiler" pack lesson --offline -o lesson.hpkg
 "$compiler" build emit --offline -o tour_emit

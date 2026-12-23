@@ -88,7 +88,7 @@ fn lookup(strings: Strings, k: String) -> String {
     ""
 }
 
-fn index_search(search: Json, sitemap: Names) -> Index {
+fn index_search(search: std.json.Json, sitemap: Names) -> Index {
     let p = get(search, "p")
     let entries = get(search, "e")
     let mut idx = Index(
@@ -213,7 +213,7 @@ fn flat_excerpt(name: String, s: String) -> String {
     take full
 }
 
-fn verify_excerpts(idx: Index, site: Json) -> u64 {
+fn verify_excerpts(idx: Index, site: std.json.Json) -> u64 {
     let pages = get(site, "doc_pages")
     let mut checked: Names = std.set.new()
     for i in 0u64 .. count(pages) {
@@ -358,7 +358,7 @@ fn verify_std(h: Host, ref: String, idx: Index, mut wanted: Names) waits {
     }
 }
 
-fn check_posts(h: Host, idx: Index, search: Json, mut wanted: Names) waits {
+fn check_posts(h: Host, idx: Index, search: std.json.Json, mut wanted: Names) waits {
     let pages = get(search, "p")
     let gallery = words(read(h.root, "tools/checks/gallery.txt"))
     for (id, _) in idx.gallery {
