@@ -263,7 +263,10 @@ fn matrix_controls(
     let shown = matrix(pre, live, q, PRE_TAG, "  target=\(X64)\n", iso(ROLL_START), "main")
     for i in [24u64, 27u64] {
         assert(shown.cells[i].available && shown.cells[i].tag == tag)
-        assert(string.ends_with(shown.cells[i].command, "/install.sh | sh -s -- --channel canary"))
+        assert(string.ends_with(
+            shown.cells[i].command,
+            " | sha256sum -c - &&\nsh install.sh --channel canary",
+        ))
         assert(shown.cells[i].valid_until == "2026-12-29T08:34:10Z")
         assert(string.contains(shown.cells[i].note, "built on 2026-12-10 23:11 UTC"))
     }

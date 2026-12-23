@@ -6,6 +6,13 @@ type Spec: codec {
     homebrew: List[String]
 }
 
+// The canary command names one tested installer and its digest, so a reader's shell checks the
+// download before running it.
+const CANARY_INSTALLER_TAG: String = "v0.5.2-pre"
+
+const CANARY_INSTALLER_SHA256: String =
+    "73c2b30b4c2a183b2007ebdba497a308b9552e53560a785177104fdfa850000d"
+
 type Qualified {
     tag: String,
     archives: Checksums,
@@ -81,7 +88,10 @@ fn resolve_qualified(site: Dir, r: Reader) -> Result[Qualified, String] waits {
     }
     let sums = parse_sums(fetch(r, "\(DOWNLOAD)/\(quoted(spec.tag))/SHA256SUMS")?.body)?
     let formula = fetch(r, FORMULA)?
-    let installer = verified_installer(r, spec.tag)?
+    let installer = verified_installer(r, CANARY_INSTALLER_TAG)?
+    if sha(string.as_bytes(installer)) != CANARY_INSTALLER_SHA256 {
+        return Error("\(CANARY_INSTALLER_TAG) installer differs from its tested digest")
+    }
     Ok(qualify(spec, sums, formula.body, take installer))
 }
 
@@ -393,7 +403,7 @@ fn canary_cell(mut cell: Cell, host: String, canary: Channel, q: Qualified) {
         cell.reason = "The Homebrew tap carries tagged releases only, not canary builds."
     } else if cell.method == "shell" && !follows_channel(q.installer, host) {
         cell
-            .reason = "The \(q.tag) installer cannot select the canary channel for \(label(host)). Use the tarball."
+            .reason = "The \(CANARY_INSTALLER_TAG) installer cannot select the canary channel for \(label(host)). Use the tarball."
     } else {
         let until = iso(canary.expires)
         let built = match canary.record {
@@ -413,11 +423,12 @@ fn canary_cell(mut cell: Cell, host: String, canary: Channel, q: Qualified) {
         string.push(mut cell.note, " This canary was built on \(day(built)).")
         if cell.method == "shell" {
             cell
-                .command = "curl -fsSL \(DOWNLOAD)/\(quoted(q.tag))/install.sh | sh -s -- --channel canary"
-            cell.source = "\(q.tag) installer · signed canary channel"
+                .command = "curl -fsSL \(DOWNLOAD)/\(CANARY_INSTALLER_TAG)/install.sh -o install.sh &&\nprintf '%s  install.sh\\n' \(CANARY_INSTALLER_SHA256) | sha256sum -c - &&\nsh install.sh --channel canary"
+            cell
+                .source = "\(CANARY_INSTALLER_TAG) installer, checksum-verified · signed canary channel"
             string.push(
                 mut cell.note,
-                " This command follows the channel. If a newer canary is out, it installs that one and the check prints its version.",
+                " Use this command only on a machine that does not have Hirsel yet. If Hirsel is already installed, use the tarball. The command saves `install.sh` in the current folder and runs it only if its checksum matches. It follows the channel: if a newer canary is out, it installs that one and the check prints its version.",
             )
         }
         cell.valid_until_label = day(until)
