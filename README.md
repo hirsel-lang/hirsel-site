@@ -86,7 +86,9 @@ deploy job pushes the image with `FLY_API_TOKEN` and runs the post-deploy checks
 `tour.yml` builds the Tour on pull requests that touch it and on manual dispatch. It deploys on pushes
 to `main` that change `play/`. Because the toolchain pin is mirrored in `play/Dockerfile` and
 `play/curriculum.json` (`tools/check-deploy-pins`), a pin bump always changes `play/`. Its build
-evaluates chapter one inside the new image. Its deploy job uses its own `FLY_PLAY_API_TOKEN`, a
+evaluates chapter one inside the new image. The image starts as root: `play/limits` sets up the cgroup
+the compiler workers need and then runs the Tour as `nobody`. Without that cgroup the Tour stays up but
+evaluates nothing, and `/health` answers 503. Its deploy job uses its own `FLY_PLAY_API_TOKEN`, a
 deploy token scoped to `hirsel-play` (`flyctl tokens create deploy -a hirsel-play`), and fails with
 instructions when that token is missing. It then checks the live `/health` and `/eval`
 (`tools/smoke-tour`).

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Linux. OpenBSD nc binds the source IP of each client (Hirsel TCP has no bind-before-connect).
-# The compiler workers need a cgroup whose parent hands memory and pids to its children, as in
-# `systemd-run --user --scope -p Delegate=yes play/tests/check-http`.
+# The compiler workers need a cgroup whose parent hands memory and pids to its children. Start it
+# as tour.yml does, or with `systemd-run --user --scope -p Delegate=yes play/tests/check-http`.
 set -eu
 here=$(dirname "$0")
 compiler=$(command -v hirsel || :)
@@ -38,10 +38,11 @@ root=$PWD
 (cd "$work/src" && "$compiler" build . --offline -o "$work/check" \
     --grant "ReadOnlyDir=$root" --grant ReadOnlyDir=/proc --grant Clock --grant Stdout \
     --grant "Exec=exec.hdata nc")
-# Run the image's ENTRYPOINT with this toolchain and with $work in place of /app. The shell
-# starts it because Exec ends the launcher's compiler supervisor, which leaves its session.
+# Run what the image's ENTRYPOINT gives to `limits`, with this toolchain and with $work in place
+# of /app. The shell starts it because Exec ends the launcher's compiler supervisor, which leaves
+# its session.
 set --
-for word in $(sed -n '/^ENTRYPOINT/,$p' play/Dockerfile | sed 's/^ENTRYPOINT//' | tr -d '][",\\'); do
+for word in $(sed -n '/^ENTRYPOINT/,$p' play/Dockerfile | sed '1d' | tr -d '][",\\'); do
     case "$word" in
         /opt/hirsel/hirsel) set -- "$@" "$compiler" ;;
         */app/*) set -- "$@" "${word%%/app/*}$work/${word#*/app/}" ;;

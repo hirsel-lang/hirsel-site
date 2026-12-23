@@ -1,0 +1,20 @@
+#!/bin/sh
+# limits USER COMMAND...
+# Started as root: runs COMMAND as USER, without privileges, in a cgroup whose parent hands
+# memory and pids to the groups USER makes in it. Hirsel's launcher puts the compiler workers
+# there. If this fails COMMAND still runs, and the launcher refuses every evaluation.
+set -u
+user=$1
+shift
+root=/sys/fs/cgroup
+group=$root/tour
+{
+    [ -e "$root/cgroup.controllers" ] &&
+        mkdir -p "$group/run" &&
+        echo $$ > "$group/run/cgroup.procs" &&
+        echo '+memory +pids' > "$root/cgroup.subtree_control" &&
+        echo '+memory +pids' > "$group/cgroup.subtree_control" &&
+        chown "$user" "$group" "$group/cgroup.procs"
+} || echo "limits: cannot hand on memory and pids; evaluation will be refused" >&2
+exec setpriv --reuid "$user" --regid "$(id -g "$user")" --clear-groups \
+    --inh-caps=-all --no-new-privs "$@"

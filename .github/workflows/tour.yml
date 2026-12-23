@@ -45,7 +45,7 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y netcat-openbsd
           fi
-          play/tests/check-http
+          sudo play/limits "$(id -un)" env "HOME=$HOME" "PATH=$PATH" play/tests/check-http
       - name: Build the Tour image with the verified toolchain and evaluate chapter one in it
         id: image
         run: |
@@ -55,7 +55,9 @@ jobs:
             --build-context "hirsel-toolchain=${HIRSEL_HOME}" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             -t "$PLAY_IMAGE" play
-          id=$(docker run -d -p 127.0.0.1:18081:8080 "$PLAY_IMAGE")
+          # A writable cgroup, and three capabilities to give it to nobody and become nobody.
+          id=$(docker run -d -p 127.0.0.1:18081:8080 --security-opt writable-cgroups=true \
+            --cap-drop ALL --cap-add CHOWN --cap-add SETGID --cap-add SETUID "$PLAY_IMAGE")
           trap 'docker rm -f "$id" >/dev/null' EXIT
           curl --retry 30 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:18081/health > /dev/null \
             || { docker logs "$id"; exit 1; }

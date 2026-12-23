@@ -39,7 +39,7 @@ RUN mkdir /out && ./build.sh /opt/hirsel/hirsel /out/hirsel-play && chmod a-w /o
 FROM debian:bookworm-slim
 COPY --from=build /opt/hirsel /opt/hirsel
 COPY --from=build /out/hirsel-play /app/hirsel-play
-COPY compiler.hdata /app/compiler.hdata
+COPY compiler.hdata limits /app/
 # Accepted images are capped at 64 MiB with one staged image capped at 16 MiB.
 RUN install -d -o nobody -g nogroup -m 0700 /tmp/hirsel-play
 ENV TMPDIR=/tmp/hirsel-play \
@@ -47,7 +47,8 @@ ENV TMPDIR=/tmp/hirsel-play \
     XDG_CONFIG_HOME=/tmp/hirsel-play/config \
     XDG_DATA_HOME=/tmp/hirsel-play/data \
     XDG_STATE_HOME=/tmp/hirsel-play/state
-USER nobody
 EXPOSE 8080
-ENTRYPOINT ["/opt/hirsel/hirsel", "launcher", "run", "/app/hirsel-play", "--", \
+# Starts as root only to set up the cgroup; tour.yml names the rights that takes.
+ENTRYPOINT ["/app/limits", "nobody", \
+    "/opt/hirsel/hirsel", "launcher", "run", "/app/hirsel-play", "--", \
     "--hirsel-compiler-settings=/app/compiler.hdata"]
