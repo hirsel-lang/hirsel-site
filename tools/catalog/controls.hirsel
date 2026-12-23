@@ -6,7 +6,7 @@ const PRE_PATH: String = "tags/v0.4.2-pre.json"
 
 const START: u64 = 1796045756
 
-const ROLL_START: u64 = 1796315899
+const ROLL_START: u64 = 1797928450
 
 const ORIGINAL: String = "\"original\""
 
@@ -38,7 +38,7 @@ fn verifier_controls(
     let pointer = verify_pointer(canary, keys, "canary", ROLL_START + 1)?
     let raw = read_file(d, "tests/release-catalog/tags/\(pointer.tag).json")?
     let canary_record = verify_record(raw, keys, pointer)?
-    assert(list.len(canary_record.hosts) == 2)
+    assert(canary_record.schema == 3 && list.len(canary_record.hosts) == 2)
     assert(canary_record.hosts[0].host == ARM && canary_record.hosts[1].host == X64)
     refused(verify_pointer(canary, keys, "canary", pointer.expires), "expired")
     refused(verify_pointer(env, keys, "pre", p.valid_from - 1), "not yet valid")
@@ -67,6 +67,16 @@ fn verifier_controls(
     wrong.record_sha256 = string.from(pointer.record_sha256)
     refused(verify_record(raw, keys, wrong), "grant")
     refused(validate_record(canary_record, p.tag), "tag")
+    let mut newer = clone(canary_record)
+    newer.schema = 4
+    refused(validate_record(newer, pointer.tag), "schema")
+    let mut broken_canary = clone(canary)
+    broken_canary.signature = string.from(env.signature)
+    refused(verify_pointer(broken_canary, keys, "canary", ROLL_START + 1), "signature")
+    let wrong_asset = "\(record.hosts[0].sha256)  \(canary_record.hosts[1].name)\n"
+    let mut swapped = clone(canary_record)
+    swapped.sums_sha256 = sha(string.as_bytes(wrong_asset))
+    refused(check_sums(wrong_asset, swapped), "does not list")
     let mut huge = string.new()
     string.push_repeat(mut huge, "x", ENVELOPE_LIMIT + 1)
     refused(envelope(huge), "exceeds")
@@ -212,7 +222,13 @@ fn live_controls(mut r: Reader, root: String, channels: String, record: String) 
     assert(row.published_iso == "2026-11-30T03:58:04Z")
 }
 
-fn matrix_controls(mut r: Reader, root: String, channels: String, record: String) waits {
+fn matrix_controls(
+    d: Dir,
+    mut r: Reader,
+    root: String,
+    channels: String,
+    record: String,
+) -> Result[(), String] waits {
     load_control(mut r, root, channels, record)
     let pre = pre_only(mut r)
     let hash = host_digest(pre, X64)
@@ -222,10 +238,11 @@ fn matrix_controls(mut r: Reader, root: String, channels: String, record: String
     let spec = Spec(tag: PRE_TAG, archives: take archives, homebrew: [X64])
     let sums = result.unwrap(parse_sums("\(hash)  \(name)\n"))
     let formula = "  version \"0.4.2-pre\"\n  url \"\(DOWNLOAD)/\(PRE_TAG)/\(name)\"\n  sha256 \"\(hash)\"\n"
-    let q = qualify(spec, sums, formula)
+    let script = "  target=\(X64)\n  target=\(ARM)\n  --channel) pending=$arg ;;\n"
+    let q = qualify(spec, sums, formula, string.from(script))
     assert(listed(q.brew, X64, hash))
-    assert(map.is_empty(qualify(spec, sums, "").brew))
-    assert(map.is_empty(qualify(spec, map.new(), formula).archives))
+    assert(map.is_empty(qualify(spec, sums, "", "").brew))
+    assert(map.is_empty(qualify(spec, map.new(), formula, "").archives))
     let canary = unavailable("canary", "", "no canary release is published")
     let data = matrix(pre, canary, q, PRE_TAG, "  target=\(X64)\n", iso(START), "main")
     assert(list.len(data.cells) == 36 && list.len(data.choices) == 10)
@@ -236,6 +253,29 @@ fn matrix_controls(mut r: Reader, root: String, channels: String, record: String
     assert(!selects("# target=\(X64)\ntarget=\(X64) # comment", X64))
     assert(!tag_valid("v01.0.0", true) && !tag_valid("v1.0.0-dispatch.1", true))
     assert(!tag_valid("v1.0.0-pre.01", true) && tag_valid("v1.0.0-pre.1+02", true))
+    let rolling = read_file(d, "tests/release-catalog/rolling/canary.json")?
+    let tag = "v0.5.1-canary.20261210231116.g273e618"
+    let raw = read_file(d, "tests/release-catalog/tags/\(tag).json")?
+    map.insert(mut r.docs, "rolling/canary.json", response(200, rolling, ORIGINAL))
+    map.insert(mut r.docs, "tags/\(tag).json", response(200, raw, ORIGINAL))
+    r.when = Some(ROLL_START)
+    let (_, live) = read_pair(mut r, "pre", "canary")
+    let shown = matrix(pre, live, q, PRE_TAG, "  target=\(X64)\n", iso(ROLL_START), "main")
+    for i in [24u64, 27u64] {
+        assert(shown.cells[i].available && shown.cells[i].tag == tag)
+        assert(string.ends_with(shown.cells[i].command, "/install.sh | sh -s -- --channel canary"))
+        assert(shown.cells[i].valid_until == "2026-12-29T08:34:10Z")
+        assert(string.contains(shown.cells[i].note, "built on 2026-12-10 23:11 UTC"))
+    }
+    let old = qualify(spec, sums, formula, "  target=\(X64)\n")
+    let unselectable = matrix(pre, live, old, PRE_TAG, "", iso(ROLL_START), "main")
+    assert(!unselectable.cells[27].available && unselectable.cells[29].available)
+    r.when = Some(live.expires)
+    let (_, expired) = read_pair(mut r, "pre", "canary")
+    let refused_page = matrix(pre, expired, q, PRE_TAG, "", iso(live.expires), "main")
+    assert(!refused_page.cells[24].available && !refused_page.cells[27].available)
+    assert(string.contains(refused_page.cells[27].reason, "expired"))
+    Ok(())
 }
 
 fn controls(d: Dir, mut r: Reader) -> Result[(), String] waits {
@@ -244,6 +284,5 @@ fn controls(d: Dir, mut r: Reader) -> Result[(), String] waits {
     let record = read_file(d, "tests/release-catalog/tags/v0.4.2-pre.json")?
     verifier_controls(d, root, channels, record)?
     live_controls(mut r, root, channels, record)
-    matrix_controls(mut r, root, channels, record)
-    Ok(())
+    matrix_controls(d, mut r, root, channels, record)
 }

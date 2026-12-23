@@ -10,7 +10,8 @@ type Qualified {
     tag: String,
     archives: Checksums,
     brew: Checksums,
-    reason: String
+    reason: String,
+    installer: String
 }
 
 fn quoted_field(line: String, prefix: String) -> String {
@@ -23,7 +24,7 @@ fn quoted_field(line: String, prefix: String) -> String {
     string.from(value)
 }
 
-fn qualify(spec: Spec, sums: Checksums, formula: String) -> Qualified {
+fn qualify(spec: Spec, sums: Checksums, formula: String, take installer: String) -> Qualified {
     let mut archives: Checksums = map.new()
     for (host, digest) in spec.archives {
         if listed(sums, "hirsel-\(spec.tag)-\(host).tar.gz", digest) {
@@ -69,6 +70,7 @@ fn qualify(spec: Spec, sums: Checksums, formula: String) -> Qualified {
         archives: take archives,
         brew: take brew,
         reason: take reason,
+        installer: take installer,
     )
 }
 
@@ -79,7 +81,8 @@ fn resolve_qualified(site: Dir, r: Reader) -> Result[Qualified, String] waits {
     }
     let sums = parse_sums(fetch(r, "\(DOWNLOAD)/\(quoted(spec.tag))/SHA256SUMS")?.body)?
     let formula = fetch(r, FORMULA)?
-    Ok(qualify(spec, sums, formula.body))
+    let installer = verified_installer(r, spec.tag)?
+    Ok(qualify(spec, sums, formula.body, take installer))
 }
 
 const WSL_STEP: String =
@@ -375,7 +378,11 @@ fn pre_cell(
     }
 }
 
-fn canary_cell(mut cell: Cell, host: String, canary: Channel, installer_tag: String) {
+fn follows_channel(installer: String, host: String) -> bool {
+    selects(installer, host) && string.contains(installer, "--channel) pending=$arg ;;")
+}
+
+fn canary_cell(mut cell: Cell, host: String, canary: Channel, q: Qualified) {
     let digest = host_digest(canary, host)
     if let None = canary.record {
         cell.reason = "Canary is unavailable: \(canary.reason)."
@@ -384,13 +391,17 @@ fn canary_cell(mut cell: Cell, host: String, canary: Channel, installer_tag: Str
             .reason = "Canary builds publish Linux x86-64 and ARM64 only. \(canary.tag) has no \(label(host)) build."
     } else if cell.method == "brew" {
         cell.reason = "The Homebrew tap carries tagged releases only, not canary builds."
-    } else if cell.method == "shell" {
+    } else if cell.method == "shell" && !follows_channel(q.installer, host) {
         cell
-            .reason = "The \(installer_tag) installer refuses the published canary record (unsupported record schema). Use the tarball."
+            .reason = "The \(q.tag) installer cannot select the canary channel for \(label(host)). Use the tarball."
     } else {
         let until = iso(canary.expires)
-        if until == "" {
-            cell.reason = "The canary expiry cannot be represented."
+        let built = match canary.record {
+            Some(record) => iso(record.published_at),
+            None => string.new(),
+        }
+        if until == "" || built == "" {
+            cell.reason = "The canary dates cannot be represented."
             return
         }
         enable(
@@ -399,6 +410,16 @@ fn canary_cell(mut cell: Cell, host: String, canary: Channel, installer_tag: Str
             canary.tag,
             digest, "dl.hirsel.ai \(canary.tag) archive · verified signed record",
         )
+        string.push(mut cell.note, " This canary was built on \(day(built)).")
+        if cell.method == "shell" {
+            cell
+                .command = "curl -fsSL \(DOWNLOAD)/\(quoted(q.tag))/install.sh | sh -s -- --channel canary"
+            cell.source = "\(q.tag) installer · signed canary channel"
+            string.push(
+                mut cell.note,
+                " This command follows the channel. If a newer canary is out, it installs that one and the check prints its version.",
+            )
+        }
         cell.valid_until_label = day(until)
         cell.valid_until = take until
         cell
@@ -446,7 +467,7 @@ fn build_cells(
                     } else if build == "pre" {
                         pre_cell(mut cell, host, pre, q, bootstrap, installer)
                     } else {
-                        canary_cell(mut cell, host, canary, q.tag)
+                        canary_cell(mut cell, host, canary, q)
                     }
                     list.push(mut cells, take cell)
                 }

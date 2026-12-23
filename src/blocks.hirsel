@@ -1398,7 +1398,7 @@ fn render_im_cell(mut h: html.Writer, m: model.InstallMatrix, cell: model.Instal
                     if cell.available && string.byte_len(cell.tag) > 0 {
                         let mut badge = string.from(cell.tag)
                         if cell.build == "canary" {
-                            string.push(mut badge, " · latest main")
+                            string.push(mut badge, " · unstable")
                         } else if cell.tag == "v0.4.2-pre" {
                             string.push(mut badge, " · standalone workflow")
                         } else {
