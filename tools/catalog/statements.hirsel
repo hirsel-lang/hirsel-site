@@ -81,9 +81,8 @@ fn parse[T: codec](data: String) -> Result[T, String] {
 
 fn encode[T: codec](value: T) -> String {
     let format: std.json.Format[T] = result.unwrap(std.json.typed())
-    let mut scratch: Bytes = list.new()
     let mut out = string.new()
-    result.unwrap(std.json.push_typed(mut out, format, value, mut scratch))
+    result.unwrap(std.json.push_typed(mut out, format, value))
     take out
 }
 

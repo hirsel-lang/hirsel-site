@@ -1,7 +1,7 @@
 pkg_v1.Package(
     name: "local/boot_smoke",
     version: "1.0.0",
-    min_hirsel: "0.5.2",
+    min_hirsel: "0.6.0",
     charge: ChargeV1,
     sources: [("http.hirsel", "main"), ("viewer.hirsel", "viewer"), ("html_fragment.hirsel", "html_fragment"), ("html_fragment_tags.hirsel", "html_fragment"), ("html_fragment_refs.hirsel", "html_fragment"), ("boot.hirsel", "main")],
     dependencies: [("std", Toolchain(package: "std", major: 1, authority: []))],

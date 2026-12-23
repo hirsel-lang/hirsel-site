@@ -1,7 +1,7 @@
 pkg_v1.Package(
     name: "local/site_generator",
     version: "1.0.0",
-    min_hirsel: "0.5.2",
+    min_hirsel: "0.6.0",
     charge: ChargeV1,
     sources: [
         ("model.hirsel", "model"),
@@ -48,11 +48,11 @@ pkg_v1.Package(
     program: Some(Program(
         module: Some("main"),
         grants: Some([
-            ReadOnlyDir("."),
-            ReadOnlyDir("."),
-            Dir("."),
-            ReadOnlyDir("."),
-            Dir("."),
+            ReadOnlyDir("site"),
+            ReadOnlyDir("repo"),
+            Dir("dest"),
+            ReadOnlyDir("matrix_dir"),
+            Dir("samples"),
             Stderr,
         ]),
     )),

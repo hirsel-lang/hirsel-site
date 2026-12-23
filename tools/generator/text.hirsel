@@ -38,8 +38,7 @@ fn encode[T: codec](v: T) -> String {
         fail("invalid output schema")
     }
     let mut out = string.new()
-    let mut scratch: Bytes = list.new()
-    if let Error(_) = std.json.push_typed(mut out, f, v, mut scratch) {
+    if let Error(_) = std.json.push_typed(mut out, f, v) {
         fail("cannot encode site data")
     }
     take out

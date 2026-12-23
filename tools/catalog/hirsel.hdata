@@ -1,7 +1,7 @@
 pkg_v1.Package(
     name: "local/site_catalog",
     version: "1.0.0",
-    min_hirsel: "0.5.2",
+    min_hirsel: "0.6.0",
     charge: ChargeV1,
     sources: [
         ("statements.hirsel", "main"),
@@ -17,10 +17,10 @@ pkg_v1.Package(
     program: Some(Program(
         module: Some("main"),
         grants: Some([
-            ReadOnlyDir("."),
-            ReadOnlyDir("."),
-            ReadOnlyDir("."),
-            Dir("."),
+            ReadOnlyDir("site"),
+            ReadOnlyDir("input"),
+            ReadOnlyDir("fixture"),
+            Dir("dest"),
             Clock,
             Tasks,
             Stderr,

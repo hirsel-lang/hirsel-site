@@ -1,7 +1,7 @@
 pkg_v1.Package(
     name: "local/site_gallery",
     version: "1.0.0",
-    min_hirsel: "0.5.2",
+    min_hirsel: "0.6.0",
     charge: ChargeV1,
     sources: [
         ("model.hirsel", "model"),
@@ -47,6 +47,6 @@ pkg_v1.Package(
     build: Some(Build(root_limit: Some(268435456))),
     program: Some(Program(
         module: Some("main"),
-        grants: Some([ReadOnlyDir("."), ReadOnlyDir("."), Dir(".")]),
+        grants: Some([ReadOnlyDir("site"), ReadOnlyDir("build"), Dir("dest")]),
     )),
 )

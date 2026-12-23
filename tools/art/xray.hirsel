@@ -318,7 +318,6 @@ fn card(manifest: String, lock: String, build: String) -> String {
     )
     let fmt: std.json.Format[model.Xray] = result.unwrap(std.json.typed())
     let mut json = string.new()
-    let mut scratch: Bytes = list.new()
-    result.unwrap(std.json.push_typed(mut json, fmt, value, mut scratch))
+    result.unwrap(std.json.push_typed(mut json, fmt, value))
     take json
 }

@@ -1,7 +1,7 @@
 pkg_v1.Package(
     name: "local/html_fragment",
     version: "1.0.0",
-    min_hirsel: "0.5.2",
+    min_hirsel: "0.6.0",
     description: Some("Bounded, balanced HTML fragment events with UTF-8 byte spans."),
     charge: ChargeV1,
     sources: [

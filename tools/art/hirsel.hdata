@@ -1,7 +1,7 @@
 pkg_v1.Package(
     name: "local/site_art",
     version: "1.0.0",
-    min_hirsel: "0.5.2",
+    min_hirsel: "0.6.0",
     charge: ChargeV1,
     sources: [
         ("model.hirsel", "model"),
@@ -12,5 +12,5 @@ pkg_v1.Package(
     ],
     dependencies: [("std", Toolchain(package: "std", major: 1, authority: [])), ("xml", Published(package: "hirsel.ai/xml", major: 1, root: "sha256:44bf9a3d35249dd8616a3764591425273c5b19ba799ea49698540bc1859853ac", locator: Registry("https://pkg.hirsel.ai"), authority: []))],
     build: Some(Build(root_limit: Some(268435456))),
-    program: Some(Program(module: Some("main"), grants: Some([ReadOnlyDir("."), Dir(".")]))),
+    program: Some(Program(module: Some("main"), grants: Some([ReadOnlyDir("site"), Dir("dest")]))),
 )
