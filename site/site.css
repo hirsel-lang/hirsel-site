@@ -421,7 +421,7 @@ code.w{white-space:normal;overflow-wrap:anywhere}
 /* Lines are inline spans joined by real newlines, so copy and innerText round-trip exactly.
    code is at least as wide as pre and as wide as its longest line, so a refused-line band
    spans the whole scroll width. */
-.code-block pre code{display:inline-block;box-sizing:border-box;min-width:100%;background:none;border:0;padding:0 16px;font-size:inherit}
+.code-block pre code{display:inline-block;box-sizing:border-box;min-width:100%;background:none;border:0;padding:0 16px;font-family:inherit;font-size:inherit}
 .code-block .ln.no{
   display:inline-block;box-sizing:border-box;width:calc(100% + 32px);margin:0 -16px;padding:0 16px 0 13px;
   background:rgb(var(--red-rgb) / .075);border-left:3px solid var(--red);
@@ -1257,7 +1257,7 @@ hirsel-code-tabs,hirsel-reading-check{display:block}
 .fit-picker{margin-top:48px;padding-top:4px}
 .fit-picker h2{margin-top:0}
 .fit-picker .fit-sub{margin:0 0 14px;color:var(--body-soft)}
-.build-toggle{margin:0 0 32px}
+.build-toggle{margin:24px 0 32px}
 :where(.fit-picker,.build-toggle) .ct-bar{display:flex;flex-wrap:wrap;gap:8px}
 :where(.fit-picker,.build-toggle) .ct-bar button{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--rule-strong);
   font:500 var(--fs-ui)/1.2 var(--sans);color:var(--mute);text-align:left;transition:color var(--t-state) var(--ease),background-color var(--t-state) var(--ease),border-color var(--t-state) var(--ease)}
@@ -1268,8 +1268,8 @@ hirsel-code-tabs,hirsel-reading-check{display:block}
 :where(.fit-picker,.build-toggle) .ct-panel p{margin:0 0 10px;max-width:var(--measure)}
 .fit-verdict{font:600 var(--fs-body)/1.4 var(--sans);color:var(--ink)}
 .fit-verdict.no{color:var(--red)}
-main.doc .fit-link a{font-weight:500;color:var(--ink);text-decoration:none;border-bottom:1.5px solid var(--rule-strong);padding-bottom:2px}
-main.doc .fit-link a:hover,main.doc .fit-link a:focus-visible{border-bottom-color:var(--ink)}
+main.doc .fit-link a{font-weight:500}
+.fit-link .ar{margin-left:.35em;vertical-align:-.125em}
 @media (max-width:700px){:where(.fit-picker,.build-toggle) .ct-bar button{min-height:44px}}
 .ck-opt-btn{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;padding:8px 10px;border-radius:8px;border:1px solid var(--rule);background:var(--cream);color:var(--body);font:400 var(--fs-small)/1.45 var(--sans);transition:border-color var(--t-state) var(--ease),background-color var(--t-state) var(--ease)}
 .ck-opt-btn:hover,.ck-opt-btn:focus-visible{border-color:var(--ink);color:var(--ink)}
