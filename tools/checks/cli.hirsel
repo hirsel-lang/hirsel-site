@@ -1,4 +1,3 @@
-const LEGACY_TABLE: String = "crates/hirsel-cli-args/src/lib.rs"
 
 type Table {
     paths: Names,
@@ -98,8 +97,6 @@ fn placeholder(s: String) -> bool {
     true
 }
 
-// Current checkouts define commands in Hirsel. Older published toolchains
-// still use the Rust commands! block, read from their exact release tag.
 fn native_source(h: Host, tag: String) -> String waits {
     let mut source = string.new()
     for file in ["commands", "operate_commands", "profile_commands", "package_commands"] {
@@ -127,64 +124,26 @@ fn native_path(mut t: Table, path: String, space: bool) {
 
 fn native_table(s: String) -> Table {
     let mut t = Table(paths: std.set.new(), spaces: std.set.new())
-    let rows = split(s, "command(Head(")
-    for i in 1u64 .. list.len(rows) {
-        let body = head(rows[i], "usage: ")
+    let defs = split(s, "fn command_")
+    for i in 1u64 .. list.len(defs) {
+        let body = head(defs[i], "\n}")
         let path = head(after(body, "name: \""), "\"")
         if !has(body, "operands: ") {
             fail("missing operands for \(path)")
         }
         native_path(mut t, path, has(body, "operands: Namespace()"))
     }
+    // Package and distribution commands use two constructors in a shared list.
+    let package_body = join(words(after(s, "fn package_commands(")), " ")
+    for key in ["family(", "operation("] {
+        let parts = split(package_body, key)
+        for i in 1u64 .. list.len(parts) {
+            let path = head(after(trim(parts[i]), "\""), "\"")
+            native_path(mut t, path, key == "family(")
+        }
+    }
     if !known(t.spaces, "pkg") || !known(t.paths, "dist install") || !known(t.paths, "docs show") {
         fail("incomplete native CLI command table")
-    }
-    take t
-}
-
-fn legacy_table(s: String) -> Table {
-    let body = after(s, "commands! {")
-    if !has(body, "\n}") {
-        fail("missing or unterminated CLI commands block")
-    }
-    let block = head(body, "\n}")
-    let mut t = Table(paths: std.set.new(), spaces: std.set.new())
-    let b = string.as_bytes(block)
-    let mut i = 0u64
-    while let Some(q) = std.string.find(block, i, "\"") {
-        let start = q + 1
-        let end = option.unwrap(std.string.find(block, start, "\""))
-        let path = join(words(string.slice(block, start, end)), " ")
-        for part in words(path) {
-            if !command_word(part) {
-                fail("invalid command \(path)")
-            }
-        }
-        i = end + 1
-        let mut quoted = false
-        while i < size(block) {
-            if quoted && b[i] == 92 {
-                i += 2;
-                continue
-            }
-            if b[i] == 34 {
-                quoted = !quoted
-            }
-            if !quoted && b[i] == 59 {
-                break
-            }
-            i += 1
-        }
-        let finish = option.unwrap(std.string.find(block, i + 1, ";"))
-        let attrs = join(words(string.slice(block, i + 1, finish)), "")
-        unique(mut t.paths, path)
-        if has(attrs, "Namespace:") {
-            add(mut t.spaces, path)
-        }
-        i = finish + 1
-    }
-    if std.set.len(t.paths) <= std.set.len(t.spaces) {
-        fail("no CLI commands parsed")
     }
     take t
 }
@@ -703,12 +662,8 @@ fn cli_cases(h: Host, s: String) waits {
             fail("agent byte budget exceeded: \(name)")
         }
     }
-    let mut fake = cli(
-        legacy_table(
-            "commands! {\n\"tape\", \"tape <no-such-subcommand>\", \"Tape\"; Namespace: ();\n\"tape no-such-subcommand\", \"tape no-such-subcommand\", \"Fake\"; Test: ();\n}",
-        ),
-        false,
-    )
+    let mut fake = cli(native_table(s), false)
+    add(mut fake.table.paths, "tape no-such-subcommand")
     markdown(
         mut fake,
         "guide.md",
@@ -779,15 +734,7 @@ fn check_cli(h: Host, data: std.json.Json, paths: List[String], editions: List[S
             fail("cannot identify release")
         }
         let tag = words(version)[1]
-        let (show, text) = run(h, "git", ["show", "v\(tag):\(LEGACY_TABLE)"])
-        if show == 0 {
-            release = legacy_table(text)
-            if !known(release.paths, "docs show") {
-                fail("incomplete release CLI command table")
-            }
-        } else {
-            release = native_table(native_source(h, "v\(tag)"))
-        }
+        release = native_table(native_source(h, "v\(tag)"))
     }
     let mut passed = 0u64
     let mut newer = 0u64
