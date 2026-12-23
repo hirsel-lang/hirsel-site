@@ -265,7 +265,7 @@ fn matrix_controls(
         assert(shown.cells[i].available && shown.cells[i].tag == tag)
         assert(string.ends_with(
             shown.cells[i].command,
-            " | sha256sum -c - &&\nsh install.sh --channel canary",
+            " | sha256sum -c - &&\nHIRSEL_INSTALL_DIR=\"$HOME/.hirsel-dev\" sh install.sh --channel canary --no-modify-path",
         ))
         assert(shown.cells[i].valid_until == "2026-12-29T08:34:10Z")
         assert(string.contains(shown.cells[i].note, "built on 2026-12-10 23:11 UTC"))

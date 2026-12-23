@@ -420,17 +420,20 @@ fn canary_cell(mut cell: Cell, host: String, canary: Channel, q: Qualified) {
             canary.tag,
             digest, "dl.hirsel.ai \(canary.tag) archive · verified signed record",
         )
-        string.push(mut cell.note, " This canary was built on \(day(built)).")
         if cell.method == "shell" {
             cell
-                .command = "curl -fsSL \(DOWNLOAD)/\(CANARY_INSTALLER_TAG)/install.sh -o install.sh &&\nprintf '%s  install.sh\\n' \(CANARY_INSTALLER_SHA256) | sha256sum -c - &&\nsh install.sh --channel canary"
+                .note = "\(requires(host)) This installs into its own folder, `~/.hirsel-dev`, and leaves a Hirsel you already have as it is. Run canary by its full path, as in the check."
+            cell.check = "\"$HOME/.hirsel-dev/bin/hirsel\" --version"
+            cell
+                .command = "curl -fsSL \(DOWNLOAD)/\(CANARY_INSTALLER_TAG)/install.sh -o install.sh &&\nprintf '%s  install.sh\\n' \(CANARY_INSTALLER_SHA256) | sha256sum -c - &&\nHIRSEL_INSTALL_DIR=\"$HOME/.hirsel-dev\" sh install.sh --channel canary --no-modify-path"
             cell
                 .source = "\(CANARY_INSTALLER_TAG) installer, checksum-verified · signed canary channel"
             string.push(
                 mut cell.note,
-                " Use this command only on a machine that does not have Hirsel yet. If Hirsel is already installed, use the tarball. The command saves `install.sh` in the current folder and runs it only if its checksum matches. It follows the channel: if a newer canary is out, it installs that one and the check prints its version.",
+                " The command saves `install.sh` in the current folder and runs it only if its checksum matches. It follows the channel: if a newer canary is out, it installs that one and the check prints its version.",
             )
         }
+        string.push(mut cell.note, " This canary was built on \(day(built)).")
         cell.valid_until_label = day(until)
         cell.valid_until = take until
         cell
