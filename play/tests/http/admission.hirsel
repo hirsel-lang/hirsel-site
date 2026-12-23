@@ -100,6 +100,29 @@ fn headers(client: wire.Client) waits {
     assert(retry >= 1 && retry <= 5)
 }
 
+// An oversized request gets its reply whether or not a connection is free to read it.
+fn crowded(client: wire.Client) waits {
+    let mut held: List[wire.Pending] = list.new()
+    for _ in 0u64 .. 16 { list.push(mut held, wire.start(client, 1, "GET /health HTTP/1.1\r\n")) }
+    let large = "GET /health HTTP/1.1\r\nHost: localhost\r\nX-Test: \(repeated(60000))\r\n\r\n"
+    let mut refused = 0u64
+    for _ in 0u64 .. 4 {
+        let mut sent: List[wire.Pending] = list.new()
+        for _ in 0u64 .. 12 { list.push(mut sent, wire.start(client, 1, large)) }
+        for take pending in take sent {
+            let reply = wire.finish(take pending)
+            if reply.status == 503 {
+                refusal(reply, 503, "busy", None, false)
+                refused += 1
+            } else {
+                assert(reply.status == 431)
+            }
+        }
+    }
+    assert(refused >= 12)
+    for take pending in take held { assert(wire.finish(take pending).status == 408) }
+}
+
 pub fn check(client: wire.Client, course: std.json.Json, solution: String) waits {
     let health = wire.request(client, 1, wire.HEALTH)
     assert(health.status == 200 && wire.header(health, "Access-Control-Expose-Headers") == None)
@@ -112,4 +135,5 @@ pub fn check(client: wire.Client, course: std.json.Json, solution: String) waits
     let reply = wire.finish(take pending)
     let elapsed = host.mono_ns(client.clock) - start
     assert(reply.status == 408 && elapsed >= 1500000000 && elapsed <= 2800000000)
+    crowded(client)
 }

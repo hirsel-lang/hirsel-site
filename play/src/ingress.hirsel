@@ -383,8 +383,11 @@ fn send(
     let _ = std.http_writer.write_until(mut w, head, string.as_bytes(response.body), clock, until, None)
 }
 
-pub fn full(take socket: Socket, clock: Clock) waits {
-    let (_reader, take writer) = net.split(take socket)
+pub fn full(take conn: Connection) waits {
+    let Connection(socket: take socket, clock, ..) = take conn
+    let (take reader, take writer) = net.split(take socket)
     let mut w = take writer
-    send(mut w, clock, eval.busy(), None, "", false, host.mono_ns(clock) + 10000000)
+    let until = host.mono_ns(clock) + DRAIN_NS
+    send(mut w, clock, eval.busy(), None, "", false, until)
+    let _ = net.finish(take w, take reader, clock, until)
 }
