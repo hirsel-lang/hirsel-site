@@ -21,7 +21,7 @@ if [ -z "$binary" ]; then
     binary=$work/hirsel-play
     PLAY_LOCAL=1 play/build.sh "$compiler" "$binary"
 fi
-install -m 555 "$binary" "$work/hirsel-play"
+[ "$binary" = "$work/hirsel-play" ] || install -m 555 "$binary" "$work/hirsel-play"
 cp play/compiler.hdata "$work/"
 nc=$(realpath "$(command -v nc.openbsd)")
 quote_path() { printf "%s" "$1" | sed 's/[\\"]/\\&/g'; }
