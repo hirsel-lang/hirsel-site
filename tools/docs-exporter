@@ -48,20 +48,21 @@ if [[ ${1:-} == publish ]]; then
         server=$work/hirsel-site
         "$kit" build . --release --frozen -o "${server#"$PWD/"}"
     fi
-    server=$(realpath -- "$server")
     mkdir "$work/root" "$work/files"
+    # Exec refuses an image that its own unprivileged account can write.
+    install -m 555 -- "$server" "$work/server"
     ln -s -- "$site" "$work/root/_site"
     quote_path() { printf '%s' "$1" | sed 's/[\\"]/\\&/g'; }
-    cat > "$work/launch" <<POLICY
+    cat > "$pkg/launch" <<POLICY
 exec_v1.Policy(profiles: [
-    ("site", Profile(image: "$(quote_path "$server")",
+    ("site", Profile(image: "$(quote_path "$work/server")",
         argv0: "hirsel-site", args: [[Lit("--port"), Any]], env: [], dirs: [("work", "$(quote_path "$work/root")")])),
 ])
 POLICY
     root=$PWD
     (cd "$pkg" && "$kit" run . --entry local/docs_export@1/main/publish --frozen \
         --grant "ReadOnlyDir=$root" --grant "ReadOnlyDir=$site" --dir "$work/files" \
-        --grant "Exec=$work/launch site" --grant Clock --grant Tasks --grant Stdout \
+        --grant "Exec=launch site" --grant Clock --grant Tasks --grant Stdout \
         --grant 'Net=Listen 127.0.0.1/32 0-65535;Connect 127.0.0.1/32 1-65535' \
         -- "$tag" "$release" "$revision") > "$work/receipt"
     if [[ ! -s $work/files/manifest.json ]]; then

@@ -45,7 +45,8 @@ extract)
     fetch "$2"
     mkdir -p "$3"
     tar -xzf "$2/$archive" -C "$3"
-    test -x "$3/hirsel"
+    # An Exec policy may name this kit, and Exec refuses an image its own account can write.
+    chmod 555 "$3/hirsel"
     "$3/hirsel" --version | sed -n '1p' ;;
 *)
     echo "usage: hirsel_toolchain.sh key | fetch DIR | extract DIR OUT" >&2

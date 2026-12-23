@@ -19,14 +19,16 @@ if [ -z "$binary" ]; then
     binary=$work/hirsel-play
     PLAY_LOCAL=1 play/build.sh "$compiler" "$binary"
 fi
+# Exec refuses an image that its own unprivileged account can write.
+install -m 555 "$binary" "$work/play-image"
 nc=$(realpath "$(command -v nc.openbsd)")
 quote_path() { printf "%s" "$1" | sed 's/[\\"]/\\&/g'; }
 cp -R play/tests/http "$work/src"
 cp play/tests/contract.hirsel "$work/src/"
 # Name the two executables this run may start. The test supplies the Docker ENTRYPOINT.
-cat > "$work/exec.hdata" <<POLICY
+cat > "$work/src/exec.hdata" <<POLICY
 exec_v1.Policy(profiles: [
-    ("play", Profile(image: "$(quote_path "$binary")",
+    ("play", Profile(image: "$(quote_path "$work/play-image")",
         argv0: "hirsel-play", args: [[Rest]], dirs: [("work", "$(quote_path "$work")")],
         env: [("HIRSEL_LAUNCH_COMPILER", Fixed("$(quote_path "$compiler")")), ("TMPDIR", Fixed("$(quote_path "$work")")),
               ("XDG_CACHE_HOME", Fixed("$(quote_path "$work")/cache")), ("XDG_CONFIG_HOME", Fixed("$(quote_path "$work")/config")),
@@ -39,5 +41,5 @@ POLICY
 root=$PWD
 (cd "$work/src" && "$compiler" build . --offline -o "$work/check" \
     --grant "ReadOnlyDir=$root" --grant ReadOnlyDir=/proc --grant Clock --grant Stdout --grant Stderr --grant Tasks \
-    --grant "Exec=$work/exec.hdata play,nc")
-sh -c 'exec "$1" "$2" "$$"' check-http "$work/check" "--hirsel-exec=$work/exec.hdata play,nc"
+    --grant "Exec=exec.hdata play,nc")
+sh -c 'exec "$1" "$2" "$$"' check-http "$work/check" "--hirsel-exec=$work/src/exec.hdata play,nc"

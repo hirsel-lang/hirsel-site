@@ -21,16 +21,18 @@ else
     cp -R "$site" "$root/_site"
 fi
 mkdir "$work/pkg"
+# Exec refuses an image that its own unprivileged account can write.
+install -m 555 "$binary" "$work/hirsel-site"
 cp tools/smoke/boot.hdata "$work/pkg/hirsel.hdata"
 cp tools/smoke/boot.hirsel tools/smoke/http.hirsel tools/viewer.hirsel tools/lib/html_fragment/src/*.hirsel "$work/pkg/"
 quote_path() { printf '%s' "$1" | sed 's/[\\"]/\\&/g'; }
-cat >"$work/launch" <<POLICY
+cat >"$work/pkg/launch" <<POLICY
 exec_v1.Policy(profiles: [
-    ("site", Profile(image: "$(quote_path "$binary")",
+    ("site", Profile(image: "$(quote_path "$work/hirsel-site")",
         argv0: "hirsel-site", args: [[Lit("--port"), Any]], env: [], dirs: [("work", "$(quote_path "$root")")])),
 ])
 POLICY
 cd "$work/pkg"
-"${HIRSEL:-hirsel}" run . --offline --grant "ReadOnlyDir=$site" --grant "Exec=$work/launch site" \
+"${HIRSEL:-hirsel}" run . --offline --grant "ReadOnlyDir=$site" --grant "Exec=launch site" \
     --grant 'Net=Listen 127.0.0.1/32 0-65535;Connect 127.0.0.1/32 1-65535' \
     --grant Clock --grant Tasks --grant Stdout --grant Stderr
