@@ -42,4 +42,6 @@ root=$PWD
 (cd "$work/src" && "$compiler" build . --offline -o "$work/check" \
     --grant "ReadOnlyDir=$root" --grant ReadOnlyDir=/proc --grant Clock --grant Stdout --grant Stderr --grant Tasks \
     --grant "Exec=exec.hdata play,nc")
-sh -c 'exec "$1" "$2" "$$"' check-http "$work/check" "--hirsel-exec=$work/src/exec.hdata play,nc"
+# The program looks its policy up from the folder it starts in.
+cd "$work/src"
+sh -c 'exec "$1" "$2" "$$"' check-http "$work/check" "--hirsel-exec=exec.hdata play,nc"
