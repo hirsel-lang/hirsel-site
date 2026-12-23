@@ -357,9 +357,6 @@ fn verify_pointer(
     if now < p.valid_from {
         return Error("pointer is not yet valid")
     }
-    if now >= p.expires {
-        return Error("pointer expired")
-    }
     Ok(take p)
 }
 

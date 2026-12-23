@@ -360,6 +360,10 @@ fn read_channel(
         clone(env)
     }
     let p = verify_pointer(env, keys, selector, now(r))?
+    let expired = "the signed \(selector) pointer for \(p.tag) has expired"
+    if now(r) >= p.expires {
+        return Ok(unavailable(selector, "", expired))
+    }
     if let Some(old) = map.get(r.accepted, selector) {
         if p.sequence < old.sequence || (p.sequence == old.sequence && p != old) {
             return Error("pointer sequence did not advance")
@@ -370,8 +374,11 @@ fn read_channel(
     }
     let record = verify_record(data, keys, p)?
     let after = now(r)
-    if after < p.valid_from || after >= p.expires {
-        return Error("pointer expired during refresh")
+    if after < p.valid_from {
+        return Error("pointer is not yet valid")
+    }
+    if after >= p.expires {
+        return Ok(unavailable(selector, "", expired))
     }
     let channel = Channel(
         selector: string.from(selector),

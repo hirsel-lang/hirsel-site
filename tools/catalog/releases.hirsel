@@ -60,20 +60,27 @@ fn check_sums(data: String, record: Record) -> Result[(), String] {
     Ok(())
 }
 
-fn published(r: Reader, take channel: Channel) -> Channel waits {
-    if let Some(record) = channel.record {
-        let checked = match fetch(r, "\(asset_base(channel.tag))/SHA256SUMS") {
-            Ok(doc) => check_sums(doc.body, record),
-            Error(take reason) => Error(take reason),
-        }
-        if let Error(reason) = checked {
-            return unavailable(
-                channel.selector,
-                channel.tag, "the signed \(channel.tag) record failed verification (\(reason))",
-            )
-        }
+// A record counts once the release serves the inventory it names.
+fn published(r: Reader, channel: Channel) -> Result[(), String] waits {
+    let Some(record) = view channel.record else {
+        return Ok(())
     }
-    take channel
+    let sums = fetch(r, "\(asset_base(channel.tag))/SHA256SUMS") ?=> |e| "the \(channel.tag) SHA256SUMS cannot be read (\(e))"
+    check_sums(sums.body, record) ?=> |e| "the signed \(channel.tag) record failed verification (\(e))"
+    Ok(())
+}
+
+// The page is built from both signed channels. One that cannot be read or verified stops the
+// build. A channel with no release, or an expired pointer, is a fact the page states.
+fn published_pair(mut r: Reader) -> Result[(Channel, Channel), String] waits {
+    let (keys, tagged) = statements(mut r)?
+    let pre = read_channel(mut r, keys, tagged, "pre")
+        ?=> |e| "the signed pre channel cannot be read (\(e))"
+    let canary = read_channel(mut r, keys, tagged, "canary")
+        ?=> |e| "the signed canary channel cannot be read (\(e))"
+    published(r, pre)?
+    published(r, canary)?
+    Ok((take pre, take canary))
 }
 
 fn label(host: String) -> String {
@@ -102,8 +109,8 @@ fn platform(host: String) -> String {
     ""
 }
 
-// The release row pins the inventory itself. The matrix commands use the
-// inventory at the qualified release URL, verified when the matrix is built.
+// The release row pins the inventory itself. The matrix commands use the inventory at the
+// release URL, which the matrix build checks against the signed record.
 fn archive_command(tag: String, hosts: List[String], base: String, sums: String) -> String {
     let mut cmd = "tag=\(tag)\ninstall_dir=\"$HOME/.local/opt/hirsel-$tag\"\n\n(\n    set -eu\n    case \"$(uname -s):$(uname -m)\" in\n"
     for host in hosts {

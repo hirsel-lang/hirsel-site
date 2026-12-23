@@ -171,7 +171,6 @@ fn tour(site: Site) waits {
 fn guides(site: Site, root: Dir, out: Stdout) waits {
     let pin = read(root, "bootstrap-tag")
     let bootstrap = std.string.trim(pin)
-    let qualified = tag(root, "qualified.json", "/tag")
     let guide = get(site, "/docs/install/")
     let links = fields(guide, "link")
     if list.len(links) == 0
@@ -179,7 +178,7 @@ fn guides(site: Site, root: Dir, out: Stdout) waits {
         fail("install guide missing Markdown alternate")
     }
     includes(guide, "HIRSEL_VERSION=\(bootstrap)")
-    includes(guide, "tag=\(qualified)")
+    includes(guide, "tag=\(bootstrap)")
     includes(guide, "data-im")
     includes(guide, "sha256sum")
     includes(guide, "pending a desktop smoke test")
@@ -193,9 +192,7 @@ fn guides(site: Site, root: Dir, out: Stdout) waits {
         fail("language guide lacks CSP")
     }
     includes(language, "<hirsel-reading-check")
-    let _ = stdout.write_line(
-        out, "Install guide pins hosted \(bootstrap) and qualified \(qualified)",
-    )
+    let _ = stdout.write_line(out, "Install guide pins \(bootstrap)")
 }
 
 const BROWSER: String = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"

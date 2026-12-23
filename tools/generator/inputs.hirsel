@@ -17,8 +17,6 @@ type Group: codec {
 }
 
 type Prose: codec {
-    project_routes: String,
-    place_routes: String,
     shell_note: String
 }
 
@@ -56,10 +54,6 @@ type Matrix: codec {
     markdown: String,
 }
 
-type Qualified: codec {
-    tag: String
-}
-
 type Inputs {
     checks: List[Group],
     matrix: Matrix,
@@ -70,7 +64,7 @@ type Inputs {
 
 fn inputs(site: Dir, dest: Dir, matrix_dir: Dir, matrix_name: String, tag: String) -> Inputs waits {
     let checks: List[Group] = decode(read(site, "tools/checks/questions.json"), "questions")
-    let qualified: Qualified = decode(read(site, "releases/qualified.json"), "qualified")
+    let bootstrap = trim(read(site, "releases/bootstrap-tag"))
     let matrix: Matrix = decode(read(matrix_dir, matrix_name), matrix_name)
     if list.len(matrix.cells) == 0 || matrix.markdown == "" {
         fail("empty install matrix")
@@ -79,12 +73,12 @@ fn inputs(site: Dir, dest: Dir, matrix_dir: Dir, matrix_name: String, tag: Strin
         checks: take checks,
         matrix: take matrix,
         installer: read(dest, "install.sh"),
-        bootstrap: trim(read(site, "releases/bootstrap-tag")),
         release: if tag == "main" {
-            clone(qualified.tag)
+            clone(bootstrap)
         } else {
             clone(tag)
         },
+        bootstrap: take bootstrap,
     )
 }
 
@@ -180,17 +174,9 @@ fn bootstrap_command(tag: String) -> String {
 }
 
 fn expand(body: String, v: Inputs) -> String {
-    let flags = if string.contains(v.installer, "\n# bootstrap_tag=") {
-        " --quiesced"
-    } else {
-        ""
-    }
     let mut text = replace(body, "{{bootstrap_tag}}", v.bootstrap)
     text = replace(text, "{{release_tag}}", v.release)
     text = replace(text, "{{bootstrap_install}}", bootstrap_command(v.bootstrap))
-    text = replace(text, "{{uninstall_flags}}", flags)
-    text = replace(text, "{{project_routes}}", v.matrix.prose.project_routes)
-    text = replace(text, "{{place_routes}}", v.matrix.prose.place_routes)
     text = replace(text, "{{shell_note}}", v.matrix.prose.shell_note)
     if string.contains(text, "{{") {
         fail("unresolved guide placeholder")

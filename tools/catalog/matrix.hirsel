@@ -1,11 +1,3 @@
-// A qualified archive needs both the committed digest and the live inventory.
-// Homebrew additionally needs the entire qualified set at the tap's selected version.
-type Spec: codec {
-    tag: String,
-    archives: Checksums,
-    homebrew: List[String]
-}
-
 // The canary command names one tested installer and its digest, so a reader's shell checks the
 // download before running it.
 const CANARY_INSTALLER_TAG: String = "v0.5.2-pre"
@@ -13,11 +5,9 @@ const CANARY_INSTALLER_TAG: String = "v0.5.2-pre"
 const CANARY_INSTALLER_SHA256: String =
     "73c2b30b4c2a183b2007ebdba497a308b9552e53560a785177104fdfa850000d"
 
-type Qualified {
-    tag: String,
-    archives: Checksums,
+// What a host's cells need beyond the signed records.
+type Routes {
     brew: Checksums,
-    reason: String,
     installer: String
 }
 
@@ -31,16 +21,13 @@ fn quoted_field(line: String, prefix: String) -> String {
     string.from(value)
 }
 
-fn qualify(spec: Spec, sums: Checksums, formula: String, take installer: String) -> Qualified {
-    let mut archives: Checksums = map.new()
-    for (host, digest) in spec.archives {
-        if listed(sums, "hirsel-\(spec.tag)-\(host).tar.gz", digest) {
-            map.insert(mut archives, string.from(host), string.from(digest))
-        }
-    }
-    let mut version = string.new()
-    let mut url = string.new()
+// The tap serves a host when its formula names the signed archive and that archive's digest.
+fn tapped(formula: String, pre: Channel) -> Checksums {
     let mut brew: Checksums = map.new()
+    let Some(record) = view pre.record else {
+        return take brew
+    }
+    let mut url = string.new()
     let mut at = 0u64
     while let Some((raw, next)) = string.next_line(formula, at) {
         at = next
@@ -48,51 +35,24 @@ fn qualify(spec: Spec, sums: Checksums, formula: String, take installer: String)
         if line == "" {
             continue
         }
-        if version == "" {
-            version = quoted_field(line, "version \"")
-        }
         let digest = quoted_field(line, "sha256 \"")
-        if url != "" && hex(digest, 64) {
-            for host in spec.homebrew {
-                if url == "\(DOWNLOAD)/\(spec.tag)/hirsel-\(spec.tag)-\(host).tar.gz"
-                    && listed(archives, host, digest) {
-                    map.insert(mut brew, string.from(host), string.from(digest))
-                }
+        for h in record.hosts {
+            if digest == h.sha256 && url == "\(DOWNLOAD)/\(record.tag)/\(h.name)" {
+                map.insert(mut brew, string.from(h.host), string.from(digest))
             }
         }
         url = quoted_field(line, "url \"")
     }
-    let reason = if "v\(version)" != spec.tag {
-        "the Homebrew tap no longer selects the qualified \(spec.tag)"
-    } else if map.len(brew) != list.len(spec.homebrew) {
-        "the Homebrew tap's \(spec.tag) archives differ from the qualified digests"
-    } else {
-        ""
-    }
-    if reason != "" {
-        brew = map.new()
-    }
-    Qualified(
-        tag: string.from(spec.tag),
-        archives: take archives,
-        brew: take brew,
-        reason: take reason,
-        installer: take installer,
-    )
+    take brew
 }
 
-fn resolve_qualified(site: Dir, r: Reader) -> Result[Qualified, String] waits {
-    let spec: Spec = parse(read_file(site, "releases/qualified.json")?)?
-    if !tag_valid(spec.tag, true) {
-        return Error("invalid qualified tag")
-    }
-    let sums = parse_sums(fetch(r, "\(DOWNLOAD)/\(quoted(spec.tag))/SHA256SUMS")?.body)?
+fn resolve_routes(r: Reader, pre: Channel) -> Result[Routes, String] waits {
     let formula = fetch(r, FORMULA)?
     let installer = verified_installer(r, CANARY_INSTALLER_TAG)?
     if sha(string.as_bytes(installer)) != CANARY_INSTALLER_SHA256 {
         return Error("\(CANARY_INSTALLER_TAG) installer differs from its tested digest")
     }
-    Ok(qualify(spec, sums, formula.body, take installer))
+    Ok(Routes(brew: tapped(formula.body, pre), installer: take installer))
 }
 
 const WSL_STEP: String =
@@ -144,8 +104,6 @@ type Editor: codec {
 }
 
 type Prose: codec {
-    project_routes: String,
-    place_routes: String,
     shell_note: String
 }
 
@@ -322,34 +280,30 @@ fn enable(mut cell: Cell, host: String, tag: String, digest: String, take source
     cell.note = "\(requires(host)) \(note)"
 }
 
-const MAC_TAG: String = "v0.4.2-pre"
-
-const MAC_ARCHIVE_SHA256: String =
-    "8ef8badb87fcbd9a9ce2cd600b29cd62647de96be5b6a88982ff2080cb35c188"
+fn no_build(tag: String, host: String) -> String {
+    "\(tag) has no \(label(host)) build."
+}
 
 fn pre_cell(
     mut cell: Cell,
     host: String,
     pre: Channel,
-    q: Qualified,
+    q: Routes,
     bootstrap: String,
     installer: String,
 ) {
-    let name = label(host)
     let digest = host_digest(pre, host)
-    if cell.method == "shell" && host == MAC {
-        enable(mut cell, host, MAC_TAG, MAC_ARCHIVE_SHA256, "GitHub \(MAC_TAG) release installer")
-        cell
-            .command = "curl -fsSL \(DOWNLOAD)/\(MAC_TAG)/install.sh | env HIRSEL_VERSION=\(MAC_TAG) sh"
+    if let None = pre.record {
+        cell.reason = "No signed pre-release is available: \(pre.reason)."
+    } else if digest == "" {
+        cell.reason = no_build(pre.tag, host)
     } else if cell.method == "shell" {
-        if let None = pre.record {
-            cell.reason = "No signed prerelease was available at qualification time: \(pre.reason)."
-        } else if pre.tag != bootstrap {
+        if pre.tag != bootstrap {
             cell
                 .reason = "The signed pre channel names \(pre.tag), but the hosted installer serves only \(bootstrap)."
-        } else if digest == "" || !selects(installer, host) {
+        } else if !selects(installer, host) {
             cell
-                .reason = "The hosted \(bootstrap) installer has no \(name) build. Use Homebrew or the tarball."
+                .reason = "The hosted \(bootstrap) installer has no \(label(host)) build. Use the tarball."
         } else {
             enable(
                 mut cell,
@@ -365,33 +319,20 @@ fn pre_cell(
             enable(
                 mut cell,
                 host,
-                q.tag,
-                hash, "Homebrew tap formula \(version(q.tag)) · GitHub \(q.tag) archive, checksum-qualified",
+                pre.tag,
+                hash, "Homebrew tap formula \(version(pre.tag)) · verified signed record",
             )
         } else {
-            let reason = if q.reason == "" {
-                "no qualified archive"
-            } else {
-                string.from(q.reason)
-            }
-            cell.reason = "Homebrew is unavailable: \(reason)."
+            cell
+                .reason = "The Homebrew tap does not carry the \(label(host)) build of \(pre.tag) yet. Use the shell installer."
         }
-    } else if let Some(hash) = map.get(q.archives, host) {
-        enable(
-            mut cell,
-            host,
-            q.tag,
-            hash, "GitHub \(q.tag) release archive, checksum-qualified (independent of the signed pre channel)",
-        )
-    } else if digest != "" {
+    } else {
         enable(
             mut cell,
             host,
             pre.tag,
             digest, "GitHub \(pre.tag) archive · verified signed record",
         )
-    } else {
-        cell.reason = "No verified pre-release archive exists for \(name)."
     }
 }
 
@@ -399,7 +340,7 @@ fn follows_channel(installer: String, host: String) -> bool {
     selects(installer, host) && string.contains(installer, "--channel) pending=$arg ;;")
 }
 
-fn canary_cell(mut cell: Cell, host: String, canary: Channel, q: Qualified) {
+fn canary_cell(mut cell: Cell, host: String, canary: Channel, q: Routes) {
     let digest = host_digest(canary, host)
     if let None = canary.record {
         cell.reason = "Canary is unavailable: \(canary.reason)."
@@ -451,7 +392,7 @@ fn canary_cell(mut cell: Cell, host: String, canary: Channel, q: Qualified) {
 fn build_cells(
     pre: Channel,
     canary: Channel,
-    q: Qualified,
+    q: Routes,
     bootstrap: String,
     installer: String,
 ) -> List[Cell] {
@@ -513,37 +454,22 @@ fn sentence(reason: String) -> String {
     take out
 }
 
-fn gaps(pre: Channel, canary: Channel, q: Qualified) -> List[Gap] {
+fn gaps(pre: Channel, canary: Channel) -> List[Gap] {
     let mut rows: List[Gap] = list.new()
-    if map.get(q.archives, MAC) == None {
-        let fallback = if host_digest(pre, MAC) != "" {
-            "macOS installs \(pre.tag) from the signed channel."
-        } else {
-            "The shell installer on Apple Silicon installs \(MAC_TAG), the last macOS build, for standalone projects."
-        }
-        list.push(
-            mut rows,
-            Gap(
-                build: "Pre-release",
-                target: "macOS · GitHub \(q.tag)",
-                reason: "The \(q.tag) macOS build is pending qualification. \(fallback)",
-            ),
-        )
-    }
     if let None = pre.record {
         list.push(
             mut rows,
-            Gap(build: "Pre-release", target: "Signed pre channel", reason: sentence(pre.reason)),
+            Gap(build: "Pre-release", target: "All targets", reason: sentence(pre.reason)),
         )
-    } else if host_digest(pre, ARM) == "" {
-        list.push(
-            mut rows,
-            Gap(
-                build: "Pre-release",
-                target: "Linux ARM64 · signed \(pre.tag)",
-                reason: "The signed \(pre.tag) release has no Linux ARM64 build, so the hosted installer cannot install it. Homebrew and the tarball install \(q.tag).",
-            ),
-        )
+    } else {
+        for host in [MAC, ARM, X64] {
+            if host_digest(pre, host) == "" {
+                list.push(
+                    mut rows,
+                    Gap(build: "Pre-release", target: label(host), reason: no_build(pre.tag, host)),
+                )
+            }
+        }
     }
     if let None = canary.record {
         list.push(

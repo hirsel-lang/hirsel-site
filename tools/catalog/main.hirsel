@@ -63,7 +63,7 @@ fn execute(
         return verify_live(mut r, arg(a, 1), out)
     }
     Error(
-        "usage: catalog-tool test | packages PATH | fetch-installer TAG PATH | verify-live TAG | matrix --installer PATH --out PATH [--catalog-fixture DIR] [--now SECONDS] [--release-tag REF]",
+        "usage: catalog-tool test | packages PATH | fetch-installer TAG PATH | verify-live TAG | matrix --installer PATH --out PATH [--catalog-fixture DIR] [--now SECONDS]",
     )
 }
 

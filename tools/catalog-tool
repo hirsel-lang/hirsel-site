@@ -26,14 +26,13 @@ case ${1-} in
         ;;
     matrix)
         shift
-        installer='' output='' fixed='' ref=main fixtures=''
+        installer='' output='' fixed='' fixtures=''
         while [ "$#" -gt 0 ]; do
             case "$1" in
                 --installer) installer=$2 ;;
                 --out) output=$2 ;;
                 --catalog-fixture) fixture=$2; fixtures=1 ;;
                 --now) fixed=$2 ;;
-                --release-tag) ref=$2 ;;
                 *) echo "catalog-tool: unknown option $1" >&2; exit 2 ;;
             esac
             shift 2
@@ -41,7 +40,7 @@ case ${1-} in
         : "${installer:?missing --installer}" "${output:?missing --out}"
         input=$(dirname "$installer")
         dest=$(dirname "$output")
-        set -- matrix --installer "$(basename "$installer")" --out "$(basename "$output")" --release-tag "$ref"
+        set -- matrix --installer "$(basename "$installer")" --out "$(basename "$output")"
         if [ -n "$fixtures" ]; then set -- "$@" --catalog-fixture .; fi
         if [ -n "$fixed" ]; then set -- "$@" --now "$fixed"; fi
         ;;

@@ -40,7 +40,6 @@ fn verifier_controls(
     let canary_record = verify_record(raw, keys, pointer)?
     assert(canary_record.schema == 3 && list.len(canary_record.hosts) == 2)
     assert(canary_record.hosts[0].host == ARM && canary_record.hosts[1].host == X64)
-    refused(verify_pointer(canary, keys, "canary", pointer.expires), "expired")
     refused(verify_pointer(env, keys, "pre", p.valid_from - 1), "not yet valid")
     let mut broken = clone(env)
     let mut sig = decoded(env.signature, 64)?
@@ -233,23 +232,42 @@ fn matrix_controls(
     let pre = pre_only(mut r)
     let hash = host_digest(pre, X64)
     let name = "hirsel-\(PRE_TAG)-\(X64).tar.gz"
-    let mut archives: Checksums = map.new()
-    map.insert(mut archives, X64, string.from(hash))
-    let spec = Spec(tag: PRE_TAG, archives: take archives, homebrew: [X64])
-    let sums = result.unwrap(parse_sums("\(hash)  \(name)\n"))
     let formula = "  version \"0.4.2-pre\"\n  url \"\(DOWNLOAD)/\(PRE_TAG)/\(name)\"\n  sha256 \"\(hash)\"\n"
     let script = "  target=\(X64)\n  target=\(ARM)\n  --channel) pending=$arg ;;\n"
-    let q = qualify(spec, sums, formula, string.from(script))
+    let q = Routes(brew: tapped(formula, pre), installer: string.from(script))
     assert(listed(q.brew, X64, hash))
-    assert(map.is_empty(qualify(spec, sums, "", "").brew))
-    assert(map.is_empty(qualify(spec, map.new(), formula, "").archives))
+    let Some(take other) = clone(pre.record) else {
+        fail("no pre record")
+    }
+    let mut other = take other
+    let mut moved = clone(pre)
+    for i in 0u64 .. list.len(other.hosts) {
+        other.hosts[i].sha256 = sha(b"another archive")
+    }
+    moved.record = Some(clone(other))
+    assert(map.is_empty(tapped(formula, moved)))
     let canary = unavailable("canary", "", "no canary release is published")
-    let data = matrix(pre, canary, q, PRE_TAG, "  target=\(X64)\n", iso(START), "main")
+    let data = matrix(pre, canary, q, PRE_TAG, "  target=\(X64)\n", iso(START))
     assert(list.len(data.cells) == 36 && list.len(data.choices) == 10)
-    assert(data.cells[0].available && data.cells[2].available)
+    assert(!data.cells[0].available && data.cells[2].available)
     assert(data.cells[9].available && data.cells[10].available && data.cells[11].available)
     assert(!data.cells[29].available && data.prose.shell_note == "")
     assert(string.contains(data.markdown, data.cells[9].command))
+    // A release without a macOS build offers no macOS command and says so.
+    let mut linux: List[Archive] = list.new()
+    for h in other.hosts {
+        if h.host != MAC {
+            list.push(mut linux, clone(h))
+        }
+    }
+    other.hosts = take linux
+    moved.record = Some(take other)
+    let bare = matrix(moved, canary, q, PRE_TAG, "target=\(MAC)\ntarget=\(X64)\n", iso(START))
+    for i in 0u64 .. 3 {
+        assert(bare.cells[i].command == "")
+        assert(bare.cells[i].reason == "\(PRE_TAG) has no macOS on Apple Silicon build.")
+    }
+    assert(string.contains(bare.markdown, "\(PRE_TAG) has no macOS on Apple Silicon build."))
     assert(!selects("# target=\(X64)\ntarget=\(X64) # comment", X64))
     assert(!tag_valid("v01.0.0", true) && !tag_valid("v1.0.0-dispatch.1", true))
     assert(!tag_valid("v1.0.0-pre.01", true) && tag_valid("v1.0.0-pre.1+02", true))
@@ -260,7 +278,7 @@ fn matrix_controls(
     map.insert(mut r.docs, "tags/\(tag).json", response(200, raw, ORIGINAL))
     r.when = Some(ROLL_START)
     let (_, live) = read_pair(mut r, "pre", "canary")
-    let shown = matrix(pre, live, q, PRE_TAG, "  target=\(X64)\n", iso(ROLL_START), "main")
+    let shown = matrix(pre, live, q, PRE_TAG, "  target=\(X64)\n", iso(ROLL_START))
     for i in [24u64, 27u64] {
         assert(shown.cells[i].available && shown.cells[i].tag == tag)
         assert(string.ends_with(
@@ -270,14 +288,18 @@ fn matrix_controls(
         assert(shown.cells[i].valid_until == "2026-12-29T08:34:10Z")
         assert(string.contains(shown.cells[i].note, "built on 2026-12-10 23:11 UTC"))
     }
-    let old = qualify(spec, sums, formula, "  target=\(X64)\n")
-    let unselectable = matrix(pre, live, old, PRE_TAG, "", iso(ROLL_START), "main")
+    let old = Routes(brew: map.new(), installer: "  target=\(X64)\n")
+    let unselectable = matrix(pre, live, old, PRE_TAG, "", iso(ROLL_START))
     assert(!unselectable.cells[27].available && unselectable.cells[29].available)
     r.when = Some(live.expires)
     let (_, expired) = read_pair(mut r, "pre", "canary")
-    let refused_page = matrix(pre, expired, q, PRE_TAG, "", iso(live.expires), "main")
+    let refused_page = matrix(pre, expired, q, PRE_TAG, "", iso(live.expires))
     assert(!refused_page.cells[24].available && !refused_page.cells[27].available)
     assert(string.contains(refused_page.cells[27].reason, "expired"))
+    // An unreadable signed channel stops the build. It never becomes a page without that build.
+    r.when = Some(ROLL_START)
+    map.insert(mut r.docs, "rolling/canary.json", response(503, "", ""))
+    refused(published_pair(mut r), "the signed canary channel cannot be read")
     Ok(())
 }
 

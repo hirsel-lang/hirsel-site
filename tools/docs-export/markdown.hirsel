@@ -126,10 +126,6 @@ fn rewrite(mut out: String, index: Links, source: String, line: String) waits {
     string.push(mut out, tail(line, start))
 }
 
-type Release: codec {
-    tag: String
-}
-
 fn expand(
     root: Dir,
     tag: String,
@@ -141,14 +137,7 @@ fn expand(
     let release = if tag != "main" {
         clone(tag)
     } else {
-        let raw = read(root, "releases/qualified.json")
-        let qualified: Release = decode(raw, "qualified release")
-        clone(qualified.tag)
-    }
-    let flags = if string.contains(installer, "\n# bootstrap_tag=") {
-        " --quiesced"
-    } else {
-        ""
+        clone(bootstrap)
     }
     let mut s = replace(source, "{{bootstrap_tag}}", bootstrap)
     s = replace(s, "{{release_tag}}", release)
@@ -156,7 +145,6 @@ fn expand(
         s,
         "{{bootstrap_install}}", "curl -fsSL \(ORIGIN)/install.sh | env HIRSEL_VERSION=\(bootstrap) sh",
     )
-    s = replace(s, "{{uninstall_flags}}", flags)
     for (key, value) in matrix.prose {
         s = replace(s, "{{\(key)}}", value)
     }
