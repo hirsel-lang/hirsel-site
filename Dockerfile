@@ -76,15 +76,14 @@ ENV PATH=/opt/hirsel:$PATH
 WORKDIR /work
 COPY hirsel.hdata hirsel.lock ./
 COPY tools/hirsel_toolchain.sh tools/
-COPY releases/hirsel-toolchain releases/server-toolchain releases/
-RUN tools/hirsel_toolchain.sh server
+COPY releases/hirsel-toolchain releases/
 COPY src/ src/
 COPY tests/ tests/
 COPY tools/receipts/ tools/receipts/
 COPY tools/test-site tools/
 RUN tools/test-site \
     && mkdir -p /out \
-    && .hirsel-core/seed/hirsel build . --frozen --release -o hirsel-site \
+    && hirsel build . --frozen --release -o hirsel-site \
     && install -m 755 hirsel-site /out/hirsel-site
 COPY examples/hero/ examples/hero/
 COPY examples/home-stage/ examples/home-stage/

@@ -512,9 +512,9 @@ pub fn load(root: Dir) -> Result[Site, String] waits {
                 Ok(()) => {},
                 Error(_) => return Error(failed("cannot read UTF-8:", entry.name)),
             }
-            let parsed = match bound bytes 134217728u64 {
+            let parsed = match (bound bytes 134217728u64 {
                 read_site(mut files, source)
-            } {
+            }) {
                 Ok(Ok(take data)) => take data,
                 Ok(Error(take error)) => return Error(take error),
                 Error(_) => return Error("data/site-data.json exceeded its decode budget"),

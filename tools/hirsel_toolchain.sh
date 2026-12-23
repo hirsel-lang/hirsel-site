@@ -1,6 +1,5 @@
 #!/bin/sh
-# server prepares the native site compiler and dependency archives from releases/server-toolchain.
-# The remaining commands install the packaged tools pinned in releases/hirsel-toolchain.
+# Installs the Hirsel release pinned in releases/hirsel-toolchain.
 #
 #   hirsel_toolchain.sh key               print the cache key part: <release>-<target>-<sha256>
 #   hirsel_toolchain.sh fetch DIR         download the archive into DIR unless it is already there
@@ -34,56 +33,7 @@ fetch() {
     echo "${HIRSEL_RELEASE_SHA256}  $1/$archive" | sha256sum --check --strict
 }
 
-server_source() {
-    git init --quiet "$1"
-    git -C "$1" fetch --quiet --depth 1 "https://github.com/hirsel-lang/$1" "$2"
-    git -C "$1" checkout --quiet --detach "$2"
-}
-
-server() (
-    . ./releases/server-toolchain
-    mkdir -p .hirsel-core
-    cd .hirsel-core
-    dest=$PWD
-    base="https://github.com/hirsel-lang/hirsel/releases/download/$SEED"
-    seed_archive="$SEED-$target.tar.gz"
-    if [ ! -f "$seed_archive" ]; then
-        get "hirsel-seed-$target.tar.gz" "$seed_archive.part"
-        mv "$seed_archive.part" "$seed_archive"
-    fi
-    echo "$ARCHIVE_SHA256  $seed_archive" | sha256sum --check --strict
-    work=$(mktemp -d)
-    trap 'rm -rf "$work"' EXIT
-    tar -xzf "$seed_archive" -C "$work"
-    echo "$HIRSEL_SHA256  $work/hirsel" | sha256sum --check --strict
-    "$work/hirsel" --version
-    cd "$work"
-    server_source mime "$MIME_REV"
-    server_source html "$HTML_REV"
-    server_source datastar "$DATASTAR_REV"
-    ./hirsel pack mime --frozen -o mime.hpkg
-    ./hirsel pack html --frozen -o html.hpkg
-    cp html.hpkg datastar/
-    html_root=$(sed -n '/package: "hirsel.ai\/html"/,/locator:/s/.*root: "sha256:\([a-f0-9]*\)".*/\1/p' "$dest/../hirsel.hdata")
-    test "${#html_root}" -eq 64
-    # Datastar's public revision still identifies HTML by Git. Bind the same
-    # HTML archive as the site before packing the otherwise unchanged sources.
-    sed -e '/locator: Git(/,/^                ),/c\                locator: Archive("html.hpkg"),' \
-        -e "s/2de0790f1fe7a564effaf9a2bc7427bf8efec762f87a3991d7844cdbc9d811e5/$html_root/" \
-        datastar/hirsel.hcfg >datastar/hirsel.hdata
-    ./hirsel lock datastar --offline
-    ./hirsel pack datastar --frozen -o datastar.hpkg
-    cd "$dest"
-    rm -rf seed
-    mkdir seed
-    cp -R "$work/hirsel" "$work/toolchain" "$work/core-packages" seed/
-    cp "$work/"*.hpkg .
-)
-
 case ${1:-} in
-server)
-    [ $# -eq 1 ] || exit 2
-    server ;;
 key)
     [ $# -eq 1 ] || exit 2
     echo "${HIRSEL_RELEASE}-${target}-${HIRSEL_RELEASE_SHA256}" ;;
@@ -98,6 +48,6 @@ extract)
     test -x "$3/hirsel"
     "$3/hirsel" --version | sed -n '1p' ;;
 *)
-    echo "usage: hirsel_toolchain.sh key | fetch DIR | extract DIR OUT | server" >&2
+    echo "usage: hirsel_toolchain.sh key | fetch DIR | extract DIR OUT" >&2
     exit 2 ;;
 esac

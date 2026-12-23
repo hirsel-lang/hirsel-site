@@ -29,13 +29,12 @@ curl -fsSL https://github.com/hirsel-lang/hirsel/releases/download/v0.4.2-pre/in
 | `hirsel.hdata` | The package, pinned `html@2` and `datastar@3` libraries, and the server's limit and grants |
 | `Dockerfile`, `fly.toml`, `.github/workflows/deploy.yml` | The site image and its deployment |
 | `play/`, `.github/workflows/tour.yml` | The Tour evaluator (`play.hirsel.ai`, Fly app `hirsel-play`) and its own build and deployment |
-| `releases/hirsel-toolchain` | The packaged release for site generators, the catalog, demos and Tour |
-| `releases/server-toolchain` | Linux x86-64 compiler seed, SHA-256 pins and source revisions for the native site server |
+| `releases/hirsel-toolchain` | The Hirsel release that builds the server, the generators, the catalog, the demos and the Tour |
 
 ## Building the site
 
 The site takes its docs from Hirsel `main`. `tools/hirsel_toolchain.sh extract DIR OUT` downloads
-and verifies the packaged toolchain for the generators. For a local build, put that kit on PATH and point `--hirsel-repo`
+and verifies the packaged toolchain. For a local build, put that kit on PATH and point `--hirsel-repo`
 at a clean checkout of Hirsel `main`. The build verifies and copies frozen editions from
 `editions/`. Each edition manifest records the original compiler and site commits.
 
@@ -45,7 +44,6 @@ tools/catalog-tool fetch-installer "$(cat releases/bootstrap-tag)" "$installer_d
 tools/build-site --hirsel-repo ../hirsel --installer "$installer_dir/install.sh" \
     --release-tag main --out _site
 tools/test-tools
-tools/hirsel_toolchain.sh server
 tools/test-site
 node tools/gallery_worker_check.mjs --site _site
 ```
@@ -151,18 +149,15 @@ Every HTML page on the site is rendered directly in Hirsel using `hirsel.ai/html
 ## Running the server
 
 ```sh
-tools/hirsel_toolchain.sh server
 tools/test-site
-.hirsel-core/seed/hirsel build . --frozen --release -o hirsel-site
+hirsel build . --frozen --release -o hirsel-site
 work=$(mktemp -d)
 tools/catalog-tool build "$work/catalog"
 HIRSEL=$(command -v hirsel) PORT=8080 tools/catalog/start-site "$work/catalog" ./hirsel-site
 ```
 
-The server setup command verifies both the seed archive and compiler, then packs the pinned
-MIME, HTML and Datastar sources under `.hirsel-core/`. Datastar uses the site's HTML archive.
-The frozen build checks the content roots in `hirsel.hdata` and `hirsel.lock`. X-Ray reads those
-same files. The catalog launcher passes `PORT` (default 8080), its loopback port and the
+The compiler fetches the pinned MIME, HTML and Datastar sources from GitHub. The frozen build
+checks the content roots in `hirsel.hdata` and `hirsel.lock`. X-Ray reads those same files. The catalog launcher passes `PORT` (default 8080), its loopback port and the
 optional `BUCKET_NAME` and `AWS_ENDPOINT_URL_S3` settings as arguments. Run the server alone
 with `./hirsel-site --port 8080` to omit the catalog.
 

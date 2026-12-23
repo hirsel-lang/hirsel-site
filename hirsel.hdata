@@ -20,7 +20,11 @@ pkg_v1.Package(
                 package: "hirsel.ai/mime",
                 major: 1,
                 root: "sha256:01014244059e875052fdc3eaf3bef9f38d8bdf22b3343affde7f6469bd6c1465",
-                locator: Archive(".hirsel-core/mime.hpkg"),
+                locator: Git(
+                    url: "https://github.com/hirsel-lang/mime",
+                    rev: "275ca476b547d4a657f09f3e46d0e15fdf40dbd0",
+                    reference: Some("refs/tags/v1.0.2"),
+                ),
                 authority: [],
             ),
         ),
@@ -31,7 +35,10 @@ pkg_v1.Package(
                 package: "hirsel.ai/html",
                 major: 2,
                 root: "sha256:8ed8cad5bf45ff265dd340da480f0f8c43f49dc4e52e3d2c584e45720bdb3c0d",
-                locator: Archive(".hirsel-core/html.hpkg"),
+                locator: Git(
+                    url: "https://github.com/hirsel-lang/html",
+                    rev: "31633d40a1b89d9a8de93b8d4c53ba448135d678",
+                ),
                 authority: [],
             ),
         ),
@@ -40,8 +47,12 @@ pkg_v1.Package(
             Published(
                 package: "hirsel.ai/datastar",
                 major: 3,
-                root: "sha256:ad3e962fbaddeb49ba5c9ec5509bb81454d038235896236ab5608a309c7e4b3e",
-                locator: Archive(".hirsel-core/datastar.hpkg"),
+                root: "sha256:233a28321cd1998e8a7d951e76a297b6d100ea5f6b3c81a16a548fe133d2c033",
+                locator: Git(
+                    url: "https://github.com/hirsel-lang/datastar",
+                    rev: "a733bdb4361f0c1da86b11fdafb311e9d351d0d9",
+                    reference: Some("refs/tags/v3.0.6"),
+                ),
                 authority: [],
             ),
         ),
@@ -65,7 +76,7 @@ pkg_v1.Package(
         grants: [
             Clock,
             Tasks,
-            Dir(".hirsel-core/fixtures"),
+            Dir(".fixtures"),
             Stderr,
             Net(Listen(cidr: "127.0.0.1/32", first_port: 0, last_port: 65535)),
             Net(Connect(cidr: "127.0.0.1/32", first_port: 1, last_port: 65535)),

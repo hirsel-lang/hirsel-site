@@ -4,9 +4,8 @@ set -eu
 hirsel=${HIRSEL:-hirsel}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-server=.hirsel-core/seed/hirsel
-"$server" fetch . --frozen
-mkdir -p .hirsel-core/fixtures
+"$hirsel" fetch . --locked
+mkdir -p .fixtures
 (
     cd tools/receipts
     "$hirsel" test . --all --locked --offline --rerun -j 2
@@ -14,8 +13,8 @@ mkdir -p .hirsel-core/fixtures
 )
 list_status=0
 run_status=0
-"$server" test . --all --frozen -j 2 --list --json > "$work/list.json" || list_status=$?
-"$server" test . --all --frozen --grant Fs --grant Net --grant Clock --grant Tasks --grant Stderr --test-timeout 300 --rerun -j 2 --json > "$work/run.json" || run_status=$?
+"$hirsel" test . --all --frozen -j 2 --list --json > "$work/list.json" || list_status=$?
+"$hirsel" test . --all --frozen --grant Fs --grant Net --grant Clock --grant Tasks --grant Stderr --test-timeout 300 --rerun -j 2 --json > "$work/run.json" || run_status=$?
 if ! (cd "$work" && ./check) || [ "$list_status" != 0 ] || [ "$run_status" != 0 ]; then
     printf 'Test listing exited %s, test run exited %s\n' "$list_status" "$run_status" >&2
     cat "$work/list.json" "$work/run.json" >&2

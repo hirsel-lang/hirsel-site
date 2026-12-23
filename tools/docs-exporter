@@ -46,7 +46,7 @@ if [[ ${1:-} == publish ]]; then
     trap 'rm -rf -- "$work" "$pkg"' EXIT
     if [[ -z $server ]]; then
         server=$work/hirsel-site
-        .hirsel-core/seed/hirsel build . --release --frozen -o "${server#"$PWD/"}"
+        "$kit" build . --release --frozen -o "${server#"$PWD/"}"
     fi
     server=$(realpath -- "$server")
     mkdir "$work/root" "$work/files"
