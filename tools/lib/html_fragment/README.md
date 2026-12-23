@@ -26,7 +26,7 @@ This produces an `Open` for `a` with `href` equal to `/docs/`, a `Text` containi
 
 The parser refuses NUL in fragments, duplicate attributes, malformed tag syntax, unsupported declarations, unclosed comments, and missing, mismatched or extra closing tags. It preserves original line endings. There is no browser tree construction, optional-end-tag inference, namespace switching, DOCTYPE, CDATA, script double-escape state, Windows-1252 numeric remapping, legacy semicolon omission, streaming input or malformed HTML recovery. Attribute, element, URL and rendering policy belong to the consumer.
 
-Run `hirsel test . --locked --rerun` in this directory. The laws cover spans, ordered attributes, delimiters, raw and escapable text, references, long runs, diagnostic positions and limit boundaries.
+Run `hirsel test . --all --locked --rerun` in this directory. The laws cover spans, ordered attributes, delimiters, raw and escapable text, references, long runs, diagnostic positions and limit boundaries.
 
 ## Reference work
 

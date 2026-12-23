@@ -62,15 +62,15 @@ hirsel inspect --std --interface
 hirsel explain OWN-7
 ```
 
-From `v0.5.0-pre` (including `v0.5.2-pre`), the toolchain ships a signed offline documentation bundle. Run `hirsel docs search ownership` for matching guides, rule IDs, and symbols, or `hirsel docs show guide/primer` for the language rules matching that installation. In v2 JSON output, read diagnostics from the top-level `diagnostics` array.
+The toolchain ships a signed offline documentation bundle. Run `hirsel docs search ownership` for matching guides, rule IDs, and symbols, or `hirsel docs show guide/primer` for the language rules matching that installation. In v2 JSON output, read diagnostics from the top-level `diagnostics` array.
 
-From `v0.5.1-pre` (including `v0.5.2-pre`), `hirsel search jwt` searches built-in libraries, locked dependencies, and the registry together, and `hirsel info std.jwt` prints a module card before you add a dependency. Earlier toolchains can read the [live package catalog](https://pkg.hirsel.ai/llms.txt) or connect an MCP client to the [registry server](https://pkg.hirsel.ai/mcp).
+`hirsel search jwt` searches built-in libraries, locked dependencies, and the registry together, and `hirsel info std.jwt` prints a module card before you add a dependency. Without a toolchain, read the [live package catalog](https://pkg.hirsel.ai/llms.txt) or connect an MCP client to the [registry server](https://pkg.hirsel.ai/mcp).
 
 ## Gate agent PRs with `hirsel audit --since`
 
 Code review catches logic bugs; the compiler should catch authority creep.
 
-Every external dependency in the package manifest (`hirsel.hcfg` on `v0.5.2-pre`, `hirsel.hdata` on `main`) declares an `authority` ceiling (`authority: []` for a pure parser or math package, or `[Net, Clock, Secret]` for a client library). `hirsel check` and `hirsel audit` compute the CoreIR call-graph reach of every dependency and refuse the build if code exceeds its declared ceiling.
+Every external dependency in the package manifest (`hirsel.hdata`) declares an `authority` ceiling (`authority: []` for a pure parser or math package, or `[Net, Clock, Secret]` for a client library). `hirsel check` and `hirsel audit` compute the CoreIR call-graph reach of every dependency and refuse the build if code exceeds its declared ceiling.
 
 For your own workspace, run `hirsel audit --since` in CI against the PR's base revision:
 

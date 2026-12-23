@@ -48,7 +48,7 @@ const HOME_DESCRIPTION: String =
 
 const HERO_SOURCES: String = "https://github.com/hirsel-lang/hirsel-site/tree/main/examples/hero"
 
-/// Derives the Schema.org `softwareVersion` string from a release tag (e.g. `v0.4.2-pre` -> `0.4.2-pre`).
+/// Derives the Schema.org `softwareVersion` string from a release tag (e.g. `v0.6.0-pre` -> `0.6.0-pre`).
 pub fn software_version_from_tag(tag: String) -> String {
     match string.strip_prefix(tag, "v") {
         Some(rest) if string.byte_len(rest) > 0 => string.from(rest),
@@ -1567,7 +1567,7 @@ fn render_verification(mut s: html.Writer, hero: model.HomeHero) {
                     )
                     loop_step(
                         mut ol,
-                        "hirsel test",
+                        "hirsel test --all",
                         fn(mut w) {
                             timing(mut w, hero.timings.cli_test, "CLI")
                             timing(mut w, hero.timings.place_test, "Place")
@@ -3901,7 +3901,7 @@ pub fn render_releases_page(
                                         html.code_text(mut ld, html.plain, selection.latest_tag)
                                         html.text(
                                             mut ld,
-                                            "; newer features on main require building from source.",
+                                            ".",
                                         )
                                     } else {
                                         html.text(

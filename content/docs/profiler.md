@@ -2,15 +2,13 @@
 
 `hirsel prof` samples a native Hirsel program and saves a `.hprof` archive. Inspect it on the command line, export timeline JSON for the [browser viewer](/profiler/), or generate a self-contained HTML report.
 
-To find the hottest functions in a CPU profile, start with [Find the hot spot](/docs/cookbook/#find-the-hot-spot). This page covers capturing a profile on `main`, opening it in the viewer, and how rolling capture and slow-event alarms fit in.
+To find the hottest functions in a CPU profile, start with [Find the hot spot](/docs/cookbook/#find-the-hot-spot). This page covers capturing a profile, opening it in the viewer, and how rolling capture and slow-event alarms fit in.
 
-## Which toolchain has it
+## The file format
 
-`hirsel prof timeline`, `hirsel prof view`, `hirsel prof stages`, `hirsel prof units`, `hirsel prof losses`, and `hirsel prof snapshot` live on Hirsel `main` in the **HPROF v1** binary format (`HPROF\0\0\1`, a framed single-file archive with 14 typed sections and a trailing CRC-32 checksum, specified in [`core/hosts/prof_image/hprof_format.hirsel`](https://github.com/hirsel-lang/hirsel/blob/main/core/hosts/prof_image/hprof_format.hirsel) and [Profile file](/docs/spec/profiling/#profile-file)).
+A `.hprof` file uses the **HPROF v1** binary format (`HPROF\0\0\1`): one file with 14 typed sections and a CRC-32 checksum at the end. It is specified in [`core/hosts/prof_image/hprof_format.hirsel`](https://github.com/hirsel-lang/hirsel/blob/main/core/hosts/prof_image/hprof_format.hirsel) and [Profile file](/docs/spec/profiling/#profile-file).
 
-The published `v0.5.2-pre` and earlier toolchains have none of these commands. They write the retired pre-1.0 SQLite `.hprof` format and query it with `prof top`, `prof tail`, and `prof sql`. The `main` reader refuses SQLite profiles with no migration, and `prof sql` is retired on `main`. Use a toolchain built from `main` for everything below.
-
-The [viewer page](/profiler/) itself needs no toolchain. It opens timeline JSON from a current `main` toolchain, which writes version 3 of the timeline. It refuses timeline files from older toolchains: export those again from their `.hprof`.
+The [viewer page](/profiler/) needs no toolchain. It opens the timeline JSON that `hirsel prof timeline` writes, version 3 of the timeline. It refuses timeline files from older toolchains: export those again from their `.hprof`.
 
 ## Explore the example
 

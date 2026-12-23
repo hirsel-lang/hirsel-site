@@ -295,8 +295,8 @@
 <span class="ln">git clone https://github.com/hirsel-lang/systems</span>
 <span class="ln">cd systems</span>
 <span class="ln">git switch --detach {{commit}}</span>
-<span class="ln">hirsel test packages/payment-ledger-core</span>
-<span class="ln">hirsel test packages/payment-ledger-place</span>
+<span class="ln">(cd packages/payment-ledger-core &amp;&amp; hirsel test --all)</span>
+<span class="ln">(cd packages/payment-ledger-place &amp;&amp; hirsel test --all --grant Fs --grant Clock --grant Random --grant Tasks --grant Telemetry --grant Net)</span>
 <span class="ln">mkdir -p build ledger-data</span>
 <span class="ln">hirsel build packages/payment-ledger-place -o build/payment-ledger</span>
 <span class="ln">(cd ledger-data &amp;&amp; exec ../build/payment-ledger)   <span class="c"># one merchant on 127.0.0.1:17700</span></span>

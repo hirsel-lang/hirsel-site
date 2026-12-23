@@ -275,6 +275,6 @@ The page itself needs three lines:
 
 Three test layers verify the package from raw SSE frames up to live browsers.[^laws] First, wire-only DOM invariant tests (`laws/render.hirsel`, `laws/dom.hirsel`) feed SSE bytes into a reference DOM, check HTML and signal escaping against hand-written HTML-standard bytes, and prove that a complete batch folded with out-of-order inserts, updates, and deletes matches a fresh complete batch byte for byte. Next, served loopback invariant tests (`examples/dispatch/laws/served.hirsel`) verify that an over-allowance board fails with `503 {"refused":"reset"}` before headers and that a reconnecting client repairs missed inserts and deletes cleanly. Finally, two-browser Playwright checks (`examples/dispatch/evidence/browser.mjs`) drive two Chromium instances through TCP relays to test collaboration, restricted visibility in both DOM and raw stream bytes, link-cut repair, draft preservation, slow delivery, and credential-expiry withdrawal.
 
-[^laws]: `hirsel test . --locked --test-timeout 300` runs the package laws; `tools/check-packed` runs the served laws and verifies `hirsel audit --json` reports zero reached host authority.
+[^laws]: `hirsel test . --all --locked --test-timeout 300` runs the package laws; `tools/check-packed` runs the served laws and verifies `hirsel audit --json` reports zero reached host authority.
 
 The source and full dispatch board example live at [github.com/hirsel-lang/datastar](https://github.com/hirsel-lang/datastar).

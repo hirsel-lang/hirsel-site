@@ -2275,7 +2275,6 @@
     [126, 'Measurement'],
     [128, 'Measurement'],
   ])
-  let selectedVersion = 'main'
   function sourceInfo(c) {
     const reference = references.get(c.n)
     const command = /^(?:sudo )?hirsel /.test(c.code)
@@ -2291,8 +2290,7 @@
     const fragment = c.code.includes('…')
     return {
       copy: !reference,
-      title: kind + (fragment && !reference ? ' excerpt' : '') + (c.edition ? ' · ' + c.edition : ''),
-      alternative: c.alternative,
+      title: kind + (fragment && !reference ? ' excerpt' : ''),
       text: c.code,
     }
   }
@@ -2311,24 +2309,10 @@
       }
       copy.onclick = () =>
         copy.dispatchEvent(new CustomEvent('hirsel:copy', { bubbles: true, detail: { fromCode: true, mark } }))
-      if (info.alternative) {
-        const version = make('select', 'code-version')
-        version.setAttribute('aria-label', 'Hirsel CLI version')
-        for (const name of ['main', info.alternative.version]) version.add(new Option(name, name))
-        version.value = selectedVersion
-        version.onchange = () => {
-          selectedVersion = version.value
-          const next = snippet(info)
-          block.replaceWith(next)
-          next.querySelector('select').focus({ preventScroll: true })
-        }
-        bar.append(version)
-      }
       bar.append(copy)
       const tokens =
         /(\/\/[^\n]*|#[^\n]*|"(?:[^"\\]|\\.)*"|'[^'\n]*'|\b(?:fn|pub|let|mut|take|match|if|bound|region|secret|import|from|const|await|hirsel)\b|\b(?:[A-Z]\w*|u\d+|\d+)\b)/g
-      const text = info.alternative?.version === selectedVersion ? info.alternative.code : info.text
-      text.split(tokens).forEach((value, i) => {
+      info.text.split(tokens).forEach((value, i) => {
         if (i % 2 === 0) code.append(value)
         else
           code.append(

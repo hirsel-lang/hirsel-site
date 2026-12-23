@@ -20,7 +20,7 @@ source = "[realtime README](https://github.com/hirsel-lang/realtime#readme)"
 [[proof]]
 value  = "0"
 label  = "Foreign grants"
-source = "realtime hirsel.hcfg files at main, 2026-11-29"
+source = "realtime package manifests at main, 2026-11-29"
 
 [[proof]]
 value  = "DTLS 1.2"

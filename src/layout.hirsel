@@ -23,7 +23,7 @@ const GITHUB_REPO: String = "https://github.com/hirsel-lang/hirsel"
 const X_URL: String = "https://x.com/hirselai"
 
 const AGENT_TXT: String =
-    "Start with `hirsel help`. If listed, run `hirsel explain index` for the task map. For language rules, run `hirsel docs show guide/primer` or `hirsel explain primer` without the bundle. Use `hirsel help COMMAND` for flags and `hirsel inspect --std --interface --filter TEXT` for signatures.\nWith the signed bundle, run `hirsel docs search QUERY` then `hirsel docs show ID`. For registry packages, use `hirsel search QUERY --registry` and `hirsel info TARGET` (v0.5.1-pre and later).\nGuide index: https://hirsel.ai/llms.txt\nPrimer, capability map and examples: https://hirsel.ai/llms-full.txt\nInstall: https://hirsel.ai/docs/install/\nPackage catalog: https://pkg.hirsel.ai/llms.txt\nRegistry MCP server: https://pkg.hirsel.ai/mcp"
+    "Start with `hirsel help`. If listed, run `hirsel explain index` for the task map. For language rules, run `hirsel docs show guide/primer` or `hirsel explain primer` without the bundle. Use `hirsel help COMMAND` for flags and `hirsel inspect --std --interface --filter TEXT` for signatures.\nWith the signed bundle, run `hirsel docs search QUERY` then `hirsel docs show ID`. For registry packages, use `hirsel search QUERY --registry` and `hirsel info TARGET`.\nGuide index: https://hirsel.ai/llms.txt\nPrimer, capability map and examples: https://hirsel.ai/llms-full.txt\nInstall: https://hirsel.ai/docs/install/\nPackage catalog: https://pkg.hirsel.ai/llms.txt\nRegistry MCP server: https://pkg.hirsel.ai/mcp"
 
 // Single-line theme boot script run in <head> before stylesheets so dark theme never flashes.
 pub const THEME_BOOT_JS: FrozenBytes =

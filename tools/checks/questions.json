@@ -1586,7 +1586,7 @@
         "id": "spec-semantics-8a25cb32"
       },
       {
-        "question": "One program is built with Cranelift and again with LLVM. May the two builds take different step counts?",
+        "question": "One program is built by two releases of the Hirsel compiler. May the two builds take different step counts?",
         "options": [
           {
             "text": "Yes.",
@@ -1602,7 +1602,7 @@
           }
         ],
         "correct": 0,
-        "id": "spec-semantics-87251cfe"
+        "id": "spec-semantics-74db88c2"
       }
     ]
   },

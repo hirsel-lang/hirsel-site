@@ -3,17 +3,8 @@
 The website of the [Hirsel](https://github.com/hirsel-lang/hirsel) programming language, and
 the Hirsel program that serves it. It runs on [Fly.io](https://fly.io).
 
-See the [install guide](https://hirsel.ai/docs/install/) for current Linux x86_64 and ARM64
-prereleases. The hosted bootstrap script is pinned to `v0.5.2-pre` and runs on Linux x86_64 and
-ARM64. On macOS 26+ on Apple Silicon, use the `v0.4.2-pre` installer from its release
-(standalone workflow).
-
-```sh
-# Linux
-curl -fsSL https://hirsel.ai/install.sh | env HIRSEL_VERSION=v0.5.2-pre sh
-# macOS
-curl -fsSL https://github.com/hirsel-lang/hirsel/releases/download/v0.4.2-pre/install.sh | env HIRSEL_VERSION=v0.4.2-pre sh
-```
+The [install guide](https://hirsel.ai/docs/install/) has the command for each platform. The
+bootstrap script at `/install.sh` is pinned to the release in `releases/bootstrap-tag`.
 
 ## Layout
 
@@ -62,10 +53,11 @@ to pin the docs commit. To reuse a toolchain you have already unpacked, pass
 its bytes against that release's `SHA256SUMS`. The build fails if the installer's platform
 arms differ from the hosts in `tools/bundle/rules.hirsel`.
 
-The install selector on `/docs/install/` comes from `tools/catalog/`. It verifies the
-signed release catalog at `hirsel.ai` and reads `releases/qualified.json` for the GitHub
-pre-release archives and the Homebrew tap. Commands appear only for targets that verify; the rest
-are listed with the reason. To render other catalog states, pass `--catalog-fixture DIR` (a local
+The install selector on `/docs/install/` comes from `tools/catalog/`. It reads the signed
+release catalog at `hirsel.ai` and checks each release's `SHA256SUMS` against its record. A
+platform gets a command only when the signed record holds a build for it. Homebrew also needs a tap
+formula that names the same archive. The page lists the rest with the reason. The build stops when
+a signed channel cannot be read or verified. To render other catalog states, pass `--catalog-fixture DIR` (a local
 copy of the catalog tree) and `--now SECONDS` (the clock used for pointer validity).
 
 The Ecosystem section shows the server’s direct dependencies from X-Ray. The build collects

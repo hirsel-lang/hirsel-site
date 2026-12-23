@@ -18,7 +18,7 @@ fn render(batch: runner.HttpRenderBatch, previous: Bytes) -> runner.HttpRendered
 // In the managed route for GET /board:
 //   renderer: Some(datastar.renderer("board", render, 1048576, runner.DEFAULT_STEPS))
 '''
-caption = "Render callback from the datastar README. Runner's managed HTTP renderer shipped in Hirsel v0.4.2-pre."
+caption = "Render callback from the datastar README."
 
 [[proof]]
 value  = "1"

@@ -47,7 +47,7 @@ fn card(source: String, label: String) -> model.CodeCard {
             )
         has_refusal = has_refusal || refused
         let mut spans: List[model.CodeSpan] = list.new()
-        if line != "" || label == "hcfg" {
+        if line != "" || label == "hdata" {
             list.push(mut spans, model.CodeSpan(cls: "", text: clone(line)))
         }
         list.push(mut rows, model.CodeLine(refused, spans: take spans))

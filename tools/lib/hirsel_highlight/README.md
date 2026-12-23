@@ -39,7 +39,7 @@ counts simultaneously open brackets, braces, parentheses and interpolation
 fields. A refusal returns no prefix. Iterative passes use token positions and
 paired delimiter indices. Storage scales with token count and nesting depth.
 
-Run `hirsel test . --locked` from this directory. The [laws](tests/laws.hirsel)
+Run `hirsel test . --all --locked` from this directory. The [laws](tests/laws.hirsel)
 cover exact ranges and colors, nested and escaped interpolation, type and
 value positions, operators, raw delimiters, recovery and resource boundaries.
 

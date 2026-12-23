@@ -35,7 +35,7 @@ href  = "/docs/spec/packages/"
 +++
 ## Preview status today
 
-`pkg.hirsel.ai` runs as an unwitnessed preview: one operator signs its log, no independent witness countersigns it, and the index can be wiped.[^banner] At launch on 2026-11-29, using it required pinning its route in `~/.config/hirsel/config.hcfg`; `v0.5.2-pre` and `main` ship that Global `Preview` route built in, so `hirsel search <query>`, `hirsel info <pkg>`, `hirsel add <scope>/<pkg>@1`, and `hirsel audit` work out of the box.
+`pkg.hirsel.ai` runs as an unwitnessed preview: one operator signs its log, no independent witness countersigns it, and the index can be wiped.[^banner] At launch on 2026-11-29, using it required pinning its route in the user's Hirsel configuration. The toolchain now has that `Preview` route built in, so `hirsel search <query>`, `hirsel info <pkg>`, `hirsel add <scope>/<pkg>@1`, and `hirsel audit` work out of the box.
 
 [^banner]: Banner on pkg.hirsel.ai, read 2026-11-29: "single-operator signed-log wipeable preview (quorum 0), unwitnessed". Setup steps come from the [hirsel-lang/hirsel README](https://github.com/hirsel-lang/hirsel#readme).
 
@@ -47,9 +47,9 @@ The service runs the Hirsel program in [`hirsel-lang/registry`](https://github.c
 
 ![The Authority section of the hirsel.ai/math@1 package page: the word Pure, the explanation that the package reaches nothing outside its own code, and the note that its dependency row needs authority: [].](img/package-registry/math-authority.webp "A package page states the authority a release needs. hirsel.ai/math reaches nothing, so it binds with authority: []. | pkg.hirsel.ai/p/hirsel.ai/math@1, captured 2026-11-29")
 
-A pure library such as `hirsel.ai/math` binds with `authority: []`. A library that talks to the network declares that fact up front; in the `v0.5.2-pre` manifest format (`hirsel.hcfg`; `hirsel.hdata` on `main`), the Redis client's binding reads:
+A pure library such as `hirsel.ai/math` binds with `authority: []`. A library that talks to the network declares that fact up front; in `hirsel.hdata`, the Redis client's binding reads:
 
-```hcfg
+```hdata
 ("redis", Published(package: "hirsel.ai/redis", major: 1, root: "@REDIS_ROOT@",
     locator: Archive("redis.hpkg"), authority: [Net, Clock, Secret])),
 ```

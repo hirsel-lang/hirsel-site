@@ -18,7 +18,7 @@ source = "[realtime README](https://github.com/hirsel-lang/realtime#readme)"
 [[proof]]
 value  = "0"
 label  = "Foreign grants"
-source = "realtime hirsel.hcfg files at main, 2026-11-29"
+source = "realtime package manifests at main, 2026-11-29"
 
 [[next]]
 label = "realtime on GitHub"
@@ -53,9 +53,9 @@ Every library binds `std`. The SFU also binds `store`, `runner`, and `lease_dire
 
 ## No `Foreign` in the transport
 
-None of the fourteen `hirsel.hcfg` manifests grants `Foreign`.[^foreign] Pure Hirsel code processes every byte from the UDP socket to the forwarded packet under the same capability and memory budgets as the rest of your program.
+None of the fourteen package manifests grants `Foreign`.[^foreign] Pure Hirsel code processes every byte from the UDP socket to the forwarded packet under the same capability and memory budgets as the rest of your program.
 
-[^foreign]: Checked across every `hirsel.hcfg` in the repository on 2026-11-29. See [Foreign code](/docs/foreign/) and the [Foreign spec](/docs/spec/foreign/).
+[^foreign]: Checked across every package manifest in the repository on 2026-11-29. See [Foreign code](/docs/foreign/) and the [Foreign spec](/docs/spec/foreign/).
 
 ::: ffi
 Video and audio codecs are a separate layer. The AV1, Opus, and H.264 bindings in [`hirsel-lang/codecs`](/gallery/#codecs) wrap native C/Rust encoders behind explicit `Foreign` grants, and any package using them declares `Foreign` in its dependency row.
@@ -63,11 +63,11 @@ Video and audio codecs are a separate layer. The AV1, Opus, and H.264 bindings i
 
 ## Tested over a simulated network
 
-Each protocol endpoint is a sans-IO state machine driven by its own task over [`std.sim.udp`](/docs/testing-and-simulation/#deterministic-simulation-hirsel-test---sim-stdsim). A seed fixes packet ordering and drops, so a failing run replays step for step. The DTLS invariant tests (laws) add an on-path attacker: for every honest datagram, the receiving task also injects field-mutated copies of both the current packet and an earlier one.[^sim]
+Each protocol endpoint is a sans-IO state machine driven by its own task over [`std.sim.udp`](/docs/testing-and-simulation/#deterministic-simulation-hirsel-test---all---sim-stdsim). A seed fixes packet ordering and drops, so a failing run replays step for step. The DTLS invariant tests (laws) add an on-path attacker: for every honest datagram, the receiving task also injects field-mutated copies of both the current packet and an earlier one.[^sim]
 
 [^sim]: From `dtls/vopr_laws.hirsel` and `rtp/net_laws.hirsel` in the repository. QUIC's path, amplification and recovery laws use the same simulated network.
 
 ```sh
 hirsel fetch rtp --locked
-hirsel test rtp --frozen --exact hirsel.ai/rtp@1/laws/bounded_views
+hirsel test rtp --all --frozen --exact hirsel.ai/rtp@1/laws/bounded_views
 ```

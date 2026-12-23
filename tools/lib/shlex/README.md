@@ -54,8 +54,7 @@ per example. It does not interpret entire scripts.
   backslash as data and has no operator tokens. Both Hirsel modes split on
   unquoted CR and reject a dangling escape.
 
-Run `hirsel test tools/lib/shlex --locked --offline --rerun -j 2` from the site
-root. The laws use independent examples. A separate local comparison matched
+Run `hirsel test . --all --locked --offline --rerun -j 2` in this directory. The laws use independent examples. A separate local comparison matched
 all 62 CPython POSIX rows, 1,170 generated CPython cases with comments on and
 off, and 348 Rust cases comparing command words after removing boundaries
 on the shared syntax. Neither reference is a runtime or test dependency.

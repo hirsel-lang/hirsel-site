@@ -1,6 +1,6 @@
 # Install
 
-The Hirsel toolchain bundles the compiler, the standard library, and packages such as `store@1` and `runner@1`. The published `v0.5.2-pre` release uses Cranelift for development builds, LLVM for release builds, and `hirsel.hcfg` manifests. On `main`, [Direct](/docs/building/#build-and-run) compiles both development and release builds, manifests use `hirsel.hdata`, and full suites run with `hirsel test --all`.
+The Hirsel toolchain bundles the compiler, the standard library, and packages such as `store@1` and `runner@1`. [One compiler](/docs/building/#build-and-run), written in Hirsel, makes both development and release builds.
 
 ## Start locally
 
@@ -10,28 +10,28 @@ Pick a build, platform, and install method below, or verify a signed release on 
 
 ## Your first project
 
-{{project_routes}} `hirsel new` scaffolds `main.hirsel`, `tests.hirsel`, and a package manifest (`hirsel.hcfg` on `v0.5.2-pre`; `hirsel.hdata` on `main`). These commands target the published `v0.5.2-pre` release (use `hirsel test --all` on `main`):
+`hirsel new` creates a package with `main.hirsel`, `tests.hirsel` and its manifest, `hirsel.hdata`:
 
 ```sh
 hirsel new hello && cd hello
-hirsel check     # types, ownership, capabilities and bounds
-hirsel test      # every @test in its own process
-hirsel run       # build a native binary and run it
-hirsel build --release --set build.root_limit=67108864 -o hello
+hirsel check        # types, ownership, capabilities and bounds
+hirsel test --all   # every @test in its own process
+hirsel run          # build a native binary and run it
+hirsel build --release -o hello
 ```
 
 ## Your first Place
 
-Requires `v0.4.4-pre` or later{{place_routes}}. Run `hirsel new app --place` to scaffold a Place with a durable notes table, a live browser view, a local sign-in issuer and tests. `hirsel dev` generates the browser SDK on start:
+A Place is a server with its own durable Store. `hirsel new app --place` creates one with a notes table, a live browser view, local sign-in and tests. The tests need the capabilities they use, so grant each one:
 
 ```sh
 hirsel new app --place
 cd app
-hirsel test
+hirsel test --all --grant Clock --grant Random --grant Telemetry --grant Tasks --grant Net
 hirsel dev
 ```
 
-Open the loopback sign-in link printed by `hirsel dev` and save a note.
+`hirsel dev` also generates the browser SDK. Open the sign-in link it prints and save a note.
 
 ## Hosted installer options
 
@@ -54,7 +54,7 @@ brew uninstall hirsel
 ```
 
 ```sh
-{{bootstrap_install}} -s -- --uninstall{{uninstall_flags}}
+{{bootstrap_install}} -s -- --uninstall --quiesced
 ```
 
 ## Read the installer

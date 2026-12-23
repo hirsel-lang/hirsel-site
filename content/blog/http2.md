@@ -58,9 +58,9 @@ You set those limits explicitly. `Options.task_bytes` funds the coordinator task
 
 ## The capability row
 
-In the `v0.5.2-pre` manifest format (`hirsel.hcfg`; `hirsel.hdata` on `main`), the library binds with this row:
+The library binds with this row in `hirsel.hdata`:
 
-```hcfg
+```hdata
 ("h2", Published(package: "hirsel.ai/h2", major: 4, root: "sha256:…", locator: …,
     authority: [Net, Clock, Tasks, Secret])),
 ```

@@ -1,10 +1,10 @@
 # Benchmarks
 
-Hirsel compiles to native code with no garbage collector. On `main`, [Direct](/docs/building/#build-and-run) compiles both development and release builds; `v0.5.2-pre` and the dated runs below use Cranelift for development builds and LLVM for release builds. Every number on this page comes from a dated run at a pinned commit, alongside the command to reproduce it from that pinned source and the places where Rust or Go still lead.
+Hirsel compiles to native code with no garbage collector. The dated runs below predate [the compiler written in Hirsel](/docs/building/#build-and-run): their development builds used Cranelift and their release builds used LLVM. Every number on this page comes from a dated run at a pinned commit, alongside the command to reproduce it from that pinned source and the places where Rust or Go still lead.
 
 ## Data structures versus safe Rust
 
-The [Structures suite](https://github.com/hirsel-lang/hirsel/tree/0716aa7830d1347404a96375eb90e6c91d9e8b55/bench/structures) (pinned at the measured commit; the `bench/` tree moved out of `hirsel-lang/hirsel` after `v0.5.2-pre`) implements five data structures in native Hirsel and as matched safe-Rust twins: an open-addressed linear-probing hash map, an array binary min-heap, a path-halving union-find, a degree-16 CLRS B-tree over an arena, and a path-compressed byte radix trie. Neither side uses `unsafe`, FFI, SIMD, or prefetch hints. Before measuring, `structures_bench.py check` runs every case at `n = 1`, `17`, and `100,000` and requires identical operation checksums and final structure folds (plus upstream C reference signatures for `radix`).
+The [Structures suite](https://github.com/hirsel-lang/hirsel/tree/0716aa7830d1347404a96375eb90e6c91d9e8b55/bench/structures) (pinned at the measured commit) implements five data structures in native Hirsel and as matched safe-Rust twins: an open-addressed linear-probing hash map, an array binary min-heap, a path-halving union-find, a degree-16 CLRS B-tree over an arena, and a path-compressed byte radix trie. Neither side uses `unsafe`, FFI, SIMD, or prefetch hints. Before measuring, `structures_bench.py check` runs every case at `n = 1`, `17`, and `100,000` and requires identical operation checksums and final structure folds (plus upstream C reference signatures for `radix`).
 
 Measured on Zen 5 (`boat-zen5-4300`, LLVM release backend) at commit [`0716aa78`](https://github.com/hirsel-lang/hirsel/commit/0716aa7830d1347404a96375eb90e6c91d9e8b55) on 2026-12-03, across all 30 cases, the median Hirsel/Rust ratio was **0.95×** (`0.954×`) for retired user instructions (`instructions:u` on gated 100,000-element operation loops) and **0.94×** (`0.943×`) for wall time at full workload size. Ratios below `1.00×` favour Hirsel; ratios above `1.00×` favour Rust.
 
@@ -38,11 +38,11 @@ The [AWFY harness](https://github.com/hirsel-lang/hirsel/tree/5fe07c7cfa650e4942
 | Are We Fast Yet | Retired user instructions | 0.79× | `Havlak` (0.46×) | `NBody` (1.13×) |
 | Are We Fast Yet | Wall time | 0.92× | `Towers` (0.44×) | `List` (1.16×) |
 
-Nightly paired cycle regressions run across 41 admitted rows (`awfy`, `arena`, `pool`, and `frames` families) on the same P-core hardware via `bench/awfy/receipt.py cycle-pairs`, flagging any row whose median cycle ratio regresses past `1.03×`.
+At that commit, a nightly job compared cycles across 41 rows (`awfy`, `arena`, `pool`, and `frames` families) on the same P-core hardware with `bench/awfy/receipt.py cycle-pairs`, flagging any row whose median cycle ratio rose past `1.03×`.
 
 ## Store engine: Cranelift dev versus LLVM release
 
-Because [Place Store](/docs/place-store/) is written in pure Hirsel, LLVM release builds (`v0.5.2-pre` and the dated runs below) run the storage engine through the same whole-program pipeline as application code. Two hardware-counter measurements from the internal board show the gap between Cranelift development builds and LLVM release builds:
+Because [Place Store](/docs/place-store/) is written in pure Hirsel, the LLVM release builds in these dated runs compiled the storage engine through the same whole-program pipeline as application code. Two hardware-counter measurements from the internal board show the gap between Cranelift development builds and LLVM release builds:
 
 | Workload | Hardware & commit | Metric | Cranelift (dev) | LLVM (release) | Release reduction |
 | --- | --- | --- | ---: | ---: | ---: |
@@ -55,7 +55,7 @@ Sustained real-disk `fsync` throughput (`store/r4/release/fsync`), larger-than-R
 
 ## HTTP services and serial keep-alive
 
-The `v0.5.2-pre` source tree ships two matched HTTP harnesses:
+The `v0.5.2-pre` source tree has two matched HTTP harnesses:
 
 - [`bench/micro/http`](https://github.com/hirsel-lang/hirsel/tree/v0.5.2-pre/bench/micro/http) measures B1 serial HTTP/1.1 keep-alive instruction cost under Callgrind by subtracting 1,024-request and 8,192-request process totals so startup and teardown cancel out. It compares Hirsel against `Hyper` (with live `Date` header) and a minimal `Tokio + httparse` floor.
 - [`bench/http`](https://github.com/hirsel-lang/hirsel/tree/v0.5.2-pre/bench/http) runs concurrent 64-connection sweeps and 12-hour RSS soaks across `/plaintext`, `/json`, and `/store` against Rust (`Hyper + Axum + SQLite WAL synchronous=FULL`) and Go (`net/http + SQLite WAL synchronous=FULL`). Each server runs on one worker thread under a 2 GiB memory cap, and the load generator finds the knee where at least 99% of requests complete within their arrival window at ≤ 3× low-rate p99 latency.

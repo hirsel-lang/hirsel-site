@@ -4,13 +4,9 @@ A Place serves typed calls and live queries over durable Store transactions. The
 
 Start with `hirsel help`.{start} Use `hirsel help COMMAND` for flags. With the offline bundle, run `hirsel docs search QUERY` then `hirsel docs show ID` using an ID from the results. Read `hirsel docs show guide/primer` or `hirsel explain primer` without the bundle.
 
-## Match the docs to your toolchain
+## Ask your toolchain
 
-| Toolchain | Lookup |
-| --- | --- |
-| Before v0.5.0-pre | Use `hirsel explain OWN-7` for a diagnostic and `hirsel inspect --std --interface` for installed signatures. |
-| v0.5.0-pre | Search the signed offline docs with `hirsel docs search ownership`. Read the installed language rules with `hirsel docs show guide/primer`. |
-| v0.5.1-pre and later | Also search built-ins, locked dependencies and the registry with `hirsel search jwt` (`--local` offline), and read cards with `hirsel info std.jwt` or `hirsel info hirsel.ai/decimal@1`. |
+The installed toolchain is the authority for its own version. Search its signed offline docs with `hirsel docs search ownership`, and explain a diagnostic with `hirsel explain OWN-7`. `hirsel search jwt` searches built-ins, locked dependencies and the registry (`--local` stays offline). Read a card with `hirsel info std.jwt` or `hirsel info hirsel.ai/decimal@1`.
 
 ## Look up a package
 

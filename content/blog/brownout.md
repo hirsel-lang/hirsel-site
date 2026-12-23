@@ -96,7 +96,7 @@ Those trip `OutOfTime`, `Capacity`, and a division fault inside `isolate`.[^grem
 
 `brownout drill containment` runs ten seconds of simulated time twice with four premades alongside the three gremlins, once with the hostile code active and once swapped for idle brains. It passes only if every premade stays bit-for-bit identical in position and velocity on every tick and all three gremlins hit their expected faults.[^drill]
 
-[^drill]: `src/drill.hirsel`; `hirsel test` and `brownout drill` run the same six deterministic drills.
+[^drill]: `src/drill.hirsel`; `hirsel test --all` and `brownout drill` run the same six deterministic drills.
 
 ```sh
 ./brownout drill                  # all six drills

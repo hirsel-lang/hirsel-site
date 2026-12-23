@@ -85,4 +85,4 @@ Under `CAP-1`, every external effect enters through explicit capabilities, so St
 
 `hirsel test --all --laws` observes every outermost `std.prop` and `std.model` call and classifies it as `held`, `truncated`, `vacuous`, `closed`, `to depth`, or `conforms`, preventing filtered-out generators from passing silently.
 
-On `main`, [Direct](/docs/building/#record-and-replay) compiles both development and release builds and replays closed simulations with `hirsel test --all --sim --sim-replay "$REPLAY_TOKEN"`, without host tape capture or replay. The published `v0.5.2-pre` toolchain supports `hirsel tape replay` for recorded host calls.
+A failed closed simulation prints a token. `hirsel test --all --sim --sim-replay "$REPLAY_TOKEN"` runs it again with the same build and settings. On Linux x86-64, `hirsel run --record` also [records a standalone program](/docs/recording/#recording-builds) that uses only `Clock`, `Tasks` and `Cores`, and `hirsel tape replay` runs it again.

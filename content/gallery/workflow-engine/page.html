@@ -210,8 +210,8 @@
 <span class="ln">git clone https://github.com/hirsel-lang/systems</span>
 <span class="ln">cd systems</span>
 <span class="ln">git switch --detach {{commit}}</span>
-<span class="ln">hirsel test packages/workflow-engine-core --frozen --rerun</span>
-<span class="ln">hirsel test packages/workflow-engine-place --frozen --rerun</span>
+<span class="ln">(cd packages/workflow-engine-core &amp;&amp; hirsel test --all --frozen --rerun)</span>
+<span class="ln">(cd packages/workflow-engine-place &amp;&amp; hirsel test --all --frozen --rerun --grant Fs --grant Clock --grant Random --grant Tasks --grant Net)</span>
 <span class="ln">scripts/build-workflow-wasm                         <span class="c"># this page's module and SDK</span></span>
 <span class="ln">hirsel build packages/workflow-engine-place --frozen -o build/workflow-place</span>
 <span class="ln">scripts/workflow-fixture/build-revision</span>
