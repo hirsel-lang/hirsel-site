@@ -72,6 +72,10 @@ fn matrix(
     let resolved = day(stamp)
     let guide = markdown(cells, missing, links, resolved)
     let note = shell_note(cells)
+    let mut developer: List[Developer] = list.new()
+    for w in q.workers {
+        list.push(mut developer, Developer(platform: label(w.host), command: worker_command(w)))
+    }
     Matrix(
         choices: choices(),
         cells: take cells,
@@ -84,6 +88,7 @@ fn matrix(
         resolved_label: take resolved,
         markdown: take guide,
         prose: Prose(shell_note: take note),
+        developer: take developer,
     )
 }
 
@@ -148,7 +153,7 @@ fn build_matrix(
     let (pre, canary) = published_pair(mut r)?
     report(err, pre)
     report(err, canary)
-    let q = resolve_routes(r, pre)?
+    let q = resolve_routes(site, r, pre)?
     let data = matrix(pre, canary, q, bootstrap, script, stamp)
     save(dest, output, encode(data))
 }

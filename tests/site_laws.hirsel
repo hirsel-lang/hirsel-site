@@ -234,6 +234,7 @@ fn sample_site_data() -> model.SiteData {
         gallery_pages: [take gp],
         blog_posts: list.new(),
         releases: take rel,
+        dev_installers: list.new(),
         home: model.HomeHero(
             stage: model.HomeStage(
                 js_href: "/home-stage.js?v=0123456789ab",
@@ -1241,6 +1242,9 @@ fn law_csp_headers(root: Dir, n: Net, c: Clock, tasks: Tasks, err: Stderr) -> Re
     Ok(())
 }
 
+const CANARY_FIXTURE: String =
+    "{\"state\":\"current\",\"reason\":\"\",\"tag\":\"v0.9.9-canary.1\",\"commit\":\"0123456789012345678901234567890123456789\",\"built_iso\":\"2026-12-01T00:00:00Z\",\"built_label\":\"2026-12-01\",\"age_hours\":3,\"platforms\":[\"Linux ARM64\"],\"recommended\":\"v0.9.9-pre\"}"
+
 // A served release comes from the reader, even when its tag is absent from history.
 @test
 fn law_live_release(
@@ -1261,6 +1265,7 @@ fn law_live_release(
         "v1",
         "{\"v\":1,\"stable\":null,\"latest\":{\"tag\":\"v0.9.9-pre\",\"sums_sha256\":\"0123456789012345678901234567890123456789012345678901234567890123\"}}",
     )
+    put(files, "canary", CANARY_FIXTURE)
     let reader = result.unwrap(site.load(files))
     let (take reader_listener, reader_addr) = result.unwrap(host.listen(n, std.net.localhost(0), 8))
     let reader_task = task.spawn(
@@ -1304,6 +1309,14 @@ fn law_live_release(
             fail(take issue)
         }
     }
+    let dev = ask(n, addr, c, "GET", "/dev/")
+    let dev_text = result.unwrap(string.from_utf8(std.http.copy_bytes(dev.body)))
+    if dev.status != 200
+        || !has(dev, "cache-control: no-store")
+        || !string.contains(dev_text, "3 hours old")
+        || !string.contains(dev_text, "v0.9.9-canary.1") {
+        fail("Developer Build must show the live build and its age")
+    }
     let compat = ask(n, addr, c, "GET", "/releases/v1/channels.json")
     let json_text = result.unwrap(string.from_utf8(std.http.copy_bytes(compat.body)))
     if compat.status != 200
@@ -1315,6 +1328,46 @@ fn law_live_release(
     let compat_unavailable = ask(n, addr, c, "GET", "/releases/v1/channels.json")
     if compat_unavailable.body != b"{\"v\":1,\"stable\":null,\"latest\":null}" {
         fail("v1 must remove the active release when the catalog reader is unavailable")
+    }
+    let gone = ask(n, addr, c, "GET", "/dev/")
+    let gone_text = result.unwrap(string.from_utf8(std.http.copy_bytes(gone.body)))
+    if gone.status != 200
+        || !string.contains(gone_text, "No Developer Build is available right now.")
+        || string.contains(gone_text, "--channel canary") {
+        fail("Developer Build must offer no command when the catalog reader is unavailable")
+    }
+    let stale_format: std.json.Format[model.DeveloperBuild] = result.unwrap(std.json.typed())
+    let mut stale = result.unwrap(std.json.from_string_in_scope(stale_format, CANARY_FIXTURE))
+    let mut tested = sample_site_data()
+    tested
+        .dev_installers = [
+        model.DevInstaller(platform: "Linux x86-64", command: "./hirsel-install install"),
+    ]
+    let mut ready_page: Bytes = list.new()
+    let _ = result.unwrap(pages.render_dev_page(mut ready_page, tested, stale))
+    let ready_text = result.unwrap(string.from_utf8(take ready_page))
+    if !string.contains(ready_text, "./hirsel-install install")
+        || !string.contains(ready_text, "toolchain pin v0.9.9-canary.1")
+        || string.contains(ready_text, "Linux ARM64") {
+        fail("a tested installer must show its command and list only its own platform")
+    }
+    let mut untested_page: Bytes = list.new()
+    let _ = result.unwrap(pages.render_dev_page(mut untested_page, sample_site_data(), stale))
+    let untested_text = result.unwrap(string.from_utf8(take untested_page))
+    if !string.contains(untested_text, "There is no install command yet.")
+        || string.contains(untested_text, "hirsel-install") {
+        fail("a build without a tested installer must offer no command")
+    }
+    stale.state = "stale"
+    let mut stale_page: Bytes = list.new()
+    let _ = result.unwrap(pages.render_dev_page(mut stale_page, tested, stale))
+    let stale_text = result.unwrap(string.from_utf8(take stale_page))
+    if !string.contains(stale_text, "This build is out of date.")
+        || !string.contains(stale_text, "v0.9.9-canary.1")
+        || string.contains(stale_text, "hirsel-install")
+        || string.contains(stale_text, "toolchain pin")
+        || !string.contains(stale_text, "Go back") {
+        fail("a stale Developer Build must say so, offer no install and keep the way back")
     }
     let _ = task.cancel_join(take server)
     Ok(())

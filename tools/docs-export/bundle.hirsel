@@ -118,6 +118,7 @@ fn sitemap(site: Site, date: String) -> String {
         row(mut xml, "/gallery/\(page.slug)/", date, "monthly", "0.8")
     }
     row(mut xml, "/releases/", date, "daily", "0.7")
+    row(mut xml, "/dev/", date, "daily", "0.5")
     row(mut xml, "/profiler/", date, "monthly", "0.5")
     row(mut xml, "/tour/chapters/", date, "monthly", "0.85")
     for ch in site.tour.chapters {

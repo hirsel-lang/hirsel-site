@@ -290,6 +290,16 @@ pub fn resolve(site: Site, segments: List[String], trailing: bool) -> Resolved {
         if key == "releases/index.html" && !trailing {
             return Redirect(string.from("/releases/"))
         }
+        if key == "dev" {
+            return if trailing {
+                Serve(string.from("dev/index.html"))
+            } else {
+                Redirect(string.from("/dev/"))
+            }
+        }
+        if key == "dev/index.html" && !trailing {
+            return Redirect(string.from("/dev/"))
+        }
     }
     if count == 0 || trailing {
         let index = index_of(key)
@@ -780,6 +790,20 @@ pub fn respond(
             set_field(mut reply, "Content-Type", "text/html; charset=utf-8")?
             take reply
         },
+        Serve(key) if key == "dev/index.html" => {
+            let Some(d) = s.data else {
+                return not_found_reply(s, found)
+            }
+            let build = developer_build(s.catalog)
+            let mut body: Bytes = list.with_capacity(32768)
+            if let Error(_) = pages.render_dev_page(mut body, d, build) {
+                return plain(500, "developer build page unavailable\n")
+            }
+            let mut reply = std.http.response(200, take body, false)?
+            replace_field(mut found, "Cache-Control", string.from("no-store"))
+            set_field(mut reply, "Content-Type", "text/html; charset=utf-8")?
+            take reply
+        },
         Serve(key) => {
             let mut chosen = string.from(key)
             if let Some(alt) = markdown_alternate(found) {
@@ -1028,6 +1052,33 @@ fn channel_selection(
         }
     }
     model.ChannelSelection(latest_tag: string.new(), row: None)
+}
+
+fn developer_build(catalog: Option[CatalogConnection]) -> model.DeveloperBuild waits {
+    if let Some(take body) = catalog_body(catalog, "/canary") {
+        let fmt_result: Result[
+            std.json.Format[model.DeveloperBuild],
+            std.json.TypedError,
+        ] = std.json.typed()
+        if let Ok(take fmt) = fmt_result {
+            if let Ok(take source) = string.from_utf8(take body) {
+                if let Ok(take build) = std.json.from_string_in_scope(fmt, source) {
+                    return take build
+                }
+            }
+        }
+    }
+    model.DeveloperBuild(
+        state: "unavailable",
+        reason: "the signed release catalog could not be read",
+        tag: string.new(),
+        commit: string.new(),
+        built_iso: string.new(),
+        built_label: string.new(),
+        age_hours: 0,
+        platforms: list.new(),
+        recommended: string.new(),
+    )
 }
 
 fn v1_channels(

@@ -233,8 +233,15 @@ fn matrix_controls(
     let hash = host_digest(pre, X64)
     let name = "hirsel-\(PRE_TAG)-\(X64).tar.gz"
     let formula = "  version \"0.4.2-pre\"\n  url \"\(DOWNLOAD)/\(PRE_TAG)/\(name)\"\n  sha256 \"\(hash)\"\n"
-    let script = "  target=\(X64)\n  target=\(ARM)\n  --channel) pending=$arg ;;\n"
-    let q = Routes(brew: tapped(formula, pre), installer: string.from(script))
+    let reviewed = "[{\"host\":\"\(X64)\",\"tag\":\"\(PRE_TAG)\",\"sha256\":\"\(hash)\"}]"
+    let blank = "[{\"host\":\"\(X64)\",\"tag\":\"FILL-IN-REVIEWED-TAG\",\"sha256\":\"\(hash)\"}]"
+    let short = "[{\"host\":\"\(X64)\",\"tag\":\"\(PRE_TAG)\",\"sha256\":\"FILL-IN-SIGNED-DIGEST\"}]"
+    for raw in [blank, short] {
+        if let Ok(_) = checked_workers(raw) {
+            return Error("an unfilled installer row must fail the build")
+        }
+    }
+    let q = Routes(brew: tapped(formula, pre), workers: checked_workers(reviewed)?)
     assert(listed(q.brew, X64, hash))
     let Some(take other) = clone(pre.record) else {
         fail("no pre record")
@@ -279,16 +286,30 @@ fn matrix_controls(
     r.when = Some(ROLL_START)
     let (_, live) = read_pair(mut r, "pre", "canary")
     let shown = matrix(pre, live, q, PRE_TAG, "  target=\(X64)\n", iso(ROLL_START))
-    for i in [24u64, 27u64] {
-        assert(shown.cells[i].available && shown.cells[i].tag == tag)
-        assert(string.ends_with(
-            shown.cells[i].command,
-            " | sha256sum -c - &&\nHIRSEL_INSTALL_DIR=\"$HOME/.hirsel-dev\" sh install.sh --channel canary --no-modify-path",
-        ))
-        assert(shown.cells[i].valid_until == "2026-12-29T08:34:10Z")
-        assert(string.contains(shown.cells[i].note, "built on 2026-12-10 23:11 UTC"))
-    }
-    let old = Routes(brew: map.new(), installer: "  target=\(X64)\n")
+    let cell = view shown.cells[27]
+    assert(cell.available && cell.tag == tag && cell.valid_until == "2026-12-29T08:34:10Z")
+    assert(string.contains(cell.note, "built on 2026-12-10 23:11 UTC"))
+    assert(string.contains(cell.command, "/assets/\(PRE_TAG)/hirsel-install-\(X64)' -o"))
+    assert(string.contains(cell.command, "'\(hash)' | sha256sum -c -"))
+    assert(!shown.cells[24].available && shown.cells[26].available)
+    assert(list.len(shown.developer) == 1 && shown.developer[0].command == cell.command)
+    let built = 1796944276u64
+    r.when = Some(ROLL_START)
+    let stale = developer_build(mut r)
+    assert(stale.state == "stale" && stale.built_iso == "2026-12-10T23:11:16Z")
+    assert(stale.age_hours == 273 && stale.recommended == PRE_TAG)
+    assert(stale.commit == "273e6183535985f3361a605bf43a2c0dd1bb3c54")
+    assert(build_state(ROLL_START, built) == "stale")
+    assert(build_state(built + STALE_AFTER, built) == "current")
+    assert(build_state(built + STALE_AFTER + 1, built) == "stale")
+    r.when = Some(live.expires)
+    let lapsed = developer_build(mut r)
+    assert(lapsed.state == "unavailable" && lapsed.tag == "" && lapsed.commit == "")
+    r.when = Some(ROLL_START)
+    let _ = map.remove(mut r.docs, "rolling/canary.json")
+    assert(developer_build(mut r).state == "unavailable")
+    map.insert(mut r.docs, "rolling/canary.json", response(200, rolling, "\"again\""))
+    let old = Routes(brew: map.new(), workers: list.new())
     let unselectable = matrix(pre, live, old, PRE_TAG, "", iso(ROLL_START))
     assert(!unselectable.cells[27].available && unselectable.cells[29].available)
     r.when = Some(live.expires)

@@ -102,6 +102,10 @@ Every HTML page on the site is rendered directly in Hirsel using `hirsel.ai/html
 - At startup, the server loads `_site/data/site-data.json` into typed Hirsel values (`src/model.hirsel`)
   and pre-renders the static HTML routes into in-memory `Arc[Bytes]` buffers. It decodes one
   documentation page at a time and keeps the questions for interactive grading.
+- `/dev/` shows the signed `canary` build. Its age comes from the record's `published_at`, not the
+  pointer. After 24 hours, or without a verified pointer, the page shows no
+  install command. The command comes from `releases/developer-installer.json`, which names one
+  reviewed installer per platform. The site build fails while a row there is unfilled.
 - The release page, its channel switcher and `/releases/v1/channels.json` read the current signed
   catalog through a loopback-only reader. It revalidates the pointer, root grants and referenced
   tag on each request. Catalog failures leave channels unavailable.

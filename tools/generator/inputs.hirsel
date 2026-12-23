@@ -52,6 +52,7 @@ type Matrix: codec {
     editors: List[model.EditorLink],
     prose: Prose,
     markdown: String,
+    developer: List[model.DevInstaller],
 }
 
 type Inputs {

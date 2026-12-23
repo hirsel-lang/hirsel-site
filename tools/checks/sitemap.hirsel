@@ -163,6 +163,7 @@ fn search_laws(
         "/tour/chapters/",
         "/blog/",
         "/releases/",
+        "/dev/",
         "/llms.txt",
         "/llms-full.txt",
         "/install.sh",

@@ -4418,6 +4418,373 @@ pub fn render_releases_page(
     )
 }
 
+// ---- 8. /dev/ ------------------------------------------------------------------------------
+const DEV_BIN: String = "\"$HOME/.hirsel-dev/bin/hirsel\""
+
+fn age_label(hours: u32) -> String {
+    if hours < 1 {
+        return "less than an hour old"
+    }
+    if hours == 1 {
+        return "1 hour old"
+    }
+    if hours < 48 {
+        return "\(hours) hours old"
+    }
+    "\(hours / 24) days old"
+}
+
+fn dev_section(mut h: html.Writer, id: String, title: String, first: bool) {
+    html.div(
+        mut h,
+        fn(mut a) {
+            html.class(
+                mut a,
+                if first {
+                    "sec first"
+                } else {
+                    "sec"
+                },
+            )
+        },
+        fn(mut sh) {
+            html.h2_text(
+                mut sh,
+                fn(mut a) {
+                    blocks.set_id_safe(mut a, id)
+                },
+                title,
+            )
+        },
+    )
+}
+
+fn dev_command(mut h: html.Writer, intro: String, command: String) {
+    html.p_text(mut h, html.plain, intro)
+    html.div(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "code-block one")
+        },
+        fn(mut cb) {
+            html.pre(
+                mut cb,
+                html.plain,
+                fn(mut pr) {
+                    html.code_text(mut pr, html.plain, command)
+                },
+            )
+            rocket.render_copy_button(mut cb, command, "Copy", "Copied", false, "code")
+        },
+    )
+}
+
+fn dev_notice(mut h: html.Writer, title: String, body: String) {
+    html.div(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "im-off dev-note")
+            html.role(mut a, ROLE_STATUS)
+        },
+        fn(mut n) {
+            html.p(
+                mut n,
+                html.plain,
+                fn(mut p) {
+                    html.strong_text(mut p, html.plain, title)
+                    html.text(mut p, " ")
+                    html.text(mut p, body)
+                },
+            )
+        },
+    )
+}
+
+fn dev_build(
+    mut h: html.Writer,
+    build: model.DeveloperBuild,
+    installers: List[model.DevInstaller],
+) {
+    if string.byte_len(build.tag) == 0 {
+        dev_notice(
+            mut h,
+            "No Developer Build is available right now.", "There is no install command to show. Reason: \(build.reason).",
+        )
+        return
+    }
+    if build.state != "current" {
+        dev_notice(
+            mut h,
+            "This build is out of date.", "It is \(age_label(build.age_hours)), and Developer Builds should be less than a day old. The install command returns with the next build.",
+        )
+    } else if list.is_empty(installers) {
+        dev_notice(
+            mut h,
+            "There is no install command yet.",
+            "It appears here once the installer has passed its tests.",
+        )
+    }
+    html.p_text(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "cur-tag")
+        },
+        build.tag,
+    )
+    html.p(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "cur-meta")
+        },
+        fn(mut mt) {
+            html.span(
+                mut mt,
+                html.plain,
+                fn(mut s) {
+                    html.text(mut s, "Built ")
+                    html.time(
+                        mut s,
+                        fn(mut a) {
+                            html.attr(mut a, Datetime, build.built_iso)
+                        },
+                        fn(mut tm) {
+                            html.text(mut tm, build.built_label)
+                        },
+                    )
+                },
+            )
+            html.span_text(mut mt, html.plain, age_label(build.age_hours))
+            html.a_text(
+                mut mt,
+                fn(mut a) {
+                    html.class(mut a, "sha")
+                    blocks.set_href_safe(mut a, "\(GITHUB_REPO)/commit/\(build.commit)")
+                },
+                string.slice(build.commit, 0, 7),
+            )
+        },
+    )
+    html.table(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "arch")
+            html.aria(mut a, ARIA_LABEL, "Platforms")
+        },
+        fn(mut tb) {
+            html.tbody(
+                mut tb,
+                html.plain,
+                fn(mut bd) {
+                    for installer in installers {
+                        html.tr(
+                            mut bd,
+                            html.plain,
+                            fn(mut tr) {
+                                html.th(
+                                    mut tr,
+                                    fn(mut a) {
+                                        html.scope(mut a, Row)
+                                    },
+                                    fn(mut th) {
+                                        html.text(mut th, installer.platform)
+                                    },
+                                )
+                                html.td_text(mut tr, html.plain, "glibc 2.28 or later")
+                            },
+                        )
+                    }
+                },
+            )
+        },
+    )
+    html.p_text(
+        mut h,
+        html.plain,
+        "There is no Developer Build for other platforms yet, including macOS and native Windows.",
+    )
+}
+
+fn dev_issues(mut h: html.Writer) {
+    dev_section(mut h, "issues", "Known issues", false)
+    html.ul(
+        mut h,
+        html.plain,
+        fn(mut ul) {
+            html.li_text(
+                mut ul,
+                html.plain,
+                "Opening a file in a large project can exhaust the language server's 512 MB memory limit. Small projects work.",
+            )
+            html.li(
+                mut ul,
+                html.plain,
+                fn(mut li) {
+                    html.text(mut li, "Cache size limits are applied only when you run ")
+                    html.code_text(mut li, html.plain, "\(DEV_BIN) cache gc")
+                    html.text(mut li, ".")
+                },
+            )
+            html.li_text(mut ul, html.plain, "Old saved parses accumulate on disk.")
+        },
+    )
+}
+
+fn dev_commands(
+    mut h: html.Writer,
+    build: model.DeveloperBuild,
+    installers: List[model.DevInstaller],
+) {
+    if build.state == "current" && !list.is_empty(installers) {
+        dev_section(mut h, "install", "Install", false)
+        html.p_text(
+            mut h,
+            html.plain,
+            "Install the Developer Build in a separate directory. Switching an older installation in place is unsupported.",
+        )
+        html.p_text(
+            mut h,
+            html.plain,
+            "This command installs the newest build in ~/.hirsel-dev. It runs the installer only if its checksum matches.",
+        )
+        for installer in installers {
+            dev_command(mut h, "On \(installer.platform):", installer.command)
+        }
+        dev_command(
+            mut h,
+            "Use this full path whenever you want the Developer Build. Check that it works:", "\(DEV_BIN) --version",
+        )
+        dev_section(mut h, "update", "Update", false)
+        dev_command(
+            mut h,
+            "Run this when you want the newest build:", "\(DEV_BIN) upgrade --channel canary",
+        )
+        dev_section(mut h, "pin", "Pin a build", false)
+        dev_command(
+            mut h,
+            "To keep one project on this build, install it first, then run this inside the project:", "\(DEV_BIN) toolchain pin \(build.tag) --offline",
+        )
+    }
+    dev_section(mut h, "back", "Go back", false)
+    html.p(
+        mut h,
+        html.plain,
+        fn(mut p) {
+            html.text(mut p, "Run ")
+            html.code_text(mut p, html.plain, "hirsel")
+            html.text(mut p, " as usual. If you have no other Hirsel, install the ")
+            html.a_text(
+                mut p,
+                fn(mut a) {
+                    blocks.set_href_safe(mut a, "/docs/install/#start-locally")
+                },
+                "recommended release",
+            )
+            html.text(mut p, ".")
+        },
+    )
+}
+
+pub fn render_dev_page(
+    mut out: Bytes,
+    data: model.SiteData,
+    build: model.DeveloperBuild,
+) -> Result[(), html.Error] {
+    let chrome = layout.PageChrome(
+        title: "Developer Build — Hirsel",
+        path: "/dev/",
+        description: "An opt-in public build of Hirsel's main branch. See its age, commit and platforms before you install it.",
+        nav_key: "releases",
+        shell_mode: "reading",
+        main_class: "",
+        ref_name: string.from(data.ref_name),
+        trail: list.new(),
+        crumb: "",
+        extra_css: "",
+        extra_js: "",
+        prev: None,
+        next: None,
+    )
+    layout.render_shell(
+        mut out,
+        data,
+        chrome,
+        html.empty,
+        "",
+        "",
+        html.empty,
+        fn(mut m) {
+            html.div(
+                mut m,
+                fn(mut a) {
+                    html.class(mut a, "col rel dev")
+                },
+                fn(mut col) {
+                    html.div(
+                        mut col,
+                        fn(mut a) {
+                            html.class(mut a, "hero-doc")
+                        },
+                        fn(mut hd) {
+                            icons.topo_accent(mut hd)
+                            html.h1_text(mut hd, html.plain, "Developer Build")
+                            html.p_text(
+                                mut hd,
+                                fn(mut a) {
+                                    html.class(mut a, "lead")
+                                },
+                                "A public build of Hirsel's main branch, for trying new work early. It is opt-in and not for production.",
+                            )
+                            html.p(
+                                mut hd,
+                                html.plain,
+                                fn(mut p) {
+                                    html.text(mut p, "For everything else, use the ")
+                                    html.a_text(
+                                        mut p,
+                                        fn(mut a) {
+                                            blocks.set_href_safe(
+                                                mut a,
+                                                "/docs/install/#start-locally",
+                                            )
+                                        },
+                                        "recommended release",
+                                    )
+                                    if string.byte_len(build.recommended) > 0 {
+                                        html.text(mut p, ", currently ")
+                                        html.code_text(mut p, html.plain, build.recommended)
+                                    }
+                                    html.text(mut p, ". It stays the default.")
+                                },
+                            )
+                        },
+                    )
+                    dev_section(mut col, "build", "Current build", true)
+                    dev_build(mut col, build, data.dev_installers)
+                    dev_section(mut col, "breaks", "What may break", false)
+                    html.ul(
+                        mut col,
+                        html.plain,
+                        fn(mut ul) {
+                            for line in [
+                                "There is no stability promise. Any build can have new bugs.",
+                                "The language and standard library can change between builds, so your code may stop compiling.",
+                                "File and data formats can change too. A newer build may not read what an older one wrote. Keep copies of data you need.",
+                                "Do not use it in production.",
+                            ] {
+                                html.li_text(mut ul, html.plain, line)
+                            }
+                        },
+                    )
+                    if build.state == "current" {
+                        dev_issues(mut col)
+                    }
+                    dev_commands(mut col, build, data.dev_installers)
+                },
+            )
+        },
+    )
+}
+
 // ---- 8. SSE Reading Check Grader (GET /_ds/check?qid=...&choice=...) -----------------------
 fn find_question(data: model.SiteData, qid: String) -> Option[View[model.CheckQuestion]] in data {
     for page in data.doc_pages {

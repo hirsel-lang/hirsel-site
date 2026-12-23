@@ -8,6 +8,8 @@ Pick a build, platform, and install method below, or verify a signed release on 
 
 @install-matrix
 
+To try new work from `main` early, see the opt-in [Developer Build](/dev/). It can break, and it is not the recommended install.
+
 ## Your first project
 
 `hirsel new` creates a package with `main.hirsel`, `tests.hirsel` and its manifest, `hirsel.hdata`:

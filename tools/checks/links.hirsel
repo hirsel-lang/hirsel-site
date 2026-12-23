@@ -140,6 +140,7 @@ fn links(data: std.json.Json, paths: List[String], routes: List[String]) -> Link
         "/tour/chapters/",
         "/blog/",
         "/releases/",
+        "/dev/",
         "/healthz",
         "/datastar/datastar-rocket.js",
         "/datastar/register.js",

@@ -541,7 +541,7 @@ main.doc :is(.im-note,.im-prov,.im-caveat,.im-verified){margin:0 0 6px;font-size
 main.doc .im-prov code{font-size:var(--fs-meta);overflow-wrap:anywhere;-webkit-box-decoration-break:slice;box-decoration-break:slice}
 main.doc .im-verified{margin-top:12px}
 .im-off{margin:8px 0 12px;padding:12px 16px;max-width:var(--measure);background:var(--paper);border:1px solid var(--rule);border-radius:8px;font-size:var(--fs-aside)}
-main.doc .im-off p{margin:0}
+main.doc .im-off p,.dev .im-off p{margin:0}
 main.doc .im-sub{margin:26px 0 8px;font:600 var(--fs-aside)/1.35 var(--sans);letter-spacing:0}
 .im-editors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:8px 0 0}
 .im-editors .nav-card{padding:12px 15px}
@@ -1131,6 +1131,7 @@ main.doc .post-next li{margin:0;padding:3px 0}
 .sec{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;margin:64px 0 0;padding-bottom:12px;border-bottom:1px solid var(--rule)}
 main.doc .sec h2,.g-group>h2{margin:0;padding:0;border:0;font:510 clamp(1.45rem,2.1vw,1.875rem)/1.18 var(--sans);letter-spacing:-.025em}
 .sec.first{margin-top:48px}
+.dev .sec+p,.dev .sec+ul,.dev .sec+.im-off,.dev .arch+p{margin-top:20px}
 
 .chs{display:inline-flex;gap:2px;background:var(--paper);border-radius:3px}
 .chs button{min-height:44px;padding:5px 15px;border-radius:3px;font:500 var(--fs-small)/1.2 var(--mono);color:var(--mute);transition:color var(--t-state) var(--ease),background-color var(--t-state) var(--ease)}

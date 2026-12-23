@@ -257,6 +257,73 @@ fn selection(mut r: Reader, selector: String) -> Selection waits {
     Selection(latest_tag: take tag, row: release_row(selected))
 }
 
+// The signed record fixes the build date. Renewing the pointer cannot change it.
+const STALE_AFTER: u64 = 86400
+
+type DeveloperBuild: codec {
+    state: String,
+    reason: String,
+    tag: String,
+    commit: String,
+    built_iso: String,
+    built_label: String,
+    age_hours: u32,
+    platforms: List[String],
+    recommended: String
+}
+
+fn build_state(at: u64, built: u64) -> String {
+    if at > built && at - built > STALE_AFTER {
+        "stale"
+    } else {
+        "current"
+    }
+}
+
+fn developer_build(mut r: Reader) -> DeveloperBuild waits {
+    let (latest, canary) = read_pair(mut r, "latest", "canary")
+    let recommended = if let Some(_) = latest.record {
+        string.from(latest.tag)
+    } else {
+        ""
+    }
+    let mut build = DeveloperBuild(
+        state: "unavailable",
+        reason: string.from(canary.reason),
+        tag: "",
+        commit: "",
+        built_iso: "",
+        built_label: "",
+        age_hours: 0,
+        platforms: list.new(),
+        recommended: take recommended,
+    )
+    let Some(record) = clone(canary.record) else {
+        return take build
+    }
+    let built = iso(record.published_at)
+    if built == "" {
+        build.reason = "the build date cannot be represented"
+        return take build
+    }
+    let at = now(r)
+    let age = if at > record.published_at {
+        at - record.published_at
+    } else {
+        0
+    }
+    build.state = build_state(at, record.published_at)
+    build.tag = string.from(record.tag)
+    build.commit = string.from(record.commit)
+    build.built_label = day(built)
+    build.built_iso = take built
+    build.age_hours = int.narrow(age / 3600)
+    for h in record.hosts {
+        list.push(mut build.platforms, label(h.host))
+    }
+    take build
+}
+
 fn verify_live(mut r: Reader, tag: String, out: Stdout) -> Result[(), String] waits {
     let installed = fetch(r, "https://hirsel.ai/install.sh")?
     if installed.bootstrap != tag || installed.body != verified_installer(r, tag)? {
@@ -327,6 +394,8 @@ fn handle(mut reader: Reader, take socket: Socket) waits {
         encode(selection(mut reader, "pre"))
     } else if target == b"/stable" {
         encode(selection(mut reader, "stable"))
+    } else if target == b"/canary" {
+        encode(developer_build(mut reader))
     } else {
         ""
     }

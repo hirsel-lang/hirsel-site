@@ -54,6 +54,7 @@ pub fn main(
         home: home(site, take stage),
         xray: take xray,
         tour: take t,
+        dev_installers: clone(v.matrix.developer),
     )
     strict_samples(samples, data)
     let json = encode(data)

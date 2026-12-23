@@ -64,6 +64,11 @@ fn jumps() -> List[model.QuickJump] {
             excerpt: "Toolchain channels, signing keys and tagged releases",
         ),
         model.QuickJump(
+            title: "Developer Build",
+            href: "/dev/",
+            excerpt: "An opt-in build of the main branch that may break",
+        ),
+        model.QuickJump(
             title: "Tour",
             href: "/tour/",
             excerpt: "Eight short chapters you edit and run on a live Hirsel evaluator",
@@ -314,6 +319,17 @@ fn search_index(
         "Releases",
         "Toolchain channels, signing keys and tagged releases.",
         "download",
+        2,
+        "",
+        "",
+    )
+    search_page(mut idx, "/dev/", "Developer Build", "docs", "Releases")
+    entry(
+        mut idx,
+        "",
+        "Developer Build",
+        "An opt-in build of the main branch that may break.",
+        "canary",
         2,
         "",
         "",

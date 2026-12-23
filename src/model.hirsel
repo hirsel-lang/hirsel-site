@@ -407,6 +407,18 @@ pub type ChannelSelection: codec + send {
     row: Option[ReleaseRow],
 }
 
+pub type DeveloperBuild: codec + send {
+    state: String,
+    reason: String,
+    tag: String,
+    commit: String,
+    built_iso: String,
+    built_label: String,
+    age_hours: u32,
+    platforms: List[String],
+    recommended: String,
+}
+
 pub type QuickJump: codec + shareable + send {
     title: String,
     href: String,
@@ -524,6 +536,12 @@ pub type TourData: codec + shareable + send {
     chapters: List[TourChapter],
 }
 
+/// The reviewed install command for one Developer Build platform.
+pub type DevInstaller: codec + shareable + send {
+    platform: String,
+    command: String,
+}
+
 pub type SiteData: codec + shareable + send {
     ref_name: String,
     nav: List[NavGroup],
@@ -544,6 +562,7 @@ pub type SiteData: codec + shareable + send {
     gallery_pages: List[GalleryPageData],
     blog_posts: List[BlogPost],
     releases: ReleasesData,
+    dev_installers: List[DevInstaller],
     home: HomeHero,
     xray: Xray,
     tour: TourData,

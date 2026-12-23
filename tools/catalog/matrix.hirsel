@@ -1,14 +1,40 @@
-// The canary command names one tested installer and its digest, so a reader's shell checks the
-// download before running it.
-const CANARY_INSTALLER_TAG: String = "v0.5.2-pre"
+// One canary installer that passed its full install, upgrade and rollback on this host. The tag and
+// digest are written by hand after that review and never follow the channel.
+type Worker: codec {
+    host: String,
+    tag: String,
+    sha256: String
+}
 
-const CANARY_INSTALLER_SHA256: String =
-    "73c2b30b4c2a183b2007ebdba497a308b9552e53560a785177104fdfa850000d"
+fn checked_workers(raw: String) -> Result[List[Worker], String] {
+    let workers: List[Worker] = parse(raw)?
+    for w in workers {
+        if !tag_valid(w.tag, true) || !hex(w.sha256, 64) || w.host != X64 && w.host != ARM {
+            return Error(
+                "releases/developer-installer.json has an unfilled or invalid row for \(w.host)",
+            )
+        }
+    }
+    Ok(take workers)
+}
+
+fn worker_command(w: Worker) -> String {
+    "(\n  set -eu\n  dir=$(mktemp -d)\n  trap 'rm -f \"$dir/hirsel-install\"; rmdir \"$dir\"' EXIT\n  cd \"$dir\"\n  curl -fsSL 'https://dl.hirsel.ai/assets/\(w.tag)/hirsel-install-\(w.host)' -o hirsel-install\n  printf '%s  hirsel-install\\n' '\(w.sha256)' | sha256sum -c -\n  chmod 700 hirsel-install\n  ./hirsel-install install --prefix \"$HOME/.hirsel-dev\" --channel canary --no-modify-path\n)"
+}
+
+fn worker_for(workers: List[Worker], host: String) -> Option[String] {
+    for w in workers {
+        if w.host == host {
+            return Some(worker_command(w))
+        }
+    }
+    None
+}
 
 // What a host's cells need beyond the signed records.
 type Routes {
     brew: Checksums,
-    installer: String
+    workers: List[Worker]
 }
 
 fn quoted_field(line: String, prefix: String) -> String {
@@ -46,13 +72,10 @@ fn tapped(formula: String, pre: Channel) -> Checksums {
     take brew
 }
 
-fn resolve_routes(r: Reader, pre: Channel) -> Result[Routes, String] waits {
+fn resolve_routes(site: Dir, r: Reader, pre: Channel) -> Result[Routes, String] waits {
     let formula = fetch(r, FORMULA)?
-    let installer = verified_installer(r, CANARY_INSTALLER_TAG)?
-    if sha(string.as_bytes(installer)) != CANARY_INSTALLER_SHA256 {
-        return Error("\(CANARY_INSTALLER_TAG) installer differs from its tested digest")
-    }
-    Ok(Routes(brew: tapped(formula.body, pre), installer: take installer))
+    let workers = checked_workers(read_file(site, "releases/developer-installer.json")?)?
+    Ok(Routes(brew: tapped(formula.body, pre), workers: take workers))
 }
 
 const WSL_STEP: String =
@@ -107,6 +130,12 @@ type Prose: codec {
     shell_note: String
 }
 
+// The same commands for the Developer Build page.
+type Developer: codec {
+    platform: String,
+    command: String
+}
+
 type Matrix: codec {
     choices: List[Choice],
     cells: List[Cell],
@@ -118,7 +147,8 @@ type Matrix: codec {
     resolved_label: String,
     editors: List[Editor],
     markdown: String,
-    prose: Prose
+    prose: Prose,
+    developer: List[Developer]
 }
 
 fn editors() -> List[Editor] {
@@ -336,10 +366,6 @@ fn pre_cell(
     }
 }
 
-fn follows_channel(installer: String, host: String) -> bool {
-    selects(installer, host) && string.contains(installer, "--channel) pending=$arg ;;")
-}
-
 fn canary_cell(mut cell: Cell, host: String, canary: Channel, q: Routes) {
     let digest = host_digest(canary, host)
     if let None = canary.record {
@@ -349,9 +375,9 @@ fn canary_cell(mut cell: Cell, host: String, canary: Channel, q: Routes) {
             .reason = "Canary builds publish Linux x86-64 and ARM64 only. \(canary.tag) has no \(label(host)) build."
     } else if cell.method == "brew" {
         cell.reason = "The Homebrew tap carries tagged releases only, not canary builds."
-    } else if cell.method == "shell" && !follows_channel(q.installer, host) {
+    } else if cell.method == "shell" && worker_for(q.workers, host) == None {
         cell
-            .reason = "The \(CANARY_INSTALLER_TAG) installer cannot select the canary channel for \(label(host)). Use the tarball."
+            .reason = "The canary installer has not finished its tests on \(label(host)). Use the tarball."
     } else {
         let until = iso(canary.expires)
         let built = match canary.record {
@@ -368,18 +394,12 @@ fn canary_cell(mut cell: Cell, host: String, canary: Channel, q: Routes) {
             canary.tag,
             digest, "dl.hirsel.ai \(canary.tag) archive · verified signed record",
         )
-        if cell.method == "shell" {
-            cell
-                .note = "\(requires(host)) This installs into its own folder, `~/.hirsel-dev`, and leaves a Hirsel you already have as it is. Run canary by its full path, as in the check."
+        if let Some(command) = worker_for(q.workers, host) && cell.method == "shell" {
+            cell.command = command
+            cell.source = "Developer Build installer, checksum-verified · signed canary channel"
             cell.check = "\"$HOME/.hirsel-dev/bin/hirsel\" --version"
             cell
-                .command = "curl -fsSL \(DOWNLOAD)/\(CANARY_INSTALLER_TAG)/install.sh -o install.sh &&\nprintf '%s  install.sh\\n' \(CANARY_INSTALLER_SHA256) | sha256sum -c - &&\nHIRSEL_INSTALL_DIR=\"$HOME/.hirsel-dev\" sh install.sh --channel canary --no-modify-path"
-            cell
-                .source = "\(CANARY_INSTALLER_TAG) installer, checksum-verified · signed canary channel"
-            string.push(
-                mut cell.note,
-                " The command saves `install.sh` in the current folder and runs it only if its checksum matches. It follows the channel: if a newer canary is out, it installs that one and the check prints its version.",
-            )
+                .note = "\(requires(host)) This installs into its own folder, `~/.hirsel-dev`. Use canary by its full path, as in the check. It follows the channel: if a newer canary is out, it installs that one and the check prints its version."
         }
         string.push(mut cell.note, " This canary was built on \(day(built)).")
         cell.valid_until_label = day(until)
