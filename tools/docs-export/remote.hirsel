@@ -43,6 +43,8 @@ fn get(web: Web, url: String, accept: String) -> Reply waits {
     )
     let deadline = clock.deadline_after_ms(host.mono_ns(web.clock), 30000)
     let mut body: Bytes = list.new()
+    // TEMPORARY: remove once std.show.text works without std.codec in the program.
+    let _codec: std.codec.Codec[std.http_client.Error] = std.codec.of()
     let head = match std.http_client.fetch_all(web.client, mut body, req, deadline) {
         Ok(take h) => take h,
         Error(Http(e)) => fail("GET \(url) failed: \(std.show.text(e))"),
