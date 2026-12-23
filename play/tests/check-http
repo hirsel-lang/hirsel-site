@@ -23,15 +23,15 @@ nc=$(realpath "$(command -v nc.openbsd)")
 quote_path() { printf "%s" "$1" | sed 's/[\\"]/\\&/g'; }
 cp -R play/tests/http "$work/src"
 cp play/tests/contract.hirsel "$work/src/"
-# Pin the two executable images for this invocation. The test supplies the Docker ENTRYPOINT.
+# Name the two executables this run may start. The test supplies the Docker ENTRYPOINT.
 cat > "$work/exec.hdata" <<POLICY
 exec_v1.Policy(profiles: [
-    ("play", Profile(image: "$(quote_path "$binary")", sha256: "$(sha256sum < "$binary" | cut -d' ' -f1)",
+    ("play", Profile(image: "$(quote_path "$binary")",
         argv0: "hirsel-play", args: [[Rest]], dirs: [("work", "$(quote_path "$work")")],
         env: [("HIRSEL_LAUNCH_COMPILER", Fixed("$(quote_path "$compiler")")), ("TMPDIR", Fixed("$(quote_path "$work")")),
               ("XDG_CACHE_HOME", Fixed("$(quote_path "$work")/cache")), ("XDG_CONFIG_HOME", Fixed("$(quote_path "$work")/config")),
               ("XDG_DATA_HOME", Fixed("$(quote_path "$work")/data")), ("XDG_STATE_HOME", Fixed("$(quote_path "$work")/state"))])),
-    ("nc", Profile(image: "$(quote_path "$nc")", sha256: "$(sha256sum < "$nc" | cut -d' ' -f1)",
+    ("nc", Profile(image: "$(quote_path "$nc")",
         argv0: "nc", args: [[Lit("-n"), Lit("-w"), Lit("9"), Lit("-s"), Any, Lit("127.0.0.1"), Lit("8080")]],
         dirs: [("work", "$(quote_path "$work")")], env: [])),
 ])

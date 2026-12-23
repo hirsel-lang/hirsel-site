@@ -54,7 +54,7 @@ if [[ ${1:-} == publish ]]; then
     quote_path() { printf '%s' "$1" | sed 's/[\\"]/\\&/g'; }
     cat > "$work/launch" <<POLICY
 exec_v1.Policy(profiles: [
-    ("site", Profile(image: "$(quote_path "$server")", sha256: "$(sha256sum < "$server" | cut -d ' ' -f1)",
+    ("site", Profile(image: "$(quote_path "$server")",
         argv0: "hirsel-site", args: [[Lit("--port"), Any]], env: [], dirs: [("work", "$(quote_path "$work/root")")])),
 ])
 POLICY

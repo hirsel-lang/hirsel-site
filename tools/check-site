@@ -22,14 +22,13 @@ pkg=$(mktemp -d)
 trap 'rm -rf "$pkg"' EXIT
 cp tools/viewer.hirsel tools/lib/html_fragment/src/*.hirsel tools/checks/*.hirsel tools/checks/hirsel.hdata tools/checks/hirsel.lock tools/lib/shlex/shlex.hirsel "$pkg/"
 policy=$pkg/exec.hdata
-pin() { sha256sum "$1" | cut -d ' ' -f1; }
 quote_path() { printf '%s' "$1" | sed 's/[\\"]/\\&/g'; }
 cat >"$policy" <<POLICY
 exec_v1.Policy(profiles: [
-    ("git", Profile(image: "$(quote_path "$git")", sha256: "$(pin "$git")", argv0: "git",
+    ("git", Profile(image: "$(quote_path "$git")", argv0: "git",
         args: [[Lit("show"), Any], [Lit("ls-tree"), Lit("--name-only"), Any]],
         env: [], dirs: [("repo", "$(quote_path "$repo")")])),
-    ("hirsel", Profile(image: "$(quote_path "$kit")", sha256: "$(pin "$kit")", argv0: "hirsel",
+    ("hirsel", Profile(image: "$(quote_path "$kit")", argv0: "hirsel",
         args: [[Lit("--version")], [Any, Lit("--help")], [Any, Any, Lit("--help")], [Any, Any, Any, Lit("--help")]],
         env: [], dirs: [("repo", "$(quote_path "$repo")")])),
 ])
