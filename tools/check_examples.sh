@@ -11,7 +11,8 @@ trap 'rm -rf "$work"' EXIT
 for ex in cli place; do
     (cd "examples/hero/$ex" && hirsel check . --locked && hirsel test . --all --locked --grant Tasks --rerun -j 2)
 done
-(cd examples/hero/audit && hirsel audit . --locked > "$work/audit.txt")
+# `audit` reads only fetched packages, and a new machine has none.
+(cd examples/hero/audit && hirsel fetch . --locked && hirsel audit . --locked > "$work/audit.txt")
 grep -v ': active;' examples/hero/audit-decimal.txt > "$work/audit-saved.txt"
 grep -v ': active;' "$work/audit.txt" | diff "$work/audit-saved.txt" -
 (cd examples/home-stage && hirsel test . --all --frozen --grant Tasks --rerun -j 2)
