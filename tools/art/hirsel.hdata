@@ -14,12 +14,11 @@ pkg_v1.Package(
             "xml",
             Published(
                 package: "hirsel.ai/xml",
-                major: 1,
-                root: "sha256:fa46d27fe6033628629fd1c3bba780ce4670d50f07ca8c4aa3b95b4058622857",
+                major: 2,
+                root: "sha256:d02342f3870be88e304ab607522b8d4c444ab6e6419a7035378dca849a33b3c2",
                 locator: Git(
                     url: "https://github.com/hirsel-lang/formats",
-                    rev: "cfe48e74fe37e390c24d57d37b2c6cdc0665e840",
-                    reference: Some("refs/tags/v1.0.4"),
+                    rev: "29586edf7e79ec27958a592ef0176d21dfc77349",
                     dir: Some("packages/xml"),
                 ),
                 authority: [],

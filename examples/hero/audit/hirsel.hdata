@@ -13,8 +13,7 @@ pkg_v1.Package(
                 root: "sha256:5981242066756ae0ad0ba9ba8fd03ab188bb25b750cbfa813a222ce73fa82ecb",
                 locator: Git(
                     url: "https://github.com/hirsel-lang/decimal",
-                    rev: "f7deced7b70f8b8e92db9977434bad629f85ca46",
-                    reference: Some("refs/tags/v1.0.3"),
+                    rev: "9e3bf8f7fc1f70e8d27b6c7a08d5bdd3e6fd9e78",
                     dir: None,
                 ),
                 authority: [],

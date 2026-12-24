@@ -31,8 +31,8 @@ snapshot() {
     tar -xf "$work/$repo.tar" -C "$work/$repo"
 }
 
-snapshot systems abfd3f5f066bfbec55b8ba5af99d212f48391b84
-snapshot checkboxes 0a51763805a166d31f6682c1562f2d11ab255161
+snapshot systems c6dd1fbd0f6a71917b4052ebcf9f27d7ad8569fa
+snapshot checkboxes 6cee6c25dd04117d1531ab460617125e177b5852
 "$kit" --version >"$work/version"
 
 sdk() (

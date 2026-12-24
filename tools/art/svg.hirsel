@@ -350,7 +350,7 @@ fn svg(path: String, s: String, p: Palette, source: bool) -> String {
                         string.truncate(mut out, opened_at - 1)
                         string.push(mut out, " />")
                     } else {
-                        string.push(mut out, "</\(tag)>")
+                        string.push(mut out, "</\(tag.qualified)>")
                     }
                 },
                 Comment(_) => (),

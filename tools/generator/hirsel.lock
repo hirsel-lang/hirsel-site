@@ -5,7 +5,7 @@ pkg_v1.Lock(
             kind: Published(
                 version: "1.0.4",
                 root: "sha256:9257faca8c4b1d3c4d263c03e98e06cc3bf54367689c6d03df75dfa6c4297573",
-                source: Git(url: "https://github.com/hirsel-lang/markdown", rev: "f4bf1cf43d6c3e2745771534628d507f2350ade8"),
+                source: Git(url: "https://github.com/hirsel-lang/markdown", rev: "4f5fb9ddb147c030432bed1fca773218cd1441b8"),
             ),
             edges: ["std@1"],
         )),
@@ -13,7 +13,7 @@ pkg_v1.Lock(
             kind: Published(
                 version: "1.0.2",
                 root: "sha256:8ef280ccb670e45f61fff13d7fc85c26cedf0cca26396a8f19e89dbc0ca0a614",
-                source: Git(url: "https://github.com/hirsel-lang/formats", rev: "cfe48e74fe37e390c24d57d37b2c6cdc0665e840", dir: Some("packages/toml")),
+                source: Git(url: "https://github.com/hirsel-lang/formats", rev: "29586edf7e79ec27958a592ef0176d21dfc77349", dir: Some("packages/toml")),
             ),
             edges: ["std@1"],
         )),

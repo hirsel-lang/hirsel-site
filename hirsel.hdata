@@ -22,8 +22,7 @@ pkg_v1.Package(
                 root: "sha256:01014244059e875052fdc3eaf3bef9f38d8bdf22b3343affde7f6469bd6c1465",
                 locator: Git(
                     url: "https://github.com/hirsel-lang/mime",
-                    rev: "275ca476b547d4a657f09f3e46d0e15fdf40dbd0",
-                    reference: Some("refs/tags/v1.0.2"),
+                    rev: "225176d627ffb19cb2cc58274a593eabbcccc3d0",
                 ),
                 authority: [],
             ),
@@ -47,11 +46,10 @@ pkg_v1.Package(
             Published(
                 package: "hirsel.ai/datastar",
                 major: 3,
-                root: "sha256:233a28321cd1998e8a7d951e76a297b6d100ea5f6b3c81a16a548fe133d2c033",
+                root: "sha256:64d14218c3b92a67f64a69757994499e968b248a79298b83c12ef751b0da06dc",
                 locator: Git(
                     url: "https://github.com/hirsel-lang/datastar",
-                    rev: "a733bdb4361f0c1da86b11fdafb311e9d351d0d9",
-                    reference: Some("refs/tags/v3.0.6"),
+                    rev: "bf25f8134e4b78bf0995677d12a935d750c4249c",
                 ),
                 authority: [],
             ),

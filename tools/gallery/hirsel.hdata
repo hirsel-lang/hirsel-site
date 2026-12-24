@@ -32,10 +32,10 @@ pkg_v1.Package(
             Published(
                 package: "hirsel.ai/bitpack",
                 major: 1,
-                root: "sha256:b6d1d3d7d874d5b52da18e06d1849a47140833cc071ba9ae295b9b292e9f1eb5",
+                root: "sha256:a5d6ff736b5ccac70e6576f3a2226012b6dfb4b96cc7a6a13a568ea08fd66162",
                 locator: Git(
                     url: "https://github.com/hirsel-lang/bitpack",
-                    rev: "cbf43a3b291a4747d094820fd2f6300637e986c5",
+                    rev: "8aadaee487e2ed3691757ec304586fbf58b368ca",
                     reference: None,
                     dir: None,
                 ),
@@ -50,8 +50,7 @@ pkg_v1.Package(
                 root: "sha256:8ef280ccb670e45f61fff13d7fc85c26cedf0cca26396a8f19e89dbc0ca0a614",
                 locator: Git(
                     url: "https://github.com/hirsel-lang/formats",
-                    rev: "cfe48e74fe37e390c24d57d37b2c6cdc0665e840",
-                    reference: Some("refs/tags/v1.0.4"),
+                    rev: "29586edf7e79ec27958a592ef0176d21dfc77349",
                     dir: Some("packages/toml"),
                 ),
                 authority: [],
@@ -65,8 +64,7 @@ pkg_v1.Package(
                 root: "sha256:9257faca8c4b1d3c4d263c03e98e06cc3bf54367689c6d03df75dfa6c4297573",
                 locator: Git(
                     url: "https://github.com/hirsel-lang/markdown",
-                    rev: "f4bf1cf43d6c3e2745771534628d507f2350ade8",
-                    reference: Some("refs/tags/v1.0.4"),
+                    rev: "4f5fb9ddb147c030432bed1fca773218cd1441b8",
                     dir: None,
                 ),
                 authority: [],

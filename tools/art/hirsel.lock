@@ -1,11 +1,11 @@
 // hirsel.lock: written by hirsel; do not edit.
 pkg_v1.Lock(
     packages: [
-        ("hirsel.ai/xml@1", LockRow(
+        ("hirsel.ai/xml@2", LockRow(
             kind: Published(
-                version: "1.0.2",
-                root: "sha256:fa46d27fe6033628629fd1c3bba780ce4670d50f07ca8c4aa3b95b4058622857",
-                source: Git(url: "https://github.com/hirsel-lang/formats", rev: "cfe48e74fe37e390c24d57d37b2c6cdc0665e840", dir: Some("packages/xml")),
+                version: "2.0.1",
+                root: "sha256:d02342f3870be88e304ab607522b8d4c444ab6e6419a7035378dca849a33b3c2",
+                source: Git(url: "https://github.com/hirsel-lang/formats", rev: "29586edf7e79ec27958a592ef0176d21dfc77349", dir: Some("packages/xml")),
             ),
             edges: [],
         )),
@@ -14,7 +14,7 @@ pkg_v1.Lock(
                 version: "1.0.0",
                 dir: ".",
             ),
-            edges: ["hirsel.ai/xml@1", "std@1"],
+            edges: ["hirsel.ai/xml@2", "std@1"],
         )),
         ("std@1", LockRow(
             kind: Toolchain,

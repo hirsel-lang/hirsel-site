@@ -1,5 +1,5 @@
 local/audit_decimal@1: min_hirsel 0.6.0; highest dependency minimum 0.5.0 (hirsel.ai/decimal@1)
-hirsel.ai/decimal@1 1.0.3 sha256:5981242066756ae0ad0ba9ba8fd03ab188bb25b750cbfa813a222ce73fa82ecb (git:https://github.com/hirsel-lang/decimal#f7deced7b70f8b8e92db9977434bad629f85ca46)
+hirsel.ai/decimal@1 1.0.3 sha256:5981242066756ae0ad0ba9ba8fd03ab188bb25b750cbfa813a222ce73fa82ecb (git:https://github.com/hirsel-lang/decimal#9e3bf8f7fc1f70e8d27b6c7a08d5bdd3e6fd9e78)
   min_hirsel: 0.5.0
   hirsel.hdata: dependencies.decimal authority = []
   carried authority
