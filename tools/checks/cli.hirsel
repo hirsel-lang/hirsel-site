@@ -124,23 +124,14 @@ fn native_path(mut t: Table, path: String, space: bool) {
 
 fn native_table(s: String) -> Table {
     let mut t = Table(paths: std.set.new(), spaces: std.set.new())
-    let defs = split(s, "fn command_")
-    for i in 1u64 .. list.len(defs) {
-        let body = head(defs[i], "\n}")
+    let rows = split(s, "command(Head(")
+    for i in 1u64 .. list.len(rows) {
+        let body = head(rows[i], "usage: ")
         let path = head(after(body, "name: \""), "\"")
         if !has(body, "operands: ") {
             fail("missing operands for \(path)")
         }
         native_path(mut t, path, has(body, "operands: Namespace()"))
-    }
-    // Package and distribution commands use two constructors in a shared list.
-    let package_body = join(words(after(s, "fn package_commands(")), " ")
-    for key in ["family(", "operation("] {
-        let parts = split(package_body, key)
-        for i in 1u64 .. list.len(parts) {
-            let path = head(after(trim(parts[i]), "\""), "\"")
-            native_path(mut t, path, key == "family(")
-        }
     }
     if !known(t.spaces, "pkg") || !known(t.paths, "dist install") || !known(t.paths, "docs show") {
         fail("incomplete native CLI command table")
