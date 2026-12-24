@@ -13,7 +13,7 @@ fn child(procfs: Dir, pid: String, marker: String) -> Option[String] waits {
             if string.is_empty(id) { continue }
             let mut cmd: Bytes = list.new()
             if let Ok(()) = std.file.read_bounded(procfs, mut cmd, "\(id)/cmdline", 65536) {
-                if option.is_some(std.list.find_slice(cmd, string.as_bytes(marker))) { return Some(string.from(id)) }
+                if option.is_some(std.list.find_bytes(cmd, 0, string.as_bytes(marker))) { return Some(string.from(id)) }
             }
         }
     }
@@ -31,7 +31,7 @@ fn launchers(procfs: Dir, app: String) -> List[String] waits {
         let Ok(_) = std.int.parse_uint(row.name, 10) else { continue }
         let mut cmd: Bytes = list.new()
         if let Ok(()) = std.file.read_bounded(procfs, mut cmd, "\(row.name)/cmdline", 65536) {
-            if option.is_some(std.list.find_slice(cmd, string.as_bytes(marker))) {
+            if option.is_some(std.list.find_bytes(cmd, 0, string.as_bytes(marker))) {
                 list.push(mut found, string.from(row.name))
             }
         }

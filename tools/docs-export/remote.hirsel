@@ -133,8 +133,8 @@ fn edge_injection(served: Bytes, frozen: Bytes) -> bool {
         return false
     }
     let chunk = list.slice(served, head, end)
-    std.list.find_slice(chunk, b"src=\"https://static.cloudflareinsights.com/beacon.min.js") != None
-        || std.list.find_slice(chunk, b"/cdn-cgi/") != None
+    std.list.find_bytes(chunk, 0, b"src=\"https://static.cloudflareinsights.com/beacon.min.js") != None
+        || std.list.find_bytes(chunk, 0, b"/cdn-cgi/") != None
 }
 
 fn verify(web: Web, ed: Edition, live: String, origin: String, log: Stdout) waits {
