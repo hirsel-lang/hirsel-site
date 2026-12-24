@@ -324,15 +324,5 @@ fn search_index(
     if n(raw) > 700000 {
         fail("search index exceeds 700000 bytes (got \(n(raw)))")
     }
-    let mut packed: Bytes = list.new()
-    std.flate.encode(
-        mut packed,
-        Gzip,
-        string.as_bytes(raw),
-        option.unwrap(std.flate.checked_level(9)),
-    )
-    if list.len(packed) > 200000 {
-        fail("compressed index exceeds 200000 bytes (got \(list.len(packed)))")
-    }
     take raw
 }

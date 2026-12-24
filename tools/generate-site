@@ -22,4 +22,10 @@ cp tools/lib/hirsel_highlight/src/*.hirsel tools/docs-export/guide_links.hirsel 
     --rebind-dir "matrix_dir=$(cd "$(dirname "$matrix")" && pwd -P)" \
     --rebind-dir "samples=$pkg/samples" \
     -- "$ref" "$(basename "$matrix")" "$play"
+gzip -9c "$out/search-index.json" > "$pkg/search.gz"
+packed=$(wc -c < "$pkg/search.gz")
+if [ "$packed" -gt 200000 ]; then
+    echo "generate-site: compressed index exceeds 200000 bytes (got $packed)" >&2
+    exit 1
+fi
 "${HIRSEL:-hirsel}" fmt "$pkg/samples" >/dev/null
