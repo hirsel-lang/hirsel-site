@@ -542,7 +542,7 @@ pub fn render_plate(mut h: html.Writer, pl: model.PlateData) {
     if let Some(
         take u,
     ) = html.asset(bytebuf.freeze(std.http.copy_bytes(string.as_bytes(pl.script_href)))) {
-        html.script_src(mut h, take u, Defer)
+        html.script_src(mut h, u, Defer)
     }
 }
 

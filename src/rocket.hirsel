@@ -155,7 +155,7 @@ pub fn declare_theme_toggle(mut h: html.Writer) {
 pub fn render_theme_toggle(mut h: html.Writer) {
     let comp = theme_toggle_component()
     let props = ThemeToggleProps(light_color: "#f8f6ef", dark_color: "#14211e")
-    datastar.instance(mut h, comp, take props, html.plain, html.empty)
+    datastar.instance(mut h, comp, props, html.plain, html.empty)
 }
 
 // ---- 2. <hirsel-copy-button> ----------------------------------------------------------------
@@ -344,7 +344,7 @@ pub fn render_copy_button(
         from_code: from_code,
         variant: string.from(variant),
     )
-    datastar.instance(mut h, comp, take props, html.plain, html.empty)
+    datastar.instance(mut h, comp, props, html.plain, html.empty)
 }
 
 // ---- 3. Search palette (plain markup; site/search.js owns its behaviour) -------------------
@@ -724,7 +724,7 @@ pub fn render_tabs(
     datastar.instance(
         mut h,
         comp,
-        take props,
+        props,
         html.plain,
         fn(mut c) {
             html.div(
@@ -1014,7 +1014,7 @@ pub fn render_reading_check(
     datastar.instance(
         mut h,
         comp,
-        take props,
+        props,
         html.plain,
         fn(mut c) {
             html.details(
@@ -1394,7 +1394,7 @@ pub fn declare_sidenote(mut h: html.Writer) {
 pub fn render_sidenote(mut h: html.Writer, num: u32, body: scoped fn(mut html.Writer)) {
     let comp = sidenote_component()
     let props = SidenoteProps(num: float.from_int(num))
-    datastar.instance(mut h, comp, take props, html.plain, body)
+    datastar.instance(mut h, comp, props, html.plain, body)
 }
 
 /// Emit all Rocket component <template data-rocket:...> declarations once per document.

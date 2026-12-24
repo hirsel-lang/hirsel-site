@@ -1273,7 +1273,7 @@ fn render_stage(mut h: html.Writer, stage: model.HomeStage) {
     if let Some(
         take u,
     ) = html.asset(bytebuf.freeze(std.http.copy_bytes(string.as_bytes(stage.js_href)))) {
-        html.script_src(mut h, take u, Defer)
+        html.script_src(mut h, u, Defer)
     }
 }
 
