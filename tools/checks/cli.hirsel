@@ -127,23 +127,14 @@ fn native_path(mut t: Table, path: String, space: bool) {
 
 fn native_table(s: String) -> Table {
     let mut t = Table(paths: std.set.new(), spaces: std.set.new())
-    let defs = split(s, "fn command_")
-    for i in 1u64 .. list.len(defs) {
-        let body = head(defs[i], "\n}")
+    let rows = split(s, "command(Head(")
+    for i in 1u64 .. list.len(rows) {
+        let body = head(rows[i], "usage: ")
         let path = head(after(body, "name: \""), "\"")
         if !has(body, "operands: ") {
             fail("missing operands for \(path)")
         }
         native_path(mut t, path, has(body, "operands: Namespace()"))
-    }
-    // Package and distribution commands use two constructors in a shared list.
-    let package_body = join(words(after(s, "fn package_commands(")), " ")
-    for key in ["family(", "operation("] {
-        let parts = split(package_body, key)
-        for i in 1u64 .. list.len(parts) {
-            let path = head(after(trim(parts[i]), "\""), "\"")
-            native_path(mut t, path, key == "family(")
-        }
     }
     if !known(t.spaces, "pkg") || !known(t.paths, "dist install") || !known(t.paths, "docs show") {
         fail("incomplete native CLI command table")
@@ -151,10 +142,7 @@ fn native_table(s: String) -> Table {
     take t
 }
 
-fn table(s: String) -> Table {
-    if has(s, "fn command_") {
-        return native_table(s)
-    }
+fn legacy_table(s: String) -> Table {
     let body = after(s, "commands! {")
     if !has(body, "\n}") {
         fail("missing or unterminated CLI commands block")
@@ -610,7 +598,7 @@ fn budget(name: String, body: String) -> bool {
 }
 
 fn cli_cases(h: Host, s: String) waits {
-    let mut bad = cli(table(s), true)
+    let mut bad = cli(native_table(s), true)
     markdown(
         mut bad,
         "commands.md",
@@ -647,7 +635,7 @@ fn cli_cases(h: Host, s: String) waits {
     ] {
         require(messages, problem, "CLI refusal")
     }
-    let mut examples_ok = cli(table(s), false)
+    let mut examples_ok = cli(native_table(s), false)
     markdown(
         mut examples_ok,
         "output.md",
@@ -663,7 +651,7 @@ fn cli_cases(h: Host, s: String) waits {
     )
     assert(std.map.contains(examples_ok.calls, "tape replay"))
     assert(list.len(examples_ok.errors) == 0)
-    let mut good = cli(table(s), false)
+    let mut good = cli(native_table(s), false)
     markdown(
         mut good,
         "guide.md",
@@ -716,7 +704,7 @@ fn cli_cases(h: Host, s: String) waits {
         }
     }
     let mut fake = cli(
-        table(
+        legacy_table(
             "commands! {\n\"tape\", \"tape <no-such-subcommand>\", \"Tape\"; Namespace: ();\n\"tape no-such-subcommand\", \"tape no-such-subcommand\", \"Fake\"; Test: ();\n}",
         ),
         false,
@@ -737,7 +725,7 @@ fn check_cli(h: Host, data: Json, paths: List[String], editions: List[String]) w
     let current = value(data, "ref_name") == "main"
     let s = native_source(h, "main")
     cli_cases(h, s)
-    let mut c = cli(table(s), current)
+    let mut c = cli(native_table(s), current)
     if current {
         for name in names(h.root, "src") {
             if ends(name, ".hirsel") {
@@ -793,7 +781,10 @@ fn check_cli(h: Host, data: Json, paths: List[String], editions: List[String]) w
         let tag = words(version)[1]
         let (show, text) = run(h, "git", ["show", "v\(tag):\(LEGACY_TABLE)"])
         if show == 0 {
-            release = table(text)
+            release = legacy_table(text)
+            if !known(release.paths, "docs show") {
+                fail("incomplete release CLI command table")
+            }
         } else {
             release = native_table(native_source(h, "v\(tag)"))
         }
