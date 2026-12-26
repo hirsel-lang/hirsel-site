@@ -49,7 +49,7 @@ cp -- "$installer" "$dest/install.sh"
 tools/check-site --check
 bundle() {
     local site=$PWD
-    (cd tools/bundle && "$HIRSEL" run . --offline --locked --rebind-dir "site=$site" --rebind-dir "dest=$dest" -- "$@")
+    (cd tools/bundle && "$HIRSEL" run . --offline --locked --grant "ReadOnlyDir=$site" --dir "$dest" -- "$@")
 }
 bundle prepare
 tools/catalog-tool packages "$dest/ecosystem.json"

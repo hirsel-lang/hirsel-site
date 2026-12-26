@@ -11,12 +11,27 @@ set -eu
 pin="$(dirname "$0")/../releases/hirsel-toolchain"
 HIRSEL_RELEASE=$(sed -n 's/^HIRSEL_RELEASE=//p' "$pin")
 HIRSEL_RELEASE_SHA256=$(sed -n 's/^HIRSEL_RELEASE_SHA256=//p' "$pin")
+HIRSEL_EXECUTABLE_SHA256=$(sed -n 's/^HIRSEL_EXECUTABLE_SHA256=//p' "$pin")
 target=x86_64-unknown-linux-gnu
-archive="hirsel-${HIRSEL_RELEASE}-${target}.tar.gz"
 base="https://github.com/hirsel-lang/hirsel/releases/download/${HIRSEL_RELEASE}"
-case $HIRSEL_RELEASE in v[0-9]*) ;; *) echo "hirsel_toolchain: bad HIRSEL_RELEASE in $pin" >&2; exit 1 ;; esac
+case $HIRSEL_RELEASE in
+    v[0-9]*)
+        archive="hirsel-${HIRSEL_RELEASE}-${target}.tar.gz" ;;
+    bootstrap-[0-9a-f]*)
+        case ${HIRSEL_RELEASE#bootstrap-} in
+            *[!0-9a-f]*|'') echo "hirsel_toolchain: bad HIRSEL_RELEASE in $pin" >&2; exit 1 ;;
+        esac
+        archive="hirsel-seed-${target}.tar.gz"
+        [ -n "$HIRSEL_EXECUTABLE_SHA256" ] || { echo "hirsel_toolchain: missing HIRSEL_EXECUTABLE_SHA256 in $pin" >&2; exit 1; } ;;
+    *)
+        echo "hirsel_toolchain: bad HIRSEL_RELEASE in $pin" >&2; exit 1 ;;
+esac
 case $HIRSEL_RELEASE_SHA256 in *[!0-9a-f]*|'') echo "hirsel_toolchain: bad HIRSEL_RELEASE_SHA256 in $pin" >&2; exit 1 ;; esac
 [ ${#HIRSEL_RELEASE_SHA256} -eq 64 ] || { echo "hirsel_toolchain: bad HIRSEL_RELEASE_SHA256 in $pin" >&2; exit 1; }
+if [ -n "$HIRSEL_EXECUTABLE_SHA256" ]; then
+    case $HIRSEL_EXECUTABLE_SHA256 in *[!0-9a-f]*) echo "hirsel_toolchain: bad HIRSEL_EXECUTABLE_SHA256 in $pin" >&2; exit 1 ;; esac
+    [ ${#HIRSEL_EXECUTABLE_SHA256} -eq 64 ] || { echo "hirsel_toolchain: bad HIRSEL_EXECUTABLE_SHA256 in $pin" >&2; exit 1; }
+fi
 
 get() { curl --proto '=https' --tlsv1.2 --retry 3 --retry-all-errors -fsSL "$base/$1" -o "$2"; }
 
@@ -36,7 +51,11 @@ fetch() {
 case ${1:-} in
 key)
     [ $# -eq 1 ] || exit 2
-    echo "${HIRSEL_RELEASE}-${target}-${HIRSEL_RELEASE_SHA256}" ;;
+    if [ -n "$HIRSEL_EXECUTABLE_SHA256" ]; then
+        echo "${HIRSEL_RELEASE}-${target}-${HIRSEL_RELEASE_SHA256}-${HIRSEL_EXECUTABLE_SHA256}"
+    else
+        echo "${HIRSEL_RELEASE}-${target}-${HIRSEL_RELEASE_SHA256}"
+    fi ;;
 fetch)
     [ $# -eq 2 ] || exit 2
     fetch "$2" ;;
@@ -45,7 +64,11 @@ extract)
     fetch "$2"
     mkdir -p "$3"
     tar -xzf "$2/$archive" -C "$3"
-    # An Exec policy may name this kit, and Exec refuses an image its own account can write.
+    if [ -n "$HIRSEL_EXECUTABLE_SHA256" ]; then
+        echo "${HIRSEL_EXECUTABLE_SHA256}  $3/hirsel" | sha256sum --check --strict
+    fi
+    # Seeds unpack 0700/0400; runtime images run as nobody and Exec refuses writable images.
+    chmod -R a+rX,go-w "$3"
     chmod 555 "$3/hirsel"
     "$3/hirsel" --version | sed -n '1p' ;;
 *)

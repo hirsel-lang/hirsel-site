@@ -74,6 +74,6 @@ pkg_v1.Package(
     build: Some(Build(root_limit: Some(268435456))),
     program: Some(Program(
         module: Some("main"),
-        grants: Some([Tasks, ReadOnlyDir("site"), ReadOnlyDir("build"), Dir("dest")]),
+        grants: None,
     )),
 )

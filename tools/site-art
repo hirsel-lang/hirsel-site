@@ -18,4 +18,4 @@ esac
 dest=$(cd "$dest" && pwd -P)
 site=$PWD
 cd "$pkg"
-"${HIRSEL:-hirsel}" run . --locked --rebind-dir "site=$site" --rebind-dir "dest=$dest" -- "$mode" "$sha"
+"${HIRSEL:-hirsel}" run . --locked --grant "ReadOnlyDir=$site" --dir "$dest" -- "$mode" "$sha"

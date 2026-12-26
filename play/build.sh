@@ -16,4 +16,5 @@ cd "$work"
 mv lesson/lesson.hpkg .
 (cd emit && "$compiler" build . --offline -o ../tour_emit)
 ./tour_emit curriculum.json lesson.hpkg src/curriculum.hirsel "${PLAY_LOCAL:-0}"
-"$compiler" build --offline --release -o "$output"
+"$compiler" build --offline --release \
+    --approve sha256:91a4ab80d068dac7b5a6e0bb9345f1db0c042f560f66073e1e187cc51ebe5a46 -o "$output"

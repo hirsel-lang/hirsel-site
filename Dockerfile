@@ -83,7 +83,8 @@ COPY tools/receipts/ tools/receipts/
 COPY tools/test-site tools/
 RUN tools/test-site \
     && mkdir -p /out \
-    && hirsel build . --frozen --release -o hirsel-site \
+    && hirsel build . --frozen --release \
+        --approve sha256:ca95c7015d7f6a3a0ebec27b53d036a59e0477a5a5437776235bb475b864441d -o hirsel-site \
     && install -m 755 hirsel-site /out/hirsel-site
 COPY examples/hero/ examples/hero/
 COPY examples/home-stage/ examples/home-stage/

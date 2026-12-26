@@ -81,4 +81,4 @@ cp tools/lib/html_fragment/src/*.hirsel tools/lib/hirsel_highlight/src/*.hirsel 
 cp src/model.hirsel tools/generator/metadata.hirsel tools/generator/text.hirsel tools/generator/inline.hirsel tools/generator/routes.hirsel \
     tools/generator/blocks.hirsel tools/generator/media.hirsel tools/generator/grammar.hirsel "$work/pkg/"
 cd "$work/pkg"
-"$kit" run . --locked --rebind-dir "site=$site" --rebind-dir "build=$work" --rebind-dir "dest=$out"
+"$kit" run . --locked --grant Tasks --grant "ReadOnlyDir=$site" --grant "ReadOnlyDir=$work" --dir "$out"

@@ -22,8 +22,8 @@ repo=$(cd "$repo" && pwd -P)
 out=$(cd "$out" && pwd -P)
 matrix_dir=$(cd "$(dirname "$matrix")" && pwd -P)
 cd "$pkg"
-"${HIRSEL:-hirsel}" run . --locked --rebind-dir "site=$site" --rebind-dir "repo=$repo" \
-    --rebind-dir "dest=$out" --rebind-dir "matrix_dir=$matrix_dir" --rebind-dir "samples=$pkg/samples" \
+"${HIRSEL:-hirsel}" run . --locked --grant Tasks --grant "ReadOnlyDir=$site" --grant "ReadOnlyDir=$repo" \
+    --dir "$out" --grant "ReadOnlyDir=$matrix_dir" --dir "$pkg/samples" --grant Stderr \
     -- "$ref" "$(basename "$matrix")" "$play"
 "${HIRSEL:-hirsel}" fmt samples >/dev/null
 gzip -9c "$out/search-index.json" > "$pkg/search.gz"

@@ -1,23 +1,33 @@
 # syntax=docker/dockerfile:1.7
 
-ARG HIRSEL_VERSION=0.5.2-pre
-ARG HIRSEL_ARCHIVE_SHA256=3bdfd6aced7f121c259199efb7ca9ed4bca1fdc0d4c52568e412e76272d48103
+ARG HIRSEL_RELEASE=bootstrap-e53f1099
+ARG HIRSEL_ARCHIVE_SHA256=923385bab5cdf76405d241393de6a2aa6586e42a5abf4c587daec54620f95083
+ARG HIRSEL_EXECUTABLE_SHA256=a946fd5fc1814beb5b09b2d3f2c29da39931b58da3c69741b3a9a86791cfdf04
 
 FROM debian:bookworm-slim AS toolchain-download
-ARG HIRSEL_VERSION
+ARG HIRSEL_RELEASE
 ARG HIRSEL_ARCHIVE_SHA256
+ARG HIRSEL_EXECUTABLE_SHA256
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /download
 RUN set -eu; \
-    base="https://github.com/hirsel-lang/hirsel/releases/download/v${HIRSEL_VERSION}"; \
-    archive="hirsel-v${HIRSEL_VERSION}-x86_64-unknown-linux-gnu.tar.gz"; \
+    base="https://github.com/hirsel-lang/hirsel/releases/download/${HIRSEL_RELEASE}"; \
+    case "${HIRSEL_RELEASE}" in \
+        bootstrap-*) archive="hirsel-seed-x86_64-unknown-linux-gnu.tar.gz" ;; \
+        *) archive="hirsel-${HIRSEL_RELEASE}-x86_64-unknown-linux-gnu.tar.gz" ;; \
+    esac; \
     curl --proto '=https' --tlsv1.2 --retry 3 -fsSLO "$base/SHA256SUMS"; \
     curl --proto '=https' --tlsv1.2 --retry 3 -fsSLO "$base/$archive"; \
     grep " $archive\$" SHA256SUMS | sha256sum -c -; \
     echo "${HIRSEL_ARCHIVE_SHA256}  ${archive}" | sha256sum -c -; \
     mkdir -p /opt/hirsel; \
     tar -xzf "$archive" -C /opt/hirsel; \
+    if [ -n "${HIRSEL_EXECUTABLE_SHA256}" ]; then \
+        echo "${HIRSEL_EXECUTABLE_SHA256}  /opt/hirsel/hirsel" | sha256sum -c -; \
+    fi; \
+    chmod -R a+rX,go-w /opt/hirsel; \
+    chmod 555 /opt/hirsel/hirsel; \
     test -x /opt/hirsel/hirsel
 
 # Replaced wholesale by `--build-context hirsel-toolchain=DIR`.
@@ -34,7 +44,7 @@ COPY hirsel.hdata curriculum.json build.sh ./
 COPY emit/ emit/
 COPY lesson/ lesson/
 COPY src/ src/
-RUN mkdir /out && ./build.sh /opt/hirsel/hirsel /out/hirsel-play && chmod a-w /opt/hirsel/hirsel
+RUN mkdir /out && ./build.sh /opt/hirsel/hirsel /out/hirsel-play && chmod -R a+rX,go-w /opt/hirsel && chmod 555 /opt/hirsel/hirsel
 
 FROM debian:bookworm-slim
 COPY --from=build /opt/hirsel /opt/hirsel

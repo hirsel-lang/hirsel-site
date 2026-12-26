@@ -59,14 +59,6 @@ pkg_v1.Package(
     build: Some(Build(root_limit: Some(536870912))),
     program: Some(Program(
         module: Some("main"),
-        grants: Some([
-            Tasks,
-            ReadOnlyDir("site"),
-            ReadOnlyDir("repo"),
-            Dir("dest"),
-            ReadOnlyDir("matrix_dir"),
-            Dir("samples"),
-            Stderr,
-        ]),
+        grants: None,
     )),
 )

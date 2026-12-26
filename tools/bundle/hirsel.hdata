@@ -6,6 +6,6 @@ pkg_v1.Package(
     sources: [("main.hirsel", "main"), ("rules.hirsel", "rules")],
     dependencies: [("std", Toolchain(package: "std", major: 1, authority: []))],
     build: Some(Build(root_limit: Some(134217728))),
-    program: Some(Program(grants: Some([ReadOnlyDir("site"), Dir("dest")]))),
+    program: Some(Program(grants: None)),
     tests: Some(Tests(sources: [("tests.hirsel", "tests")], root_limit: Some(67108864), grants: [], runs: [])),
 )

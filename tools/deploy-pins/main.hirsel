@@ -29,17 +29,38 @@ fn assignment(s: String, prefix: String) -> String {
     value
 }
 
+fn optional_assignment(s: String, prefix: String) -> String {
+    let mut at = 0u64
+    let mut value = string.new()
+    while let Some((line, next)) = std.string.next_line(s, at) {
+        at = next
+        if let Some(v) = std.string.strip_prefix(line, prefix) {
+            if !string.is_empty(value)
+                || string.is_empty(v)
+                || std.string.contains(v, " ")
+                || std.string.contains(v, "\t") {
+                fail("invalid or duplicate \(prefix)")
+            }
+            value = string.from(v)
+        }
+    }
+    value
+}
+
 fn check(root: Dir) -> String waits {
     let pin = read(root, "releases/hirsel-toolchain")
     let release = assignment(pin, "HIRSEL_RELEASE=")
     let digest = assignment(pin, "HIRSEL_RELEASE_SHA256=")
+    let exec_digest = optional_assignment(pin, "HIRSEL_EXECUTABLE_SHA256=")
     let docker = read(root, "play/Dockerfile")
-    let version = assignment(docker, "ARG HIRSEL_VERSION=")
-    if release != "v\(version)" {
-        fail("Tour Dockerfile version differs from the release pin")
+    if release != assignment(docker, "ARG HIRSEL_RELEASE=") {
+        fail("Tour Dockerfile release differs from the release pin")
     }
     if digest != assignment(docker, "ARG HIRSEL_ARCHIVE_SHA256=") {
         fail("Tour Dockerfile digest differs from the release pin")
+    }
+    if exec_digest != optional_assignment(docker, "ARG HIRSEL_EXECUTABLE_SHA256=") {
+        fail("Tour Dockerfile executable digest differs from the release pin")
     }
     let raw = read(root, "play/curriculum.json")
     region r {

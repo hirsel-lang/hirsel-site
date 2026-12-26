@@ -1,5 +1,7 @@
-# The published Hirsel toolchain both images build with: the site (Dockerfile, deploy.yml) and the
-# Tour (play/, tour.yml). Bumping it also bumps the mirrors tools/check-deploy-pins names, all
-# under play/, so the bump redeploys the Tour too.
-HIRSEL_RELEASE=v0.5.2-pre
-HIRSEL_RELEASE_SHA256=3bdfd6aced7f121c259199efb7ca9ed4bca1fdc0d4c52568e412e76272d48103
+# The pinned Hirsel build toolchain both images build with: the site (Dockerfile, deploy.yml) and
+# the Tour (play/, tour.yml). Separate from releases/bootstrap-tag, which pins the signed public
+# installer. Bumping it also bumps the mirrors tools/check-deploy-pins names, all under play/, so
+# the bump redeploys the Tour too.
+HIRSEL_RELEASE=bootstrap-e53f1099
+HIRSEL_RELEASE_SHA256=923385bab5cdf76405d241393de6a2aa6586e42a5abf4c587daec54620f95083
+HIRSEL_EXECUTABLE_SHA256=a946fd5fc1814beb5b09b2d3f2c29da39931b58da3c69741b3a9a86791cfdf04

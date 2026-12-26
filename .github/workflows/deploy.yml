@@ -61,7 +61,8 @@ jobs:
       - name: Boot-smoke hirsel-site against the generated site-data.json
         run: |
           set -euo pipefail
-          hirsel build . --frozen --release -o hirsel-site
+          hirsel build . --frozen --release \
+            --approve sha256:ca95c7015d7f6a3a0ebec27b53d036a59e0477a5a5437776235bb475b864441d -o hirsel-site
           bin="$RUNNER_TEMP/site-outputs/hirsel-site"
           install -m 755 hirsel-site "$bin"
           # Direct embeds its prelinked tasks runtime. Reject any host-specific linkage.

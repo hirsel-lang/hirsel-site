@@ -5,5 +5,6 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp -R play/tests/smoke "$work/src"
 cp play/tests/contract.hirsel "$work/src/"
-(cd "$work/src" && hirsel build . --offline -o "$work/smoke-tour")
+(cd "$work/src" && hirsel build . --offline \
+    --approve sha256:c2e73a959bf6f145a4431bfa10585e0b4b2111a39f7e29d394d57ea0f100fb00 -o "$work/smoke-tour")
 hirsel launcher run "$work/smoke-tour" -- "$@"

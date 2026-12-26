@@ -1,9 +1,9 @@
 {
-  "toolchain": "v0.5.2-pre",
+  "toolchain": "bootstrap-e53f1099",
   "revision": "wave3-v1",
-  "verified_on": "2026-12-14",
-  "compiler_id": "1d7434d2a870d17c60b5e1a71cbfe35da0b4f7174f7c8ffe05b1cc34dacb4040",
-  "archive_sha256": "664246f47cfb5ddf109f98ca7a6b991df6b7e8380d909e22a5f0fbe0b523ec5c",
+  "verified_on": "2026-12-26",
+  "compiler_id": "5461c3fc47568db2a8bbfd659fa31cc68b26edb91f824353d2a17b1278f10bb6",
+  "archive_sha256": "d23450b97576b76fdb8e41ae85b9fffe20a8fab370cf550f68c8b1aa040012a5",
   "chapters": [
     {
       "id": 1,
