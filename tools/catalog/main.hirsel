@@ -23,8 +23,6 @@ fn connections(n: Net, c: Clock, tasks: Tasks) -> Result[std.http_client.Pool, S
     limits.redirects = Return
     limits.decode = false
     limits.conns_max = 6
-    // TEMPORARY: remove once std.show.text works without std.codec in the program.
-    let _codec: std.codec.Codec[std.http_client.Error] = std.codec.of()
     let pool = std.http_client.pool(n, c, tasks, System, PublicWeb1, limits)
         ?=> |_| string.from("cannot open HTTPS pool")
     Ok(take pool)
@@ -87,13 +85,7 @@ pub fn main(
 }
 
 // The site image runs only this entry, so it reaches no directory.
-pub fn server(
-    c: Clock,
-    tasks: Tasks,
-    n: Net,
-    err: Stderr,
-    out: Stdout,
-) -> Result[(), Exit] waits {
+pub fn server(c: Clock, tasks: Tasks, n: Net, err: Stderr, out: Stdout) -> Result[(), Exit] waits {
     if let Error(e) = listen(c, tasks, n, out) {
         let _ = stderr.write_line(err, "catalog: \(e)")
         return Error(Exit(status: 1u8))

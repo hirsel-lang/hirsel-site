@@ -1,8 +1,6 @@
 type Client = std.http_client.Client
 
 fn fetch(h: Host, client: Client, url: String) -> String waits {
-    // TEMPORARY: remove once std.show.text works without std.codec in the program.
-    let _codec: std.codec.Codec[std.http_client.Error] = std.codec.of()
     for attempt in 0u64 .. 2 {
         let req = std.http_client.Fetch(
             method: "GET",
