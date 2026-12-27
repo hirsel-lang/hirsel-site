@@ -260,7 +260,7 @@ fn matrix_controls(
     assert(data.cells[9].available && data.cells[10].available && data.cells[11].available)
     assert(!data.cells[29].available && data.prose.shell_note == "")
     assert(string.contains(data.markdown, data.cells[9].command))
-    // A release without a macOS build offers no macOS command and says so.
+    // Without a macOS build in the release, only the shell command is offered, for the last one.
     let mut linux: List[Archive] = list.new()
     for h in other.hosts {
         if h.host != MAC {
@@ -270,7 +270,12 @@ fn matrix_controls(
     other.hosts = take linux
     moved.record = Some(take other)
     let bare = matrix(moved, canary, q, PRE_TAG, "target=\(MAC)\ntarget=\(X64)\n", iso(START))
-    for i in 0u64 .. 3 {
+    assert(bare.cells[0].available && bare.cells[0].tag == "v0.4.2-pre")
+    assert(string.contains(
+        bare.cells[0].command,
+        "/v0.4.2-pre/install.sh | env HIRSEL_VERSION=v0.4.2-pre sh",
+    ))
+    for i in 1u64 .. 3 {
         assert(bare.cells[i].command == "")
         assert(bare.cells[i].reason == "\(PRE_TAG) has no macOS on Apple Silicon build.")
     }

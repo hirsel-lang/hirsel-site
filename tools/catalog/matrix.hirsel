@@ -310,6 +310,12 @@ fn enable(mut cell: Cell, host: String, tag: String, digest: String, take source
     cell.note = "\(requires(host)) \(note)"
 }
 
+// The last release with a macOS build. Apple Silicon installs it while the signed release has none.
+const MAC_TAG: String = "v0.4.2-pre"
+
+const MAC_ARCHIVE_SHA256: String =
+    "8ef8badb87fcbd9a9ce2cd600b29cd62647de96be5b6a88982ff2080cb35c188"
+
 fn no_build(tag: String, host: String) -> String {
     "\(tag) has no \(label(host)) build."
 }
@@ -323,7 +329,11 @@ fn pre_cell(
     installer: String,
 ) {
     let digest = host_digest(pre, host)
-    if let None = pre.record {
+    if cell.method == "shell" && host == MAC && digest == "" {
+        enable(mut cell, host, MAC_TAG, MAC_ARCHIVE_SHA256, "GitHub \(MAC_TAG) release installer")
+        cell
+            .command = "curl -fsSL \(DOWNLOAD)/\(MAC_TAG)/install.sh | env HIRSEL_VERSION=\(MAC_TAG) sh"
+    } else if let None = pre.record {
         cell.reason = "No signed pre-release is available: \(pre.reason)."
     } else if digest == "" {
         cell.reason = no_build(pre.tag, host)
@@ -484,9 +494,16 @@ fn gaps(pre: Channel, canary: Channel) -> List[Gap] {
     } else {
         for host in [MAC, ARM, X64] {
             if host_digest(pre, host) == "" {
+                let mut reason = no_build(pre.tag, host)
+                if host == MAC {
+                    string.push(
+                        mut reason,
+                        " The shell installer on Apple Silicon installs \(MAC_TAG), the last macOS build, for standalone projects.",
+                    )
+                }
                 list.push(
                     mut rows,
-                    Gap(build: "Pre-release", target: label(host), reason: no_build(pre.tag, host)),
+                    Gap(build: "Pre-release", target: label(host), reason: take reason),
                 )
             }
         }

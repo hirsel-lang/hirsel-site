@@ -55,7 +55,8 @@ arms differ from the hosts in `tools/bundle/rules.hirsel`.
 
 The install selector on `/docs/install/` comes from `tools/catalog/`. It reads the signed
 release catalog at `hirsel.ai` and checks each release's `SHA256SUMS` against its record. A
-platform gets a command only when the signed record holds a build for it. Homebrew also needs a tap
+platform gets a command only when the signed record holds a build for it. The one exception is Apple
+Silicon, which gets `v0.4.2-pre` while the current release has no macOS build. Homebrew also needs a tap
 formula that names the same archive. The page lists the rest with the reason. The build stops when
 a signed channel cannot be read or verified. To render other catalog states, pass `--catalog-fixture DIR` (a local
 copy of the catalog tree) and `--now SECONDS` (the clock used for pointer validity).
