@@ -47,14 +47,14 @@ curl -fsSL https://hirsel.ai/install.sh | env HIRSEL_VERSION={{bootstrap_tag}} H
 
 ## Uninstall
 
-Uninstall Homebrew builds with `brew uninstall hirsel`. For a tarball setup, delete `$HOME/.local/opt/hirsel-<tag>` and drop that directory from your shell's `PATH`. For the hosted script, stop every Hirsel process that uses the install, then run the pinned command with `--uninstall`:
+Uninstall Homebrew builds with `brew uninstall hirsel`. For a tarball setup, delete `$HOME/.local/opt/hirsel-<tag>` and drop that directory from your shell's `PATH`. For the hosted script, stop every Hirsel process that uses the install, then run the script with `--uninstall`:
 
 ```sh
 brew uninstall hirsel
 ```
 
 ```sh
-{{bootstrap_install}} -s -- --uninstall --quiesced
+curl -fsSL https://hirsel.ai/install.sh | sh -s -- --uninstall --quiesced
 ```
 
 ## Read the installer
