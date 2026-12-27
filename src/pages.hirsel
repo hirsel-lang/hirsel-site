@@ -1567,7 +1567,7 @@ fn render_verification(mut s: html.Writer, hero: model.HomeHero) {
                     )
                     loop_step(
                         mut ol,
-                        "hirsel test --all",
+                        "hirsel test",
                         fn(mut w) {
                             timing(mut w, hero.timings.cli_test, "CLI")
                             timing(mut w, hero.timings.place_test, "Place")
@@ -3899,7 +3899,10 @@ pub fn render_releases_page(
                                     if string.byte_len(selection.latest_tag) > 0 {
                                         html.text(mut ld, "The signed release channel is on ")
                                         html.code_text(mut ld, html.plain, selection.latest_tag)
-                                        html.text(mut ld, ".")
+                                        html.text(
+                                            mut ld,
+                                            "; newer features on main require building from source.",
+                                        )
                                     } else {
                                         html.text(
                                             mut ld,
