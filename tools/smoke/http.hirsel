@@ -70,7 +70,22 @@ fn fetch(
         Ok(take h) => take h,
         Error(Http(e)) => return Error("GET \(url) failed (\(std.show.text(e)))"),
         Error(Resolve(_)) => return Error("GET \(url) failed during name resolution"),
-        Error(_) => return Error("GET failed for \(url)"),
+        Error(
+            Uncertain(..)
+                | Url(..)
+                | Scheme
+                | UserInfo
+                | NoAddress
+                | Location
+                | TooManyRedirects
+                | CrossOriginSecret
+                | CrossOrigin
+                | Coding(..)
+                | Busy
+                | Gone
+                | Proxy(..)
+                | RedirectDenied,
+        ) => return Error("GET failed for \(url)"),
     }
     let status = std.http_client.status(head)
     Ok(Reply(path: string.from(url), status, head: take head, body: take body))

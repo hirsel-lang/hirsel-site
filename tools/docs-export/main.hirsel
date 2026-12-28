@@ -14,7 +14,9 @@ fn write(root: Dir, path: String, data: Bytes) waits {
         let folder = string.slice(path, 0, at)
         match std.dir.create_dir(root, folder) {
             Ok(()) | Error(Exists) => {},
-            Error(_) => fail("cannot create \(folder)"),
+            Error(
+                NotFound | Denied | Closed | Other(..) | NoSpace,
+            ) => fail("cannot create \(folder)"),
         }
         i = at + 1
     }

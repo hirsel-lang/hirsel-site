@@ -238,7 +238,7 @@ fn blog(site: Dir, dest: Dir, m: Manifest) -> Blog waits {
     match std.dir.create_dir(dest, "blog") {
         Ok(()) => {},
         Error(Exists) => {},
-        Error(_) => fail("cannot create blog directory")
+        Error(NotFound | Denied | Closed | Other(..) | NoSpace) => fail("cannot create blog directory")
     }
     let mut out = Blog(posts: list.new(), sections: list.new())
     let mut updated = string.new()

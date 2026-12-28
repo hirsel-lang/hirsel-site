@@ -47,7 +47,7 @@ fn typed[T: codec](text: String, path: String) -> T {
     match std.json.from_string_in_scope(result.unwrap(take fmt), text) {
         Ok(take v) => take v,
         Error(Input(offset, field, _)) => fail("invalid \(path): field \(field) at \(offset)"),
-        Error(_) => fail("invalid \(path)"),
+        Error(Schema(..) | CodecFormat(..) | LengthOverflow | Capacity(..)) => fail("invalid \(path)"),
     }
 }
 

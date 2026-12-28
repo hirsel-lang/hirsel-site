@@ -47,7 +47,6 @@ if [[ ${1:-} == publish ]]; then
     if [[ -z $server ]]; then
         server=$work/hirsel-site
         "$kit" build . --release --frozen \
-            --approve sha256:ca95c7015d7f6a3a0ebec27b53d036a59e0477a5a5437776235bb475b864441d \
             -o "${server#"$PWD/"}"
     fi
     mkdir "$work/root" "$work/files"

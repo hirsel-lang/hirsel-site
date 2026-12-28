@@ -129,7 +129,10 @@ pub fn policy(page: String) -> String {
         let body = match stream[i + 1].token {
             RawText(t) => clone(t),
             Close(_) => "",
-            _ => fail("invalid raw text in \(tag)"),
+            html_fragment.Open(..)
+                | html_fragment.Text(..)
+                | html_fragment.Rcdata(..)
+                | html_fragment.Comment(..) => fail("invalid raw text in \(tag)"),
         }
         if tag == "script" && map.get(attrs, "type") == Some("application/json") {
             if v.placeholder || body != "__HIRSEL_TIMELINE_JSON__" {

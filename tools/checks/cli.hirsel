@@ -60,6 +60,10 @@ fn number(s: String) -> bool {
     size(s) > 0
 }
 
+fn multiline_shell(s: String) -> bool {
+    has(s, "-- bash -euc '") && !has(s, "\n  ' run")
+}
+
 fn command_word(s: String) -> bool {
     for b in string.as_bytes(s) {
         if !small(b) && !digit(b) && b != b'-' {
@@ -154,8 +158,12 @@ fn stale(mut c: Cli, path: String, s: String) {
             continue
         }
         let rest = replace(
-            replace(s, "or `hirsel explain primer` without the bundle", ""),
-            "On earlier releases without `hirsel docs`, run `hirsel explain primer` offline",
+            replace(
+                replace(s, "or `hirsel explain primer` without the bundle", ""),
+                "On earlier releases without `hirsel docs`, run `hirsel explain primer` offline",
+                "",
+            ),
+            "(`hirsel explain primer` offline)",
             "",
         )
         if phrase(rest, key) {
@@ -325,7 +333,7 @@ fn examples(mut c: Cli, path: String, lines: List[String], first_line: u64) {
         }
         let mut source = string.from(lines[i])
         i += 1
-        while i < list.len(lines) && ends(lines[i - 1], "\\") {
+        while i < list.len(lines) && (ends(lines[i - 1], "\\") || multiline_shell(source)) {
             string.push_char(mut source, '\n')
             string.push(mut source, lines[i])
             i += 1
@@ -518,7 +526,7 @@ fn walk_cli(mut c: Cli, j: std.json.Json, path: String, tag: String) {
                 walk_cli(mut c, item(j, i), path, marker)
             }
         },
-        _ => {},
+        Null | False | True | Num(..) | Str(..) => {},
     }
 }
 

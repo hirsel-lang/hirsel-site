@@ -14,7 +14,12 @@ fn key(row: std.json.Json) -> Result[String, String] {
     if let Some(seed) = std.json.pointer(row, "/seed") {
         match seed {
             Null => (),
-            _ => {
+            std.json.False
+                | std.json.True
+                | std.json.Num(..)
+                | std.json.Str(..)
+                | std.json.Arr(..)
+                | std.json.Obj(..) => {
                 string.push(mut k, " seed ")
                 std.json.push_json(mut k, seed)
             },

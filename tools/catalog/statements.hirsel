@@ -75,7 +75,24 @@ fn parse[T: codec](data: String) -> Result[T, String] {
     match std.json.from_string(format, data, 16777216) {
         Ok(take value) => Ok(take value),
         Error(Input(_, _, DuplicateMember)) => Error("duplicate field"),
-        Error(_) => Error("invalid JSON or unexpected statement fields"),
+        Error(
+            Input(
+                _,
+                _,
+                InvalidUtf8
+                    | ExpectedValue
+                    | InvalidNumber
+                    | InvalidBase64
+                    | UnknownMember
+                    | MissingMember
+                    | DepthLimit
+                    | CodecValue(..),
+            )
+                | Schema(..)
+                | CodecFormat(..)
+                | LengthOverflow
+                | Capacity(..),
+        ) => Error("invalid JSON or unexpected statement fields"),
     }
 }
 

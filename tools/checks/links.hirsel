@@ -51,7 +51,7 @@ fn block_ids(mut links: Links, route: String, j: std.json.Json) {
                 block_ids(mut links, route, x)
             }
         },
-        _ => {},
+        Null | False | True | Num(..) | Str(..) => {},
     }
 }
 
@@ -127,7 +127,7 @@ fn walk_links(links: Links, here: String, node: std.json.Json) {
                 walk_links(links, here, x)
             }
         },
-        _ => {},
+        Null | False | True | Num(..) | Str(..) => {},
     }
 }
 

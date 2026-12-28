@@ -42,7 +42,7 @@ fn copy_tree(source: Dir, dest: Dir, top: bool) waits {
                     false,
                 )
             },
-            _ => fail("unsupported static file \(path)"),
+            Symlink | Other => fail("unsupported static file \(path)"),
         }
     }
 }

@@ -1,5 +1,5 @@
 {
-  "toolchain": "bootstrap-e53f1099",
+  "toolchain": "bootstrap-bc88102a",
   "revision": "wave3-v1",
   "verified_on": "2026-12-26",
   "compiler_id": "5461c3fc47568db2a8bbfd659fa31cc68b26edb91f824353d2a17b1278f10bb6",
@@ -134,25 +134,25 @@
       "id": 6,
       "slug": "fit-the-byte-budget",
       "title": "Fit the byte budget",
-      "prompt": "Find the last version of a nonempty batch with 4,096 bytes of guest room.",
+      "prompt": "Find the last version of a nonempty batch with 5,920 bytes of guest room.",
       "starter": "pub fn solve(items: u64) -> u64 {\n    let mut versions: List[u64] = list.new()\n    for i in 0 .. items {\n        list.push(mut versions, i + 1)\n    }\n    return versions[items - 1]\n}",
-      "hint": "Keep the current version in one local as you scan.",
-      "solution": "pub fn solve(items: u64) -> u64 {\n    let mut last = 0u64\n    for i in 0 .. items {\n        last = i + 1\n    }\n    return last\n}",
-      "input": 128,
-      "expected_output": 128,
+      "hint": "The batch size already names the last version.",
+      "solution": "pub fn solve(items: u64) -> u64 {\n    return items\n}",
+      "input": 512,
+      "expected_output": 512,
       "step_limit": 20000,
-      "byte_limit": 4096,
-      "what_you_just_felt": "The list implementation hits the byte fence even with steps left. One scalar holds all the state this request needs.",
+      "byte_limit": 5920,
+      "what_you_just_felt": "The input already carries the last version, so the solution needs no list allocation.",
       "starter_result": {
         "stage": "limit",
         "code": "GUEST_BYTE_LIMIT",
-        "message": "Byte limit reached at 4096",
+        "message": "Byte limit reached at 5920",
         "line": null,
         "col": null
       },
       "reference": {
-        "steps": 2069,
-        "minimum_byte_limit": 3904
+        "steps": 509,
+        "minimum_byte_limit": 5920
       }
     },
     {
@@ -171,7 +171,7 @@
       "starter_result": {
         "stage": "compile",
         "code": "PACK-3",
-        "message": "export lesson.solve cannot be evaluated: it reaches unique.new, on the closed list, in tour.hirsel.ai/lesson@1/lesson/solve called by tour.hirsel.ai/lesson@1/lesson/solve$callable[fn(u64) -> u64] called by tour.hirsel.ai/lesson@1/hirsel_evaluate/run",
+        "message": "export lesson.solve cannot be evaluated: it reaches unique.new, on the closed list, in tour.hirsel.ai/lesson@1/lesson/solve called by tour.hirsel.ai/lesson@1/lesson/solve$callable[fn(u64) -> u64]",
         "line": 1,
         "col": 8
       },

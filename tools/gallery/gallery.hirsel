@@ -16,7 +16,7 @@ fn exists(d: Dir, path: String) -> bool waits {
     match std.dir.stat(d, path) {
         Ok(_) => true,
         Error(NotFound) => false,
-        Error(_) => fail("cannot stat \(path)"),
+        Error(Denied | Exists | Closed | Other(..) | NoSpace) => fail("cannot stat \(path)"),
     }
 }
 
