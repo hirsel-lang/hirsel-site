@@ -14,7 +14,8 @@ fn ready(mut proc: Proc, site: Site) -> bool waits {
         match exec.wait(mut proc, At(site.clock, deadline(site.clock, 50))) {
             Error(TimedOut) => {},
             Ok(Exited(code)) => fail("hirsel-site exited early with code \(code)"),
-            _ => fail("hirsel-site stopped before readiness"),
+            Ok(Signalled(..)) | Error(Denied | Aborted | Other(..)) =>
+                fail("hirsel-site stopped before readiness"),
         }
     }
     false
