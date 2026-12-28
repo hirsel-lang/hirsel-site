@@ -136,13 +136,13 @@
       "title": "Fit the byte budget",
       "prompt": "Find the last version of a nonempty batch with 5,920 bytes of guest room.",
       "starter": "pub fn solve(items: u64) -> u64 {\n    let mut versions: List[u64] = list.new()\n    for i in 0 .. items {\n        list.push(mut versions, i + 1)\n    }\n    return versions[items - 1]\n}",
-      "hint": "The batch size already names the last version.",
-      "solution": "pub fn solve(items: u64) -> u64 {\n    return items\n}",
+      "hint": "Keep the current version in one local as you scan.",
+      "solution": "pub fn solve(items: u64) -> u64 {\n    let mut last = 0u64\n    for i in 0 .. items {\n        last = i + 1\n    }\n    return last\n}",
       "input": 512,
       "expected_output": 512,
       "step_limit": 20000,
       "byte_limit": 5920,
-      "what_you_just_felt": "The input already carries the last version, so the solution needs no list allocation.",
+      "what_you_just_felt": "The list implementation hits the byte fence even with steps left. One scalar holds all the state this request needs.",
       "starter_result": {
         "stage": "limit",
         "code": "GUEST_BYTE_LIMIT",
@@ -151,7 +151,7 @@
         "col": null
       },
       "reference": {
-        "steps": 509,
+        "steps": 6149,
         "minimum_byte_limit": 5920
       }
     },
