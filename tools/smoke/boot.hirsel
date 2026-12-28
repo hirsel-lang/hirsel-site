@@ -246,7 +246,7 @@ pub fn main(
             let _ = exec.wait(mut proc, At(c, deadline(c, 5000)))
             fail("hirsel-site did not stop within 10 seconds after SIGTERM")
         },
-        _ => fail("unclean shutdown"),
+        Ok(Signalled(..)) | Error(Denied | Aborted | Other(..)) => fail("unclean shutdown"),
     }
     drop(take proc)
     result.unwrap(task.join(take a))
