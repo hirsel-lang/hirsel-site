@@ -5,6 +5,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp -R tools/deploy-pins "$work/src"
 (cd "$work/src" && hirsel build . --offline -o "$work/check")
-digest=$("$work/check")
+compiler_id=$(hirsel --version | awk '$1 == "compiler" {print $2}')
+digest=$("$work/check" --compiler-id "$compiler_id")
 git grep --untracked -l -z -F -e "$digest" > "$work/matches"
 "$work/check" --matches < "$work/matches"

@@ -47,7 +47,7 @@ fn optional_assignment(s: String, prefix: String) -> String {
     value
 }
 
-fn check(root: Dir) -> String waits {
+fn check(root: Dir, compiler_id: String) -> String waits {
     let pin = read(root, "releases/hirsel-toolchain")
     let release = assignment(pin, "HIRSEL_RELEASE=")
     let digest = assignment(pin, "HIRSEL_RELEASE_SHA256=")
@@ -75,6 +75,11 @@ fn check(root: Dir) -> String waits {
         if option.unwrap(std.json.as_text(value)) != release {
             fail("Tour curriculum toolchain differs from the release pin")
         }
+        let id = option.unwrap(std.json.pointer(doc, "/compiler_id"))
+        if string.byte_len(compiler_id) != 64
+            || option.unwrap(std.json.as_text(id)) != compiler_id {
+            fail("Tour curriculum compiler ID differs from hirsel --version")
+        }
     }
     let tour = read(root, ".github/workflows/tour.yml")
     let site = read(root, ".github/workflows/deploy.yml")
@@ -89,8 +94,8 @@ fn check(root: Dir) -> String waits {
 }
 
 pub fn main(argv: Args, root: Dir, input: Stdin, out: Stdout) -> Result[(), Exit] waits {
-    if args.len(argv) == 0 {
-        result.unwrap(stdout.write_line(out, check(root)))
+    if args.len(argv) == 2 && option.unwrap(args.get(argv, 0)) == "--compiler-id" {
+        result.unwrap(stdout.write_line(out, check(root, option.unwrap(args.get(argv, 1)))))
     } else {
         assert(args.len(argv) == 1 && option.unwrap(args.get(argv, 0)) == "--matches")
         // git grep -z orders matches by path, with no ambiguity from quoting or whitespace.
