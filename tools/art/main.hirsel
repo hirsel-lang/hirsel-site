@@ -86,7 +86,7 @@ fn directory(dest: Dir, path: String) -> Dir waits {
     match std.dir.create_dir(dest, path) {
         Ok(()) => {},
         Error(Exists) => {},
-        Error(_) => fail("cannot create \(path)"),
+        Error(NotFound | Denied | Closed | Other(..) | NoSpace) => fail("cannot create \(path)"),
     }
     result.unwrap(std.dir.narrow(dest, path))
 }

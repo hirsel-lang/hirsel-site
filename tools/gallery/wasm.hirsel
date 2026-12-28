@@ -37,7 +37,7 @@ fn leb(b: Bytes, mut i: u64, end: u64) -> u64 {
             value
         }
         Error(MissingOctet(_)) => fail("truncated Wasm u32"),
-        Error(_) => fail("invalid Wasm u32"),
+        Error(OctetLimit(..) | ValueOverflow(..) | NonMinimal(..)) => fail("invalid Wasm u32"),
     }
 }
 

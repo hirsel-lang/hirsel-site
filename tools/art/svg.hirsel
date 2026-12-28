@@ -354,7 +354,7 @@ fn svg(path: String, s: String, p: Palette, source: bool) -> String {
                     }
                 },
                 Comment(_) => (),
-                _ => fail("\(path): unsupported XML instruction"),
+                Start(..) | ProcessingInstruction(..) => fail("\(path): unsupported XML instruction"),
             }
             continue
         }

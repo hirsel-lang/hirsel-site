@@ -518,7 +518,7 @@ fn walk_cli(mut c: Cli, j: std.json.Json, path: String, tag: String) {
                 walk_cli(mut c, item(j, i), path, marker)
             }
         },
-        _ => {},
+        Null | False | True | Num(..) | Str(..) => {},
     }
 }
 

@@ -25,7 +25,23 @@ fn fetch(h: Host, client: Client, url: String) -> String waits {
             Error(Http(problem)) => if attempt > 0 {
                 fail("\(url): \(std.show.text(problem))")
             },
-            Error(_) => if attempt > 0 {
+            Error(
+                Uncertain(..)
+                    | Url(..)
+                    | Scheme
+                    | UserInfo
+                    | Resolve(..)
+                    | NoAddress
+                    | Location
+                    | TooManyRedirects
+                    | CrossOriginSecret
+                    | CrossOrigin
+                    | Coding(..)
+                    | Busy
+                    | Gone
+                    | Proxy(..)
+                    | RedirectDenied,
+            ) => if attempt > 0 {
                 fail("GET failed: \(url)")
             },
         }
