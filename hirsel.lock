@@ -24,8 +24,8 @@ pkg_v1.Lock(
         ("hirsel.ai/datastar@3", LockRow(
             kind: Published(
                 version: "3.0.7",
-                root: "sha256:64d14218c3b92a67f64a69757994499e968b248a79298b83c12ef751b0da06dc",
-                source: Git(url: "https://github.com/hirsel-lang/datastar", rev: "bf25f8134e4b78bf0995677d12a935d750c4249c"),
+                root: "sha256:3e5abf85c7fe22e4765b8da7155fa0277ebf2a2d1bd5683f7977860c9b87da69",
+                source: Git(url: "https://github.com/hirsel-lang/datastar", rev: "8840f1ea034cd35532b8d520f326772c286146ad"),
             ),
             edges: ["hirsel.ai/html@2", "runner@1", "std@1"],
         )),
@@ -47,9 +47,9 @@ pkg_v1.Lock(
         )),
         ("hirsel.ai/html@2", LockRow(
             kind: Published(
-                version: "2.2.2",
-                root: "sha256:8ed8cad5bf45ff265dd340da480f0f8c43f49dc4e52e3d2c584e45720bdb3c0d",
-                source: Git(url: "https://github.com/hirsel-lang/html", rev: "31633d40a1b89d9a8de93b8d4c53ba448135d678"),
+                version: "2.2.3",
+                root: "sha256:7e42f6cda68fddcd0d4786beb891a436f0e37c948188f6cd31aed5a37fc194fa",
+                source: Git(url: "https://github.com/hirsel-lang/html", rev: "e119539b93362a53e6aa36cef9d89b35458a7c93"),
             ),
             edges: ["std@1"],
         )),
