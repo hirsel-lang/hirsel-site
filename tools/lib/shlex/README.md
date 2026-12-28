@@ -40,7 +40,7 @@ not group nested substitutions or validate operator sequences. It omits
 non-POSIX splitting, quoting for output, joining, source stacks and configurable
 punctuation. The site checker stages `shlex.hirsel` as a module, uses
 `Words(false)` for inline examples and `Commands` for shell lines joined at
-trailing backslashes. It treats inline `hirsel:` diagnostics as data. It checks
+trailing backslashes or inside an open quote in a Hirsel example. It treats inline `hirsel:` diagnostics as data. It checks
 examples containing literal `hirsel`, with a limit of 1 MiB and 65,536 tokens
 per example. It does not interpret entire scripts.
 

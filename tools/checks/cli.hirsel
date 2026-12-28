@@ -60,10 +60,6 @@ fn number(s: String) -> bool {
     size(s) > 0
 }
 
-fn multiline_shell(s: String) -> bool {
-    has(s, "-- bash -euc '") && !has(s, "\n  ' run")
-}
-
 fn command_word(s: String) -> bool {
     for b in string.as_bytes(s) {
         if !small(b) && !digit(b) && b != b'-' {
@@ -163,7 +159,7 @@ fn stale(mut c: Cli, path: String, s: String) {
                 "On earlier releases without `hirsel docs`, run `hirsel explain primer` offline",
                 "",
             ),
-            "(`hirsel explain primer` offline)",
+            "`hirsel docs show guide/primer` (`hirsel explain primer` offline)",
             "",
         )
         if phrase(rest, key) {
@@ -287,6 +283,22 @@ fn invocation(mut c: Cli, path: String, args: List[String], inline: bool, planne
     record(mut c, path, cmd, planned, raw)
 }
 
+fn shell_limits() -> shlex.Limits {
+    shlex.Limits(input_bytes: 1048576, tokens: 65536)
+}
+
+fn multiline_shell(s: String) -> bool {
+    if !has(s, "hirsel") {
+        return false
+    }
+    if let Error(
+        shlex.Problem(kind: UnclosedQuote(..), ..),
+    ) = shlex.lex(s, shlex.Commands, shell_limits()) {
+        return true
+    }
+    false
+}
+
 fn shell(mut c: Cli, path: String, source: String, inline: bool, planned: bool) {
     if !has(source, "hirsel") || (inline && starts(trim(source), "hirsel:")) {
         return
@@ -296,7 +308,7 @@ fn shell(mut c: Cli, path: String, source: String, inline: bool, planned: bool) 
     } else {
         shlex.Commands
     }
-    let limits = shlex.Limits(input_bytes: 1048576, tokens: 65536)
+    let limits = shell_limits()
     let tokens = match shlex.lex(source, mode, limits) {
         Ok(take ts) => take ts,
         Error(e) => {
@@ -575,8 +587,17 @@ fn cli_cases(h: Host, s: String) waits {
         )
         walk_cli(mut bad, generated, "rendered", "")
     }
+    markdown(
+        mut bad,
+        "quotes.md",
+        "```sh\nprintf 'hirsel fake\nstill quoted'; hirsel tape bad-after-quote\nhirsel tape replay 'open\n```\nUse (`hirsel explain primer` offline).",
+        false,
+    )
     let messages = join(bad.errors, "\n")
     for problem in [
+        "quotes.md:2: invalid subcommand 'tape bad-after-quote'",
+        "quotes.md:4: shell input at byte 19: unclosed ' quote",
+        "quotes.md:6: stale agent instruction 'hirsel explain primer'",
         "rendered: invalid subcommand 'tape bad-rendered'",
         "commands.md:2: invalid subcommand 'tape bad-pipe'",
         "commands.md:3: invalid subcommand 'tape bad-continuation'",
@@ -607,6 +628,13 @@ fn cli_cases(h: Host, s: String) waits {
         false,
     )
     assert(std.map.contains(examples_ok.calls, "tape replay"))
+    markdown(
+        mut examples_ok,
+        "multiline.md",
+        "```sh\ncommand --hirsel-dir 'a\nhirsel fake\nb' # it's quoted\nhirsel docs search LANG-17\n```",
+        false,
+    )
+    assert(std.map.contains(examples_ok.calls, "docs search"))
     assert(list.len(examples_ok.errors) == 0)
     let mut good = cli(native_table(s), false)
     markdown(
@@ -628,7 +656,7 @@ fn cli_cases(h: Host, s: String) waits {
     markdown(
         mut good,
         "current",
-        "On earlier releases without `hirsel docs`, run `hirsel explain primer` offline.\nRead `hirsel docs show guide/primer`.",
+        "On earlier releases without `hirsel docs`, run `hirsel explain primer` offline.\nRead `hirsel docs show guide/primer` (`hirsel explain primer` offline).",
         false,
     )
     if list.len(good.errors) != 0
