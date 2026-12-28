@@ -505,7 +505,7 @@ pub fn load(root: Dir) -> Result[Site, String] waits {
         }
         match entry.kind {
             File => {},
-            _ => continue,
+            Directory | Symlink | Other => continue,
         }
         if entry.name == HEADERS_FILE {
             let mut source = string.new()
@@ -522,9 +522,11 @@ pub fn load(root: Dir) -> Result[Site, String] waits {
                 Ok(()) => {},
                 Error(_) => return Error(failed("cannot read UTF-8:", entry.name)),
             }
-            let parsed = match (bound bytes 134217728u64 {
-                read_site(mut files, source)
-            }) {
+            let parsed = match (
+                bound bytes 134217728u64 {
+                    read_site(mut files, source)
+                }
+            ) {
                 Ok(Ok(take data)) => take data,
                 Ok(Error(take error)) => return Error(take error),
                 Error(_) => return Error("data/site-data.json exceeded its decode budget"),
@@ -612,7 +614,7 @@ fn get_query_param(req: std.http.Request, name: String) -> String {
 fn map_patch_err(take err: datastar.PatchError) -> std.http.HandlerError {
     match take err {
         Http(e) => e,
-        _ => StatusInvalid,
+        datastar.MissingSelector | datastar.Render(..) => StatusInvalid,
     }
 }
 
@@ -1174,7 +1176,7 @@ pub fn trip_fence(budget: u64) -> Result[u64, OutOfTime] {
             },
         ) {
             Ok(Ok(i)) => i,
-            _ => 0u64,
+            Ok(Error(..)) | Error(..) => 0u64,
         }
     }
 }

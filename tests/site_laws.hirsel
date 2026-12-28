@@ -812,7 +812,12 @@ fn law_home_json_ld_version() -> Result[(), ()] {
                     fail("home JSON-LD softwareVersion did not match data.releases.latest_tag")
                 }
             },
-            _ => fail("home JSON-LD softwareVersion is not a JSON string"),
+            Null
+                | False
+                | True
+                | Num(..)
+                | Arr(..)
+                | Obj(..) => fail("home JSON-LD softwareVersion is not a JSON string"),
         }
     }
     if string.contains(json_ld, "\"0.4.1-pre\"")
@@ -843,7 +848,12 @@ fn law_home_json_ld_version() -> Result[(), ()] {
                     fail("home JSON-LD softwareVersion did not track data.releases.latest_tag")
                 }
             },
-            _ => fail("home2 JSON-LD softwareVersion is not a JSON string"),
+            Null
+                | False
+                | True
+                | Num(..)
+                | Arr(..)
+                | Obj(..) => fail("home2 JSON-LD softwareVersion is not a JSON string"),
         }
     }
     // Adversarial tag must escape `<` / `>` so </script> breakout is impossible, yet still parse to the exact value.

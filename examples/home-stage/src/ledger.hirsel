@@ -54,7 +54,8 @@ pub fn post_payment(
             Ok(Ok(clone(done.value)))
         },
         Aborted(undone) => Ok(Error(clone(undone.value))),
-        _ => fail("unexpected store outcome"),
+        store.Failed(..) | store.Refused(..) | store.Stopped(..) =>
+            fail("unexpected store outcome"),
     }
 }
 

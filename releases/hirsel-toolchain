@@ -2,6 +2,6 @@
 # the Tour (play/, tour.yml). Separate from releases/bootstrap-tag, which pins the signed public
 # installer. Bumping it also bumps the mirrors tools/check-deploy-pins names, all under play/, so
 # the bump redeploys the Tour too.
-HIRSEL_RELEASE=bootstrap-e53f1099
-HIRSEL_RELEASE_SHA256=923385bab5cdf76405d241393de6a2aa6586e42a5abf4c587daec54620f95083
-HIRSEL_EXECUTABLE_SHA256=a946fd5fc1814beb5b09b2d3f2c29da39931b58da3c69741b3a9a86791cfdf04
+HIRSEL_RELEASE=bootstrap-bc88102a
+HIRSEL_RELEASE_SHA256=06ed1dddb9e7277087df3d1a9520a269082dcf9b736a6c70953af0351ce8bd0e
+HIRSEL_EXECUTABLE_SHA256=4889eb1fbfd2730c622e514e5313bd5a3c488e64925bca41e61feb8704f7f09

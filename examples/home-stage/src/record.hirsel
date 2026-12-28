@@ -52,7 +52,11 @@ fn last_write(before: Files, after: Files) -> (String, u64, u64) {
         let file = view after[at]
         assert(before[at].0 == file.0)
         let start = list.len(before[at].1)
-        assert(list.slice(file.1, 0, start) == before[at].1)
+        if string.ends_with(file.0, ".end") {
+            assert(list.len(file.1) == start)
+        } else {
+            assert(list.slice(file.1, 0, start) == before[at].1)
+        }
         if list.len(file.1) > start {
             assert(option.is_none(grown))
             grown = Some((string.from(file.0), start, list.len(file.1)))
@@ -72,19 +76,27 @@ fn pay(mut db: store.Db, t: place.Tables, separate: bool) -> place.Receipt waits
 fn reopen(
     tasks: Tasks,
     clock: Clock,
+    before: Files,
     after: Files,
     name: String,
-    end: u64,
+    cut: u64,
+    full_end: u64,
     separate: bool,
 ) -> Cut waits {
     let (d, server) = mount(tasks, clock)
-    for file in after {
-        let len = if file.0 == name {
-            end
+    for at in 0 .. list.len(after) {
+        let file = view after[at]
+        let source = if cut < full_end && string.ends_with(file.0, ".end") {
+            view before[at]
         } else {
-            list.len(file.1)
+            file
         }
-        result.unwrap(std.file.write(d, file.0, list.slice(file.1, 0, len)))
+        let len = if file.0 == name {
+            cut
+        } else {
+            list.len(source.1)
+        }
+        result.unwrap(std.file.write(d, file.0, list.slice(source.1, 0, len)))
     }
     let (take opened, t) = result.unwrap(ledger.open_book(tasks, d, clock, Open))
     let mut db = take opened
@@ -121,14 +133,14 @@ pub fn writer(tasks: Tasks, separate: bool, step: u64) -> Writer waits {
     assert(receipt.ordinal == 0u64)
     let after = read_files(d)
     result.unwrap(store.close(take db))
-    let (name, start, end) = last_write(before, after)
+    let (name, start, end) = last_write(clone(before), clone(after))
     let mut cuts: List[Cut] = list.new()
     let mut at = start
     while at < end {
-        list.push(mut cuts, reopen(tasks, clock, after, name, at, separate))
+        list.push(mut cuts, reopen(tasks, clock, clone(before), clone(after), name, at, end, separate))
         at += step
     }
-    list.push(mut cuts, reopen(tasks, clock, after, name, end, separate))
+    list.push(mut cuts, reopen(tasks, clock, clone(before), clone(after), name, end, end, separate))
     Writer(
         mode: string.from(
             if separate {

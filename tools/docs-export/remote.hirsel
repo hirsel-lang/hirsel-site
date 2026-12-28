@@ -46,7 +46,23 @@ fn get(web: Web, url: String, accept: String) -> Reply waits {
     let head = match std.http_client.fetch_all(web.client, mut body, req, deadline) {
         Ok(take h) => take h,
         Error(Http(e)) => fail("GET \(url) failed: \(std.show.text(e))"),
-        Error(_) => fail("GET \(url) failed"),
+        Error(
+            std.http_client.Uncertain(..)
+                | std.http_client.Url(..)
+                | std.http_client.Scheme
+                | std.http_client.UserInfo
+                | std.http_client.Resolve(..)
+                | std.http_client.NoAddress
+                | std.http_client.Location
+                | std.http_client.TooManyRedirects
+                | std.http_client.CrossOriginSecret
+                | std.http_client.CrossOrigin
+                | std.http_client.Coding(..)
+                | std.http_client.Busy
+                | std.http_client.Gone
+                | Proxy(..)
+                | std.http_client.RedirectDenied,
+        ) => fail("GET \(url) failed"),
     }
     let code = std.http_client.status(head)
     if code != 200 {

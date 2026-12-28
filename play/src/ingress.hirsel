@@ -57,7 +57,7 @@ fn answer(
                         send(mut w, clock, eval.refusal(403, "origin_denied", 0), None, "", preflight, host.mono_ns(clock) + 1000000000)
                         return
                     },
-                    _ => {},
+                    Ok(None) => {},
                 }
             }
             match route {
@@ -133,7 +133,20 @@ fn receive(mut r: ReadHalf, mut chunk: Bytes, max: u64, clock: Clock, until: u64
         Ok(0) => Error(eval.refusal(400, "bad_framing", 0)),
         Ok(_) => Ok(()),
         Error(TimedOut) => Error(eval.refusal(408, "read_deadline", 0)),
-        Error(_) => Error(eval.refusal(400, "bad_framing", 0)),
+        Error(
+            Denied
+                | Refused
+                | Unreachable
+                | InUse
+                | Reset
+                | Aborted
+                | Other(..)
+                | Tls(..)
+                | BoundNotListening(..)
+                | Oversize(..)
+                | Exhausted
+                | NoSpace,
+        ) => Error(eval.refusal(400, "bad_framing", 0)),
     }
 }
 

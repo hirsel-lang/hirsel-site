@@ -61,16 +61,16 @@ fn editions(root: Dir) -> List[Edition] waits {
     match std.dir.stat(root, "editions") {
         Error(NotFound) => return take result,
         Ok(Stat(kind: Directory, ..)) => {},
-        _ => fail("cannot access editions"),
+        Error(Denied | Exists | Closed | Other(..) | NoSpace)
+            | Ok(Stat(kind: File | Symlink | Other, ..)) => fail("cannot access editions"),
     }
     if let Error(_) = std.dir.list(root, mut dirs, Some("editions")) {
         fail("cannot list editions")
     }
     for dir in dirs {
         match dir.kind {
-            File => continue,
+            File | Symlink | Other => continue,
             Directory => {},
-            _ => fail("invalid edition directory")
         }
         let tag = view dir.name
         let key = version(tag)
@@ -98,7 +98,7 @@ fn editions(root: Dir) -> List[Edition] waits {
             match item.kind {
                 Directory => continue,
                 File => {},
-                _ => fail("not a file \(base)/\(item.name)")
+                Symlink | Other => fail("not a file \(base)/\(item.name)")
             }
             if item.name == "manifest.json" {
                 continue

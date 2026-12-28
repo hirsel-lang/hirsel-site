@@ -165,7 +165,10 @@ fn ready(mut proc: Proc, web: Web, base: String) -> bool waits {
             At(web.clock, clock.deadline_after_ms(host.mono_ns(web.clock), 100)),
         ) {
             Error(TimedOut) => {},
-            _ => fail("the site server stopped before readiness"),
+            Ok(..)
+                | Error(
+                    Denied | Aborted | Other(..),
+                ) => fail("the site server stopped before readiness"),
         }
     }
     false

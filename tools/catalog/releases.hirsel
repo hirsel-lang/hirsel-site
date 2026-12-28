@@ -65,8 +65,10 @@ fn published(r: Reader, channel: Channel) -> Result[(), String] waits {
     let Some(record) = view channel.record else {
         return Ok(())
     }
-    let sums = fetch(r, "\(asset_base(channel.tag))/SHA256SUMS") ?=> |e| "the \(channel.tag) SHA256SUMS cannot be read (\(e))"
-    check_sums(sums.body, record) ?=> |e| "the signed \(channel.tag) record failed verification (\(e))"
+    let sums = fetch(r, "\(asset_base(channel.tag))/SHA256SUMS")
+        ?=> |e| "the \(channel.tag) SHA256SUMS cannot be read (\(e))"
+    check_sums(sums.body, record)
+        ?=> |e| "the signed \(channel.tag) record failed verification (\(e))"
     Ok(())
 }
 
@@ -381,7 +383,7 @@ fn handle(mut reader: Reader, take socket: Socket) waits {
         match std.http1.resume(wire, mut h, mut cursor) {
             Complete => break,
             Partial => {},
-            _ => return,
+            std.http1.Bad | std.http1.TooLarge => return,
         }
     }
     let method = list.slice(wire, h.method.start, h.method.end)

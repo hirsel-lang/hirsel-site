@@ -138,7 +138,22 @@ fn https(r: Reader, req: std.http_client.Fetch, catalog: bool) -> Result[Respons
         Ok(take reply) => take reply,
         Error(Http(e)) => return Error("HTTPS request failed (\(std.show.text(e)))"),
         Error(Resolve(_)) => return Error("HTTPS name resolution failed"),
-        Error(_) => return Error("HTTPS request failed"),
+        Error(
+            Uncertain(..)
+                | Url(..)
+                | Scheme
+                | UserInfo
+                | NoAddress
+                | Location
+                | TooManyRedirects
+                | CrossOriginSecret
+                | CrossOrigin
+                | Coding(..)
+                | Busy
+                | Gone
+                | Proxy(..)
+                | RedirectDenied,
+        ) => return Error("HTTPS request failed"),
     }
     if std.http_client.fetch_url(reply) != req.url {
         return Error("response came from another URL")
@@ -224,7 +239,10 @@ fn catalog_request(
             match std.file.read_string_bounded(d, mut raw, "catalog/\(path)", ENVELOPE_LIMIT) {
                 Ok(()) => return Ok(response(200, raw, "")),
                 Error(ReadError(Io(NotFound))) => return Ok(response(404, "", "")),
-                Error(_) => return Error("cannot read catalog fixture \(path)"),
+                Error(
+                    ReadError(Io(Denied | Exists | Closed | Other(..) | NoSpace) | NotUtf8)
+                        | TooLarge(..),
+                ) => return Error("cannot read catalog fixture \(path)"),
             }
         },
         Control => {

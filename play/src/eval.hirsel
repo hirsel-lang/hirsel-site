@@ -247,7 +247,8 @@ fn project(
         },
         Error(Refused(Busy)) => return Error(busy()),
         Error(Refused(Internal(_))) => return Error(refusal(500, "engine_error", 0)),
-        Error(Refused(_)) => return Error(unavailable()),
+        Error(Refused(Rejected(..) | Unsupported(..) | Minimum(..) | Unavailable(..))) =>
+            return Error(unavailable()),
     }
     Ok(take body)
 }

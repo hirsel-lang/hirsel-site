@@ -44,7 +44,20 @@ pub fn main(n: Net, clock: Clock, tasks: Tasks, log: Stderr, compiler: Compiler)
                 let _ = list.set(mut handlers, slot, Some(take handler))
             },
             Error(TimedOut) => {},
-            Error(_) => {
+            Error(
+                Denied
+                    | Refused
+                    | Unreachable
+                    | InUse
+                    | Reset
+                    | Aborted
+                    | Other(..)
+                    | Tls(..)
+                    | BoundNotListening(..)
+                    | Oversize(..)
+                    | Exhausted
+                    | NoSpace,
+            ) => {
                 let _ = stderr.write(log, "play listener=failed\n")
                 fail("play listener failed")
             },
