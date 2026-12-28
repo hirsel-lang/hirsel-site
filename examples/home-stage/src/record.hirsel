@@ -137,7 +137,10 @@ pub fn writer(tasks: Tasks, separate: bool, step: u64) -> Writer waits {
     let mut cuts: List[Cut] = list.new()
     let mut at = start
     while at < end {
-        list.push(mut cuts, reopen(tasks, clock, clone(before), clone(after), name, at, end, separate))
+        list.push(
+            mut cuts,
+            reopen(tasks, clock, clone(before), clone(after), name, at, end, separate),
+        )
         at += step
     }
     list.push(mut cuts, reopen(tasks, clock, clone(before), clone(after), name, end, end, separate))

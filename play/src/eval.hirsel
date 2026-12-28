@@ -21,9 +21,17 @@ pub fn refusal(status: u16, error: String, retry: u64) -> Reply {
     Reply(status, body: "{\"ok\":false,\"error\":\"\(error)\"}", retry)
 }
 
-pub fn busy() -> Reply { refusal(503, "busy", 1) }
-pub fn deadline() -> Reply { refusal(504, "eval_deadline", 0) }
-pub fn unavailable() -> Reply { refusal(503, "unavailable", 0) }
+pub fn busy() -> Reply {
+    refusal(503, "busy", 1)
+}
+
+pub fn deadline() -> Reply {
+    refusal(504, "eval_deadline", 0)
+}
+
+pub fn unavailable() -> Reply {
+    refusal(503, "unavailable", 0)
+}
 
 pub fn parse(take body: Bytes) -> Result[Submission, Reply] {
     let Ok(take source) = string.from_utf8(take body) else {
@@ -66,7 +74,11 @@ pub fn parse(take body: Bytes) -> Result[Submission, Reply] {
     }
 }
 
-fn run(k: compiler.Closure, chapter: curriculum.Chapter, take code: String) -> Result[u64, compiler.EvaluateError] waits {
+fn run(
+    k: compiler.Closure,
+    chapter: curriculum.Chapter,
+    take code: String,
+) -> Result[u64, compiler.EvaluateError] waits {
     let abi: compiler.ExportAbi[fn(u64) -> u64] = compiler.export_abi()
     let guest = compiler.Guest(
         sources: [compiler.Source(path: "lesson.hirsel", text: take code)],
@@ -132,11 +144,17 @@ pub fn engine(take args: Engine) waits {
         timings[stage].total_ms += elapsed
         timings[stage].max_ms = order.max(timings[stage].max_ms, elapsed)
         if host.mono_ns(args.clock) >= window {
-            let names: Inline[String, 6] = ["pass", "compile", "run", "limit", "engine_refusal", "deadline"]
+            let names: Inline[
+                String,
+                6,
+            ] = ["pass", "compile", "run", "limit", "engine_refusal", "deadline"]
             for i in 0u64 .. 6 {
                 let t = timings[i]
                 if t.count > 0 {
-                    let _ = stderr.write(args.log, "play stage=\(names[i]) count=\(t.count) total_ms=\(t.total_ms) max_ms=\(t.max_ms)\n")
+                    let _ = stderr.write(
+                        args
+                            .log, "play stage=\(names[i]) count=\(t.count) total_ms=\(t.total_ms) max_ms=\(t.max_ms)\n",
+                    )
                 }
                 timings[i] = blank_timing()
             }
@@ -161,7 +179,10 @@ type ResultBody {
 }
 
 fn evaluate(
-    k: compiler.Closure, clock: Clock, take submission: Submission, until: u64,
+    k: compiler.Closure,
+    clock: Clock,
+    take submission: Submission,
+    until: u64,
 ) -> (Reply, u64, u64) waits {
     let Submission(chapter: id, code: take code) = take submission
     let chapter = option.unwrap(curriculum.chapter(id))
@@ -175,66 +196,137 @@ fn evaluate(
     match project(take outcome, chapter, starter) {
         Error(take reply) => (take reply, 4, elapsed),
         Ok(take result) => {
-            let stage = if result.stage == "pass" { 0u64 }
-                else if result.stage == "compile" { 1u64 }
-                else if result.stage == "run" { 2u64 }
-                else { 3u64 }
+            let stage = if result.stage == "pass" {
+                0u64
+            } else if result.stage == "compile" {
+                1u64
+            } else if result.stage == "run" {
+                2u64
+            } else {
+                3u64
+            }
             let reply = encode(take result, id, chapter, elapsed)
-            if host.mono_ns(clock) >= until { (deadline(), 5, elapsed) } else { (take reply, stage, elapsed) }
+            if host.mono_ns(clock) >= until {
+                (deadline(), 5, elapsed)
+            } else {
+                (take reply, stage, elapsed)
+            }
         },
     }
 }
 
 fn hint(chapter: curriculum.Chapter, starter: bool, code: String) -> Option[String] {
-    if starter && code == chapter.starter_code { Some(string.from(chapter.hint)) } else { None }
+    if starter && code == chapter.starter_code {
+        Some(string.from(chapter.hint))
+    } else {
+        None
+    }
 }
 
 fn single(
-    stage: String, code: String, take message: String, value: Option[u64],
-    chapter: curriculum.Chapter, starter: bool,
+    stage: String,
+    code: String,
+    take message: String,
+    value: Option[u64],
+    chapter: curriculum.Chapter,
+    starter: bool,
 ) -> ResultBody {
-    ResultBody(stage: string.from(stage), output: value, rows: [
-        Diagnostic(code: string.from(code), message: take message, line: None, col: None,
-            hint: hint(chapter, starter, code)),
-    ], dropped: 0)
+    ResultBody(
+        stage: string.from(stage),
+        output: value,
+        rows: [
+            Diagnostic(
+                code: string.from(code),
+                message: take message,
+                line: None,
+                col: None,
+                hint: hint(chapter, starter, code),
+            ),
+        ],
+        dropped: 0,
+    )
 }
 
 fn project(
-    take outcome: Result[u64, compiler.EvaluateError], chapter: curriculum.Chapter, starter: bool,
+    take outcome: Result[u64, compiler.EvaluateError],
+    chapter: curriculum.Chapter,
+    starter: bool,
 ) -> Result[ResultBody, Reply] {
     let body = match take outcome {
         Ok(value) => {
             if value == chapter.expected {
                 ResultBody(stage: "pass", output: Some(value), rows: list.new(), dropped: 0)
             } else {
-                single("run", "TOUR_EXPECTED", "Expected \(chapter.expected), received \(value)",
-                    Some(value), chapter, starter)
+                single(
+                    "run",
+                    "TOUR_EXPECTED", "Expected \(chapter.expected), received \(value)",
+                    Some(value),
+                    chapter,
+                    starter,
+                )
             }
         },
         Error(Diagnostics(take report)) => {
             let mut rows: List[Diagnostic] = list.new()
             for row in report.rows {
-                let in_source = row.at.file == "lesson.hirsel" && row.at.line != 0 && row.at.column != 0
-                list.push(mut rows, Diagnostic(
-                    code: string.from(row.rule),
-                    message: string.from(row.message),
-                    line: if in_source { Some(row.at.line) } else { None },
-                    col: if in_source { Some(row.at.column) } else { None },
-                    hint: hint(chapter, starter, row.rule),
-                ))
+                let in_source = row.at.file == "lesson.hirsel"
+                    && row.at.line != 0
+                    && row.at.column != 0
+                list.push(
+                    mut rows,
+                    Diagnostic(
+                        code: string.from(row.rule),
+                        message: string.from(row.message),
+                        line: if in_source {
+                            Some(row.at.line)
+                        } else {
+                            None
+                        },
+                        col: if in_source {
+                            Some(row.at.column)
+                        } else {
+                            None
+                        },
+                        hint: hint(chapter, starter, row.rule),
+                    ),
+                )
             }
             ResultBody(stage: "compile", output: None, rows: take rows, dropped: report.dropped)
         },
         Error(Failed(take causes)) => {
             let mut rows: List[Diagnostic] = list.new()
             for cause in causes {
-                list.push(mut rows, Diagnostic(code: "GUEST_FAILED", message: string.from(cause),
-                    line: None, col: None, hint: hint(chapter, starter, "GUEST_FAILED")))
+                list.push(
+                    mut rows,
+                    Diagnostic(
+                        code: "GUEST_FAILED",
+                        message: string.from(cause),
+                        line: None,
+                        col: None,
+                        hint: hint(chapter, starter, "GUEST_FAILED"),
+                    ),
+                )
             }
             ResultBody(stage: "run", output: None, rows: take rows, dropped: 0)
         },
-        Error(Compute(stop)) => single("limit", "GUEST_STEP_LIMIT", "Step limit reached at \(stop.steps)", None, chapter, starter),
-        Error(Memory(room)) => single("limit", "GUEST_BYTE_LIMIT", "Byte limit reached at \(room)", None, chapter, starter),
+        Error(
+            Compute(stop),
+        ) => single(
+            "limit",
+            "GUEST_STEP_LIMIT", "Step limit reached at \(stop.steps)",
+            None,
+            chapter,
+            starter,
+        ),
+        Error(
+            Memory(room),
+        ) => single(
+            "limit",
+            "GUEST_BYTE_LIMIT", "Byte limit reached at \(room)",
+            None,
+            chapter,
+            starter,
+        ),
         Error(Refused(Limit(limit))) => {
             let (code, message) = match limit {
                 Cpu => ("WORKER_CPU_LIMIT", "Compiler worker reached its CPU limit"),
@@ -247,8 +339,9 @@ fn project(
         },
         Error(Refused(Busy)) => return Error(busy()),
         Error(Refused(Internal(_))) => return Error(refusal(500, "engine_error", 0)),
-        Error(Refused(Rejected(..) | Unsupported(..) | Minimum(..) | Unavailable(..))) =>
-            return Error(unavailable()),
+        Error(
+            Refused(Rejected(..) | Unsupported(..) | Minimum(..) | Unavailable(..)),
+        ) => return Error(unavailable()),
     }
     Ok(take body)
 }
@@ -281,7 +374,11 @@ fn diagnostic(row: Diagnostic) -> String {
 }
 
 fn encode(take result: ResultBody, id: u64, chapter: curriculum.Chapter, elapsed: u64) -> Reply {
-    let ok = if result.stage == "pass" { "true" } else { "false" }
+    let ok = if result.stage == "pass" {
+        "true"
+    } else {
+        "false"
+    }
     let mut out = string.from("{\"ok\":\(ok),\"stage\":\"\(result.stage)\",\"diagnostics\":[")
     let mut kept = 0u64
     for row in result.rows {
@@ -290,7 +387,9 @@ fn encode(take result: ResultBody, id: u64, chapter: curriculum.Chapter, elapsed
         if string.byte_len(out) + string.byte_len(encoded) + 1 > 32768 - 1024 {
             break
         }
-        if kept > 0 { string.push(mut out, ",") }
+        if kept > 0 {
+            string.push(mut out, ",")
+        }
         string.push(mut out, encoded)
         kept += 1
     }
@@ -300,7 +399,11 @@ fn encode(take result: ResultBody, id: u64, chapter: curriculum.Chapter, elapsed
         Some(value) => string.push(mut out, "\"\(value)\""),
         None => string.push(mut out, "null"),
     }
-    string.push(mut out, ",\"steps_used\":null,\"bytes_used\":null,\"duration_ms\":\(elapsed),\"engine_receipt\":{")
-    string.push(mut out, "\"engine\":\"compiler.evaluate\",\"toolchain\":\"\(curriculum.TOOLCHAIN)\",\"compiler_id\":\"\(curriculum.COMPILER_ID)\",\"archive_sha256\":\"\(curriculum.ARCHIVE_SHA256)\",\"curriculum\":\"\(curriculum.REVISION)\",\"chapter\":\(id),\"input\":\"\(chapter.input)\",\"step_limit\":\(chapter.steps),\"byte_limit\":\(chapter.room),\"guest_grants\":0,\"execution\":\"compiler-worker\"}}")
+    string.push(
+        mut out, ",\"steps_used\":null,\"bytes_used\":null,\"duration_ms\":\(elapsed),\"engine_receipt\":{",
+    )
+    string.push(
+        mut out, "\"engine\":\"compiler.evaluate\",\"toolchain\":\"\(curriculum.TOOLCHAIN)\",\"compiler_id\":\"\(curriculum.COMPILER_ID)\",\"archive_sha256\":\"\(curriculum.ARCHIVE_SHA256)\",\"curriculum\":\"\(curriculum.REVISION)\",\"chapter\":\(id),\"input\":\"\(chapter.input)\",\"step_limit\":\(chapter.steps),\"byte_limit\":\(chapter.room),\"guest_grants\":0,\"execution\":\"compiler-worker\"}}",
+    )
     Reply(status: 200, body: take out, retry: 0)
 }

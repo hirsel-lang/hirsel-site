@@ -47,7 +47,9 @@ fn typed[T: codec](text: String, path: String) -> T {
     match std.json.from_string_in_scope(result.unwrap(take fmt), text) {
         Ok(take v) => take v,
         Error(Input(offset, field, _)) => fail("invalid \(path): field \(field) at \(offset)"),
-        Error(Schema(..) | CodecFormat(..) | LengthOverflow | Capacity(..)) => fail("invalid \(path)"),
+        Error(
+            Schema(..) | CodecFormat(..) | LengthOverflow | Capacity(..),
+        ) => fail("invalid \(path)"),
     }
 }
 
@@ -129,13 +131,24 @@ fn cuts(text: String) -> (List[model.StageCut], u32) {
         if w.bytes <= SHOWN || list.len(w.cuts) != end + 1 {
             fail("cuts.json: \(w.mode) needs one result for each byte")
         }
-        for at in 0..list.len(w.cuts) {
+        for at in 0 .. list.len(w.cuts) {
             let c = view w.cuts[at]
             let whole = at == end
             let once = c.postings == 1 && c.from_balance == 750 && c.to_balance == 750
             let twice = c.postings == 2 && c.from_balance == 500 && c.to_balance == 1000
-            let found = if naive || whole { 1u32 } else { 0u32 }
-            if c.found != found || !(if naive && !whole { twice } else { once }) {
+            let found = if naive || whole {
+                1u32
+            } else {
+                0u32
+            }
+            if c.found != found
+                || !(
+                    if naive && !whole {
+                        twice
+                    } else {
+                        once
+                    }
+                ) {
                 fail("cuts.json: the \(w.mode) cut after byte \(at) is not what the page says")
             }
         }

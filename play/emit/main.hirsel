@@ -2,6 +2,7 @@
 // archive below the working directory and writes the evaluator's curriculum module to OUTPUT.
 // LOCAL is 0 or 1. A refusal writes one line to stderr, exits 1 and writes nothing.
 const CURRICULUM_MAX: u64 = 1048576
+
 const ARCHIVE_MAX: u64 = 16777216
 
 fn refuse(err: Stderr, line: String) -> Exit waits {
@@ -26,8 +27,12 @@ pub fn main(argv: Args, here: Dir, err: Stderr) -> Result[(), Exit] waits {
     let output_path = arg(argv, 2)
     let local = emit.mode(arg(argv, 3)) ?=> |r| refuse(err, emit.describe(r))
     let mut curriculum = string.new()
-    if let Error(_) = std.file.read_string_bounded(here, mut curriculum, curriculum_path, CURRICULUM_MAX) {
-        return Error(refuse(err, "cannot read \(curriculum_path) as UTF-8 of at most \(CURRICULUM_MAX) bytes"))
+    if let Error(
+        _,
+    ) = std.file.read_string_bounded(here, mut curriculum, curriculum_path, CURRICULUM_MAX) {
+        return Error(refuse(
+            err, "cannot read \(curriculum_path) as UTF-8 of at most \(CURRICULUM_MAX) bytes",
+        ))
     }
     let mut archive: Bytes = list.new()
     if let Error(_) = std.file.read_bounded(here, mut archive, archive_path, ARCHIVE_MAX) {

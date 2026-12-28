@@ -1,7 +1,11 @@
 const HEAD_MAX: u64 = 8192
+
 const FIELD_MAX: u64 = 32
+
 pub const READ_NS: u64 = 2000000000
+
 const EVAL_NS: u64 = 6000000000
+
 const DRAIN_NS: u64 = 1000000000
 
 pub type Connection: send {
@@ -16,7 +20,14 @@ pub type Connection: send {
 type Route: key = Health | Eval | Unknown
 
 pub fn serve(take conn: Connection) waits {
-    let Connection(socket: take socket, peer, until, clock, ready: take ready, admission: take gate) = take conn
+    let Connection(
+        socket: take socket,
+        peer,
+        until,
+        clock,
+        ready: take ready,
+        admission: take gate,
+    ) = take conn
     let (take reader, take writer) = net.split(take socket)
     let mut r = take reader
     let mut w = take writer
@@ -26,8 +37,13 @@ pub fn serve(take conn: Connection) waits {
 }
 
 fn answer(
-    mut r: ReadHalf, mut w: WriteHalf, peer: Ip, until: u64, clock: Clock,
-    ready: Latest[bool], gate: Sender[admission.Message],
+    mut r: ReadHalf,
+    mut w: WriteHalf,
+    peer: Ip,
+    until: u64,
+    clock: Clock,
+    ready: Latest[bool],
+    gate: Sender[admission.Message],
 ) waits {
     let mut buffer: Bytes = list.with_capacity(HEAD_MAX)
     let mut head = std.http1.head()
@@ -40,7 +56,13 @@ fn answer(
         Ok(()) => {
             let path = span(buffer, head.target)
             let method = span(buffer, head.method)
-            let route: Route = if path == b"/health" { Health } else if path == b"/eval" { Eval } else { Unknown }
+            let route: Route = if path == b"/health" {
+                Health
+            } else if path == b"/eval" {
+                Eval
+            } else {
+                Unknown
+            }
             if route == Eval {
                 preflight = method == b"OPTIONS"
                 match field(buffer, head, b"origin") {
@@ -48,13 +70,29 @@ fn answer(
                         origin = allowed_origin(span(buffer, value))
                         if origin == None {
                             let _ = channel.try_send(gate, HttpRefusal(403))
-                            send(mut w, clock, eval.refusal(403, "origin_denied", 0), None, "", preflight, host.mono_ns(clock) + 1000000000)
+                            send(
+                                mut w,
+                                clock,
+                                eval.refusal(403, "origin_denied", 0),
+                                None,
+                                "",
+                                preflight,
+                                host.mono_ns(clock) + 1000000000,
+                            )
                             return
                         }
                     },
                     Error(_) => {
                         let _ = channel.try_send(gate, HttpRefusal(403))
-                        send(mut w, clock, eval.refusal(403, "origin_denied", 0), None, "", preflight, host.mono_ns(clock) + 1000000000)
+                        send(
+                            mut w,
+                            clock,
+                            eval.refusal(403, "origin_denied", 0),
+                            None,
+                            "",
+                            preflight,
+                            host.mono_ns(clock) + 1000000000,
+                        )
                         return
                     },
                     Ok(None) => {},
@@ -63,7 +101,11 @@ fn answer(
             match route {
                 Health => if method == b"GET" {
                     if latest.read(ready) {
-                        eval.Reply(status: 200, body: "{\"ok\":true,\"toolchain\":\"\(curriculum.TOOLCHAIN)\",\"curriculum\":\"\(curriculum.REVISION)\"}", retry: 0)
+                        eval.Reply(
+                            status: 200,
+                            body: "{\"ok\":true,\"toolchain\":\"\(curriculum.TOOLCHAIN)\",\"curriculum\":\"\(curriculum.REVISION)\"}",
+                            retry: 0,
+                        )
                     } else {
                         eval.refusal(503, "starting", 0)
                     }
@@ -104,7 +146,11 @@ fn span(buffer: Bytes, s: std.http1.Span) -> View[Bytes] in buffer noalloc {
 }
 
 fn read_head(
-    mut r: ReadHalf, mut buffer: Bytes, mut head: std.http1.Head, clock: Clock, until: u64,
+    mut r: ReadHalf,
+    mut buffer: Bytes,
+    mut head: std.http1.Head,
+    clock: Clock,
+    until: u64,
 ) -> Result[(), eval.Reply] waits {
     let mut cursor = std.http1.cursor()
     loop {
@@ -128,7 +174,13 @@ fn read_head(
     }
 }
 
-fn receive(mut r: ReadHalf, mut chunk: Bytes, max: u64, clock: Clock, until: u64) -> Result[(), eval.Reply] waits {
+fn receive(
+    mut r: ReadHalf,
+    mut chunk: Bytes,
+    max: u64,
+    clock: Clock,
+    until: u64,
+) -> Result[(), eval.Reply] waits {
     match host.recv_bounded(mut r, mut chunk, max, At(clock, until)) {
         Ok(0) => Error(eval.refusal(400, "bad_framing", 0)),
         Ok(_) => Ok(()),
@@ -150,7 +202,11 @@ fn receive(mut r: ReadHalf, mut chunk: Bytes, max: u64, clock: Clock, until: u64
     }
 }
 
-fn field(buffer: Bytes, head: std.http1.Head, name: Bytes) -> Result[Option[std.http1.Span], ()] noalloc {
+fn field(
+    buffer: Bytes,
+    head: std.http1.Head,
+    name: Bytes,
+) -> Result[Option[std.http1.Span], ()] noalloc {
     let mut selected: Option[std.http1.Span] = None
     for i in 0u64 .. head.count {
         let header = head.fields[i]
@@ -166,8 +222,12 @@ fn field(buffer: Bytes, head: std.http1.Head, name: Bytes) -> Result[Option[std.
 
 fn allowed_origin(value: Bytes) -> Option[String] {
     if curriculum.LOCAL {
-        if value == b"http://localhost:8000" { return Some("http://localhost:8000") }
-        if value == b"http://127.0.0.1:8000" { return Some("http://127.0.0.1:8000") }
+        if value == b"http://localhost:8000" {
+            return Some("http://localhost:8000")
+        }
+        if value == b"http://127.0.0.1:8000" {
+            return Some("http://127.0.0.1:8000")
+        }
     } else if value == b"https://hirsel.ai" {
         return Some("https://hirsel.ai")
     }
@@ -198,7 +258,9 @@ fn preflight_headers(buffer: Bytes, head: std.http1.Head) -> bool {
 
 fn client_ip(buffer: Bytes, head: std.http1.Head, peer: Ip) -> Option[Ip] {
     let remote = std.net.unmap_v4(peer)
-    if curriculum.LOCAL { return Some(remote) }
+    if curriculum.LOCAL {
+        return Some(remote)
+    }
     // Deployment binds only IPv4 on the isolated Fly network. Fly Proxy reaches this
     // service over the Machine's private IPv4 interface. Local traffic is untrusted.
     if let V4(a, _, _, _) = remote {
@@ -226,7 +288,9 @@ fn json_type(value: Bytes) -> bool {
     if !std.http1.equal_ascii(std.http1.trim_ows(list.slice(value, 0, semi)), b"application/json") {
         return false
     }
-    if semi == list.len(value) { return true }
+    if semi == list.len(value) {
+        return true
+    }
     let param = std.http1.trim_ows(list.slice(value, semi + 1, list.len(value)))
     let mut eq = list.len(param)
     for i in 0u64 .. list.len(param) {
@@ -235,7 +299,8 @@ fn json_type(value: Bytes) -> bool {
             break
         }
     }
-    if eq == list.len(param) || !std.http1.equal_ascii(std.http1.trim_ows(list.slice(param, 0, eq)), b"charset") {
+    if eq == list.len(param)
+        || !std.http1.equal_ascii(std.http1.trim_ows(list.slice(param, 0, eq)), b"charset") {
         return false
     }
     let encoding = std.http1.trim_ows(list.slice(param, eq + 1, list.len(param)))
@@ -246,7 +311,9 @@ fn media_allowed(buffer: Bytes, head: std.http1.Head) -> bool {
     match field(buffer, head, b"content-encoding") {
         Ok(None) => {},
         Ok(Some(s)) => {
-            if !std.http1.equal_ascii(std.http1.trim_ows(span(buffer, s)), b"identity") { return false }
+            if !std.http1.equal_ascii(std.http1.trim_ows(span(buffer, s)), b"identity") {
+                return false
+            }
         },
         Error(_) => return false,
     }
@@ -265,7 +332,12 @@ fn body_error(status: u16) -> eval.Reply {
 }
 
 fn read_body(
-    mut r: ReadHalf, initial: Bytes, head: std.http1.Head, framing: std.http.Framing, clock: Clock, until: u64,
+    mut r: ReadHalf,
+    initial: Bytes,
+    head: std.http1.Head,
+    framing: std.http.Framing,
+    clock: Clock,
+    until: u64,
 ) -> Result[Bytes, eval.Reply] waits {
     let max = eval.BODY_MAX
     let mut decoder = std.http.decoder(framing, head, max, HEAD_MAX)
@@ -304,8 +376,15 @@ fn read_body(
 }
 
 fn post(
-    mut r: ReadHalf, mut w: WriteHalf, buffer: Bytes, head: std.http1.Head, peer: Ip,
-    clock: Clock, until: u64, ready: Latest[bool], gate: Sender[admission.Message],
+    mut r: ReadHalf,
+    mut w: WriteHalf,
+    buffer: Bytes,
+    head: std.http1.Head,
+    peer: Ip,
+    clock: Clock,
+    until: u64,
+    ready: Latest[bool],
+    gate: Sender[admission.Message],
     mut eval_end: Option[u64],
 ) -> eval.Reply waits {
     if !latest.read(ready) {
@@ -325,7 +404,9 @@ fn post(
     }
     match channel.receive_until(from, At(clock, until)) {
         Ok(delay) => {
-            if delay != 0 { return eval.refusal(429, "rate_limited", delay) }
+            if delay != 0 {
+                return eval.refusal(429, "rate_limited", delay)
+            }
         },
         Error(_) => return eval.refusal(408, "read_deadline", 0),
     }
@@ -335,7 +416,16 @@ fn post(
             if !std.http1.equal_ascii(span(buffer, s), b"100-continue") {
                 return eval.refusal(417, "expectation_failed", 0)
             }
-            if let Error(_) = std.http_writer.write_until(mut w, b"HTTP/1.1 100 Continue\r\n\r\n", b"", clock, until, None) {
+            if let Error(
+                _,
+            ) = std.http_writer.write_until(
+                mut w,
+                b"HTTP/1.1 100 Continue\r\n\r\n",
+                b"",
+                clock,
+                until,
+                None,
+            ) {
                 return eval.refusal(408, "read_deadline", 0)
             }
         },
@@ -353,24 +443,44 @@ fn post(
     let end = host.mono_ns(clock) + EVAL_NS
     eval_end = Some(end)
     let (take reply, take result): (Sender[eval.Reply], Receiver[eval.Reply]) = channel.new(1)
-    if let Error(_) = channel.try_send(gate, Evaluate(eval.Job(submission: take submission, until: end, reply: take reply))) {
+    if let Error(
+        _,
+    ) = channel.try_send(
+        gate,
+        Evaluate(eval.Job(submission: take submission, until: end, reply: take reply)),
+    ) {
         return eval.busy()
     }
     match channel.receive_until(result, At(clock, end)) {
         Ok(take response) => take response,
-        Error(_) => if host.mono_ns(clock) >= end { eval.deadline() } else { eval.unavailable() },
+        Error(_) => if host.mono_ns(clock) >= end {
+            eval.deadline()
+        } else {
+            eval.unavailable()
+        },
     }
 }
 
 fn send(
-    mut w: WriteHalf, clock: Clock, take response: eval.Reply,
-    take origin: Option[String], allow: String, preflight: bool, until: u64,
+    mut w: WriteHalf,
+    clock: Clock,
+    take response: eval.Reply,
+    take origin: Option[String],
+    allow: String,
+    preflight: bool,
+    until: u64,
 ) waits {
     let mut head: Bytes = list.with_capacity(768)
     let _ = std.http_writer.status_line(mut head, 1, response.status)
-    list.append(mut head, b"Connection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n")
+    list.append(
+        mut head,
+        b"Connection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n",
+    )
     if response.status == 204 {
-        list.append(mut head, b"Access-Control-Allow-Methods: POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\nAccess-Control-Max-Age: 600\r\n")
+        list.append(
+            mut head,
+            b"Access-Control-Allow-Methods: POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\nAccess-Control-Max-Age: 600\r\n",
+        )
     } else {
         list.append(mut head, b"Content-Type: application/json\r\n")
         let _ = std.http_writer.content_length(mut head, string.byte_len(response.body))
@@ -382,7 +492,10 @@ fn send(
         }
     }
     if preflight {
-        list.append(mut head, b"Vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers\r\n")
+        list.append(
+            mut head,
+            b"Vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers\r\n",
+        )
     } else {
         list.append(mut head, b"Vary: Origin\r\n")
     }
@@ -393,7 +506,14 @@ fn send(
         list.append(mut head, string.as_bytes("Allow: \(allow)\r\n"))
     }
     list.append(mut head, b"\r\n")
-    let _ = std.http_writer.write_until(mut w, head, string.as_bytes(response.body), clock, until, None)
+    let _ = std.http_writer.write_until(
+        mut w,
+        head,
+        string.as_bytes(response.body),
+        clock,
+        until,
+        None,
+    )
 }
 
 pub fn full(take conn: Connection) waits {

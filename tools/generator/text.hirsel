@@ -11,7 +11,9 @@ fn optional(d: Dir, path: String) -> String waits {
     match std.file.read_string(d, mut out, path) {
         Ok(()) => take out,
         Error(Io(NotFound)) => string.new(),
-        Error(Io(Denied | Exists | Closed | Other(..) | NoSpace) | NotUtf8) => fail("cannot read \(path)"),
+        Error(
+            Io(Denied | Exists | Closed | Other(..) | NoSpace) | NotUtf8,
+        ) => fail("cannot read \(path)"),
     }
 }
 

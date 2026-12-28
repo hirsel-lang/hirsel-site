@@ -1,5 +1,7 @@
 const REFILL_NS: u64 = 5000000000
+
 const IDLE_NS: u64 = 600000000000
+
 const MAX_BUCKETS: u64 = 4096
 
 pub type Message: send =
@@ -26,7 +28,9 @@ type Entry {
     bucket: Bucket
 }
 
-fn new_bucket(now: u64) -> Bucket { Bucket(credit: 4 * REFILL_NS, last: now) }
+fn new_bucket(now: u64) -> Bucket {
+    Bucket(credit: 4 * REFILL_NS, last: now)
+}
 
 fn debit(mut bucket: Bucket, now: u64) -> u64 {
     let at = order.max(now, bucket.last)
@@ -40,7 +44,9 @@ fn debit(mut bucket: Bucket, now: u64) -> u64 {
 }
 
 fn rate(mut entries: List[Entry], mut overflow: Bucket, identity: Option[Ip], now: u64) -> u64 {
-    let Some(ip) = identity else { return debit(mut overflow, now) }
+    let Some(ip) = identity else {
+        return debit(mut overflow, now)
+    }
     let mut vacant: Option[u64] = None
     for i in 0u64 .. list.len(entries) {
         if entries[i].ip == ip {
@@ -86,7 +92,9 @@ pub fn serve(take args: Admission) waits {
                     let _ = channel.try_send(job.reply, eval.deadline())
                 } else {
                     match channel.try_send(args.engine, take job) {
-                        Ok(()) => { occupied = true },
+                        Ok(()) => {
+                            occupied = true
+                        },
                         Error(Closed(take failed)) => {
                             let _ = channel.try_send(failed.reply, eval.unavailable())
                         },
@@ -96,7 +104,9 @@ pub fn serve(take args: Admission) waits {
                     }
                 }
             },
-            Finished => { occupied = false },
+            Finished => {
+                occupied = false
+            },
             HttpRefusal(status) => {
                 if status >= 400 && status < 600 {
                     refusals[int.widen(status) - 400] += 1

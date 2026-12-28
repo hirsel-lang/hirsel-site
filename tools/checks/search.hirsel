@@ -149,8 +149,11 @@ fn index_search(search: std.json.Json, sitemap: Names) -> Index {
         if starts(id, "op-") {
             let symbol = tail(id, 3)
             let module = str(item(page, 1))
-            if symbol == "" || symbol_field != "" || title != "\(module).\(symbol)"
-                || flags != 1 || std.map.contains(idx.excerpts, key) {
+            if symbol == ""
+                || symbol_field != ""
+                || title != "\(module).\(symbol)"
+                || flags != 1
+                || std.map.contains(idx.excerpts, key) {
                 fail("invalid indexed operation \(key)")
             }
             let mut list_text = lookup(idx.ops, url)

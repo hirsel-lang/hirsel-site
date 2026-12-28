@@ -1,1 +1,3 @@
-pub fn solve(n: u64) -> u64 { n }
+pub fn solve(n: u64) -> u64 {
+    n
+}

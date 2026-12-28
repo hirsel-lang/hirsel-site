@@ -51,8 +51,17 @@ fn bidi_control(b: Bytes, i: u64) -> u32 noalloc {
     }
     let last: u32 = int.widen(b[i + 2] & 0x3f)
     let lead = b[i + 1]
-    let cp: u32 = if lead == 0x80 { 0x2000 | last } else if lead == 0x81 { 0x2040 | last } else { 0 }
-    if cp == 0x200e || cp == 0x200f || (cp >= 0x202a && cp <= 0x202e) || (cp >= 0x2066 && cp <= 0x2069) {
+    let cp: u32 = if lead == 0x80 {
+        0x2000 | last
+    } else if lead == 0x81 {
+        0x2040 | last
+    } else {
+        0
+    }
+    if cp == 0x200e
+        || cp == 0x200f
+        || (cp >= 0x202a && cp <= 0x202e)
+        || (cp >= 0x2066 && cp <= 0x2069) {
         cp
     } else {
         0
@@ -70,7 +79,11 @@ pub fn quote(mut out: String, s: String) {
     let mut i = 0u64
     while i < n {
         let c = b[i]
-        let bidi = if c >= 0x80 { bidi_control(b, i) } else { 0 }
+        let bidi = if c >= 0x80 {
+            bidi_control(b, i)
+        } else {
+            0
+        }
         if bidi == 0 && c >= 0x20 && c != 0x7f && c != b'"' && c != b'\\' {
             i += 1
             continue
@@ -78,7 +91,11 @@ pub fn quote(mut out: String, s: String) {
         string.push(mut out, string.slice(s, run, i))
         if bidi != 0 {
             string.push(mut out, "\\u{\(bidi:x)}")
-            i += if bidi == 0x61c { 2u64 } else { 3u64 }
+            i += if bidi == 0x61c {
+                2u64
+            } else {
+                3u64
+            }
         } else {
             if c == b'"' {
                 string.push(mut out, "\\\"")
@@ -143,7 +160,8 @@ fn push_const(mut out: String, name: String, value: String) {
 
 const CHAPTERS: u64 = 8
 
-const CHAPTER_TYPE: String = "pub type Chapter: send {\n    input: u64,\n    expected: u64,\n    steps: u64,\n    room: u64,\n    starter: String,\n    hint: String,\n    starter_code: String\n}\n\n"
+const CHAPTER_TYPE: String =
+    "pub type Chapter: send {\n    input: u64,\n    expected: u64,\n    steps: u64,\n    room: u64,\n    starter: String,\n    hint: String,\n    starter_code: String\n}\n\n"
 
 /// The `curriculum` module source for curriculum (play/curriculum.json's text), the packed
 /// lesson archive and the local mode. Refuses a curriculum whose chapter ids are not 1 to 8
@@ -206,7 +224,9 @@ pub fn emit(curriculum: String, archive: Bytes, local: bool) -> Result[String, R
             if want == 1 {
                 solution = text(c, "solution")?
             }
-            string.push(mut rows, "        \(want) => Some(Chapter(input: \(input), expected: \(expected), steps: \(steps), room: \(room), ")
+            string.push(
+                mut rows, "        \(want) => Some(Chapter(input: \(input), expected: \(expected), steps: \(steps), room: \(room), ",
+            )
             push_quoted_field(mut rows, "starter", starter)
             string.push(mut rows, ", ")
             push_quoted_field(mut rows, "hint", hint)
@@ -221,7 +241,14 @@ pub fn emit(curriculum: String, archive: Bytes, local: bool) -> Result[String, R
         push_const(mut out, "REVISION", revision)
         push_const(mut out, "COMPILER_ID", compiler_id)
         push_const(mut out, "ARCHIVE_SHA256", archive_sha256)
-        string.push(mut out, if local { "pub const LOCAL: bool = true\n\n" } else { "pub const LOCAL: bool = false\n\n" })
+        string.push(
+            mut out,
+            if local {
+                "pub const LOCAL: bool = true\n\n"
+            } else {
+                "pub const LOCAL: bool = false\n\n"
+            },
+        )
         string.push(mut out, CHAPTER_TYPE)
         string.push(mut out, "pub fn archive() -> Bytes { b\"")
         for i in 0u64 .. list.len(archive) {
