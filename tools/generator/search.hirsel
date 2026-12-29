@@ -1,9 +1,14 @@
+/// The search index downloads whole, so its previews are shorter than those on the pages.
 fn excerpt(s: String) -> String {
+    clip(s, 120)
+}
+
+fn clip(s: String, limit: u64) -> String {
     let text = compact(s)
-    if scalar_count(text) <= 140 {
+    if scalar_count(text) <= limit {
         return take text
     }
-    let clipped = first_chars(text, 139)
+    let clipped = first_chars(text, limit - 1)
     let mut end = match string.rfind(clipped, " ") {
         Some(k) => k,
         None => n(clipped)

@@ -299,10 +299,10 @@ fn first_sentence(s: String) -> String {
     for i in 1u64 .. n(text) {
         if at(text, i) == 32
             && (at(text, i - 1) == 46 || at(text, i - 1) == 33 || at(text, i - 1) == 63) {
-            return excerpt(cut(text, 0, i))
+            return clip(cut(text, 0, i), 140)
         }
     }
-    excerpt(text)
+    clip(text, 140)
 }
 
 fn hub(m: Manifest, mut d: Docs) {

@@ -186,7 +186,7 @@ fn flat_excerpt(name: String, s: String) -> String {
     let mut at = 0u64
     let mut last = 0u64
     while let Some((c, next)) = string.next_scalar(full, i) {
-        if at == 139 {
+        if at == 119 {
             if next == size(full) {
                 return take full
             }
