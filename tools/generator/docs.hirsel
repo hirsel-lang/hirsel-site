@@ -185,7 +185,7 @@ fn doc(
             body = expand(r.body, v)
         }
         if r.slug == "tasks" {
-            body = task_links(m, r.body)
+            body = task_links(m, files(repo, "docs"), r.body)
         }
         if r.slug == "testing-and-simulation" {
             body = simulation_guide(r.body)

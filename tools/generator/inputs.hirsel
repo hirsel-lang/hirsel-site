@@ -205,7 +205,8 @@ fn replace_installer(m: Manifest, v: Inputs, mut bs: List[model.Block]) {
     }
 }
 
-fn task_target(m: Manifest, id: String) -> String {
+/// A guide without a page of its own links to its source file.
+fn task_target(m: Manifest, guides: List[String], id: String) -> String {
     let key = before(after(id, "/"), "#")
     if string.starts_with(id, "spec/") {
         return "spec/\(key).md"
@@ -221,19 +222,21 @@ fn task_target(m: Manifest, id: String) -> String {
     if key == "std-api" {
         return "../core/std/API.md"
     }
-    if key == "debug-bundle" || key == "coverage" {
-        return "\(key).md"
-    }
     if key == "store-spec" {
         return "../core/programs/store/STORE-SPEC.md"
     }
     if key == "runner-spec" {
         return "../core/programs/runner/RUNNER-SPEC.md"
     }
+    for stem in guides {
+        if lower(stem) == key {
+            return "\(stem).md"
+        }
+    }
     fail("unknown task map ID \(id)")
 }
 
-fn task_links(m: Manifest, s: String) -> String {
+fn task_links(m: Manifest, guides: List[String], s: String) -> String {
     let parts = split(s, "`")
     let mut out = string.new()
     for i in 0u64 .. list.len(parts) {
@@ -243,7 +246,7 @@ fn task_links(m: Manifest, s: String) -> String {
             continue
         }
         if string.starts_with(part, "guide/") || string.starts_with(part, "spec/") {
-            let dest = task_target(m, part)
+            let dest = task_target(m, guides, part)
             let frag = task_fragment(part)
             string.push(mut out, "[`\(part)`](\(dest)\(frag))")
         } else {

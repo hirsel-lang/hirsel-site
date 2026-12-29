@@ -11,6 +11,14 @@ type Links {
 fn links(root: Dir, repo: Dir, site: Site) -> Links waits {
     let mut urls: Map[String, String] = map.new()
     let mut ids: Map[String, String] = map.new()
+    let mut guides: List[std.dir.Entry] = list.new()
+    if let Ok(_) = std.dir.list(repo, mut guides, Some("docs")) {
+        for guide in guides {
+            if let Some(stem) = string.strip_suffix(guide.name, ".md") {
+                map.insert(mut ids, lower(string.from(stem)), "docs/\(guide.name)")
+            }
+        }
+    }
     for p in site.doc_pages {
         let alt = if p.alt_url != "" {
             clone(p.alt_url)
@@ -32,8 +40,6 @@ fn links(root: Dir, repo: Dir, site: Site) -> Links waits {
         }
     }
     map.insert(mut ids, "std-api", "core/std/API.md")
-    map.insert(mut ids, "debug-bundle", "docs/debug-bundle.md")
-    map.insert(mut ids, "coverage", "docs/coverage.md")
     map.insert(mut ids, "store-spec", "core/programs/store/STORE-SPEC.md")
     map.insert(mut ids, "runner-spec", "core/programs/runner/RUNNER-SPEC.md")
     Links(
